@@ -5,7 +5,8 @@ import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Channel,
 import { isAbort } from '@/api/problem'
 import { useSystemStore } from '@/stores/system'
 import { createPoller } from '@/utils/polling'
-import { isInFlight, totalOf } from '@/views/campaigns/rows'
+import { isInFlight } from '@/views/campaigns/rows'
+import { totalOf } from '@/views/shared/counts'
 import { pauseEntries, pausedOf, retryEntries, skipEntries, skippedOf, statusEntries, type LogEntry, type NewEntry } from '@/views/live/log'
 
 const STATS_EVERY_MS = 3000

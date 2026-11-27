@@ -316,12 +316,12 @@ describe('FE6 row 6: the event log is only what this page watched change', () =>
     expect(store.log).toEqual([])
     current = runStats(channelRun({ retries: 5, retries_by_cause: { rate_limited: 0, unavailable: 4, timeout: 1, network: 0, replays: 1 } }), null, '2026-11-27T14:02:13Z')
     await vi.advanceTimersByTimeAsync(3000)
-    expect(texts()).toEqual([expect.stringContaining('sms · +1 replay'), 'sms · +3 retries · 2 × 5xx · 1 × timeout'])
+    expect(texts()).toEqual([expect.stringContaining('sms · +1 replay'), 'sms · +3 retries · 2 × 5xx or unreadable answer · 1 × timeout'])
     expect(store.log.map((l) => l.at)).toEqual(['2026-11-27T14:02:13Z', '2026-11-27T14:02:13Z'])
     // The next read is measured against this one, not against the first.
     current = runStats(channelRun({ retries: 6, retries_by_cause: { rate_limited: 0, unavailable: 5, timeout: 1, network: 0, replays: 1 } }), null, '2026-11-27T14:02:16Z')
     await vi.advanceTimersByTimeAsync(3000)
-    expect(texts()[0]).toBe('sms · +1 retry · 5xx')
+    expect(texts()[0]).toBe('sms · +1 retry · 5xx or unreadable answer')
   })
 
   it('the log of one campaign is not measured against another: opening a different campaign starts from nothing', async () => {

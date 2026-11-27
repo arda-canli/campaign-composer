@@ -1,21 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { audience, channelCounts, stateCounts, summary, sumCounts } from '@/test/fixtures'
-import { deliveredPercent, destination, filterCounts, foldTr, inFilter, isInFlight, matchesSearch, needsYou, progressNote, progressOf, sentOf, statusPhrase, totalOf, type Row } from './rows'
+import { destination, filterCounts, foldTr, inFilter, isInFlight, matchesSearch, needsYou, progressNote, progressOf, statusPhrase, type Row } from './rows'
 
 const row = (over: Parameters<typeof summary>[0] = {}, extra: Partial<Row> = {}): Row => ({ ...summary(over), counts: null, failure_reason: null, live_at: null, ...extra })
-
-describe('what counts as sent (FE3b row 1)', () => {
-  it('is what the provider took: accepted, delivered and undelivered; never queued, sending, failed or skipped', () => {
-    const t = stateCounts({ queued: 5, sending: 4, accepted: 3, delivered: 20, undelivered: 2, failed: 7, skipped: 9 })
-    expect(sentOf(t)).toBe(25)
-    expect(totalOf(t)).toBe(50)
-  })
-  it('delivered percent is delivered over sent, one decimal; none when nothing was sent', () => {
-    expect(deliveredPercent(stateCounts({ delivered: 4117, accepted: 93 }))).toBe('97.8%')
-    expect(deliveredPercent(stateCounts({ delivered: 1, accepted: 0 }))).toBe('100.0%')
-    expect(deliveredPercent(stateCounts({ skipped: 3 }))).toBeNull()
-  })
-})
 
 describe('where a row leads (FE3b row 1)', () => {
   const id = '0190e000-0000-7000-8000-000000000042'

@@ -51,7 +51,10 @@ const open = computed({
 
 const title = computed(() => {
   if (inspecting.value) return `Message ${shortId(inspecting.value)}`
-  return target.value ? `${NAME[target.value.channel]} · ${target.value.state}` : 'Messages'
+  const t = target.value
+  if (!t) return 'Messages'
+  const base = `${NAME[t.channel]} · ${t.state}`
+  return t.code === undefined ? base : `${base} · ${props.reasonLabel(t.channel, t.code) ?? t.code}`
 })
 const pill = computed<MessageState | null>(() => (inspecting.value ? (one.detail.value?.state ?? null) : (target.value?.state ?? null)))
 
@@ -85,10 +88,14 @@ const countOf = (state: MessageState): number | null => (target.value && props.c
     </div>
 
     <template v-else-if="target">
-      <div class="dp-filter lv-states" role="group" aria-label="Show the messages that are" data-lv="state-filter">
+      <div v-if="target.code === undefined" class="dp-filter lv-states" role="group" aria-label="Show the messages that are" data-lv="state-filter">
         <button v-for="state in MESSAGE_STATES" :key="state" type="button" :aria-pressed="target.state === state ? 'true' : 'false'" @click="pick(state)">
           {{ state }} <b>{{ format(countOf(state) ?? 0) }}</b>
         </button>
+      </div>
+      <div v-else class="lv-code" data-lv="code-note">
+        <p>{{ target.count === undefined ? 'Messages' : `${format(target.count)} ${target.count === 1 ? 'message' : 'messages'}` }} ended {{ target.state }} with <code>{{ target.code }}</code></p>
+        <DpButton size="sm" variant="ghost" data-lv="all-in-state" @click="pick(target.state)">Every {{ target.state }} message</DpButton>
       </div>
 
       <p v-if="list.status.value === 'loading'" class="lv-quiet" role="status">Loading the messages…</p>
@@ -96,7 +103,10 @@ const countOf = (state: MessageState): number | null => (target.value && props.c
         {{ problemText(list.error.value) }}
         <template #actions><DpButton size="sm" data-lv="list-retry" @click="list.show(target)">Try again</DpButton></template>
       </DpBanner>
-      <p v-else-if="list.rows.value.length === 0" class="lv-none" data-lv="none">No {{ NAME[target.channel] }} message is {{ target.state }} right now.</p>
+      <p v-else-if="list.rows.value.length === 0" class="lv-none" data-lv="none">
+        <template v-if="target.code === undefined">No {{ NAME[target.channel] }} message is {{ target.state }} right now.</template>
+        <template v-else>No {{ NAME[target.channel] }} message ended {{ target.state }} with {{ target.code }}.</template>
+      </p>
       <template v-else>
         <DpTable compact :caption="`${NAME[target.channel]} messages that are ${target.state}, newest first`" class="lv-msgs">
           <template #head>

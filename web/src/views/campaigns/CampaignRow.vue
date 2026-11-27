@@ -9,7 +9,8 @@ import DpFlap from '@/components/ds/DpFlap.vue'
 import DpStatusPill from '@/components/ds/DpStatusPill.vue'
 import { format } from '@/motion'
 import { absoluteTime, clockTime, relativeTime } from '@/utils/time'
-import { deliveredPercent, destination, isInFlight, progressNote, progressOf, sentOf, statusPhrase, totalOf, type Row } from './rows'
+import { destination, isInFlight, progressNote, progressOf, statusPhrase, type Row } from './rows'
+import { deliveredPercent, sentOf, totalOf } from '../shared/counts'
 
 const props = defineProps<{ row: Row; now: Date; stream?: LiveState }>()
 const router = useRouter()

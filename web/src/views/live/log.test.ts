@@ -106,13 +106,13 @@ describe('FE6 row 6: retryEntries', () => {
 
   it('a rise in one cause is an entry with the rise and the cause, at the time the statistics were read', () => {
     expect(retryEntries(stats({ unavailable: 1 }, null), stats({ unavailable: 3 }, null))).toEqual([
-      { at: '2026-11-27T14:02:16Z', channel: 'sms', kind: 'err', text: 'sms · +2 retries · 5xx' },
+      { at: '2026-11-27T14:02:16Z', channel: 'sms', kind: 'err', text: 'sms · +2 retries · 5xx or unreadable answer' },
     ])
   })
 
   it('names each cause that rose when several did, with how many of each', () => {
     const e = retryEntries(stats(null, { unavailable: 1 }), stats(null, { unavailable: 3, timeout: 1, rate_limited: 2, network: 1 }))
-    expect(e).toEqual([{ at: '2026-11-27T14:02:16Z', channel: 'email', kind: 'err', text: 'email · +6 retries · 2 × 429 · 2 × 5xx · 1 × timeout · 1 × no connection' }])
+    expect(e).toEqual([{ at: '2026-11-27T14:02:16Z', channel: 'email', kind: 'err', text: 'email · +6 retries · 2 × 429 · 2 × 5xx or unreadable answer · 1 × timeout · 1 × no connection' }])
   })
 
   it('a single retry is a retry, not retries', () => {
@@ -135,7 +135,7 @@ describe('FE6 row 6: retryEntries', () => {
   })
 
   it('a channel that had sent nothing before (null) counts from zero', () => {
-    expect(retryEntries(stats({}, null), stats({}, { unavailable: 2 }))).toEqual([{ at: '2026-11-27T14:02:16Z', channel: 'email', kind: 'err', text: 'email · +2 retries · 5xx' }])
+    expect(retryEntries(stats({}, null), stats({}, { unavailable: 2 }))).toEqual([{ at: '2026-11-27T14:02:16Z', channel: 'email', kind: 'err', text: 'email · +2 retries · 5xx or unreadable answer' }])
   })
 
   it('never reports a fall', () => {

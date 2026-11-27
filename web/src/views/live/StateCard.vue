@@ -6,7 +6,7 @@
 import type { Channel, Counts, MessageState, StateCounts } from '@/api'
 import DpFlap from '@/components/ds/DpFlap.vue'
 import { format } from '@/motion'
-import { totalOf } from '../campaigns/rows'
+import { totalOf } from '../shared/counts'
 
 const props = defineProps<{ channels: readonly Channel[]; counts: Counts | null }>()
 const emit = defineEmits<{ open: [channel: Channel, state: MessageState] }>()

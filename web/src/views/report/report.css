@@ -1,0 +1,109 @@
+/* Report: the page-local additions of the approved mock (app-report.html), under an rp- prefix so they cannot
+   meet the other screens' classes in the one stylesheet the browser holds. The chart and the drawer are shared
+   with the live screen (shared/shared.css). Everything else is system.css. Light only (U10). */
+.rp { display: grid; gap: 20px; }
+.rp-quiet { margin: 0 0 18px; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.rp-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+.rp-banner { margin-bottom: 18px; }
+
+/* The claims: a green mark when a number proves it, an amber one, with the number, when it does not. */
+.rp-claims { align-items: flex-start; }
+.rp-claim { align-items: flex-start; max-width: 100%; }
+.rp-claim .dp-check { margin-top: 1px; }
+.rp-claim__body { display: grid; gap: 1px; min-width: 0; }
+.rp-claim small { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.rp-claim.is-amber { color: var(--dp-signal-ink); font-weight: 560; }
+.rp-check--amber { background: var(--dp-signal-tint); box-shadow: inset 0 0 0 1px var(--dp-signal-line); color: var(--dp-signal-ink); }
+
+/* The headline: five numbers and the circled zero. */
+.rp-hero { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); margin: 0; }
+@container dp-main (max-width: 1040px) { .rp-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-hero .rp-dup { grid-column: 1 / -1; } }
+.rp-n { min-width: 0; padding: 12px 14px 13px; border-radius: 12px; background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); }
+.rp-n dt { font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-n dd { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.rp-n .rp-unit { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-n small { display: block; margin-top: 5px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.rp-unknown { font-family: var(--dp-font-display); font-size: 30px; color: var(--dp-ink-3); }
+.rp-dup { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; border-color: var(--dp-leaf-line); background: linear-gradient(180deg, #FFFFFF, #F4FAF6); }
+.rp-dup dd { margin: 0; padding: 0 10px; }
+.rp-dup p { flex: 1 1 200px; margin: 0; font-size: 13px; color: var(--dp-ink-2); }
+.rp-dup p b { display: block; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 18px; color: var(--dp-ink); }
+.rp-dup small { flex: 1 1 100%; margin-top: 0; }
+.rp-dup.is-bad { border-color: var(--dp-alarm-line); background: linear-gradient(180deg, #FFFFFF, #FFF8F8); }
+.rp-dup.is-unknown { border-color: var(--dp-line-card); background: #FFFFFF; }
+
+/* Print run: two receipts side by side on the daylight plane. */
+.rp-press { padding: clamp(18px, 3vw, 36px) clamp(12px, 2.4vw, 30px) clamp(22px, 3vw, 32px); }
+.rp-press__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 18px; }
+.rp-press__head h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 82%; font-size: 24px; line-height: 1.1; margin: 0; }
+.rp-press__head p { color: var(--dp-ink-2); font-size: 13.5px; margin: 0; }
+.rp-press__head .dp-btn { margin-left: auto; }
+.rp-tapes { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 28px 40px; }
+.rp-tapes .dp-receipt-unit { width: min(100%, 430px); }
+.rp-tapes .dp-receipt { width: 100%; }
+.rp-sec { margin-top: 6px; display: flex !important; justify-content: space-between; gap: 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dp-ink-2); }
+.rp-sec span:last-child { letter-spacing: .02em; }
+.rp-drop > :first-child { padding-left: 14px; color: var(--dp-ink-3); }
+.rp-note { color: var(--dp-ink-3); font-size: 11.5px; min-height: 18px !important; line-height: 18px; }
+.rp-big { font-size: 16px; font-weight: 600; }
+.rp-ok { color: var(--dp-leaf-ink); }
+.rp-zero { display: inline-block; color: var(--dp-leaf-ink); font-weight: 600; }
+
+/* Cards under the print run */
+.rp-two { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@container dp-main (max-width: 900px) { .rp-two { grid-template-columns: minmax(0, 1fr); } }
+.rp-funnel { display: grid; gap: 16px; }
+.rp-fch { display: grid; gap: 6px; }
+.rp-fch > b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 85%; font-size: 16px; }
+.rp-fch > b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dp-sms); }
+.rp-fch[data-ch="email"] > b::before { background: var(--dp-email); }
+.rp-step { display: grid; grid-template-columns: 112px minmax(0, 1fr) 54px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-step__bar { position: relative; height: 12px; border-radius: 3px; background: rgba(15, 37, 48, .06); }
+.rp-step__bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--dp-sms); }
+.rp-fch[data-ch="email"] .rp-step__bar i { background: var(--dp-email); }
+.rp-step--final .rp-step__bar i { background: var(--dp-leaf) !important; }
+.rp-step__v { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.rp-step__drop { grid-column: 2 / -1; margin-top: -3px; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-alarm-ink); }
+.rp-step__drop--soft { color: var(--dp-ink-3); }
+
+/* Not delivered, by reason: one scale for every row, and each row opens its messages. */
+.rp-bars { display: grid; gap: 4px; }
+.rp-bar {
+  appearance: none; display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 34px; align-items: center; gap: 10px; width: 100%; padding: 5px 6px; margin: 0 -6px;
+  border: 0; border-radius: 8px; background: none; font: inherit; font-size: 12.5px; color: var(--dp-ink-2); text-align: left; cursor: pointer;
+}
+.rp-bar:hover { background: rgba(15, 37, 48, .035); }
+.rp-bar:hover .rp-bar__l { text-decoration: underline; }
+.rp-bar__t { height: 10px; border-radius: 3px; background: rgba(15, 37, 48, .06); }
+.rp-bar__t i { display: block; height: 100%; border-radius: 3px; }
+.rp-bar__v { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink); text-align: right; }
+.rp-bar__ch { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); text-transform: uppercase; }
+.rp-bar--failed .rp-bar__t i { background: var(--dp-alarm); }
+.rp-bar--undelivered .rp-bar__t i { background: var(--dp-mute); }
+.rp-bar--skipped .rp-bar__t i { background: repeating-linear-gradient(-45deg, var(--dp-mute) 0 2px, transparent 2px 4px); }
+.rp-card-note { margin-top: 12px; font-size: 13px; color: var(--dp-ink-2); }
+.rp-card-note + .rp-card-note { margin-top: 6px; }
+.rp-none { padding: 14px 2px; color: var(--dp-ink-2); }
+
+/* Retries by cause */
+.rp-stack { display: flex; gap: 2px; height: 16px; border-radius: 4px; overflow: hidden; }
+.rp-stack i { display: block; height: 100%; min-width: 3px; }
+.rp-c-rate_limited { background: var(--dp-alarm); }
+.rp-c-unavailable { background: var(--dp-signal); }
+.rp-c-timeout { background: repeating-linear-gradient(-45deg, var(--dp-cobalt) 0 2px, rgba(42, 91, 215, .35) 2px 4px); }
+.rp-c-network { background: var(--dp-slate); }
+.rp-stack .rp-c-none { background: rgba(15, 37, 48, .05); min-width: 0; }
+.rp-retry { display: grid; gap: 12px; }
+.rp-retry__row { display: grid; grid-template-columns: 54px minmax(0, 1fr) 30px; gap: 10px; align-items: center; font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-retry__row > :last-child { font-family: var(--dp-font-mono); color: var(--dp-ink); text-align: right; }
+.rp-retry .dp-legend__key { box-shadow: none; }
+
+/* How this campaign was drafted */
+.rp-draft { display: grid; gap: 10px; }
+.rp-draft__sentence { margin: 0; font-size: 13.5px; color: var(--dp-ink); }
+.rp-draft__totals { margin: 0; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.rp-draft td small { display: block; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+
+.rp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@container dp-main (max-width: 520px) { .rp-bar { grid-template-columns: minmax(0, 1fr) 34px; } .rp-bar__t { grid-column: 1 / -1; grid-row: 2; } .rp-step { grid-template-columns: 92px minmax(0, 1fr) 46px; } }

@@ -225,7 +225,7 @@ describe('FE6 row 2: the tallies', () => {
     // sent: SMS 10 + 480 + 4 = 494, email 20 + 440 = 460
     expect(tile(be.w, 'Sent to providers')).toMatchObject({ value: '954', of: '/ 2,062', sub: '3 failed · 3 skipped (consent withdrawn)' })
     expect(tile(be.w, 'Delivered')).toMatchObject({ value: '920', sub: '96.4% of sent · 30 reports pending' })
-    expect(tile(be.w, 'Retries')).toMatchObject({ value: '7', sub: '1 × 429 · 5 × 5xx · 1 × timeout · 2 replayed' })
+    expect(tile(be.w, 'Retries')).toMatchObject({ value: '7', sub: '1 × 429 · 5 × 5xx or unreadable answer · 1 × timeout · 2 replayed' })
     expect(tile(be.w, 'Duplicates')).toMatchObject({ value: '0', sub: 'measured at the provider' })
   })
 
@@ -238,7 +238,7 @@ describe('FE6 row 2: the tallies', () => {
     be.server.stats = runStats(channelRun({ retries: 3, retries_by_cause: { rate_limited: 0, unavailable: 3, timeout: 0, network: 0, replays: 0 } }), null)
     await vi.advanceTimersByTimeAsync(3000)
     await settle()
-    expect(tile(be.w, 'Retries')).toMatchObject({ value: '3', sub: '3 × 5xx' })
+    expect(tile(be.w, 'Retries')).toMatchObject({ value: '3', sub: '3 × 5xx or unreadable answer' })
   })
 
   it('shows a dash, not a zero, for a figure the server has not given yet', async () => {
@@ -796,7 +796,7 @@ describe('FE6 row 6: the event log', () => {
     be.server.stats = runStats(channelRun({ retries: 2, retries_by_cause: { rate_limited: 0, unavailable: 2, timeout: 0, network: 0, replays: 0 } }), null, '2026-11-27T14:02:16Z')
     await vi.advanceTimersByTimeAsync(3000)
     await settle()
-    expect(entries(be.w)).toEqual([{ time: clockTime('2026-11-27T14:02:16Z'), text: 'sms · +2 retries · 5xx', classes: expect.arrayContaining(['dp-log__item--err']) }])
+    expect(entries(be.w)).toEqual([{ time: clockTime('2026-11-27T14:02:16Z'), text: 'sms · +2 retries · 5xx or unreadable answer', classes: expect.arrayContaining(['dp-log__item--err']) }])
   })
 
   it('a message moving through its states is not an entry: there are none for a single message', async () => {

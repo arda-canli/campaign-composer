@@ -72,7 +72,7 @@ describe('FE6 row 2: the tallies', () => {
     it('is the retries of both channels, with each cause named as the mock does', () => {
       const sms = channelRun({ retries: 37, retries_by_cause: { rate_limited: 1, unavailable: 30, timeout: 6, network: 0, replays: 0 } })
       const email = channelRun({ retries: 12, retries_by_cause: { rate_limited: 0, unavailable: 12, timeout: 0, network: 0, replays: 0 } })
-      expect(tallies({ stats: runStats(sms, email) }).retries).toMatchObject({ value: 49, sub: '1 × 429 · 42 × 5xx · 6 × timeout' })
+      expect(tallies({ stats: runStats(sms, email) }).retries).toMatchObject({ value: 49, sub: '1 × 429 · 42 × 5xx or unreadable answer · 6 × timeout' })
     })
 
     it('counts the lost connections and the replays too, and leaves out a cause that did not happen', () => {

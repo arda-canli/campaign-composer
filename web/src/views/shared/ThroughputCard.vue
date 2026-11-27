@@ -2,6 +2,7 @@
 // Throughput (S1, T1): messages accepted per second, per channel, from the server's own series, with the
 // limit and the target of /v1/app drawn as lines and the busiest second the provider itself counted beside
 // it. The chart is SVG; "Show as table" gives the same series as numbers. Nothing is smoothed or invented.
+// The live screen and the campaign report share it; the report gives it its own title.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Channel, ProviderStats, RunChannelStats, RunStats } from '@/api'
 import DpButton from '@/components/ds/DpButton.vue'
@@ -11,7 +12,7 @@ import { clockTime } from '@/utils/time'
 import { plotOf, tableOf } from './chart'
 import { bucketNote, busiestOf, plotLabel, verdictOf, type Caps } from './throughput'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   channels: readonly Channel[]
   /** null until the statistics have been read. */
   stats: RunStats | null
@@ -19,7 +20,12 @@ const props = defineProps<{
   /** The per-channel limit and target of /v1/app; null until the app has answered. */
   gates: Record<Channel, number> | null
   targets: Record<Channel, number> | null
-}>()
+  title?: string
+  /** Instead of the line about the limit and target, which is shown when there are gates. */
+  aside?: string
+  /** Requirement tags beside the title: "S1". */
+  tags?: readonly string[]
+}>(), { title: 'Throughput · messages per second' })
 
 const NAME: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
 
@@ -76,8 +82,9 @@ const provided = (n: number | null): string => (n === null ? 'not reported' : `$
 <template>
   <section class="dp-card" aria-labelledby="lv-chart-h" data-lv="throughput">
     <div class="dp-card__head">
-      <h2 id="lv-chart-h" class="dp-card__title">Throughput · messages per second</h2>
-      <span v-if="gates" class="dp-card__aside">limit and target per channel, from the app's own pacing</span>
+      <h2 id="lv-chart-h" class="dp-card__title">{{ title }}</h2>
+      <span v-if="tags?.length" class="lv-tags"><span v-for="tag in tags" :key="tag" class="dp-tag">{{ tag }}</span></span>
+      <span v-if="aside || gates" class="dp-card__aside">{{ aside ?? "limit and target per channel, from the app's own pacing" }}</span>
     </div>
 
     <div ref="box" class="lv-plot">
