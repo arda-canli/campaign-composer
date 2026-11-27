@@ -1,0 +1,61 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as api from './routes'
+import { callOf, jsonResponse, stubFetch } from '@/test/helpers'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const CAMPAIGN = '0d3d2f1c-0000-4000-8000-000000000001'
+const MESSAGE = '0d3d2f1c-0000-4000-8000-0000000000aa'
+
+// One row per route of the backend (docs/plan/frontend-plan.md §2): method, path, body.
+const cases: Array<{ name: string; call: () => Promise<unknown>; method: string; url: string; body?: unknown }> = [
+  { name: 'whoami', call: () => api.whoami(), method: 'GET', url: '/v1/session' },
+  { name: 'signIn', call: () => api.signIn('elif', 'pw'), method: 'POST', url: '/v1/session', body: { username: 'elif', password: 'pw' } },
+  { name: 'signOut', call: () => api.signOut(), method: 'DELETE', url: '/v1/session' },
+  { name: 'getApp', call: () => api.getApp(), method: 'GET', url: '/v1/app' },
+  { name: 'getSystem', call: () => api.getSystem(), method: 'GET', url: '/v1/system' },
+  { name: 'listCampaigns', call: () => api.listCampaigns({ limit: 20, before: 'x' }), method: 'GET', url: '/v1/campaigns?limit=20&before=x' },
+  { name: 'createCampaign', call: () => api.createCampaign('a brief'), method: 'POST', url: '/v1/campaigns', body: { brief: 'a brief' } },
+  { name: 'getCampaign', call: () => api.getCampaign(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}` },
+  {
+    name: 'patchCampaign',
+    call: () => api.patchCampaign(CAMPAIGN, { version: 3, sms_body: '' }),
+    method: 'PATCH',
+    url: `/v1/campaigns/${CAMPAIGN}`,
+    body: { version: 3, sms_body: '' },
+  },
+  {
+    name: 'checkCampaign',
+    call: () => api.checkCampaign(CAMPAIGN, { email_subject: 'Hi {{first_name}}' }),
+    method: 'POST',
+    url: `/v1/campaigns/${CAMPAIGN}/check`,
+    body: { email_subject: 'Hi {{first_name}}' },
+  },
+  { name: 'approveCampaign', call: () => api.approveCampaign(CAMPAIGN, 4), method: 'POST', url: `/v1/campaigns/${CAMPAIGN}/approve`, body: { version: 4 } },
+  {
+    name: 'listMessages',
+    call: () => api.listMessages(CAMPAIGN, { channel: 'sms', state: 'failed', limit: 50 }),
+    method: 'GET',
+    url: `/v1/campaigns/${CAMPAIGN}/messages?channel=sms&state=failed&limit=50`,
+  },
+  { name: 'getMessage', call: () => api.getMessage(CAMPAIGN, MESSAGE), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/messages/${MESSAGE}` },
+  { name: 'getProviderStats', call: () => api.getProviderStats(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/provider-stats` },
+]
+
+describe('routes (row 4: one function per route)', () => {
+  it.each(cases)('$name calls $method $url', async ({ call, method, url, body }) => {
+    const fetchMock = stubFetch(jsonResponse({}))
+    await call()
+    const sent = callOf(fetchMock)
+    expect(sent.url).toBe(url)
+    expect(sent.init.method ?? 'GET').toBe(method)
+    if (body === undefined) expect(sent.init.body).toBeUndefined()
+    else expect(JSON.parse(String(sent.init.body))).toEqual(body)
+  })
+
+  it('escapes ids so a value cannot climb out of its path segment', async () => {
+    const fetchMock = stubFetch(jsonResponse({}))
+    await api.getCampaign('../system')
+    expect(callOf(fetchMock).url).toBe('/v1/campaigns/..%2Fsystem')
+  })
+})
