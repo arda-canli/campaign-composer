@@ -1,7 +1,7 @@
 # Targets are POSIX-make friendly: no GNU extensions, plain recipes.
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
+.PHONY: eval record-cassette help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
 
 TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable
 
@@ -21,6 +21,8 @@ help: ## Show this help
 	@echo "  smoke         Start the stack, then drive brief to delivered through nginx. Leaves the stack running"
 	@echo "                so you can open the UI; stop it with 'make down' (or 'make smoke-clean' to wipe the data)"
 	@echo "  smoke-clean   Stop the demo stack and delete its data"
+	@echo "  eval          Run the live mini-eval against the real Claude API (needs ANTHROPIC_API_KEY; costs money)"
+	@echo "  record-cassette  Record a real streaming response as a test cassette (needs ANTHROPIC_API_KEY)"
 	@echo "  web-install   Install the web app's dependencies (npm ci, only when the lockfile changed)"
 	@echo "  web-test      Run the web app's unit tests (Vitest)"
 	@echo "  web-lint      Run eslint and the type check on the web app"
@@ -92,3 +94,14 @@ web-lint: ## Run eslint and the type check on the web app
 
 web-build: ## Type-check and build the web app into web/dist
 	$(WEB_NPM) run build
+
+# The two targets that call the real Claude API. Neither is part of make test:
+# they need a key and cost money, so they refuse to start without one.
+eval: ## Run the live mini-eval against the real Anthropic API
+	@test -n "$$ANTHROPIC_API_KEY" || { echo "make eval: ANTHROPIC_API_KEY is not set; it calls the real API and needs your key" >&2; exit 1; }
+	docker compose -f compose.test.yml up -d --wait
+	REQUIRE_DB=1 TEST_DATABASE_URL='$(TEST_DATABASE_URL)' go test -tags live -count=1 -timeout 20m -v -run TestLive_MiniEval ./internal/composer/eval/
+
+record-cassette: ## Record real streaming responses as test cassettes
+	@test -n "$$ANTHROPIC_API_KEY" || { echo "make record-cassette: ANTHROPIC_API_KEY is not set" >&2; exit 1; }
+	go run -tags live ./internal/composer/llm/anthropic/cmd/record

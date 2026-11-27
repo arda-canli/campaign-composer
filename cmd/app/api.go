@@ -28,7 +28,6 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/composer"
 	"github.com/arda-canli/campaign-composer/internal/composer/llm"
-	"github.com/arda-canli/campaign-composer/internal/composer/llm/demo"
 	"github.com/arda-canli/campaign-composer/internal/composer/runner"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/platform/clock"
@@ -45,12 +44,6 @@ const (
 	minSecretBytes = 32
 
 	defaultSessionTTL = 12 * time.Hour
-	defaultLLMModel   = "claude-opus-5-5"
-	defaultLLMEffort  = "medium"
-
-	llmAuto      = "auto"
-	llmDemo      = "demo"
-	llmAnthropic = "anthropic"
 
 	// runnerGrace is how long shutdown lets compose runs in flight finish
 	// before it cancels them. A cancelled run is still persisted.
@@ -92,11 +85,7 @@ type apiConfig struct {
 	// report, as in a process that runs both roles.
 	WorkerURL string
 
-	// LLMMode is auto, demo or anthropic; LLMModel and LLMEffort feed the
-	// engine and its fingerprint. AnthropicAPIKey is read only to say that it
-	// is ignored.
-	LLMMode, LLMModel, LLMEffort string
-	AnthropicAPIKey              config.Secret
+	llmConfig
 }
 
 // loadAPI reads the api role's own settings through l. Problems the loader
@@ -123,10 +112,7 @@ func (c *appConfig) loadAPI(l *config.Loader) error {
 	c.EmailServiceMode = l.OneOf("EMAIL_SERVICE_MODE", "mock", "mock", "prod")
 	c.WorkerURL = l.String("WORKER_URL", "")
 
-	c.LLMMode = l.OneOf("LLM_MODE", llmAuto, llmAuto, llmDemo, llmAnthropic)
-	c.LLMModel = l.String("LLM_MODEL", defaultLLMModel)
-	c.LLMEffort = l.String("LLM_EFFORT", defaultLLMEffort)
-	c.AnthropicAPIKey = l.Secret("ANTHROPIC_API_KEY", false)
+	llmErrs := c.loadLLM(l)
 
 	var errs []error
 	secret := func(name string, s config.Secret) {
@@ -156,9 +142,7 @@ func (c *appConfig) loadAPI(l *config.Loader) error {
 		errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %w", err))
 	}
 	c.TrustedProxies = prefixes
-	if c.LLMMode == llmAnthropic {
-		errs = append(errs, errors.New("LLM_MODE: the Anthropic client is not built yet (T9b); use auto or demo"))
-	}
+	errs = append(errs, llmErrs...)
 	return errors.Join(errs...)
 }
 
@@ -351,30 +335,6 @@ func (c appConfig) probes(pool interface{ Ping(context.Context) error }, hc *htt
 		api.Probe{Name: "sms-service", Mode: c.SMSServiceMode, Check: readyProbe(hc, c.SMSServiceURL)},
 		api.Probe{Name: "email-service", Mode: c.EmailServiceMode, Check: readyProbe(hc, c.EmailServiceURL)},
 	)
-}
-
-// effectiveLLMMode is the mode the app really runs in: auto is the demo until
-// the Anthropic client exists (T9b).
-func (c appConfig) effectiveLLMMode() string {
-	if c.LLMMode == llmAnthropic {
-		return api.LLMAnthropic
-	}
-	return api.LLMDemo
-}
-
-// newLLM picks the model by LLM_MODE. Only the demo exists yet; the key is
-// never logged, only its presence.
-func (c appConfig) newLLM(ctx context.Context, log *slog.Logger) (llm.LLM, error) {
-	switch c.LLMMode {
-	case llmAuto, llmDemo:
-		if c.AnthropicAPIKey.Value() != "" {
-			log.WarnContext(ctx, "ANTHROPIC_API_KEY is set but ignored: the Anthropic client is not built yet (T9b), so the demo LLM is used")
-		}
-		return demo.New(demo.Options{}), nil
-	default:
-		// Config loading refuses LLM_MODE=anthropic; this is the backstop.
-		return nil, fmt.Errorf("LLM_MODE %q: the Anthropic client is not built yet (T9b)", c.LLMMode)
-	}
 }
 
 // secretsOf lists the secrets in force: the current one and, while rotating,

@@ -190,18 +190,21 @@ services:
       # X-Real-IP from this CIDR only, which is the `public` network (web is
       # the one proxy on it, and it overwrites the header with the real peer).
       TRUSTED_PROXIES: ${PUBLIC_SUBNET:-172.28.0.0/24}
-      # What the UI shows as DEMO or UAT, and which model composes. auto is the
-      # mock LLM until the Anthropic client lands; a key in .env is ignored
-      # until then (with one warning).
       # The send pacing the worker runs at, so the approve screen can estimate a
       # send's duration. The same values as the worker's.
       SMS_RATE_PER_SEC: ${SMS_RATE_PER_SEC:-100}
       EMAIL_RATE_PER_SEC: ${EMAIL_RATE_PER_SEC:-100}
       PACER_HEADROOM: ${PACER_HEADROOM:-}
+      # What the UI shows as DEMO or UAT, and which model composes: with
+      # LLM_MODE=auto, Claude when ANTHROPIC_API_KEY is set in .env (the api is
+      # on the `public` network, which has the one route out), else the demo
+      # LLM and nothing leaves the machine.
       APP_ENV: ${APP_ENV:-demo}
       LLM_MODE: ${LLM_MODE:-auto}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_EFFORT: ${LLM_EFFORT:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-}
+      LLM_THINKING_MISMATCH: ${LLM_THINKING_MISMATCH:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
