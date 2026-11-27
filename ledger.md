@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T10a (api wiring), FE1 (Vue scaffold) — git worktrees. Next: T10b (compose + web + smoke), FE2 (design system), T13 (insight endpoints), T9b (Anthropic) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T10a (api wiring), FE2a (motion port) — git worktrees. Next: T10b (compose + web + smoke), FE2 (design system), T13 (insight endpoints), T9b (Anthropic) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -64,7 +64,7 @@ Checked 2026-11-22.
 - **Node:** 22.14.0, npm 10.9.2.
 - **Git:** `git init` done on 2026-11-25. **Local commits authorised on 2026-11-27 (never push without a separate OK).** The baseline commit `377ee14` holds everything reviewed through T8c. GitHub CLI is logged in as `arda-canli`.
   - From now on each task runs in its own git worktree on a `task/<id>` branch under the scratchpad. The orchestrator reviews `git diff main...task/<id>`, re-runs the gates and merges into `main` (no fast-forward), one reviewed task per merge.
-- **Docker:** started on 2026-11-25; the engine is still 20.10.23 / Compose v2.15.1 (no `start_interval` on healthchecks).
+- **Docker:** started on 2026-11-25; the engine is still 20.10.23 / Compose v2.15.1 (no `start_interval` on healthchecks). On 2026-11-27 `docker pull` worked again (node, nginx).
 - **Go module cache gotcha (2026-11-25):** `GOPATH` is `~/Documents/goworkspace`, and `~/Documents` is synced to iCloud Drive (a file-provider domain). Tooling hangs intermittently: `go list`, `golangci-lint` and `go test -cover` block in read syscalls.
   - Workaround: every session and subagent exports `GOMODCACHE` to the session scratchpad (`<scratchpad>/gomodcache`). With that, lint runs in about 4 s.
   - Permanent fix: the user's call, e.g. `go env -w GOMODCACHE=$HOME/.cache/go-mod`.
@@ -183,6 +183,28 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — FE1 merged (Vue scaffold); FE2a started.**
+  - **FE1:** in `web/`:
+    - Vite + Vue 3 + TS + Pinia + Router + Vitest, exact-pinned, self-hosted fonts
+    - a typed client for the whole contract; a WHATWG SSE parser (chunk boundaries anywhere)
+    - `composeStream` (fetch-streamed POST) and `liveStream` (EventSource)
+    - the session store + guard; the approved shell with env/LLM badges and the mock-LLM banner
+    - nginx (SSE-safe, overwrites `X-Real-IP`, `/internal` not proxied)
+    - 116 tests, 24 hand mutations killed
+  - **Verified on main:** `make web-test` (116), `make web-lint`, Go lint 0.
+  - **Environment update:** today `docker pull` of `node:22-alpine` and `nginx:1.27-alpine` worked; the web image built and ran healthy.
+  - **Accepted deviations:**
+    - TS 6.0.3 (typescript-eslint peer range)
+    - jsdom 29 (Node 22.14 host)
+    - a nested `web/go.mod` so root `./...` skips `node_modules` (an npm package ships Go code)
+    - `liveStream`'s optional `onState`
+  - **Open items:**
+    - FE3's sign-in must allow only same-app `next` paths (no `//`, no open redirect).
+    - 5 moderate dev-only `npm audit` findings (via @vue/test-utils).
+    - EBADENGINE warnings on host Node 22.14 (container Node is newer).
+  - **T10a was asked to add `pacing` rates to `/v1/app`,** for the Approve ETA.
+  - **FE2a:** port `motion.js` to typed modules, with counterGSM parity against the original source.
 
 - **2026-11-27 — T6b-2 (campaign API) and T9a-3 (compose runner) merged; Gate A approved with extras (D-018); frontend stack decided (D-019); T10a and FE1 started.**
   - **T6b-2:** the UI contract.
