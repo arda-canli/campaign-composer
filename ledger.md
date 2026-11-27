@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T10b (compose + web + smoke), FE2a (motion port) — git worktrees. Next: T10b (compose + web + smoke), FE2 (design system), T13 (insight endpoints), T9b (Anthropic) |
+| **Running** | T10b (compose + web + smoke), FE2a (motion port) — git worktrees. Next: T13 (insight endpoints), FE2b (components), T9b (Anthropic) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
