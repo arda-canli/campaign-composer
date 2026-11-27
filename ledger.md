@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T18 (S1 guard + breaker, D-022) — git worktree. Next: T12b scaling, FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T12a-2 (the full load matrix on the fixed code) — alone on the machine. Next: T12b scaling, FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,18 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — T18 merged (D-022: the send-time guard + the outage breaker); the full load re-run started.**
+  - **T18:**
+    - `pacer.Wait` returns a `Slot` (the re-read lateness + local time). The sender re-judges it right before the request, after the mark-sending commit: >30 ms late → a fresh slot, or revert + snooze.
+    - `MaxStartsPerWindow` = 94 at the defaults (rtt 3 ms), pinned and property-tested; worst pattern 93.
+    - `NotSentError` for dial failures (300 ms dial timeout; only while our ctx is alive; errors after `GotConn` stay unknown-outcome).
+    - The breaker: pause 1 s doubling to 10 s; failures admitted together count once (a generation counter); a half-open probe; reset only on accepted/replayed; no River attempt used.
+    - Postgres `max_wal_size=4GB`, `checkpoint_timeout=15min`.
+    - The paused-label fix.
+  - **Verified on main (exit codes):** Go suite 0, lint (load, smoke, live tags) 0, web-test 0.
+  - **Cost noted:** a failed probe or a late-guard revert each count one of the message's 30 tries. Bounded, and documented in `breaker.go`.
+  - **T12a-2 running** (the full matrix with the new assertions, before/after in the doc).
 
 - **2026-11-28 — S1 fix approved (D-022); T18 dispatched.**
   - **The advisor's design review corrected my candidate:**
