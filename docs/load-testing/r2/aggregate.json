@@ -1,0 +1,353 @@
+{
+ "r2": {
+  "min_median_max": {
+   "api.cpu_max": {
+    "min": 10.2,
+    "median": 11.254999999999999,
+    "max": 12.31
+   },
+   "consent.customers": {
+    "min": 609,
+    "median": 613,
+    "max": 617
+   },
+   "consent.email.max_lag_ms": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "consent.email.skipped_clean": {
+    "min": 384,
+    "median": 386.5,
+    "max": 389
+   },
+   "consent.email.violations": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "consent.sms.max_lag_ms": {
+    "min": 0,
+    "median": 148.8935,
+    "max": 297.787
+   },
+   "consent.sms.skipped_clean": {
+    "min": 451,
+    "median": 459,
+    "max": 467
+   },
+   "consent.sms.violations": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.accepted_at_provider": {
+    "min": 50830,
+    "median": 51101.5,
+    "max": 51373
+   },
+   "email.attempt_rows": {
+    "min": 50830,
+    "median": 51101.5,
+    "max": 51373
+   },
+   "email.audience": {
+    "min": 51214,
+    "median": 51488,
+    "max": 51762
+   },
+   "email.call_ms_p95": {
+    "min": 3,
+    "median": 3.5,
+    "max": 4
+   },
+   "email.drain_approve_to_completed_s": {
+    "min": 655.332631,
+    "median": 657.5575670000001,
+    "max": 659.782503
+   },
+   "email.drain_approve_to_last_accepted_s": {
+    "min": 571.391663,
+    "median": 572.8359535,
+    "max": 574.280244
+   },
+   "email.duplicates": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.max_per_recipient": {
+    "min": 1,
+    "median": 1,
+    "max": 1
+   },
+   "email.paused_seconds": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.paused_seconds_rebuilt": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.pauses": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.provider_max_in_any_second_campaign": {
+    "min": 98,
+    "median": 98.5,
+    "max": 99
+   },
+   "email.provider_max_in_any_second_channel": {
+    "min": 98,
+    "median": 98.5,
+    "max": 99
+   },
+   "email.queue_available_max": {
+    "min": 50307,
+    "median": 50561,
+    "max": 50815
+   },
+   "email.rate_limited_attempts": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.state.delivered": {
+    "min": 50311,
+    "median": 50578.5,
+    "max": 50846
+   },
+   "email.state.skipped": {
+    "min": 384,
+    "median": 386.5,
+    "max": 389
+   },
+   "email.state.undelivered": {
+    "min": 519,
+    "median": 523,
+    "max": 527
+   },
+   "email.throughput_mean": {
+    "min": 89.09010600706713,
+    "median": 89.34909518279542,
+    "max": 89.60808435852373
+   },
+   "email.throughput_median": {
+    "min": 90,
+    "median": 90,
+    "max": 90
+   },
+   "email.throughput_p5": {
+    "min": 83,
+    "median": 85.5,
+    "max": 88
+   },
+   "email.throughput_while_not_paused": {
+    "min": 89.00390433845654,
+    "median": 89.24925976894505,
+    "max": 89.49461519943355
+   },
+   "email.window_attempts_max": {
+    "min": 98,
+    "median": 99,
+    "max": 100
+   },
+   "email.window_attempts_over": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.window_attempts_windows": {
+    "min": 50830,
+    "median": 51101.5,
+    "max": 51373
+   },
+   "email.window_provider_max": {
+    "min": 98,
+    "median": 98.5,
+    "max": 99
+   },
+   "email.window_provider_over": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "email.window_provider_windows": {
+    "min": 50830,
+    "median": 51101.5,
+    "max": 51373
+   },
+   "host.load1_max": {
+    "min": 12.51,
+    "median": 12.6,
+    "max": 12.69
+   },
+   "host.other_projects_cpu_mean": {
+    "min": 15.107391304347827,
+    "median": 15.359140096618361,
+    "max": 15.610888888888894
+   },
+   "postgres.connections_max": {
+    "min": 136,
+    "median": 139,
+    "max": 142
+   },
+   "postgres.cpu_mean": {
+    "min": 79.9908695652174,
+    "median": 86.31710144927537,
+    "max": 92.64333333333335
+   },
+   "sms.accepted_at_provider": {
+    "min": 58073,
+    "median": 58370.5,
+    "max": 58668
+   },
+   "sms.attempt_rows": {
+    "min": 58073,
+    "median": 58370.5,
+    "max": 58668
+   },
+   "sms.audience": {
+    "min": 58540,
+    "median": 58829.5,
+    "max": 59119
+   },
+   "sms.call_ms_p95": {
+    "min": 3,
+    "median": 3.5,
+    "max": 4
+   },
+   "sms.drain_approve_to_completed_s": {
+    "min": 655.332631,
+    "median": 657.5575670000001,
+    "max": 659.782503
+   },
+   "sms.drain_approve_to_last_accepted_s": {
+    "min": 652.139503,
+    "median": 653.8839825,
+    "max": 655.628462
+   },
+   "sms.duplicates": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "sms.max_per_recipient": {
+    "min": 1,
+    "median": 1,
+    "max": 1
+   },
+   "sms.paused_seconds": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "sms.paused_seconds_rebuilt": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "sms.pauses": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "sms.provider_max_in_any_second_campaign": {
+    "min": 98,
+    "median": 99.5,
+    "max": 101
+   },
+   "sms.provider_max_in_any_second_channel": {
+    "min": 98,
+    "median": 99.5,
+    "max": 101
+   },
+   "sms.queue_available_max": {
+    "min": 57637,
+    "median": 57890.5,
+    "max": 58144
+   },
+   "sms.rate_limited_attempts": {
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "sms.state.delivered": {
+    "min": 57487,
+    "median": 57766,
+    "max": 58045
+   },
+   "sms.state.skipped": {
+    "min": 451,
+    "median": 459,
+    "max": 467
+   },
+   "sms.state.undelivered": {
+    "min": 586,
+    "median": 604.5,
+    "max": 623
+   },
+   "sms.throughput_mean": {
+    "min": 89.15455950540958,
+    "median": 89.37912307067714,
+    "max": 89.6036866359447
+   },
+   "sms.throughput_median": {
+    "min": 90,
+    "median": 90,
+    "max": 90
+   },
+   "sms.throughput_p5": {
+    "min": 83,
+    "median": 85.5,
+    "max": 88
+   },
+   "sms.throughput_while_not_paused": {
+    "min": 89.07069613070426,
+    "median": 89.28628177350751,
+    "max": 89.50186741631077
+   },
+   "sms.window_attempts_max": {
+    "min": 98,
+    "median": 99.5,
+    "max": 101
+   },
+   "sms.window_attempts_over": {
+    "min": 0,
+    "median": 0.5,
+    "max": 1
+   },
+   "sms.window_attempts_windows": {
+    "min": 58073,
+    "median": 58370.5,
+    "max": 58668
+   },
+   "sms.window_provider_max": {
+    "min": 98,
+    "median": 99.5,
+    "max": 101
+   },
+   "sms.window_provider_over": {
+    "min": 0,
+    "median": 0.5,
+    "max": 1
+   },
+   "sms.window_provider_windows": {
+    "min": 58073,
+    "median": 58370.5,
+    "max": 58668
+   },
+   "worker.cpu_mean": {
+    "min": 25.439130434782605,
+    "median": 25.70312077294686,
+    "max": 25.967111111111116
+   }
+  },
+  "runs": 2,
+  "runs_passing": 1
+ }
+}

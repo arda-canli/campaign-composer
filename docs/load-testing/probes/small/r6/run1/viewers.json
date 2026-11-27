@@ -1,0 +1,64 @@
+{
+ "api_poll": [
+  {
+   "second_since_approval": 0.107785834,
+   "live_subscribers": 991,
+   "goroutines": 2044,
+   "rss_mib": 64.34375,
+   "process_cpu_seconds_total": 3.08
+  },
+  {
+   "second_since_approval": 5.308540459,
+   "live_subscribers": 991,
+   "goroutines": 2044,
+   "rss_mib": 87.94921875,
+   "process_cpu_seconds_total": 3.91
+  },
+  {
+   "second_since_approval": 10.510534334,
+   "live_subscribers": 991,
+   "goroutines": 2044,
+   "rss_mib": 88.3828125,
+   "process_cpu_seconds_total": 4.9
+  },
+  {
+   "second_since_approval": 15.685117,
+   "live_subscribers": 991,
+   "goroutines": 2044,
+   "rss_mib": 88.4921875,
+   "process_cpu_seconds_total": 5.66
+  }
+ ],
+ "established_after_s": 12.102352417,
+ "nginx": {
+  "access_log_lines": 1001,
+  "by_status_class": {
+   "2xx": 1001
+  },
+  "error_log_lines": 0,
+  "worker_connections_errors": 0
+ },
+ "viewers": {
+  "viewers": 990,
+  "got_final": 990,
+  "final_status": {
+   "completed": 990
+  },
+  "never_final": 0,
+  "peak_established": 990,
+  "connect_attempts": 990,
+  "refusals": {},
+  "viewers_refused_at_least_once": 0,
+  "snapshots_received": 59400,
+  "snapshot_latency_server_at_to_receipt": {
+   "n": 59400,
+   "p50_ms": 14.388958,
+   "p95_ms": 35.46375,
+   "p99_ms": 55.181417,
+   "max_ms": 75.8455
+  },
+  "stream_breaks": 0,
+  "ramp_seconds": 10.652397589,
+  "run_seconds": 27.588109012
+ }
+}

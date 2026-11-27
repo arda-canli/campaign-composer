@@ -1,0 +1,45 @@
+{
+ "attempt_insert_node_ms": {
+  "median": 0.05,
+  "p95": 0.093
+ },
+ "extra_ms_per_statement_median": 0.10750000000000001,
+ "extra_share_of_statement_median": 0.4282868525896415,
+ "fk_check_trigger_ms": {
+  "median": 0.026,
+  "p95": 0.053
+ },
+ "how": "the real transition statement under EXPLAIN (ANALYZE) with and without its attempt CTE, same messages, interleaved, in rolled-back transactions; idle system after the run; WAL from the LSN around 1,000 rolled-back statements; storage from the catalog",
+ "message_update_node_ms": {
+  "median": 0.048,
+  "p95": 0.136
+ },
+ "messages_settled_per_message_note": "a message is settled once or more (attempt, then the delivery report); the attempt row is written with each provider call, so about one per message when nothing fails",
+ "samples_per_variant": 300,
+ "statement_ms_with_attempt": {
+  "median": 0.251,
+  "p95": 0.378
+ },
+ "statement_ms_without_attempt": {
+  "median": 0.1435,
+  "p95": 0.262
+ },
+ "storage": {
+  "message_attempts": {
+   "index_bytes_per_row": 62.82230970661061,
+   "rows": 112274,
+   "table_bytes_per_row": 115.64850277000909,
+   "total_bytes_per_row": 178.8356342519194,
+   "total_mib": 19.1484375
+  },
+  "messages": {
+   "index_bytes_per_row": 134.35207370012466,
+   "rows": 113107,
+   "table_bytes_per_row": 249.94555597796776,
+   "total_bytes_per_row": 384.6597646476345,
+   "total_mib": 41.4921875
+  }
+ },
+ "wal_bytes_per_attempt_insert": 484.088,
+ "wal_bytes_per_message_update": 11052.432
+}

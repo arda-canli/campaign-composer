@@ -1,0 +1,21 @@
+# Load-test override (T12a): use it on top of docker-compose.yml,
+#
+#   docker compose -f docker-compose.yml -f compose.load.yml up -d --wait
+#
+# It changes two things. The first is the size of the CRM seed: a campaign of 50,000
+# recipients per channel needs about 100,000 customers (SMS consent is about
+# 80% and email about 70%, and the rule picks the biggest cities), which is far
+# more than the demo's 5,000. The second is that the SMS mock can have its own rate
+# limit (see below). Everything else (the pacer, the mock's faults and limit, the
+# rescue time) is set from the environment of each run by the harness (test/load),
+# through the variables docker-compose.yml already reads, so this file adds no
+# service and publishes no port.
+services:
+  crm-seed:
+    command: ["seed", "--if-empty", "--customers", "100000", "--seed", "42"]
+  # The mock's own limit can differ per channel (R3 sets the SMS one below the
+  # pacer's target, so real 429s and channel pauses happen): SMS_MOCK_RATE_LIMIT
+  # overrides MOCK_RATE_LIMIT for sms-service only.
+  sms-service:
+    environment:
+      MOCK_RATE_LIMIT: ${SMS_MOCK_RATE_LIMIT:-${MOCK_RATE_LIMIT:-120}}

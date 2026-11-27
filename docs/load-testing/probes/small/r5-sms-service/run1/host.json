@@ -1,0 +1,74 @@
+[
+ {
+  "at": "2026-11-28T00:31:52.522778+03:00",
+  "load1": 6.89,
+  "load5": 7.35,
+  "cpu_percent": {
+   "api": 3.69,
+   "crm": 3.8,
+   "email-service": 6.73,
+   "postgres": 63.53,
+   "sms-service": 6.63,
+   "web": 0.03,
+   "worker": 26.47
+  },
+  "mem_mib": {
+   "api": 13.59,
+   "crm": 18.05,
+   "email-service": 10.67,
+   "postgres": 742.1,
+   "sms-service": 17.5,
+   "web": 7.719,
+   "worker": 48.12
+  },
+  "other_projects_cpu_percent": 9.919999999999998
+ },
+ {
+  "at": "2026-11-28T00:32:08.2962+03:00",
+  "load1": 6.56,
+  "load5": 7.25,
+  "cpu_percent": {
+   "api": 0.15,
+   "crm": 0,
+   "email-service": 2.97,
+   "postgres": 24.1,
+   "sms-service": 6.25,
+   "web": 0.05,
+   "worker": 8.86
+  },
+  "mem_mib": {
+   "api": 14.53,
+   "crm": 18.65,
+   "email-service": 10.86,
+   "postgres": 728.8,
+   "sms-service": 7.371,
+   "web": 7.809,
+   "worker": 49.28
+  },
+  "other_projects_cpu_percent": 11.889999999999999
+ },
+ {
+  "at": "2026-11-28T00:32:23.053171+03:00",
+  "load1": 6.07,
+  "load5": 7.11,
+  "cpu_percent": {
+   "api": 0.81,
+   "crm": 2.13,
+   "email-service": 1.4,
+   "postgres": 2.72,
+   "sms-service": 2.53,
+   "web": 0.14,
+   "worker": 1.29
+  },
+  "mem_mib": {
+   "api": 14.57,
+   "crm": 18.58,
+   "email-service": 12.2,
+   "postgres": 745.3,
+   "sms-service": 13.64,
+   "web": 7.754,
+   "worker": 49.77
+  },
+  "other_projects_cpu_percent": 8.11
+ }
+]

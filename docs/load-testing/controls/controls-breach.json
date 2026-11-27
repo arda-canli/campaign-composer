@@ -1,0 +1,44 @@
+[
+ {
+  "name": "breach",
+  "what_was_done": "SMS_RATE_PER_SEC=130 on the worker while the harness asserts a cap of 100",
+  "checks_that_must_fail": [
+   "S1.provider.channel.sms",
+   "S1.provider.recomputed.sms",
+   "S1.attempts.sms"
+  ],
+  "checks_that_failed": [
+   "S1.provider.channel.sms",
+   "S1.provider.recomputed.sms",
+   "S1.provider.campaign.sms",
+   "S1.attempts.sms"
+  ],
+  "detector_tripped": true,
+  "failed_check_details": [
+   {
+    "id": "S1.provider.channel.sms",
+    "claim": "sms: the provider's own busiest-second count for the whole channel (all campaigns, since the stack started) is within the cap",
+    "pass": false,
+    "detail": "max_in_any_second 122 (cap 100, margin -22), over 2370 stored messages"
+   },
+   {
+    "id": "S1.provider.recomputed.sms",
+    "claim": "sms: recomputed by the harness from the provider's accepted_at, no sliding 1 s window of this run holds more than the cap",
+    "pass": false,
+    "detail": "1083 of 1185 sliding windows over 100; busiest 121 (margin -21)"
+   },
+   {
+    "id": "S1.provider.campaign.sms",
+    "claim": "sms: the provider's own statistic for this campaign is within the cap, and the harness's recomputation agrees with it (the detector is the same one)",
+    "pass": false,
+    "detail": "provider 121 (cap 100), recomputed 121, on 1185 rows"
+   },
+   {
+    "id": "S1.attempts.sms",
+    "claim": "sms: at the sending side too (message_attempts.started_at, which counts requests including 429s, 5xx and replays), no sliding second holds more than the cap",
+    "pass": false,
+    "detail": "1083 of 1185 sliding windows over 100; busiest 121 (margin -21)"
+   }
+  ]
+ }
+]

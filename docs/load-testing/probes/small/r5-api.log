@@ -1,0 +1,42 @@
+00:41:35 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+00:42:50 reset: up in 1m13s
+00:42:51 clock: VM minus host = 72ms (best round trip 164ms)
+00:42:56 warmup-r5-api run 1: campaign 01a21ef6-1eaa-78e8-abb1-cbd1752aef90, audience 1473 customers, 1185 by SMS, 1041 by email
+00:42:56 warmup-r5-api run 1: approved
+00:43:19 warm-up campaign 01a21ef6-1eaa-78e8-abb1-cbd1752aef90 done
+00:43:19 r5-api run 1: campaign 01a21ef6-7938-7228-ba76-f21e0d2e5c55, audience 1473 customers, 1185 by SMS, 1041 by email
+00:43:23 r5-api run 1: approved
+00:43:27 r5-api run 1: consent withdrawn for 201 customers (200 head of the queue, 1 random) in 323ms; failures 0
+00:43:28 r5-api run 1: killed api at 32% (sending 0, river running map[send_email:64 send_sms:64])
+00:43:41 r5-api run 1: api started again 12.6s after the kill
+00:43:56   ok   F4.completed                       status "completed"
+00:43:56   ok   F4.terminal.sms                    audience 1185, states map[delivered:1061 skipped:120 undelivered:4], in flight 0
+00:43:56   ok   S1.provider.channel.sms            max_in_any_second 92 (cap 100, margin 8), over 2250 stored messages
+00:43:56   ok   S1.provider.recomputed.sms         0 of 1065 sliding windows over 100; busiest 92 (margin 8)
+00:43:56   ok   S1.provider.campaign.sms           provider 92 (cap 100), recomputed 92, on 1065 rows
+00:43:56   ok   S1.attempts.sms                    0 of 1065 sliding windows over 100; busiest 92 (margin 8)
+00:43:56   ok   S2.duplicates.sms                  accepted 1065, duplicate_recipients 0, max_per_recipient 1
+00:43:56   ok   S2.reconcile.sms                   provider rows 1065 (stats say 1065); matched 1065; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+00:43:56   ok   F4.terminal.email                  audience 1041, states map[delivered:908 skipped:121 undelivered:12], in flight 0
+00:43:56   ok   S1.provider.channel.email          max_in_any_second 92 (cap 100, margin 8), over 1961 stored messages
+00:43:56   ok   S1.provider.recomputed.email       0 of 920 sliding windows over 100; busiest 92 (margin 8)
+00:43:56   ok   S1.provider.campaign.email         provider 92 (cap 100), recomputed 92, on 920 rows
+00:43:56   ok   S1.attempts.email                  0 of 920 sliding windows over 100; busiest 93 (margin 7)
+00:43:56   ok   S2.duplicates.email                accepted 920, duplicate_recipients 0, max_per_recipient 1
+00:43:56   ok   S2.reconcile.email                 provider rows 920 (stats say 920); matched 920; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+00:43:56   ok   S2.sum.sms                         channel-wide 2250, sum over 2 campaigns 2250
+00:43:56   ok   S2.sum.email                       channel-wide 1961, sum over 2 campaigns 1961
+00:43:56   ok   A2.withdrawn.sms                   191 withdrawn on this channel: map[sent_before_withdrawal:69 sent_within_g_after_withdrawal:2 skipped_clean:120]; max lag after the withdrawal 347 ms (G = 700 ms)
+00:43:56   ok   A2.withdrawn.email                 186 withdrawn on this channel: map[sent_before_withdrawal:65 skipped_clean:121]; max lag after the withdrawal 0 ms (G = 700 ms)
+00:43:56   ok   A2.withdrawn.all                   201 patched, 0 failed, read back withdrawn: true
+00:43:56   ok   A2.untouched                       0 other consent rows changed since the approval
+00:43:56   ok   A2.approval.sms                    1065 rows checked, 0 without consent []
+00:43:56   ok   A2.approval.email                  920 rows checked, 0 without consent []
+00:43:56   ok   R5.vacuous                         messages in sending 0, River running jobs map[send_email:64 send_sms:64]
+00:43:56   ok   R5.no-unavailable-failures         0 failed for an unavailable dependency, 0 failed in all
+00:43:56   ok   R5.no-failures                     0 failed
+00:43:56   ok   R5.status-unknown                  0 status_unknown
+00:43:56   ok   F5.viewers.final                   20 of 20
+00:43:56   ok   F5.viewers.reconnected             20 breaks over 20 viewers, 20 reconnected, 20 with a first snapshot after the kill; connection errors map[http_502:66]
+00:43:56 r5-api run 1: every assertion held
+exit 0
