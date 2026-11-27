@@ -2,10 +2,14 @@
 
 A marketer writes one sentence. Claude proposes the audience and the SMS and email copy, the marketer reviews and approves, and the messages go out through a paced, idempotent queue to our own SMS and email services, with live delivery status.
 
-> **Status (2026-11-27): work in progress.**
-> - **Built:** the whole backend flow, brief to delivered, with the demo LLM. That covers the CRM, the composer (Claude's tool loop with validation and repair), the campaign API, approval, the paced idempotent send worker, the mock providers, delivery callbacks, the reconciler and the live-status feed. `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
-> - **In progress:** the Vue app (the scaffold, the app shell and the design system are in; the screens are being built). The real Claude client is built and runs when `ANTHROPIC_API_KEY` is set; without a key the composer uses a scripted demo LLM.
-> - **Not yet built:** the UI screens, the UAT setup and the load tests.
+> **Status (2026-11-27): the core flow works end to end; the last screens and the load proof are in progress.**
+> - **Built:**
+>   - **The backend, brief to delivered:** CRM, composer (Claude's tool loop with validation and repair), campaign API, approval, the paced idempotent send worker with a per-attempt record, the mock providers, delivery callbacks, the reconciler and live status.
+>   - **The Vue app:** landing, campaigns, compose, review and edit, sign-off, live send, message inspector and system.
+>   - `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
+> - **In progress:** the campaign report screen, and the load, stress and chaos runs.
+> - **Waiting on a design review:** the sign-in screen. Until it lands, the app's screens are reachable only with a session cookie from `POST /v1/session`; see [Run it](#run-it).
+> - **The real Claude client** is built and runs when `ANTHROPIC_API_KEY` is set. Without a key, the composer uses a scripted demo LLM, and the UI says so.
 >
 > See [Not done yet](#not-done-yet). This file is updated as each part lands.
 
@@ -30,7 +34,11 @@ Nothing else is needed. `cp .env.example .env` is optional, since every value ha
 
 - **Nothing reaches a real person.** Every service runs in mock mode, the recipients are generated fake customers, and emails use the reserved `example.com` domain (F6).
 - **No API key is needed.** Without `ANTHROPIC_API_KEY`, the composer uses a scripted demo LLM, and the UI says so with a banner (D-010).
-- **The UI is being built.** Today it serves the app shell. The flow behind it runs end to end: `make smoke` drives it through the same front door.
+- **Signing in.** The sign-in screen is still waiting on a design review. Until then, sign in from the browser's console on http://localhost:3000:
+  ```js
+  await fetch('/v1/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'elif', password: 'demo-password' }) })
+  ```
+  Then open http://localhost:3000/app.
 
 ```sh
 make smoke        # starts the stack and runs one campaign from brief to delivered through nginx; leaves the stack running
@@ -82,15 +90,17 @@ make lint   # golangci-lint, eslint and the TypeScript type check
 |---|---|---|
 | **A1** — the rule is never run as SQL | Claude's rule is a flat, allow-listed DSL (typed condition variants with catalog enums), validated in Go, then compiled by the CRM into parameterised SQL. It is always ANDed with the channel-consent filter. | `internal/segment`, `internal/crm/segmentsql` tests |
 | **A2** — consent per channel | Filtered when the audience is built, **and re-checked right before every send**, micro-batched to ≤100 IDs or 20 ms. If the check can't be made, the message isn't sent. | `internal/campaign/sender` (consent batcher, worker tests) |
-| **C1** — SMS ≤160, subject ≤80, *after personalisation* | Approval checks the copy against the **longest real first name** in the audience. Each recipient's render is checked again while materialising and again before sending. | `internal/content`, `approval`, `sender` tests |
+| **C1** — SMS ≤160, subject ≤80, *after personalisation* | Approval checks the copy against the **longest real first name** in the audience. Each recipient's render is checked again while materialising and again before sending. The worst case also accounts for **names with letters outside GSM-7** (ş, ğ, ı, İ), which make a GSM template go out as UCS-2. SMS parts are counted the way a handset bills them. A golden file written by Go is checked by the browser's counter, so the two always agree. | `internal/content`, `approval`, `sender` tests |
 | **C2** — variables | An allow-list (`{{first_name}}`, with a fallback). Unknown variables are rejected with their position. | `internal/content` |
 | **S1** — ≤100 msg/s per channel | A GCRA pacer on one Postgres row per channel, so it holds across any number of workers. It targets 90/s for the 100/s cap: measured send jitter needed the 10% headroom. A worker that wakes more than 30 ms after its slot gives the slot up instead of sending late, because late sends are what bunch up at the provider. A 429 pauses the whole channel for `Retry-After`. | `internal/campaign/pacer`; an end-to-end test through River checks that no sliding second at the provider exceeds 100. Measured under three concurrent test suites (load 15–28), the busiest second was 88–100; before the late-slot guard it was up to 106. |
-| **S2** — never twice | **Message ID** = uuid5(campaign, customer, channel), which is also the `Idempotency-Key`. The provider stores sends by key and answers a repeat with the original response. **Retries:** backoff with jitter. 4xx is final, 429 snoozes, and a lost ack is replayed safely. **Callbacks:** applied exactly once. | `sender` (lost-ack, crash-recovery tests), `provider` (replays), `callbacks` (50 concurrent copies of one event, applied once). The mock counts what each *recipient* actually received. |
+| **S2** — never twice | **Message ID** = uuid5(campaign, customer, channel), which is also the `Idempotency-Key`. The provider stores sends by key and answers a repeat with the original response. **Retries:** backoff with jitter. 4xx is final, 429 snoozes, and a lost ack is replayed safely. **Callbacks:** applied exactly once. **Every attempt is recorded** (D-020), in the same statement as the message's state change: its outcome, status, timing and whether the provider replayed it. That record gives the inspector's receipts and the retries by cause. | `sender` (lost-ack, crash-recovery tests), `provider` (replays), `callbacks` (50 concurrent copies of one event, applied once). The mock counts what each *recipient* actually received. |
 | **T1** — status, metrics, health | Delivery callbacks are signed (HMAC) and applied forward-only. A Postgres NOTIFY feeds an SSE stream, debounced to 4/s per campaign. A leader-only reconciler asks the provider about messages whose callback never came; a message still unaccounted for after 24 h ends `undelivered` / `status_unknown`, so its campaign can complete. Every service exposes Prometheus metrics and health/readiness. | `internal/campaign/callbacks`, `internal/campaign/live`, `internal/campaign/reconciler` |
 | **RS3** — a realistic mock | Its own rate limit (120/s), seeded latency, 5xx errors, random 429s, "accepted but the ack was lost", magic recipients (`+90500…0000` refused, `+90500…0001` undelivered, `invalid@` / `bounce@`), and per-recipient delivery counters (`GET /v1/stats`). | `internal/provider` |
 | **AI1** — structured, validated output | Claude proposes only through a strict `propose_campaign` tool. Go decodes its input strictly and validates the rule against the catalog, then re-counts the audience fresh. It checks each channel's copy against that channel's longest real first name, after rendering. Invalid proposals go back to Claude with every issue listed, at most 2 repairs, and invalid JSON has its own budget of 1. Every stop reason (`max_tokens`, `refusal`, …) and every budget (turns, time, tokens) ends the run with a clear reason. | `internal/composer/proposal`, `internal/composer` (engine tests: repair, refusal, cut-off input, budgets) |
 | **AI2** — tests without a key | The loop talks to one small `llm.LLM` interface. A scripted mock replays canned turns and records every request, and the tests check the rules the real API enforces: every tool call answered in order, the system prompt and tools frozen, history append-only and replayed byte for byte, system-message placement. A stateless demo LLM lets `docker compose up` compose with no key. | `internal/composer/llm` (`CheckInvariants`), `internal/composer/llm/demo` |
 | **F2** — streamed copy | The compose endpoint is SSE. The proposal's string fields stream as Claude writes the tool input, read by an incremental JSON scanner. Validation runs on the final, complete input. | `internal/composer/jsonscan` (fuzzed), `internal/composer/runner`, `test/smoke` |
+| **F1, F2, F3** — audience, streamed copy, preview and approve, in the UI | **Compose:** the routing slip, the audience counted before any copy, the copy printing as it is written, and the validated proposal. **Review:** every counter is the server's check (debounced), and edits are saved by version. **Sign-off:** approval is recorded under the signed-in user. Every number on screen is the server's; the few estimates are labelled. | `web/src/views/{Compose,Review,Approve}.vue` and their tests (Vitest), with real-stack screenshots in each task's report |
+| **F4, F5** — queue and live status, in the UI | **Live:** one SSE stream per campaign; per-channel conveyors that never show more sent than the server reported (asserted on every frame); throughput against the cap; an event log built only from observed changes. **Inspector:** one message's receipt, attempt by attempt, with the same key. | `web/src/views/{Live,MessageInspector}.vue`, `web/src/motion/conveyor.ts` |
 | **DL2** — one command | `docker compose up --build`: a run-once seed, healthchecks and dependency order, nginx as the only published port. | `test/smoke` (brief → delivered through nginx, run with `make smoke`) |
 
 The full list, with each requirement's ID, is in `rules.md` §1. The decisions and their reasons are in [`DECISIONS.md`](DECISIONS.md).
@@ -107,16 +117,25 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
   - a River shutdown case that would have stranded a message
   - a seed/magic-number collision
   - a failed campaign that kept sending
+  - River puts the attempt number back on a snooze, which would have dropped attempt rows
+  - SMS part counts that differed between Go and the browser
+  - an audience overlap that was a lower bound, shown as a count
+  - a compile that ran out of memory in the Docker build
+- **The advisor's reviews changed designs before any code was written:**
+  - **Preserved thinking:** a refine would have returned a 400 once thinking signatures bound the prompt.
+  - **SDK behaviour:** the SDK re-escapes JSON and its accumulator silently rewrites cut-off tool input; both would have broken the byte-exact replay.
+  - **Load-test assertions:** several could have passed while the property they test was violated. They now have negative controls.
+- **Gates are judged by exit code.** Once, the browser tests passed but the runner exited non-zero. That was caught and fixed, and the rule is now in place.
 - **Sessions:** every session will be exported to `ai-sessions/` at submission, with API keys and personal data removed (DL6).
 
 ## Not done yet
 
-The core flow is being built in this order. Each item moves up into the sections above when it lands.
-
-- **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run yet.
-- **The Vue screens.** The approved design is "Daylight Press", mocked in `docs/design/final/`. The scaffold, the typed API client, the stream readers, the app shell and the motion library are in.
+- **The sign-in screen** is designed and waiting on a design review. Meanwhile, sign in as shown in [Run it](#run-it).
+- **The campaign report screen** (in progress) and **the load, stress and chaos report** (`docs/plan/backend-plan.md` §6, next).
+- **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run.
 - **UAT mode:** real email through Resend to an allowlisted inbox. SMS stays mock.
-- **Load, stress and chaos tests and their report** (`docs/plan/backend-plan.md` §6).
+- **One-click unsubscribe** (RFC 8058 `List-Unsubscribe` headers and an opt-out route): Gmail's and Outlook's bulk-sender rules ask for it, and İYS requires an opt-out on the same channel. It is not built.
+- **Stopping a compose run** works only in the api process that runs it. That holds for the single api process in compose, but a multi-process deployment would need the cancel routed to the lease holder.
 - **Known limits, to be documented as they are measured:**
   - **Rare state mismatch.** A lost ack followed by a consent revocation before the retry records the message as skipped, though the provider may already have delivered it. Nobody is messaged twice.
   - **A hard crash of the worker costs about one rescue window.** With `docker compose kill -s SIGKILL api worker` in the middle of a send, the campaign stalled for about 60 s (`RESCUE_STUCK_AFTER`), then completed with no duplicates. A graceful restart costs nothing: the campaign carried straight on.
