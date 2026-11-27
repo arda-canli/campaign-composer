@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T16 (attempt log D-020 + compose-record fixes) — git worktree. Next: FE6 live + inspector, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T17 (review correctness + lock), FE6 (live + inspector) — git worktrees. Next: FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,19 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T16 merged (the attempt log, D-020); T17 and FE6 started.**
+  - **T16:**
+    - `message_attempts` is written by `TransitionMessage` in the **same SQL statement** (a CTE) as the state change, and recorded even when the transition is refused.
+    - Numbered by the message's own attempt counter. **River's `JobSnooze` puts the attempt number back** (v0.51.2 `job_executor.go:453`), so River numbering would have dropped the acceptance row after a 429. The e2e proves it.
+    - Served as `attempt_log` on the message detail (`attempts` stays the integer); stats `retries_by_cause`/`replays`/`reports`/`timing` in one snapshot.
+    - `last_proposed` (sticky), `pending_question` (kept until replaced; hidden while composing), the brief editable until a conversation exists.
+  - **Real stack:** 1,853 messages / 1,894 attempt rows, rows == `messages.attempts` everywhere; the stats causes match.
+  - **Verified on main:** full suite (`-race`), lint 0, 1,895 web tests.
+  - **Cost:** stats at 100k rose from 152 ms to ~255 ms. Smoke warm runs were 22.7–23.7 s, the same as before (T12 measures properly).
+  - **T16 found:** the attempt FK takes `FOR KEY SHARE` on the campaign row, which conflicts with `GetCampaignForUpdate`'s `FOR UPDATE` held through materialise pages. Added to T17: `FOR NO KEY UPDATE` (same serialisation among lockers, no conflict with the FK's key-share), proven with a `lock_timeout` test.
+  - **Observed, not a bug:** a message can end `delivered` with only a failed attempt recorded (the ack was lost and the report arrived before the retry ran, which then found it finished).
+  - **Running:** T17 (backend correctness) and FE6 (Live + inspector).
 
 - **2026-11-27 — FE5 merged (review/edit + approve); T17 spec from FE5's findings.**
   - **FE5:**
