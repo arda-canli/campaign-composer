@@ -133,6 +133,8 @@ describe('warningTitle', () => {
     ['sms_multipart', 'The SMS takes several parts'],
     ['no_sms_audience', 'Nobody can get the SMS'],
     ['no_email_audience', 'Nobody can get the email'],
+    ['no_rule', 'No audience yet'],
+    ['no_copy', 'No message yet'],
     ['a_new_warning', 'Worth a look'],
   ])('%s', (code, title) => expect(warningTitle(code)).toBe(title))
 })

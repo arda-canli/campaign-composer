@@ -127,6 +127,9 @@ const WARNING_TITLES: Readonly<Record<string, string>> = {
   sms_multipart: 'The SMS takes several parts',
   no_sms_audience: 'Nobody can get the SMS',
   no_email_audience: 'Nobody can get the email',
+  // The review screen shows the check of a draft that may have no audience or no message yet.
+  no_rule: 'No audience yet',
+  no_copy: 'No message yet',
 }
 
 /** A warning's heading. The server's sentence under it is shown as written. */

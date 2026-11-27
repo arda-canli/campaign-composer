@@ -35,3 +35,11 @@ export function serve(handlers: Record<string, Handler>): Served {
     to: (path, method = 'GET') => asked.filter((a) => a.startsWith(`${method} ${path}`)),
   }
 }
+
+/** The JSON body of the n-th request to a route ("METHOD path"), or undefined when it had none. */
+export function bodyOf(served: Served, key: string, n = 0): Record<string, unknown> | undefined {
+  const [method, path] = key.split(' ') as [string, string]
+  const calls = served.mock.mock.calls.filter(([url, init]) => String(url).split('?')[0] === path && (init?.method ?? 'GET') === method)
+  const init = calls[n]?.[1]
+  return init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as Record<string, unknown>)
+}

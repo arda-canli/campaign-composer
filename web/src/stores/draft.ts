@@ -1,0 +1,488 @@
+import { defineStore } from 'pinia'
+import { computed, reactive, ref } from 'vue'
+import * as api from '@/api'
+import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Check, type Condition, type DraftPatch, type Issue, type Proposal, type Rule, type Sample } from '@/api'
+import { isAbort } from '@/api/problem'
+import { diffWords, type DiffPart } from '@/utils/diff'
+import type { Insight } from './compose'
+
+/** How long the editor waits after the last keystroke before it asks the server to check the text. */
+export const CHECK_DEBOUNCE_MS = 300
+
+export const COPY_FIELDS = ['sms_body', 'email_subject', 'email_body'] as const
+export type CopyField = (typeof COPY_FIELDS)[number]
+export type EditableField = 'name' | CopyField
+
+/**
+ * What the screen has to tell the marketer about the draft, apart from the problems of the text
+ * itself. `conflict`: someone saved first. `composing`: Claude holds the draft. `invalid`: the
+ * server refused the save. `unavailable`: the save could not be done. `missing`: the campaign is gone.
+ */
+export type DraftNotice = 'conflict' | 'composing' | 'invalid' | 'unavailable' | 'missing'
+
+export interface ConditionView {
+  condition: Condition
+  /** Taken off in the editor and not saved yet: it can still be put back. */
+  removed: boolean
+}
+
+const idle = <T>(): Insight<T> => ({ status: 'idle', data: null, error: null, version: null })
+const asApiError = (e: unknown): ApiError => (e instanceof ApiError ? e : new ApiError({ status: 0, code: ClientCode.Network }))
+
+/** A campaign that is no longer a draft is somewhere else now: its send, or its report. */
+function whereTo(status: CampaignStatus): 'live' | 'report' | null {
+  if (status === 'approving' || status === 'sending') return 'live'
+  if (status === 'completed' || status === 'failed') return 'report'
+  return null
+}
+
+/**
+ * The review screen's data (FE5): the saved draft, what the marketer has changed in the editor, and
+ * the server's answer to "is this text all right?" for exactly that text. The counters, the issues
+ * and the audience on screen are the server's (`POST .../check`, debounced, the latest asked wins);
+ * the screen counts nothing the server could count. A save is a versioned PATCH of what changed.
+ *
+ * It never saves by itself: saving is the marketer's press, so what is on screen and what is stored
+ * never drift apart without a button between them.
+ */
+export const useDraftStore = defineStore('draft', () => {
+  // --- the saved draft, and the page's own edits on top of it
+  const campaignId = ref<string | null>(null)
+  const campaign = ref<Campaign | null>(null)
+  const loadStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const loadError = ref<ApiError | null>(null)
+  const working = reactive({ name: '', sms_body: '', email_subject: '', email_body: '' })
+  /** Positions in the saved rule that the marketer has taken off and not saved. */
+  const removed = ref<number[]>([])
+
+  // --- what the server said about the text on screen
+  const check = ref<Check | null>(null)
+  /** The request body `check` is the answer to: the answer is fresh only while the text on screen is still that. */
+  const checkKey = ref<string | null>(null)
+  const checkState = ref<'idle' | 'pending' | 'error'>('idle')
+  const checkError = ref<ApiError | null>(null)
+  const sample = ref<Insight<Sample>>(idle())
+  /** Claude's last proposal; null when there is none, or it could not be read (the editor works without it). */
+  const proposal = ref<Proposal | null>(null)
+
+  // --- the page's own news
+  const saving = ref(false)
+  const notice = ref<DraftNotice | null>(null)
+  const noticeError = ref<ApiError | null>(null)
+  /** A compose run holds the draft: it is not editable until the lease ends. */
+  const held = ref(false)
+  const redirect = ref<'live' | 'report' | null>(null)
+
+  // Not state: nothing renders from these.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let controller: AbortController | null = null
+  let checkSeq = 0
+  let sampleSeq = 0
+  let epoch = 0
+
+  const composing = computed(() => held.value)
+  const conditions = computed<ConditionView[]>(() => (campaign.value?.rule?.conditions ?? []).map((condition, i) => ({ condition, removed: removed.value.includes(i) })))
+  /** The rule as it would be saved: the saved one without what was taken off. Null while the campaign has no rule. */
+  const workingRule = computed<Rule | null>(() => {
+    const rule = campaign.value?.rule
+    return rule ? { conditions: rule.conditions.filter((_, i) => !removed.value.includes(i)) } : null
+  })
+  const dirty = computed(() => {
+    const c = campaign.value
+    if (!c) return false
+    return removed.value.length > 0 || working.name !== c.name || COPY_FIELDS.some((f) => working[f] !== c[f])
+  })
+
+  // The same body for the check and for the key: whatever the check was asked about is whatever the editor shows.
+  function checkBody(): DraftPatch {
+    const body: DraftPatch = { name: working.name, sms_body: working.sms_body, email_subject: working.email_subject, email_body: working.email_body }
+    if (workingRule.value) body.rule = workingRule.value
+    return body
+  }
+  const fresh = computed(() => check.value !== null && checkKey.value === JSON.stringify(checkBody()))
+  const issues = computed<Issue[]>(() => check.value?.issues ?? [])
+  // The server's own warnings say when there is nothing to approve yet: it passes the check (no problem
+  // in what is there) and is still refused by the approval, so the way on stays shut for it.
+  const incomplete = computed(() => check.value?.warnings.some((w) => w.code === 'no_rule' || w.code === 'no_copy') ?? false)
+  const canContinue = computed(
+    () => check.value?.ok === true && fresh.value && !incomplete.value && !dirty.value && !saving.value && !composing.value && notice.value !== 'conflict',
+  )
+
+  const diffs = computed<Record<CopyField, DiffPart[]> | null>(() => {
+    const p = proposal.value
+    if (!p) return null
+    return { sms_body: diffWords(p.sms_body, working.sms_body), email_subject: diffWords(p.email_subject, working.email_subject), email_body: diffWords(p.email_body, working.email_body) }
+  })
+  const differsFromProposal = computed(() => proposal.value !== null && COPY_FIELDS.some((f) => working[f] !== proposal.value![f]))
+
+  // --- loading
+
+  function forget(): void {
+    clearTimeout(timer)
+    timer = undefined
+    controller?.abort()
+    controller = null
+    checkSeq++
+    sampleSeq++
+    epoch++
+    campaign.value = null
+    removed.value = []
+    check.value = null
+    checkKey.value = null
+    checkState.value = 'idle'
+    checkError.value = null
+    sample.value = idle()
+    proposal.value = null
+    saving.value = false
+    notice.value = null
+    noticeError.value = null
+    held.value = false
+    redirect.value = null
+    loadError.value = null
+  }
+
+  /** Makes a campaign the saved draft, and the editor's text its text. */
+  function install(got: Campaign): void {
+    campaign.value = got
+    working.name = got.name
+    for (const f of COPY_FIELDS) working[f] = got[f]
+    removed.value = []
+    held.value = got.composing
+  }
+
+  async function loadSample(): Promise<void> {
+    const id = campaignId.value
+    const c = campaign.value
+    if (!id || !c?.rule || c.rule.conditions.length === 0) return
+    const seq = ++sampleSeq
+    const version = c.version
+    sample.value = { ...idle<Sample>(), status: 'loading', version }
+    try {
+      const got = await api.getSample(id, 5)
+      if (seq === sampleSeq) sample.value = { status: 'ready', data: got, error: null, version }
+    } catch (e) {
+      if (seq === sampleSeq) sample.value = { status: 'error', data: null, error: asApiError(e), version }
+    }
+  }
+
+  async function loadProposal(): Promise<void> {
+    const id = campaignId.value
+    const mine = epoch
+    if (!id) return
+    try {
+      const got = await api.getProposal(id)
+      if (mine === epoch) proposal.value = got.proposal
+    } catch {
+      // Claude's draft is a convenience (the diff, the reset): the editor works without it.
+      if (mine === epoch) proposal.value = null
+    }
+  }
+
+  /** Reads what the screen shows around a draft: the server's check, the sample and Claude's draft. Each fails on its own. */
+  async function settle(): Promise<void> {
+    if (held.value) return
+    await Promise.all([runCheck(), loadSample(), loadProposal()])
+  }
+
+  async function open(id: string, opts: { drop?: number | null } = {}): Promise<void> {
+    forget()
+    campaignId.value = id
+    loadStatus.value = 'loading'
+    const mine = epoch
+    let got: Campaign
+    try {
+      got = await api.getCampaign(id)
+    } catch (e) {
+      if (mine !== epoch) return
+      loadError.value = asApiError(e)
+      loadStatus.value = 'error'
+      return
+    }
+    if (mine !== epoch) return
+    install(got)
+    loadStatus.value = 'ready'
+    const where = whereTo(got.status)
+    if (where) {
+      redirect.value = where
+      return
+    }
+    const drop = opts.drop
+    // The conditions of the saved rule are numbered from zero; anything else is not one of them.
+    if (drop !== undefined && drop !== null && Number.isInteger(drop) && drop >= 0 && drop < (got.rule?.conditions.length ?? 0)) removed.value = [drop]
+    await settle()
+  }
+
+  /** Takes the server's version of the draft and drops every edit of this page. */
+  async function reload(): Promise<void> {
+    const id = campaignId.value
+    if (!id) return
+    const mine = epoch
+    try {
+      const got = await api.getCampaign(id)
+      if (mine !== epoch) return
+      const where = whereTo(got.status)
+      if (where) {
+        redirect.value = where
+        return
+      }
+      install(got)
+      notice.value = null
+      noticeError.value = null
+      await settle()
+    } catch (e) {
+      if (mine !== epoch) return
+      notice.value = 'unavailable'
+      noticeError.value = asApiError(e)
+    }
+  }
+
+  /**
+   * Reads the campaign again: what the page does every few seconds while Claude holds the draft.
+   * When the lease ends, what Claude wrote is taken as the draft, unless the marketer has unsaved
+   * edits: then theirs stay on screen and the page says the draft moved on under them.
+   */
+  async function refresh(): Promise<void> {
+    const id = campaignId.value
+    if (!id) return
+    const mine = epoch
+    let got: Campaign
+    try {
+      got = await api.getCampaign(id)
+    } catch {
+      return // still cannot reach it: stay as we are
+    }
+    if (mine !== epoch) return
+    const where = whereTo(got.status)
+    if (where) {
+      redirect.value = where
+      return
+    }
+    if (got.composing) {
+      held.value = true
+      return
+    }
+    const wasHeld = held.value
+    held.value = false
+    if (!wasHeld) return
+    if (!dirty.value) {
+      install(got)
+      notice.value = null
+      await settle()
+    } else if (got.version !== campaign.value?.version) {
+      notice.value = 'conflict'
+    } else {
+      notice.value = null
+      await settle()
+    }
+  }
+
+  // --- the check loop
+
+  function scheduleCheck(): void {
+    clearTimeout(timer)
+    // The answer in flight is for text that is already out of date.
+    controller?.abort()
+    controller = null
+    checkState.value = 'pending'
+    timer = setTimeout(() => {
+      timer = undefined
+      void runCheck()
+    }, CHECK_DEBOUNCE_MS)
+  }
+
+  async function runCheck(): Promise<void> {
+    const id = campaignId.value
+    if (!id || held.value) return
+    clearTimeout(timer)
+    timer = undefined
+    controller?.abort()
+    const own = new AbortController()
+    controller = own
+    const seq = ++checkSeq
+    const body = checkBody()
+    checkState.value = 'pending'
+    try {
+      const got = await api.checkCampaign(id, body, own.signal)
+      // The latest asked wins: an answer for an older request is for text that is no longer on screen.
+      if (seq !== checkSeq) return
+      check.value = got
+      checkKey.value = JSON.stringify(body)
+      checkState.value = 'idle'
+      checkError.value = null
+    } catch (e) {
+      if (isAbort(e) || seq !== checkSeq) return
+      const error = asApiError(e)
+      if (error.status === 409) {
+        checkState.value = 'idle'
+        await explainConflict(error)
+        return
+      }
+      checkState.value = 'error'
+      checkError.value = error
+    } finally {
+      if (controller === own) controller = null
+    }
+  }
+
+  /** Asks the check again, because a person pressed Try again. */
+  async function retryCheck(): Promise<void> {
+    await runCheck()
+  }
+
+  // --- editing
+
+  function edit(field: EditableField, value: string): void {
+    if (held.value || working[field] === value) return
+    working[field] = value
+    // Fixing what was refused or could not be saved is the answer to the notice about it.
+    if (notice.value === 'invalid' || notice.value === 'unavailable') {
+      notice.value = null
+      noticeError.value = null
+    }
+    scheduleCheck()
+  }
+
+  function removeCondition(index: number): void {
+    if (held.value || saving.value || removed.value.includes(index) || index < 0 || index >= (campaign.value?.rule?.conditions.length ?? 0)) return
+    removed.value = [...removed.value, index].sort((a, b) => a - b)
+    scheduleCheck()
+  }
+
+  function restoreCondition(index: number): void {
+    if (held.value || saving.value || !removed.value.includes(index)) return
+    removed.value = removed.value.filter((i) => i !== index)
+    scheduleCheck()
+  }
+
+  /** Puts every removed rule back: the marketer's Undo. One check, not one for each. */
+  function restoreAll(): void {
+    if (held.value || saving.value || removed.value.length === 0) return
+    removed.value = []
+    scheduleCheck()
+  }
+
+  /** Asks for the sample again, because a person pressed Try again: nothing else on the screen is touched. */
+  async function retrySample(): Promise<void> {
+    await loadSample()
+  }
+
+  /** Puts Claude's text back in the editor. Nothing is saved: that is a press of Save, as for any edit. */
+  function resetToProposal(): void {
+    const p = proposal.value
+    if (!p || held.value || !differsFromProposal.value) return
+    for (const f of COPY_FIELDS) working[f] = p[f]
+    scheduleCheck()
+  }
+
+  // --- saving
+
+  /** What differs from the saved draft: the only thing a save sends. */
+  function changes(): DraftPatch {
+    const c = campaign.value!
+    const out: DraftPatch = {}
+    if (working.name !== c.name) out.name = working.name
+    for (const f of COPY_FIELDS) if (working[f] !== c[f]) out[f] = working[f]
+    if (removed.value.length > 0 && workingRule.value) out.rule = workingRule.value
+    return out
+  }
+
+  /**
+   * A 409 says the campaign is not as this page thinks. Which way, only the campaign can say: the
+   * API gives one code for a stale version and for Claude holding the draft, so it is read again.
+   */
+  async function explainConflict(error: ApiError): Promise<void> {
+    const id = campaignId.value
+    if (!id) return
+    if (error.code === 'composing') {
+      held.value = true
+      notice.value = 'composing'
+      return
+    }
+    const mine = epoch
+    let got: Campaign
+    try {
+      got = await api.getCampaign(id)
+    } catch (e) {
+      if (mine !== epoch) return
+      notice.value = 'unavailable'
+      noticeError.value = asApiError(e)
+      return
+    }
+    if (mine !== epoch) return
+    const where = whereTo(got.status)
+    if (where) {
+      redirect.value = where
+    } else if (got.composing) {
+      held.value = true
+      notice.value = 'composing'
+    } else if (got.version !== campaign.value?.version) {
+      notice.value = 'conflict'
+    } else {
+      // The same version, a draft, nobody drafting: a lease that lapsed between the two statements. Pressing Save again will do.
+      notice.value = 'unavailable'
+      noticeError.value = error
+    }
+  }
+
+  async function save(): Promise<boolean> {
+    const id = campaignId.value
+    const c = campaign.value
+    if (!id || !c || saving.value || held.value || !dirty.value) return false
+    const edit = changes()
+    const sent = { ...working }
+    const ruleChanged = edit.rule !== undefined
+    saving.value = true
+    notice.value = null
+    noticeError.value = null
+    const mine = epoch
+    try {
+      const saved = await api.patchCampaign(id, { version: c.version, ...edit })
+      if (mine !== epoch) return false
+      campaign.value = saved
+      held.value = saved.composing
+      // The server trims a name and clears blank copy: take its spelling, unless the marketer has typed on since.
+      if (working.name === sent.name) working.name = saved.name
+      for (const f of COPY_FIELDS) if (working[f] === sent[f]) working[f] = saved[f]
+      removed.value = []
+      if (ruleChanged) void loadSample()
+      return true
+    } catch (e) {
+      if (mine !== epoch) return false
+      const error = asApiError(e)
+      if (error.status === 422 && error.code === 'invalid_draft') {
+        notice.value = 'invalid'
+        // The refusal names its problems; the check names them too, with the numbers, for the text on screen.
+        await runCheck()
+      } else if (error.status === 409) {
+        await explainConflict(error)
+      } else if (error.status === 404) {
+        notice.value = 'missing'
+      } else {
+        notice.value = 'unavailable'
+        noticeError.value = error
+      }
+      return false
+    } finally {
+      if (mine === epoch) saving.value = false
+    }
+  }
+
+  /** The screen is going: nothing scheduled or in flight may touch it after this. */
+  function leave(): void {
+    clearTimeout(timer)
+    timer = undefined
+    controller?.abort()
+    controller = null
+    checkSeq++
+    sampleSeq++
+    epoch++
+  }
+
+  return {
+    campaignId, campaign, loadStatus, loadError, working, removed,
+    check, checkState, checkError, sample, proposal,
+    saving, notice, noticeError, redirect,
+    composing, conditions, workingRule, dirty, fresh, issues, incomplete, canContinue, diffs, differsFromProposal,
+    open, reload, refresh, edit, removeCondition, restoreCondition, restoreAll, resetToProposal, save, retryCheck, retrySample, leave,
+  }
+})

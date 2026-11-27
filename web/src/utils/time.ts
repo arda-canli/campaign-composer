@@ -13,6 +13,11 @@ export function clockTime(at: string | Date): string {
   return `${hhmm(d)}:${two(d.getSeconds())}`
 }
 
+/** hh:mm: what a stamp or a phone's clock shows. */
+export function clockMinutes(at: string | Date): string {
+  return hhmm(asDate(at))
+}
+
 /** hh:mm:ss.mmm, for a pause the pacer holds to the millisecond. */
 export function clockTimeMs(at: string | Date): string {
   const d = asDate(at)

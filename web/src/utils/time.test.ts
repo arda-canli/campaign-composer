@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absoluteTime, clockTime, clockTimeMs, relativeTime } from './time'
+import { absoluteTime, clockMinutes, clockTime, clockTimeMs, relativeTime } from './time'
 
 // Dates are built from local parts and handed over as ISO strings, so the expectations hold in any time zone.
 const local = (y: number, mo: number, d: number, h = 0, mi = 0, s = 0, ms = 0) => new Date(y, mo - 1, d, h, mi, s, ms)
@@ -45,5 +45,17 @@ describe('relativeTime', () => {
 describe('absoluteTime', () => {
   it('is the full date and time, for a title attribute', () => {
     expect(absoluteTime(iso(local(2026, 11, 27, 14, 2, 13)))).toBe('27 Nov 2026, 14:02:13')
+  })
+})
+
+describe('clockMinutes', () => {
+  it('is hh:mm in the marketer\'s own zone, as a stamp or a phone shows it, with no seconds', () => {
+    expect(clockMinutes(new Date(2026, 10, 27, 14, 2, 59))).toBe('14:02')
+    expect(clockMinutes(new Date(2026, 10, 27, 9, 5, 0))).toBe('09:05')
+  })
+
+  it('reads an RFC 3339 string the way the server sends one', () => {
+    const at = '2026-11-27T11:02:05Z'
+    expect(clockMinutes(at)).toBe(clockMinutes(new Date(at)))
   })
 })
