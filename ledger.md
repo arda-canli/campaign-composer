@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T9a-1 (composer foundations), T7c (pacer late-slot guard) — git worktrees |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T9a-2 (composer loop), T7c (pacer late-slot guard) — git worktrees |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
 | **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
@@ -183,6 +183,20 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T9a-1 merged (composer foundations); T9a-2 started; the advisor reviewed the prompt.**
+  - **T9a-1:**
+    - `composer/llm`: neutral types; a scripted mock that records every request; `CheckInvariants`.
+    - `composer/jsonscan`: a streaming field scanner, fuzzed for about 2.3M executions.
+    - `composer/proposal`: the AI1 pipeline.
+    - **Follow-up:** `content.ValidateChannels` sizes each channel with its own audience's longest name, and **both the composer and approval call it**. A parity test runs both on 11 cases. `segment.FoldKey` is exported, so there is one Turkish fold.
+  - **The advisor's review of T9a-2 and prompt v1 caught real API-rule defects, verified in the skill:**
+    - A mid-conversation `role: system` message must follow a user message and be last. My spec put it before the tool_results, which would be a 400.
+    - User text must not go inside a `tool_result`. The marketer's answer now goes as user text after a neutral result (D-015 amended).
+    - The prompt now states the bounds Claude can't infer (name ≤80, summary ≤400, empty fields for an unused channel), the UCS-2 fact, and "no sign-off/opt-out/invented links".
+    - The tool descriptions are verbatim, `propose_campaign`'s properties are ordered, and invalid JSON has its own budget.
+    - I corrected the advisor too: ö and ü **are** GSM-7. Only ç ğ ı İ ş force UCS-2.
+  - **Lesson:** API placement rules live in `prompt-caching.md` and `model-migration.md`, not only in the tool-use docs. Have the advisor check every request-shape decision against them.
 
 - **2026-11-27 — T3c and T6b-1 merged (first merges through git worktrees); T7c started.**
   - **T3c (customer condition, D-016):**
