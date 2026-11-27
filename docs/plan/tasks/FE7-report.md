@@ -52,6 +52,13 @@
   - "Every proposal was validated by the backend before it was saved; N repairs were needed."
   - Empty for a campaign drafted only by hand (say so).
 
+### Carried from the FE6 review (small, test-first)
+
+1. **The inspector's timeline in strict time order.**
+   - In the lost-acknowledgement case, the message's `accepted_at` is the provider's original acceptance, during attempt 1, before its 503. Today it is printed after the replay.
+   - Sort by time. When `accepted_at` falls inside an attempt that did not answer 202, label it "accepted by the service; its answer was lost", so the receipt reads: attempt 1, accepted (answer lost), 503, attempt 2 with the same key, replayed.
+2. **The `unavailable` retry cause** covers 5xx **and** unreadable answers. Label it "5xx or unreadable answer" (Live and the report), not just "5xx".
+
 ### Acceptance
 
 Stubbed fetch, injected clock. **Assertion-level red per row.**
@@ -65,8 +72,9 @@ Stubbed fetch, injected clock. **Assertion-level red per row.**
 | 5 | **Not delivered by reason:** drawer list by state and code → inspector. |
 | 6 | **Drafting runs** from `/runs`, including the empty case. |
 | 7 | **Unfinished campaign:** the "still sending" state with partial labels and the Live link. |
-| 8 | **Gates:** `make web-test`, `make web-lint`, `make web-build` green. |
-| 9 | **Against the real stack:** a completed demo campaign's report, screenshots; also a campaign with `MOCK_*` faults raised (e.g. `MOCK_FAULT_429_RATE=0.05` and `MOCK_FAULT_5XX_RATE=0.05` in `.env`; see `.env.example`) so causes and replays show. `make down`. Don't touch other Docker projects. |
+| 8 | **Carried items:** timeline order and the lost-answer label (a unit test on `views/message/timeline.ts` with the real FE6 case), plus the cause label. |
+| 9 | **Gates:** `make web-test`, `make web-lint`, `make web-build` green. |
+| 10 | **Against the real stack:** a completed demo campaign's report, screenshots; also a campaign with `MOCK_*` faults raised (e.g. `MOCK_FAULT_429_RATE=0.05` and `MOCK_FAULT_5XX_RATE=0.05` in `.env`; see `.env.example`) so causes and replays show. `make down`. Don't touch other Docker projects. |
 
 **Constraints:**
 - No new dependencies.
