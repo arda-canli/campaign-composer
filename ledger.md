@@ -16,9 +16,9 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T15 (overlap + proposal/runs routes), FE4 (Compose) — git worktrees. Next: FE5 review/approve, FE6 live, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
-| **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | FE5 (review/approve), T16 (attempt log D-020 + compose-record fixes) — git worktrees. Next: FE6 live + inspector, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
+| **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
 
@@ -183,6 +183,27 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T15 and FE4 merged; D-020 approved (a record of every send attempt); FE5 and T16 started.**
+  - **T15:** the CRM counts `both` (the true SMS∩email overlap), carried through client, composer events, the count tool result Claude sees, the stored audience (null for older rows), the funnel steps and the web types.
+    - The legend shows Both/SMS only/Email only/No consent only with a real `both`.
+    - Measured on the demo stack: true overlap 809 vs the old lower bound 708.
+    - `GET …/proposal` and `GET …/runs` (no text in runs).
+    - Prompt and tool goldens are byte-identical.
+  - **FE4 (Compose):** a pure reducer from events to state; slip by `seq`; audience before copy; tapes per field; repair note and ladder; a proposal panel from the server's numbers only; funnel with narrowest and without-counts; sample; refine/answer; Stop; every failure frame.
+    - crm down: watched every 5 s, retry offered, never automatic. Verified for real: 6 s with crm back, 0 extra compose requests.
+    - In demo mode nothing is labelled Claude. A TS port of `DescribeCondition` is tested against Go's table.
+    - 1,618 → 1,644 web tests after the merge.
+  - **Orchestrator follow-up (test-first):** pass the CRM's `both` to the constellation. The fixtures default `both` to 900 (not the bound 786) so tests can tell real from derived. Also fixed FE4's fixtures for T15's required field.
+  - **Verified on main:** full Go suite, lint, 1,644 web tests, build, smoke PASS.
+  - **FE4 couldn't produce these with the demo LLM:** refusal, repairs exhausted, 409 and a cut stream. They are rendered through the real UI with a scripted stream (screenshots `shot-20-*`).
+  - **D-020 (user, Gate B):** a `message_attempts` table, written in the same transaction as the attempt's state change. It makes per-message receipts and per-campaign retries-by-cause real.
+  - **T16 (running):**
+    - D-020, plus stats `retries_by_cause`/`replays`/`reports`/`timing`
+    - a sticky `last_proposed` (Reset to Claude's draft survives a question run)
+    - `pending_question` on the campaign view (survives a reload)
+    - a brief editable until a conversation exists
+  - **FE5 (running):** review/edit and approve.
 
 - **2026-11-27 — T14 merged (UI contract additions + compose cancel); T15 and FE4 started; FE5 spec written.**
   - **T14:**
