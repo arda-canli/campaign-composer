@@ -208,7 +208,10 @@ func savedResult(c domain.Campaign) string {
 }
 
 func snapshotOf(c domain.Campaign) store.ProposalSnapshot {
-	return store.ProposalSnapshot{Name: c.Name, SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody}
+	return store.ProposalSnapshot{
+		Name: c.Name, SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
+		Rule: c.Rule, RuleDescription: c.RuleDescription,
+	}
 }
 
 // editsOf lists what the marketer changed by hand since Claude last saw the

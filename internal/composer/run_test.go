@@ -58,8 +58,8 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 	if got := e.crm.Counts[len(e.crm.Counts)-1]; !cmp.Equal(got, wantRule) {
 		t.Errorf("the fresh count was asked with %+v, want the normalised rule", got)
 	}
-	if res.Proposal.Count.Total != 1284 || res.Proposal.Count.SMS != 1100 || res.Proposal.Count.Email != 1200 {
-		t.Errorf("Count = %+v, want the CRM's fresh count", res.Proposal.Count)
+	if res.Proposal.Count.Total != 1284 || res.Proposal.Count.SMS != 1100 || res.Proposal.Count.Email != 1200 || res.Proposal.Count.Both != 1050 {
+		t.Errorf("Count = %+v, want the CRM's fresh count with its overlap", res.Proposal.Count)
 	}
 
 	// Events, in order; the drafts interleave with the stream of the last turn.
@@ -90,10 +90,13 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 		t.Errorf("the last draft text of each field must equal the copy (-want +got):\n%s", diff)
 	}
 	aud := eventAt[composer.AudienceEvent](t, e.events, composer.EventAudience, 0)
-	if aud.Total != 1284 || aud.SMS != 1100 || aud.Email != 1200 || aud.Description == "" {
+	if aud.Total != 1284 || aud.SMS != 1100 || aud.Email != 1200 || aud.Both != 1050 || aud.Description == "" {
 		t.Errorf("audience event = %+v", aud)
 	}
 	prop := eventAt[composer.ProposalEvent](t, e.events, composer.EventProposal, 0)
+	if prop.Count.Both != 1050 {
+		t.Errorf("proposal event count = %+v, want the overlap the CRM counted", prop.Count)
+	}
 	if prop.Count.Total != 1284 || prop.Name != p.Name || prop.SMSBody != p.SMSBody || prop.Description != res.Proposal.Description {
 		t.Errorf("proposal event = %+v", prop)
 	}
@@ -120,6 +123,11 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 	body := decodeObject(t, countRes[0].Content)
 	if body["total"] != 1284.0 || body["sms"] != 1100.0 || body["email"] != 1200.0 || body["description"] == "" {
 		t.Errorf("count result = %s", countRes[0].Content)
+	}
+	// Claude sees the overlap too, so it can say "1,050 reachable on both"
+	// without working it out from numbers that cannot give it.
+	if body["both"] != 1050.0 {
+		t.Errorf("count result has no overlap: %s", countRes[0].Content)
 	}
 	if diff := cmp.Diff(map[string]any{"sms": 9.0, "email": 9.0}, body["max_first_name_len"]); diff != "" {
 		t.Errorf("max_first_name_len (-want +got):\n%s", diff)

@@ -50,11 +50,13 @@ type StepEvent struct {
 	Summary string `json:"summary"`
 }
 
-// AudienceEvent is the size of the audience after a count.
+// AudienceEvent is the size of the audience after a count. Both is how many
+// consented to both channels, as the CRM counted it.
 type AudienceEvent struct {
 	Total       int    `json:"total"`
 	SMS         int    `json:"sms"`
 	Email       int    `json:"email"`
+	Both        int    `json:"both"`
 	Description string `json:"description"`
 }
 
@@ -98,6 +100,7 @@ type CountView struct {
 	Total           int                   `json:"total"`
 	SMS             int                   `json:"sms"`
 	Email           int                   `json:"email"`
+	Both            int                   `json:"both"`
 	MaxFirstNameLen crmclient.ChannelInts `json:"max_first_name_len"`
 }
 

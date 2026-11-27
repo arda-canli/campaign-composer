@@ -1,5 +1,22 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { AppInfo, Campaign, CampaignSummary, Channel, ComposeCancel, Snapshot, StepEvent } from './types'
+import type {
+  Audience,
+  AudienceEvent,
+  AppInfo,
+  Campaign,
+  CampaignSummary,
+  Channel,
+  ComposeCancel,
+  ComposeRun,
+  ComposeRuns,
+  Funnel,
+  FunnelWithout,
+  ProposalAnswer,
+  ProposalEvent,
+  Rule,
+  Snapshot,
+  StepEvent,
+} from './types'
 
 // T14: the four additions the backend made for the screens, and the cancel answer. The assertions
 // are on types, so `npm run typecheck` is what fails when a wire shape drifts from the Go side
@@ -27,5 +44,50 @@ describe('wire types of T14', () => {
 
   it('a cancelled compose run is answered with its id', () => {
     expectTypeOf<ComposeCancel>().toEqualTypeOf<{ run_id: string }>()
+  })
+})
+
+// T15: the overlap of the two channels, counted by the CRM (internal/crm/contract, internal/campaign/domain,
+// internal/composer/events.go, internal/campaign/api/funnel.go) and the two read routes.
+describe('wire types of T15', () => {
+  it('a stored audience says how many consented to both channels, or null when it was saved before that was counted', () => {
+    expectTypeOf<Audience['both']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Campaign['audience']>().toEqualTypeOf<Audience | null>()
+  })
+
+  it('the numbers of a fresh count always carry the overlap', () => {
+    expectTypeOf<AudienceEvent['both']>().toEqualTypeOf<number>()
+    expectTypeOf<ProposalEvent['count']['both']>().toEqualTypeOf<number>()
+  })
+
+  it('a funnel step carries the overlap, null for everyone; the leave-one-outs do not', () => {
+    expectTypeOf<Funnel['steps'][number]['both']>().toEqualTypeOf<number | null>()
+    expectTypeOf<FunnelWithout>().not.toHaveProperty('both')
+  })
+
+  it('Claude\'s last proposal is the whole draft, or null; its rule is null when it was stored without one', () => {
+    expectTypeOf<ProposalAnswer['proposal']>().toEqualTypeOf<{
+      name: string
+      rule: Rule | null
+      rule_description: string
+      sms_body: string
+      email_subject: string
+      email_body: string
+    } | null>()
+  })
+
+  it('a compose run record says how it went and what it cost, and holds no text', () => {
+    expectTypeOf<ComposeRun>().toEqualTypeOf<{
+      kind: 'brief' | 'message' | 'answer'
+      end: 'proposed' | 'question' | 'failed' | 'canceled'
+      failure_code: string | null
+      turns: number
+      repairs: number
+      tokens: { input: number; output: number; cache_read: number; cache_write: number }
+      started_at: string
+      finished_at: string
+      user: string
+    }>()
+    expectTypeOf<ComposeRuns>().toEqualTypeOf<{ runs: ComposeRun[] }>()
   })
 })

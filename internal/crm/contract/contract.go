@@ -83,10 +83,13 @@ type Count struct {
 	Rule        segment.Rule `json:"rule"`
 	Description string       `json:"description"`
 	// Total is the whole audience; SMS and Email are those of it who have
-	// consented to that channel.
+	// consented to that channel, and Both those who have consented to both.
+	// Both is counted, not worked out: the audience includes people with no
+	// consent at all, so sms + email - total is only a lower bound of it.
 	Total int `json:"total"`
 	SMS   int `json:"sms"`
 	Email int `json:"email"`
+	Both  int `json:"both"`
 	// MaxFirstNameLen is the longest first name, in characters, among the
 	// customers consented on each channel: the worst case the content limits
 	// must hold for.

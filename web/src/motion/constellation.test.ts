@@ -197,6 +197,50 @@ describe('constellation: setLit and its stats (row 9)', () => {
   })
 })
 
+describe('constellation: the overlap can be told exactly (T15)', () => {
+  // 1,000 lit, 900 with SMS and 800 with email: at least 700 have both (900 + 800 - 1,000) and at
+  // most 800. 720 is one of the answers in between, which only the CRM can tell.
+  it('uses the overlap it is given: smsOnly, emailOnly and none follow from it', () => {
+    const { ctl, ctx } = rig({ lit: 1000, sms: 900, email: 800, both: 720 })
+    expect(ctl.stats()).toEqual({ lit: 1000, sms: 900, email: 800, both: 720, smsOnly: 180, emailOnly: 80, none: 20, total: 5000 })
+    expect(spriteCounts(ctx)).toEqual([180, 80, 720, 20])
+  })
+
+  it('setLit takes the overlap in its split, and draws the dots of each category', () => {
+    const { ctl, ctx } = rig()
+    ctl.setLit(1000, { sms: 900, email: 800, both: 720 }, { instant: true })
+    expect(ctl.stats()).toEqual({ lit: 1000, sms: 900, email: 800, both: 720, smsOnly: 180, emailOnly: 80, none: 20, total: 5000 })
+    expect(spriteCounts(ctx)).toEqual([180, 80, 720, 20])
+  })
+
+  it('without an overlap it is still the lower bound, as before', () => {
+    const { ctl, ctx } = rig({ lit: 1000, sms: 900, email: 800 })
+    expect(ctl.stats()).toMatchObject({ both: 700, smsOnly: 200, emailOnly: 100, none: 0 })
+    expect(spriteCounts(ctx)).toEqual([200, 100, 700, 0])
+  })
+
+  it('an overlap that cannot be is held to what the other numbers allow: between 700 and 800 here', () => {
+    const { ctl } = rig({ lit: 1000, sms: 900, email: 800 })
+    for (const [given, held] of [[5000, 800], [0, 700], [-5, 700], [720.4, 720], [720.6, 721]] as const) {
+      ctl.setLit(1000, { sms: 900, email: 800, both: given }, { instant: true })
+      expect(ctl.stats().both, `given ${given}`).toBe(held)
+    }
+    ctl.setLit(1000, { sms: 900, email: 800, both: Number.NaN }, { instant: true })
+    expect(ctl.stats().both, 'a number that is not one').toBe(700)
+    const s = ctl.stats()
+    expect(s.both + s.smsOnly + s.emailOnly + s.none).toBe(s.lit)
+  })
+
+  it('every category adds up to the lit points for any overlap, whatever the split', () => {
+    const { ctl } = rig({ lit: 10, sms: 5, email: 5 })
+    for (const [lit, sms, email, both] of [[100, 60, 70, 40], [100, 0, 0, 10], [7, 7, 7, 3], [1, 1, 0, 1], [0, 0, 0, 0]] as const) {
+      ctl.setLit(lit, { sms, email, both }, { instant: true })
+      const s = ctl.stats()
+      expect([s.both + s.smsOnly + s.emailOnly + s.none, s.smsOnly >= 0, s.emailOnly >= 0, s.none >= 0], `${lit}/${sms}/${email}/${both}`).toEqual([lit, true, true, true])
+    }
+  })
+})
+
 describe('constellation: hover, click and highlight (row 9)', () => {
   /** The pointer position of a drawn point of the last frame. */
   function aim(r: Rig, n = 0) {

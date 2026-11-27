@@ -5,6 +5,7 @@
 //   internal/campaign/api/funnel.go, sample.go, stats.go, app.go        (insight routes, T13, and /v1/app)
 //   internal/messaging/contract/contract.go                             (what a provider counted)
 //   internal/composer/events.go, runner/                                (compose stream)
+//   internal/campaign/api/compose_records.go                            (Claude's last proposal, the compose runs: T15)
 //   internal/campaign/live/hub.go                                       (Snapshot)
 //   internal/auth/auth.go                                               (session)
 //   internal/platform/httpx/problem.go                                  (problem documents)
@@ -72,6 +73,12 @@ export interface Audience {
   total: number
   sms: number
   email: number
+  /**
+   * How many consented to both channels, as the CRM counted it. Null for an audience saved before
+   * that was counted: unknown, not zero. It cannot be worked out from total, sms and email, because
+   * the audience also holds people with no consent: sms + email - total is only a lower bound.
+   */
+  both: number | null
   /** The longest first name per channel: what the worst-case length check uses. */
   max_first_name_len: ChannelInts
 }
@@ -321,10 +328,12 @@ export interface FunnelStep {
   total: number
   sms: number | null
   email: number | null
+  /** How many consented to both channels; null for everyone, where the CRM was not asked. */
+  both: number | null
 }
 
-/** The audience of the rule with one condition left out. */
-export interface FunnelWithout extends FunnelStep {
+/** The audience of the rule with one condition left out; it carries no overlap. */
+export interface FunnelWithout extends Omit<FunnelStep, 'both'> {
   index: number
 }
 
@@ -483,6 +492,8 @@ export interface AudienceEvent {
   total: number
   sms: number
   email: number
+  /** How many consented to both channels: a fresh count always has it. */
+  both: number
   description: string
 }
 
@@ -513,7 +524,8 @@ export interface ProposalEvent {
   sms_body: string
   email_subject: string
   email_body: string
-  count: Audience
+  /** The fresh count the proposal was checked against: always with its overlap. */
+  count: Audience & { both: number }
   worst_case: Record<string, number>
   sms: ProposalSMS | null
   warnings: Warning[]
@@ -566,4 +578,47 @@ export type ComposeEventType = ComposeEvent['type']
  */
 export interface ComposeCancel {
   run_id: string
+}
+
+// --- Claude's last proposal and the compose runs (T15) ---------------------------
+
+/**
+ * The draft as Claude last saw it. The marketer's own edits do not change it, so it is what
+ * "Reset to Claude's draft" returns to and what "what changed" is measured against. `rule` is null
+ * for a proposal stored before the rule was kept with it.
+ */
+export interface Proposal {
+  name: string
+  rule: Rule | null
+  rule_description: string
+  sms_body: string
+  email_subject: string
+  email_body: string
+}
+
+/** GET /v1/campaigns/{id}/proposal: null until Claude has proposed something. */
+export interface ProposalAnswer {
+  proposal: Proposal | null
+}
+
+/** How one compose run went and what it cost. It holds nothing that was said. */
+export interface ComposeRun {
+  /** What started the run. */
+  kind: 'brief' | 'message' | 'answer'
+  end: ComposeEnd
+  /** The stable failure code of a run that failed; null otherwise. */
+  failure_code: string | null
+  turns: number
+  /** How many invalid proposals Claude had to repair. */
+  repairs: number
+  tokens: { input: number; output: number; cache_read: number; cache_write: number }
+  started_at: string
+  finished_at: string
+  /** Who asked, as the marketer is named in the app. */
+  user: string
+}
+
+/** GET /v1/campaigns/{id}/runs: newest first, at most the 30 a campaign allows. */
+export interface ComposeRuns {
+  runs: ComposeRun[]
 }

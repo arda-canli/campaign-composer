@@ -132,6 +132,9 @@ func TestUnreadableOrFailedCountsStillLeadToAProposal(t *testing.T) {
 		{"no per-channel numbers", `{"total":7}`, false, "sample_audience"},
 		{"nobody on any channel", `{"total":7,"sms":0,"email":0}`, false, "propose_campaign"},
 		{"nobody at all", `{"total":0}`, false, "propose_campaign"},
+		// The engine's result also carries the overlap; the demo has no use for it and must not trip on it.
+		{"nobody, with the overlap the engine adds", `{"total":4,"sms":0,"email":0,"both":0}`, false, "propose_campaign"},
+		{"somebody, with the overlap the engine adds", `{"total":4,"sms":2,"email":2,"both":1}`, false, "sample_audience"},
 		{"a tool error", `{"issues":[{"field":"rule.conditions[0]","code":"unknown_value","message":"x"}]}`, true, "propose_campaign"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

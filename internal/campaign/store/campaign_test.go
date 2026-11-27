@@ -28,7 +28,9 @@ func sampleRule() *segment.Rule {
 }
 
 func sampleAudience() *domain.Audience {
-	return &domain.Audience{Total: 120, SMS: 80, Email: 100, MaxFirstNameLen: domain.ChannelInts{SMS: 11, Email: 14}}
+	// 65 is above the bound sms + email - total (60): the audience holds people
+	// with no consent, so the overlap is stored as counted.
+	return &domain.Audience{Total: 120, SMS: 80, Email: 100, Both: ptr(65), MaxFirstNameLen: domain.ChannelInts{SMS: 11, Email: 14}}
 }
 
 func TestCreateCampaign_RoundTripsEveryField(t *testing.T) {

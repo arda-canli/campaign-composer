@@ -101,8 +101,8 @@ func (r *run) planCount(raw json.RawMessage) plan {
 			return r.crmOutcome(ctx, err)
 		}
 		return outcome{
-			content:  compact(countResult{Rule: c.Rule, Description: c.Description, Total: c.Total, SMS: c.SMS, Email: c.Email, MaxFirstNameLen: c.MaxFirstNameLen}),
-			audience: &AudienceEvent{Total: c.Total, SMS: c.SMS, Email: c.Email, Description: c.Description},
+			content:  compact(countResult{Rule: c.Rule, Description: c.Description, Total: c.Total, SMS: c.SMS, Email: c.Email, Both: c.Both, MaxFirstNameLen: c.MaxFirstNameLen}),
+			audience: &AudienceEvent{Total: c.Total, SMS: c.SMS, Email: c.Email, Both: c.Both, Description: c.Description},
 		}
 	}}
 }
@@ -345,6 +345,7 @@ type countResult struct {
 	Total           int                   `json:"total"`
 	SMS             int                   `json:"sms"`
 	Email           int                   `json:"email"`
+	Both            int                   `json:"both"`
 	MaxFirstNameLen crmclient.ChannelInts `json:"max_first_name_len"`
 }
 

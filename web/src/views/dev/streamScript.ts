@@ -72,7 +72,7 @@ export interface DraftField {
  */
 export interface ComposeView {
   rows: SlipRow[]
-  audience: { total: number; sms: number; email: number }
+  audience: { total: number; sms: number; email: number; both: number }
   smsBody: DraftField
   emailSubject: DraftField
   emailBody: DraftField
@@ -82,7 +82,7 @@ export interface ComposeView {
 export function newComposeView(): ComposeView {
   return {
     rows: [],
-    audience: { total: 0, sms: 0, email: 0 },
+    audience: { total: 0, sms: 0, email: 0, both: 0 },
     smsBody: { text: '', final: false },
     emailSubject: { text: '', final: false },
     emailBody: { text: '', final: false },
@@ -113,7 +113,7 @@ export function applyComposeEvent(view: ComposeView, event: ComposeScriptEvent):
       return
     }
     case 'audience':
-      view.audience = { total: event.total, sms: event.sms, email: event.email }
+      view.audience = { total: event.total, sms: event.sms, email: event.email, both: event.both }
       return
     case 'draft': {
       const field = event.field === 'sms_body' ? view.smsBody : event.field === 'email_subject' ? view.emailSubject : event.field === 'email_body' ? view.emailBody : null
@@ -190,7 +190,7 @@ function buildComposeScript(): Array<Timed<ComposeScriptEvent>> {
     step(400, 'get_schema', 'done', 300, 'Read the audience schema'),
     step(700, 'count_audience', 'start', 0, 'Counting the audience'),
     step(1000, 'count_audience', 'done', 200, 'Count audience: 1,284'),
-    { at: 1000, event: { type: 'audience', total: 1284, sms: 1102, email: 968, description: 'city = İstanbul, cart_add in the last 30 days, no purchase' } },
+    { at: 1000, event: { type: 'audience', total: 1284, sms: 1102, email: 968, both: 786, description: 'city = İstanbul, cart_add in the last 30 days, no purchase' } },
     step(1400, 'sample_customers', 'start', 0, 'Sampling customers'),
     step(1700, 'sample_customers', 'done', 200, 'Sample 5 customers'),
     step(2000, 'propose_campaign', 'start', 0, 'Writing the proposal'),

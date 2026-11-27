@@ -57,6 +57,7 @@ func (a *API) count(w http.ResponseWriter, r *http.Request) {
 		Total:           res.Total,
 		SMS:             res.SMS,
 		Email:           res.Email,
+		Both:            res.Both,
 		MaxFirstNameLen: contract.ChannelInts{SMS: res.MaxFirstNameLen.SMS, Email: res.MaxFirstNameLen.Email},
 	})
 }

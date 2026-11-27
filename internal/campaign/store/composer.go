@@ -12,6 +12,7 @@ import (
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/composer/llm"
+	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
 // MaxComposeRuns is the most runs ever started on one campaign.
@@ -39,13 +40,18 @@ func (e *LeaseError) Error() string { return "lease: " + e.Reason }
 // Unwrap makes every lease refusal an ErrConflict.
 func (e *LeaseError) Unwrap() error { return ErrConflict }
 
-// ProposalSnapshot is the copy Claude last saw, kept to tell the marketer's
-// manual edits from what Claude wrote.
+// ProposalSnapshot is the draft as Claude last saw it, kept to tell the
+// marketer's manual edits from what Claude wrote, and to give it back as
+// "Claude's draft". Rule and RuleDescription are not read for the edits; they
+// make the snapshot a whole proposal. A snapshot stored before they were
+// kept has neither.
 type ProposalSnapshot struct {
-	Name         string `json:"name"`
-	SMSBody      string `json:"sms_body"`
-	EmailSubject string `json:"email_subject"`
-	EmailBody    string `json:"email_body"`
+	Name            string        `json:"name"`
+	SMSBody         string        `json:"sms_body"`
+	EmailSubject    string        `json:"email_subject"`
+	EmailBody       string        `json:"email_body"`
+	Rule            *segment.Rule `json:"rule,omitempty"`
+	RuleDescription string        `json:"rule_description,omitempty"`
 }
 
 // Conversation is a campaign's conversation with Claude, as stored.
@@ -443,4 +449,93 @@ func decodeMessage(role string, content []byte) (llm.Message, error) {
 		return m, nil
 	}
 	return llm.Message{}, fmt.Errorf("unknown role %q", role)
+}
+
+// LastProposal returns the draft as Claude last saw it, which a marketer's own
+// edits do not move: the review screen's "Claude's draft" and its "what
+// changed". It is nil while Claude has proposed nothing: the campaign has no
+// conversation, or its only runs asked a question about a draft that was still
+// empty (the snapshot of an empty draft has no name, and a proposal always
+// does). An unknown campaign is ErrNotFound.
+//
+// The snapshot is the draft Claude was shown, so after a run that ended in a
+// question it is the draft as the marketer had edited it. It is read without
+// the conversation's turns, which are large and not wanted here.
+func (s *Store) LastProposal(ctx context.Context, id uuid.UUID) (*ProposalSnapshot, error) {
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `
+		SELECT cc.last_proposal
+		  FROM campaigns c LEFT JOIN composer_conversations cc ON cc.campaign_id = c.id
+		 WHERE c.id = $1`, id).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("campaign %s: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the last proposal of campaign %s: %w", id, err)
+	}
+	if raw == nil {
+		return nil, nil
+	}
+	var snap ProposalSnapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		return nil, fmt.Errorf("read the last proposal of campaign %s: %w", id, err)
+	}
+	if snap.Name == "" {
+		return nil, nil
+	}
+	return &snap, nil
+}
+
+// ComposeRun is the record of a finished compose run: how it went and what it
+// cost, never what was said. FailureCode is "" unless the run failed.
+type ComposeRun struct {
+	Kind, EndState, FailureCode string
+	Turns, Repairs              int
+	Usage                       llm.Usage
+	StartedAt, FinishedAt       time.Time
+	UserName                    string
+}
+
+// ComposeRuns returns up to limit of the campaign's finished compose runs,
+// newest first. A campaign that never composed has none (an empty list, not
+// nil); an unknown campaign is ErrNotFound.
+func (s *Store) ComposeRuns(ctx context.Context, id uuid.UUID, limit int) ([]ComposeRun, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT kind, end_state, failure_code, turns, repairs, input_tokens, output_tokens, cache_read_tokens,
+		       cache_write_tokens, started_at, finished_at, user_name
+		  FROM composer_runs
+		 WHERE campaign_id = $1
+		 ORDER BY started_at DESC, finished_at DESC, id DESC
+		 LIMIT $2`, id, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list the compose runs of campaign %s: %w", id, err)
+	}
+	defer rows.Close()
+	out := []ComposeRun{}
+	for rows.Next() {
+		var r ComposeRun
+		var code *string
+		if err := rows.Scan(&r.Kind, &r.EndState, &code, &r.Turns, &r.Repairs, &r.Usage.InputTokens, &r.Usage.OutputTokens,
+			&r.Usage.CacheReadTokens, &r.Usage.CacheWriteTokens, &r.StartedAt, &r.FinishedAt, &r.UserName); err != nil {
+			return nil, fmt.Errorf("list the compose runs of campaign %s: %w", id, err)
+		}
+		r.FailureCode = orEmpty(code)
+		r.StartedAt, r.FinishedAt = utc(r.StartedAt), utc(r.FinishedAt)
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list the compose runs of campaign %s: %w", id, err)
+	}
+	if len(out) > 0 {
+		return out, nil
+	}
+	// No runs: a campaign that never composed, or one that does not exist.
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM campaigns WHERE id = $1)`, id).Scan(&exists); err != nil {
+		return nil, fmt.Errorf("list the compose runs of campaign %s: %w", id, err)
+	}
+	if !exists {
+		return nil, fmt.Errorf("campaign %s: %w", id, ErrNotFound)
+	}
+	return out, nil
 }

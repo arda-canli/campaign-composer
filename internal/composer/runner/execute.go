@@ -196,12 +196,15 @@ func (r *Runner) finishRecord(j *job, res composer.Result) (store.FinishRun, err
 	}
 	seen := j.baseline
 	if p := res.Proposal; p != nil {
-		seen = store.ProposalSnapshot{Name: p.Name, SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody}
+		seen = store.ProposalSnapshot{
+			Name: p.Name, SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody,
+			Rule: &p.Rule, RuleDescription: p.Description,
+		}
 		f.Draft = &domain.Draft{
 			Name: p.Name, Rule: &p.Rule, RuleDescription: p.Description,
 			SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody,
 			Audience: &domain.Audience{
-				Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email,
+				Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email, Both: &p.Count.Both,
 				MaxFirstNameLen: domain.ChannelInts{SMS: p.Count.MaxFirstNameLen.SMS, Email: p.Count.MaxFirstNameLen.Email},
 			},
 		}

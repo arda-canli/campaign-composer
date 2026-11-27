@@ -248,8 +248,9 @@ func (c appConfig) buildAPI(ctx context.Context, rt *service.Runtime, insert app
 		// The insight panels: the audience funnel and the sample use the crm
 		// and the customer count the catalog cache already holds; the stats,
 		// the queue depth and the pacer state are read from our own database
-		// through the packages that own those tables.
-		CustomerCount: role.catalog.CustomerCount, Sampler: crm, CampaignStats: st,
+		// through the packages that own those tables, as are Claude's last
+		// proposal and the compose run records.
+		CustomerCount: role.catalog.CustomerCount, Sampler: crm, CampaignStats: st, ComposeRecords: st,
 		Queues: queue.NewDepthReader(rt.Pool), Pacer: pacer.NewStateReader(rt.Pool),
 		App: api.AppInfo{
 			Environment: c.AppEnv, LLMMode: c.effectiveLLMMode(), LLMModel: c.LLMModel, Version: buildVersion(),

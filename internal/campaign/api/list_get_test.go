@@ -3,6 +3,7 @@ package api_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -389,4 +390,72 @@ func keysOfFirst(t *testing.T, raw []byte, key string) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+// audienceKeys is the audience as the UI reads it. Both is always present: null
+// says "not counted", which the screens must tell apart from zero.
+var audienceKeys = sorted("total", "sms", "email", "both", "max_first_name_len")
+
+// An audience stored before the overlap was counted has no "both" in its jsonb.
+// It must come back as an explicit null in the detail and in the list: unknown,
+// never zero, which would tell the marketer that nobody can be reached on both
+// channels.
+func TestGet_AnAudienceStoredBeforeTheOverlapWasCountedReadsAsNull(t *testing.T) {
+	f := newFixture(t)
+	c := f.seed(1, func(c *domain.Campaign) {
+		c.Audience = &domain.Audience{Total: 10, SMS: 6, Email: 8, MaxFirstNameLen: domain.ChannelInts{SMS: 9, Email: 11}}
+	})
+	_, err := f.env.Pool.Exec(t.Context(), `UPDATE campaigns SET audience = '{"total":10,"sms":6,"email":8,"max_first_name_len":{"sms":9,"email":11}}'::jsonb WHERE id = $1`, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	detail := f.do(http.MethodGet, "/v1/campaigns/"+c.ID.String(), nil)
+	list := f.do(http.MethodGet, "/v1/campaigns", nil)
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{"detail": detail, "list": list} {
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d; body: %s", name, rec.Code, rec.Body)
+		}
+	}
+	want := &domain.Audience{Total: 10, SMS: 6, Email: 8, Both: nil, MaxFirstNameLen: domain.ChannelInts{SMS: 9, Email: 11}}
+	if diff := cmp.Diff(want, decode[campaignJSON](t, detail).Audience); diff != "" {
+		t.Errorf("detail audience (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(want, decode[listJSON](t, list).Campaigns[0].Audience); diff != "" {
+		t.Errorf("list audience (-want +got):\n%s", diff)
+	}
+	for name, body := range map[string][]byte{"detail": detail.Body.Bytes(), "list": list.Body.Bytes()} {
+		if !strings.Contains(string(body), `"both":null`) {
+			t.Errorf("%s: the audience has no explicit \"both\":null: %s", name, body)
+		}
+	}
+}
+
+func TestGet_ACountedAudienceCarriesItsOverlap(t *testing.T) {
+	f := newFixture(t)
+	both := 4
+	c := f.seed(1, func(c *domain.Campaign) {
+		c.Audience = &domain.Audience{Total: 10, SMS: 6, Email: 8, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 9, Email: 11}}
+	})
+
+	rec := f.do(http.MethodGet, "/v1/campaigns/"+c.ID.String(), nil)
+
+	var doc struct {
+		Audience map[string]json.RawMessage `json:"audience"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(doc.Audience))
+	for k := range doc.Audience {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	if diff := cmp.Diff(audienceKeys, keys); diff != "" {
+		t.Errorf("keys of an Audience (-want +got):\n%s", diff)
+	}
+	if got := decode[campaignJSON](t, rec).Audience; got == nil || got.Both == nil || *got.Both != 4 {
+		t.Errorf("audience = %+v, want an overlap of 4", got)
+	}
 }

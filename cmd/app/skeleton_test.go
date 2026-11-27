@@ -39,6 +39,7 @@ type funnelAnswer struct {
 		Total int    `json:"total"`
 		SMS   *int   `json:"sms"`
 		Email *int   `json:"email"`
+		Both  *int   `json:"both"`
 	} `json:"steps"`
 	Without []struct {
 		Index int    `json:"index"`

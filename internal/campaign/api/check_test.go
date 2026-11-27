@@ -65,7 +65,8 @@ func TestCheck_ValidDraftIsOkAndNothingIsSaved(t *testing.T) {
 	if !got.OK || got.Issues == nil || len(got.Issues) != 0 {
 		t.Errorf("ok, issues = %v, %v; want true and an empty array", got.OK, got.Issues)
 	}
-	wantAudience := &domain.Audience{Total: 1000, SMS: 800, Email: 900, MaxFirstNameLen: domain.ChannelInts{SMS: 12, Email: 14}}
+	both := 750
+	wantAudience := &domain.Audience{Total: 1000, SMS: 800, Email: 900, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 12, Email: 14}}
 	if diff := cmp.Diff(wantAudience, got.Audience); diff != "" {
 		t.Errorf("audience (-want +got):\n%s", diff)
 	}

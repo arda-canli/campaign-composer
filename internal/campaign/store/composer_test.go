@@ -16,6 +16,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/composer/llm"
+	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
 const leaseFor = 45 * time.Second
@@ -848,5 +849,188 @@ func TestUpdateDraft_IsAllowedAfterTheLeaseLapsesOrIsFreed(t *testing.T) {
 	}
 	if _, err := e.store.UpdateDraft(t.Context(), c.ID, c2.Version, domain.Draft{Name: "after it was freed"}); err != nil {
 		t.Errorf("after the lease was freed: %v", err)
+	}
+}
+
+// claudesDraft is what a finished run leaves as the draft Claude last saw: the
+// whole proposal, rule and description included.
+func claudesDraft() store.ProposalSnapshot {
+	return store.ProposalSnapshot{
+		Name: "Sepet %30", SMSBody: "Selam {{first_name}}", EmailSubject: "Merhaba", EmailBody: "Gövde",
+		Rule: sampleRule(), RuleDescription: "İstanbul, sepete ekledi",
+	}
+}
+
+func proposed(snap store.ProposalSnapshot) func(*store.FinishRun) {
+	return func(f *store.FinishRun) { f.Conversation.LastProposal = snap }
+}
+
+// T15 row 5: the proposal route's data. Nothing is proposed until a run
+// proposes.
+func TestLastProposal_IsNilUntilClaudeHasProposedSomething(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+
+	got, err := e.store.LastProposal(t.Context(), c.ID)
+	if err != nil || got != nil {
+		t.Fatalf("before any run: LastProposal = %+v, %v; want nil, nil", got, err)
+	}
+
+	// A run that only asks a question leaves the draft as it found it, and the
+	// snapshot of an empty draft is not a proposal: a proposal always has a name.
+	run := e.acquire(t, c.ID)
+	if _, err := e.store.FinishComposeRun(t.Context(), finish(c, run, func(f *store.FinishRun) {
+		f.EndState, f.Draft = "question", nil
+		f.Conversation.LastProposal = store.ProposalSnapshot{}
+	})); err != nil {
+		t.Fatal(err)
+	}
+	got, err = e.store.LastProposal(t.Context(), c.ID)
+	if err != nil || got != nil {
+		t.Errorf("after a question about an empty draft: LastProposal = %+v, %v; want nil, nil", got, err)
+	}
+}
+
+func TestLastProposal_IsWhatTheRunProposedAndStaysSoWhenTheMarketerEditsTheDraft(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+	run := e.acquire(t, c.ID)
+	if _, err := e.store.FinishComposeRun(t.Context(), finish(c, run, proposed(claudesDraft()))); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := e.store.LastProposal(t.Context(), c.ID)
+	if err != nil {
+		t.Fatalf("LastProposal: %v", err)
+	}
+	if diff := cmp.Diff(ptr(claudesDraft()), got); diff != "" {
+		t.Errorf("after the run (-want +got):\n%s", diff)
+	}
+
+	// The marketer edits the copy and the rule by hand: the draft moves, and
+	// Claude's proposal does not.
+	saved, err := e.store.GetCampaign(t.Context(), c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &segment.Rule{Conditions: []segment.Condition{{Type: segment.TypeAttribute, Field: "city", Op: segment.OpIn, Values: []string{"Ankara"}}}}
+	if _, err := e.store.UpdateDraft(t.Context(), c.ID, saved.Version, domain.Draft{
+		Name: "Elle yazıldı", Rule: other, RuleDescription: "Ankara", SMSBody: "Elle", EmailSubject: "Elle", EmailBody: "Elle",
+	}); err != nil {
+		t.Fatalf("UpdateDraft: %v", err)
+	}
+	got, err = e.store.LastProposal(t.Context(), c.ID)
+	if err != nil {
+		t.Fatalf("LastProposal: %v", err)
+	}
+	if diff := cmp.Diff(ptr(claudesDraft()), got); diff != "" {
+		t.Errorf("after the marketer's edit (-want +got):\n%s", diff)
+	}
+}
+
+// A snapshot stored before the rule was kept has the copy and no rule: it is
+// still the copy Claude proposed, and the route says the rule is unknown.
+func TestLastProposal_ASnapshotStoredWithoutARuleStillGivesItsCopy(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+	run := e.acquire(t, c.ID)
+	if _, err := e.store.FinishComposeRun(t.Context(), finish(c, run)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(t.Context(), `UPDATE composer_conversations SET last_proposal = '{"name":"Sepet %30","sms_body":"Selam","email_subject":"Konu","email_body":"Gövde"}'::jsonb WHERE campaign_id = $1`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := e.store.LastProposal(t.Context(), c.ID)
+	if err != nil {
+		t.Fatalf("LastProposal: %v", err)
+	}
+	if want := (&store.ProposalSnapshot{Name: "Sepet %30", SMSBody: "Selam", EmailSubject: "Konu", EmailBody: "Gövde"}); !cmp.Equal(want, got) {
+		t.Errorf("LastProposal = %+v, want the old copy with no rule", got)
+	}
+}
+
+func TestLastProposal_UnknownCampaignIsErrNotFound(t *testing.T) {
+	e := newEnv(t)
+
+	_, err := e.store.LastProposal(t.Context(), uuid.New())
+
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+// T15 row 6: the run records, newest first, every field, and nothing that
+// could hold what was said.
+func TestComposeRuns_AreTheRecordsNewestFirst(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+	first := e.acquire(t, c.ID)
+	if _, err := e.store.FinishComposeRun(t.Context(), finish(c, first)); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Advance(time.Minute)
+	second := e.acquire(t, c.ID)
+	later := epoch.Add(time.Minute)
+	if _, err := e.store.FinishComposeRun(t.Context(), finish(c, second, func(f *store.FinishRun) {
+		f.Kind, f.EndState, f.FailureCode, f.Conversation, f.Draft = "message", "failed", "llm_unavailable", nil, nil
+		f.Turns, f.Repairs, f.Usage = 1, 0, llm.Usage{InputTokens: 50, OutputTokens: 0, CacheReadTokens: 1400, CacheWriteTokens: 0}
+		f.StartedAt, f.FinishedAt, f.UserName = later, later.Add(2*time.Second), "Mert D."
+	})); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := e.store.ComposeRuns(t.Context(), c.ID, store.MaxComposeRuns)
+	if err != nil {
+		t.Fatalf("ComposeRuns: %v", err)
+	}
+
+	want := []store.ComposeRun{
+		{Kind: "message", EndState: "failed", FailureCode: "llm_unavailable", Turns: 1, Repairs: 0,
+			Usage:     llm.Usage{InputTokens: 50, CacheReadTokens: 1400},
+			StartedAt: later, FinishedAt: later.Add(2 * time.Second), UserName: "Mert D."},
+		{Kind: "brief", EndState: "proposed", Turns: 3, Repairs: 1,
+			Usage:     llm.Usage{InputTokens: 1100, OutputTokens: 900, CacheReadTokens: 2900, CacheWriteTokens: 400},
+			StartedAt: epoch, FinishedAt: epoch.Add(8 * time.Second), UserName: "Elif K."},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("runs (-want +got):\n%s", diff)
+	}
+}
+
+func TestComposeRuns_ACampaignThatNeverComposedHasNoneAndAnUnknownOneIsErrNotFound(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+
+	got, err := e.store.ComposeRuns(t.Context(), c.ID, store.MaxComposeRuns)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Errorf("ComposeRuns = %v, %v; want an empty, non-nil list", got, err)
+	}
+	if _, err := e.store.ComposeRuns(t.Context(), uuid.New(), store.MaxComposeRuns); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("an unknown campaign: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestComposeRuns_StopsAtTheLimitKeepingTheNewest(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+	for i := range 3 {
+		run := e.acquire(t, c.ID)
+		if _, err := e.store.FinishComposeRun(t.Context(), finish(c, run, func(f *store.FinishRun) {
+			f.Turns, f.StartedAt, f.FinishedAt = i+1, epoch.Add(time.Duration(i)*time.Minute), epoch.Add(time.Duration(i)*time.Minute+time.Second)
+			f.Conversation, f.Draft = nil, nil
+			f.EndState = "canceled"
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := e.store.ComposeRuns(t.Context(), c.ID, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 2 || got[0].Turns != 3 || got[1].Turns != 2 {
+		t.Errorf("turns of the runs = %v, want the two newest, 3 then 2", got)
 	}
 }

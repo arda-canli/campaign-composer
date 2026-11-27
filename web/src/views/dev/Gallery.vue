@@ -559,7 +559,7 @@ const sections = [
         <div class="gal-bar"><h3>A compose run</h3><span class="gal-note" data-testid="compose-note">{{ composeNote }}</span></div>
         <div class="gal-stream-top">
           <DpRoutingSlip data-stream="slip" :steps="compose.rows" :aside="`${compose.rows.length} of max 8 calls`" />
-          <DpConstellation data-stream="constellation" :total="compose.audience.total" :sms="compose.audience.sms" :email="compose.audience.email" :population="5000" />
+          <DpConstellation data-stream="constellation" :total="compose.audience.total" :sms="compose.audience.sms" :email="compose.audience.email" :both="compose.audience.both" :population="5000" />
         </div>
         <DpBanner v-if="compose.repairs > 0" tone="ok" title="Repaired">The first SMS was 197 characters for the longest name. The validator sent it back, and Claude wrote the field again: the tape tore off and printed the new one.</DpBanner>
         <div class="gal-tapes">
@@ -592,7 +592,7 @@ const sections = [
         </div>
         <DpConveyor ref="conveyorReplay" data-stream="conveyor-replay" mode="replay" channel="sms" :total="400" :sent="0" :pause-at="2" :pause-for="1" caption="queue → sms-service" />
         <div><DpButton variant="secondary" size="sm" data-replay="conveyor" @click="replayConveyor"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div>
-        <DpConstellation ref="constellationReplay" data-stream="constellation-replay" :total="1284" :sms="1102" :email="968" :population="5000" />
+        <DpConstellation ref="constellationReplay" data-stream="constellation-replay" :total="1284" :sms="1102" :email="968" :both="786" :population="5000" />
         <div><DpButton variant="secondary" size="sm" data-replay="constellation" @click="replayConstellation"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div>
       </div>
     </section>

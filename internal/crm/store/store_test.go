@@ -59,17 +59,18 @@ func TestCount(t *testing.T) {
 		want store.AudienceCount
 	}{
 		{
-			// Everyone: 7 consented to SMS, 5 to email. The longest first name
-			// among them is "Muhammed" (8) for SMS and "Gülşahnur" (9) for
-			// email; deniz's "Abdurrahman" (11) has no consent and must not count.
+			// Everyone: 7 consented to SMS, 5 to email, 4 to both. The longest
+			// first name among them is "Muhammed" (8) for SMS and "Gülşahnur"
+			// (9) for email; deniz's "Abdurrahman" (11) has no consent and must
+			// not count.
 			name: "all customers",
 			rule: rule(segment.Condition{Type: segment.TypeSpend, Op: segment.OpGTE, Amount: ptr(0.0), Days: ptr(30)}),
-			want: counts(11, 7, 5, 8, 9),
+			want: counts(11, 7, 5, 4, 8, 9),
 		},
-		{"istanbul", rule(city("İstanbul")), counts(5, 5, 3, 5, 5)},
-		{"the example rule", caseRule(), counts(4, 4, 2, 5, 5)},
-		{"nobody", rule(city("Mars")), counts(0, 0, 0, 0, 0)},
-		{"nobody consented", rule(city("Bursa")), counts(1, 0, 0, 0, 0)},
+		{"istanbul", rule(city("İstanbul")), counts(5, 5, 3, 3, 5, 5)},
+		{"the example rule", caseRule(), counts(4, 4, 2, 2, 5, 5)},
+		{"nobody", rule(city("Mars")), counts(0, 0, 0, 0, 0, 0)},
+		{"nobody consented", rule(city("Bursa")), counts(1, 0, 0, 0, 0, 0)},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -84,10 +85,40 @@ func TestCount(t *testing.T) {
 	}
 }
 
-func counts(total, sms, email, smsLen, emailLen int) store.AudienceCount {
-	c := store.AudienceCount{Total: total, SMS: sms, Email: email}
+func counts(total, sms, email, both, smsLen, emailLen int) store.AudienceCount {
+	c := store.AudienceCount{Total: total, SMS: sms, Email: email, Both: both}
 	c.MaxFirstNameLen.SMS, c.MaxFirstNameLen.Email = smsLen, emailLen
 	return c
+}
+
+// The standard customers hold every consent combination: ayse, fatih, gul and
+// ilker both channels; bora, ece and jale SMS only; cem email only; deniz,
+// hakan and kemal neither. The audience's overlap is therefore 4, while the
+// "lower bound" max(0, sms + email - total) a client could work out is 1: the
+// people with neither consent make the two differ, which is why the CRM counts
+// the overlap itself.
+func TestCount_BothIsTheTrueOverlapNotTheBound(t *testing.T) {
+	s, _ := standard(t)
+	everyone := rule(segment.Condition{Type: segment.TypeSpend, Op: segment.OpGTE, Amount: ptr(0.0), Days: ptr(30)})
+
+	got, err := s.Count(t.Context(), everyone, crmtest.Now())
+	if err != nil {
+		t.Fatalf("Count: %v", err)
+	}
+
+	bound := max(0, got.SMS+got.Email-got.Total)
+	if got.Total != 11 || got.SMS != 7 || got.Email != 5 || got.Both != 4 {
+		t.Errorf("total, sms, email, both = %d, %d, %d, %d; want 11, 7, 5, 4", got.Total, got.SMS, got.Email, got.Both)
+	}
+	if got.Both == bound {
+		t.Errorf("both = %d equals the bound %d: the fixture no longer shows that the bound is wrong", got.Both, bound)
+	}
+	// The four combinations add up to the audience, which is what makes the
+	// legend exact.
+	smsOnly, emailOnly, neither := got.SMS-got.Both, got.Email-got.Both, got.Total-got.SMS-got.Email+got.Both
+	if smsOnly != 3 || emailOnly != 1 || neither != 3 || got.Both+smsOnly+emailOnly+neither != got.Total {
+		t.Errorf("sms only, email only, neither = %d, %d, %d; want 3, 1, 3 summing with both to the total", smsOnly, emailOnly, neither)
+	}
 }
 
 func TestCount_RejectsAnUncompilableRule(t *testing.T) {
