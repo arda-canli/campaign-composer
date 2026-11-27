@@ -15,3 +15,11 @@ const FailQueuedSQL = failQueuedSQL
 // StuckAcceptedSQL lets the plan test EXPLAIN the exact statement
 // StuckAccepted runs.
 const StuckAcceptedSQL = stuckAcceptedSQL
+
+// The statements of CampaignStats, which the plan test EXPLAINs.
+const (
+	StatsGroupsSQL  = statsGroupsSQL
+	StatsLatencySQL = statsLatencySQL
+	StatsSeriesSQL  = statsSeriesSQL
+	StatsPeakSQL    = statsPeakSQL
+)

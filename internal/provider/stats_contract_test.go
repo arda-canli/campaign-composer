@@ -26,6 +26,7 @@ func TestStatsJSONMatchesTheContract(t *testing.T) {
 		Faults:              provider.FaultStats{FiveXX: 7, AckLost: 8},
 		DuplicateRecipients: 9,
 		MaxPerRecipient:     10,
+		MaxInAnySecond:      11,
 	}
 	wire, err := json.Marshal(produced)
 	if err != nil {

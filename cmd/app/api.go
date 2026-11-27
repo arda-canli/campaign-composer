@@ -24,6 +24,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/campaign/live"
 	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
+	"github.com/arda-canli/campaign-composer/internal/campaign/queue"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/composer"
 	"github.com/arda-canli/campaign-composer/internal/composer/llm"
@@ -86,6 +87,11 @@ type apiConfig struct {
 	// "prod"); the app only reports them.
 	SMSServiceMode, EmailServiceMode string
 
+	// WorkerURL is where the worker role serves its /readyz, which the status
+	// screen probes (compose sets it). Empty means there is no worker to
+	// report, as in a process that runs both roles.
+	WorkerURL string
+
 	// LLMMode is auto, demo or anthropic; LLMModel and LLMEffort feed the
 	// engine and its fingerprint. AnthropicAPIKey is read only to say that it
 	// is ignored.
@@ -115,6 +121,7 @@ func (c *appConfig) loadAPI(l *config.Loader) error {
 
 	c.SMSServiceMode = l.OneOf("SMS_SERVICE_MODE", "mock", "mock", "prod")
 	c.EmailServiceMode = l.OneOf("EMAIL_SERVICE_MODE", "mock", "mock", "prod")
+	c.WorkerURL = l.String("WORKER_URL", "")
 
 	c.LLMMode = l.OneOf("LLM_MODE", llmAuto, llmAuto, llmDemo, llmAnthropic)
 	c.LLMModel = l.String("LLM_MODEL", defaultLLMModel)
@@ -137,6 +144,12 @@ func (c *appConfig) loadAPI(l *config.Loader) error {
 
 	if c.SessionTTL < time.Second {
 		errs = append(errs, fmt.Errorf("SESSION_TTL: must be at least 1s (got %s)", c.SessionTTL))
+	}
+	// Not echoed: a URL can carry credentials.
+	if c.WorkerURL != "" {
+		if err := checkHTTPURL(c.WorkerURL); err != nil {
+			errs = append(errs, fmt.Errorf("WORKER_URL: %w", err))
+		}
 	}
 	prefixes, err := parseProxies(proxies)
 	if err != nil {
@@ -247,13 +260,13 @@ func (c appConfig) buildAPI(ctx context.Context, rt *service.Runtime, insert app
 	}
 	role.api, err = api.New(api.Options{
 		Store: st, Approver: approver, CRM: crm, Catalog: role.catalog.Catalog,
-		Probes: []api.Probe{
-			// The crm is ours and runs as a mock in every environment: it is the
-			// stand-in for a customer's own CRM.
-			{Name: "crm", Mode: "mock", Check: readyProbe(role.http, c.CRMURL)},
-			{Name: "sms-service", Mode: c.SMSServiceMode, Check: readyProbe(role.http, c.SMSServiceURL)},
-			{Name: "email-service", Mode: c.EmailServiceMode, Check: readyProbe(role.http, c.EmailServiceURL)},
-		},
+		Probes: c.probes(rt.Pool, role.http),
+		// The insight panels: the audience funnel and the sample use the crm
+		// and the customer count the catalog cache already holds; the stats,
+		// the queue depth and the pacer state are read from our own database
+		// through the packages that own those tables.
+		CustomerCount: role.catalog.CustomerCount, Sampler: crm, CampaignStats: st,
+		Queues: queue.NewDepthReader(rt.Pool), Pacer: pacer.NewStateReader(rt.Pool),
 		App: api.AppInfo{
 			Environment: c.AppEnv, LLMMode: c.effectiveLLMMode(), LLMModel: c.LLMModel, Version: buildVersion(),
 			Pacing: api.Pacing{SMSPerSec: c.SMSRatePerSec, EmailPerSec: c.EmailRatePerSec, Headroom: c.effectiveHeadroom()},
@@ -316,6 +329,28 @@ func (c appConfig) buildAPI(ctx context.Context, rt *service.Runtime, insert app
 		}
 	}()
 	return role, nil
+}
+
+// probes are what /v1/system checks, in the order the status screen lists them:
+// the api itself (it answered, so it is up; its mode is the environment), the
+// database, the worker where the deployment says where it is, and then the crm
+// and the two messaging services. The worker is optional because a process
+// that runs both roles has no separate one to ask.
+func (c appConfig) probes(pool interface{ Ping(context.Context) error }, hc *http.Client) []api.Probe {
+	probes := []api.Probe{
+		{Name: "api", Mode: c.AppEnv, Check: func(context.Context) error { return nil }},
+		{Name: "postgres", Check: pool.Ping},
+	}
+	if c.WorkerURL != "" {
+		probes = append(probes, api.Probe{Name: "worker", Check: readyProbe(hc, c.WorkerURL)})
+	}
+	return append(probes,
+		// The crm is ours and runs as a mock in every environment: it is the
+		// stand-in for a customer's own CRM.
+		api.Probe{Name: "crm", Mode: "mock", Check: readyProbe(hc, c.CRMURL)},
+		api.Probe{Name: "sms-service", Mode: c.SMSServiceMode, Check: readyProbe(hc, c.SMSServiceURL)},
+		api.Probe{Name: "email-service", Mode: c.EmailServiceMode, Check: readyProbe(hc, c.EmailServiceURL)},
+	)
 }
 
 // effectiveLLMMode is the mode the app really runs in: auto is the demo until

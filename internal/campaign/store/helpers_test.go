@@ -25,17 +25,20 @@ type env struct {
 	store *store.Store
 	pool  *pgxpool.Pool
 	clock *clock.Fake
+	// url is the test database's connection URL, for a test that needs a
+	// connection configured differently from the pool's.
+	url string
 }
 
 // newEnv returns a store on a freshly migrated database and a fake clock.
 func newEnv(t *testing.T) env {
 	t.Helper()
-	_, pool := pgtest.New(t)
+	url, pool := pgtest.New(t)
 	if err := postgres.Migrate(t.Context(), pool, campaign.MigrationsFS, campaign.MigrationsDir); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
 	clk := clock.NewFake(epoch)
-	return env{store: store.New(pool, clk), pool: pool, clock: clk}
+	return env{store: store.New(pool, clk), pool: pool, clock: clk, url: url}
 }
 
 // seqID is a deterministic UUIDv7-shaped id that sorts by n, standing in for

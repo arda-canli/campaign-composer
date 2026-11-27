@@ -13,9 +13,9 @@ import (
 // realistic values: Twilio's 30003 (unreachable handset) and 30005 (unknown
 // destination) for SMS, and Resend's "bounced" for email.
 const (
-	codeUnreachableHandset = "30003"
-	codeUnknownDestination = "30005"
-	codeEmailBounced       = "bounced"
+	CodeUnreachableHandset = "30003"
+	CodeUnknownDestination = "30005"
+	CodeEmailBounced       = "bounced"
 )
 
 // The digest is cut into 8-byte slices, one per decision, so the decisions
@@ -81,9 +81,9 @@ func (p Planner) Plan(channel contract.Channel, idempotencyKey, to string) Plan 
 	// the seeded one, so the failure arrives as late as any other outcome.
 	if p.Magic && magicOf(channel, to) == magicUndeliverable {
 		plan.Status = contract.StatusUndelivered
-		plan.ErrorCode = codeUnreachableHandset
+		plan.ErrorCode = CodeUnreachableHandset
 		if channel == contract.ChannelEmail {
-			plan.ErrorCode = codeEmailBounced
+			plan.ErrorCode = CodeEmailBounced
 		}
 	}
 	return plan
@@ -98,12 +98,12 @@ func (p Planner) delay(u float64) time.Duration {
 
 func undeliveredCode(channel contract.Channel, u float64) string {
 	if channel == contract.ChannelEmail {
-		return codeEmailBounced
+		return CodeEmailBounced
 	}
 	if u < 0.5 {
-		return codeUnreachableHandset
+		return CodeUnreachableHandset
 	}
-	return codeUnknownDestination
+	return CodeUnknownDestination
 }
 
 // unit maps the n-th 8-byte slice of digest to a float in [0, 1). It keeps

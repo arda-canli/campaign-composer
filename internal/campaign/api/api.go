@@ -28,6 +28,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
+	"github.com/arda-canli/campaign-composer/internal/campaign/queue"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
@@ -85,6 +87,30 @@ type Probe struct {
 	Check func(ctx context.Context) error
 }
 
+// Sampler draws a few customers of an audience, masked. *crmclient.Client
+// implements it. The same seed gives the same customers.
+type Sampler interface {
+	Sample(ctx context.Context, r segment.Rule, limit int, seed string) ([]crmclient.Customer, error)
+}
+
+// QueueDepth reports how many jobs each queue holds. *queue.DepthReader
+// implements it.
+type QueueDepth interface {
+	Depths(ctx context.Context) ([]queue.Depth, error)
+}
+
+// PacerState reports each channel's throttle: whether a 429 has paused it and
+// how far ahead its slots are booked. *pacer.StateReader implements it.
+type PacerState interface {
+	States(ctx context.Context) ([]pacer.State, error)
+}
+
+// CampaignStatsReader reads how a campaign's run went from our own database.
+// *store.Store implements it.
+type CampaignStatsReader interface {
+	CampaignStats(ctx context.Context, id uuid.UUID) (store.CampaignStats, error)
+}
+
 // StatsSource reads what one messaging service counted of a campaign.
 // *providerclient.Client implements it.
 type StatsSource interface {
@@ -94,6 +120,10 @@ type StatsSource interface {
 // DefaultStatsTimeout is how long provider-stats waits for the two services
 // together.
 const DefaultStatsTimeout = 2 * time.Second
+
+// DefaultFunnelTimeout is how long the audience funnel waits for all of its
+// counts together.
+const DefaultFunnelTimeout = 3 * time.Second
 
 // Options configures New.
 type Options struct {
@@ -116,6 +146,23 @@ type Options struct {
 	// StatsTimeout bounds the stats calls together; zero means
 	// DefaultStatsTimeout.
 	StatsTimeout time.Duration
+	// CustomerCount is how many customers there are, the first step of the
+	// audience funnel. Nil answers the funnel with 503.
+	CustomerCount func(ctx context.Context) (int, error)
+	// FunnelTimeout bounds all the counts of one funnel together; zero means
+	// DefaultFunnelTimeout.
+	FunnelTimeout time.Duration
+	// Sampler draws the sample customers of an audience. Nil answers the
+	// sample route with 503.
+	Sampler Sampler
+	// CampaignStats reads the numbers of a campaign's run (the stats route).
+	// Nil answers the route with 503.
+	CampaignStats CampaignStatsReader
+	// Queues and Pacer are the two parts of /v1/system beyond the services:
+	// the depth of the job queues and the state of the send pacer. A nil one
+	// leaves its part null.
+	Queues QueueDepth
+	Pacer  PacerState
 	// Clock supplies "now" for /v1/system; nil means the system clock.
 	Clock clock.Clock
 	// Log receives failures, never a request body: nothing logged here can
@@ -136,6 +183,12 @@ type API struct {
 	app          AppInfo
 	stats        map[domain.Channel]StatsSource
 	statsTimeout time.Duration
+	customers    func(ctx context.Context) (int, error)
+	funnelTime   time.Duration
+	sampler      Sampler
+	runStats     CampaignStatsReader
+	queues       QueueDepth
+	pacer        PacerState
 	clock        clock.Clock
 	log          *slog.Logger
 	metrics      *metrics
@@ -164,6 +217,9 @@ func New(o Options) (*API, error) {
 	}
 	if o.StatsTimeout < 0 {
 		bad("StatsTimeout must not be negative (zero means " + DefaultStatsTimeout.String() + ")")
+	}
+	if o.FunnelTimeout < 0 {
+		bad("FunnelTimeout must not be negative (zero means " + DefaultFunnelTimeout.String() + ")")
 	}
 	for ch, src := range o.Stats {
 		if !ch.Valid() {
@@ -206,6 +262,7 @@ func New(o Options) (*API, error) {
 	a := &API{
 		store: o.Store, approver: o.Approver, crm: o.CRM, catalog: o.Catalog,
 		probes: o.Probes, probeTimeout: o.ProbeTimeout, app: o.App, stats: maps.Clone(o.Stats), statsTimeout: o.StatsTimeout,
+		customers: o.CustomerCount, funnelTime: o.FunnelTimeout, sampler: o.Sampler, runStats: o.CampaignStats, queues: o.Queues, pacer: o.Pacer,
 		clock: o.Clock, log: o.Log, metrics: m,
 		vars: content.DefaultVars(), limits: content.DefaultLimits(),
 	}
@@ -214,6 +271,9 @@ func New(o Options) (*API, error) {
 	}
 	if a.statsTimeout == 0 {
 		a.statsTimeout = DefaultStatsTimeout
+	}
+	if a.funnelTime == 0 {
+		a.funnelTime = DefaultFunnelTimeout
 	}
 	a.app = a.app.withDefaults()
 	if a.clock == nil {
@@ -246,6 +306,9 @@ func (a *API) routes() []route {
 		{"GET /v1/system", a.system},
 		{"GET /v1/app", a.appInfo},
 		{"GET /v1/campaigns/{id}/provider-stats", a.providerStats},
+		{"GET /v1/campaigns/{id}/funnel", a.funnel},
+		{"GET /v1/campaigns/{id}/sample", a.sample},
+		{"GET /v1/campaigns/{id}/stats", a.campaignStats},
 	}
 }
 

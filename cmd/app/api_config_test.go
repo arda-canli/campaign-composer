@@ -46,7 +46,7 @@ func TestLoadConfig_TheWorkerRoleNeedsNoneOfTheAPISettings(t *testing.T) {
 		t.Fatalf("a worker with no api settings: %v", err)
 	}
 
-	env["SESSION_SECRET"], env["LLM_MODE"], env["TRUSTED_PROXIES"] = "short", "anthropic", "garbage"
+	env["SESSION_SECRET"], env["LLM_MODE"], env["TRUSTED_PROXIES"], env["WORKER_URL"] = "short", "anthropic", "garbage", "ftp://worker"
 	if _, err := loadConfig(envOf(env)); err != nil {
 		t.Errorf("leftover api settings stopped a worker: %v", err)
 	}
@@ -108,6 +108,8 @@ func TestLoadConfig_APIValuesOutsideTheirBounds(t *testing.T) {
 		{"a proxy address without a prefix length", map[string]string{"TRUSTED_PROXIES": "10.0.0.1"}, "TRUSTED_PROXIES"},
 		{"a short callback secret", map[string]string{"EMAIL_CALLBACK_SECRET": strings.Repeat("k", 31)}, "EMAIL_CALLBACK_SECRET"},
 		{"an unknown environment", map[string]string{"APP_ENV": "staging"}, "APP_ENV"},
+		{"a worker url that is not http", map[string]string{"WORKER_URL": "ftp://worker:8081"}, "WORKER_URL"},
+		{"a worker url without a host", map[string]string{"WORKER_URL": "http://"}, "WORKER_URL"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,6 +158,9 @@ func TestLoadConfig_APIDefaults(t *testing.T) {
 	if cfg.DemoUsername != "elif" || cfg.DemoPassword.Value() != "demo-password-1" || cfg.DemoDisplayName != "Elif K." {
 		t.Errorf("demo user = %q / %q, want what the environment says", cfg.DemoUsername, cfg.DemoDisplayName)
 	}
+	if cfg.WorkerURL != "" {
+		t.Errorf("WorkerURL = %q, want none: without it the status does not list a worker", cfg.WorkerURL)
+	}
 }
 
 func TestLoadConfig_APIValuesAreRead(t *testing.T) {
@@ -164,10 +169,13 @@ func TestLoadConfig_APIValuesAreRead(t *testing.T) {
 		"SESSION_SECRET_NEXT":      "session-next-0123456789-0123456789",
 		"SMS_CALLBACK_SECRET_NEXT": "sms-callback-next-0123456789-abcdef", "EMAIL_CALLBACK_SECRET_NEXT": "email-callback-next-0123456789-abc",
 		"SMS_SERVICE_MODE": "prod", "EMAIL_SERVICE_MODE": "prod",
-		"LLM_MODE": "demo", "LLM_MODEL": "claude-test-1", "LLM_EFFORT": "high",
+		"LLM_MODE": "demo", "LLM_MODEL": "claude-test-1", "LLM_EFFORT": "high", "WORKER_URL": "http://worker:8081",
 	})))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.WorkerURL != "http://worker:8081" {
+		t.Errorf("WorkerURL = %q, want http://worker:8081", cfg.WorkerURL)
 	}
 
 	if cfg.AppEnv != "uat" || cfg.SessionTTL != 2*time.Hour || !cfg.CookieSecure || cfg.SMSServiceMode != "prod" || cfg.EmailServiceMode != "prod" {
@@ -191,7 +199,7 @@ func TestLoadConfig_BlankOptionalAPISettingsAreUnset(t *testing.T) {
 	blank := map[string]string{}
 	for _, k := range []string{
 		"APP_ENV", "SESSION_SECRET_NEXT", "SESSION_TTL", "COOKIE_SECURE", "TRUSTED_PROXIES", "SMS_CALLBACK_SECRET_NEXT",
-		"EMAIL_CALLBACK_SECRET_NEXT", "SMS_SERVICE_MODE", "EMAIL_SERVICE_MODE", "LLM_MODE", "LLM_MODEL", "LLM_EFFORT", "ANTHROPIC_API_KEY", "DEMO_DISPLAY_NAME",
+		"EMAIL_CALLBACK_SECRET_NEXT", "SMS_SERVICE_MODE", "EMAIL_SERVICE_MODE", "LLM_MODE", "LLM_MODEL", "LLM_EFFORT", "ANTHROPIC_API_KEY", "DEMO_DISPLAY_NAME", "WORKER_URL",
 	} {
 		blank[k] = ""
 	}

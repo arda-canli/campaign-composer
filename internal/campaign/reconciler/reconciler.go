@@ -72,9 +72,9 @@ const (
 
 	periodicJobID = "message.reconcile"
 
-	// codeStatusUnknown is the error code of a message given up on: the
+	// CodeStatusUnknown is the error code of a message given up on: the
 	// provider accepted it and then never said what became of it.
-	codeStatusUnknown = "status_unknown"
+	CodeStatusUnknown = "status_unknown"
 	// The provider refuses our token with one of these, which is a
 	// configuration problem for the whole channel, not a fact about a message.
 	statusUnauthorized = 401
@@ -435,7 +435,7 @@ func (w *Worker) giveUp(ctx context.Context, ch domain.Channel, m store.StuckMes
 		MessageID:         m.ID,
 		Channel:           ch,
 		Status:            domain.StateUndelivered,
-		ErrorCode:         codeStatusUnknown,
+		ErrorCode:         CodeStatusUnknown,
 		OccurredAt:        now,
 	})
 	if err != nil {

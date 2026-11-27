@@ -167,7 +167,7 @@ func TestAPIAckLostStoresThenAnswers503AndTheRetryIsAReplay(t *testing.T) {
 	st := getStats(t, srv, "c1").stats(t)
 	want := provider.Stats{
 		Accepted: 1, Replays: provider.ReplayStats{AfterAckLost: 1}, Rejected: map[string]int64{},
-		Faults: provider.FaultStats{AckLost: 1}, MaxPerRecipient: 1,
+		Faults: provider.FaultStats{AckLost: 1}, MaxPerRecipient: 1, MaxInAnySecond: 1,
 	}
 	if diff := cmp.Diff(want, st); diff != "" {
 		t.Errorf("stats (-want +got):\n%s", diff)
@@ -322,7 +322,7 @@ func TestAPIStatsEndpointShapeAuthAndFilter(t *testing.T) {
 			slices.Sort(out)
 			return out
 		}
-		if diff := cmp.Diff([]string{"accepted", "duplicate_recipients", "faults", "max_per_recipient", "rate_limited", "rejected", "replays"}, keys(raw)); diff != "" {
+		if diff := cmp.Diff([]string{"accepted", "duplicate_recipients", "faults", "max_in_any_second", "max_per_recipient", "rate_limited", "rejected", "replays"}, keys(raw)); diff != "" {
 			t.Errorf("top-level keys (-want +got):\n%s", diff)
 		}
 		for name, want := range map[string][]string{
@@ -347,7 +347,7 @@ func TestAPIStatsEndpointShapeAuthAndFilter(t *testing.T) {
 		if all := getStats(t, srv, "").stats(t); all.Accepted != 2 {
 			t.Errorf("all: accepted = %d, want 2", all.Accepted)
 		}
-		if c1 := getStats(t, srv, "c1").stats(t); c1.Accepted != 1 || c1.MaxPerRecipient != 1 {
+		if c1 := getStats(t, srv, "c1").stats(t); c1.Accepted != 1 || c1.MaxPerRecipient != 1 || c1.MaxInAnySecond != 1 {
 			t.Errorf("c1: %+v, want one message", c1)
 		}
 		if none := getStats(t, srv, "nope").stats(t); none.Accepted != 0 || none.MaxPerRecipient != 0 {

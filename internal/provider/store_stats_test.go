@@ -2,7 +2,9 @@ package provider_test
 
 import (
 	"errors"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -15,12 +17,18 @@ type msg struct {
 	id, key, to, campaign string
 	channel               contract.Channel
 	ackLost               bool
+	// at is when the provider accepted it; zero keeps sampleRecord's moment,
+	// so messages that do not say share one.
+	at time.Time
 }
 
 func insertMsg(t *testing.T, store *provider.PostgresStore, m msg) {
 	t.Helper()
 	rec := sampleRecord(m.id, m.key)
 	rec.Recipient, rec.CampaignRef, rec.AckLost = m.to, m.campaign, m.ackLost
+	if !m.at.IsZero() {
+		rec.AcceptedAt = m.at
+	}
 	if m.channel != "" {
 		rec.Channel = m.channel
 	}
@@ -112,7 +120,7 @@ func TestStoreStatsDetectDuplicatesAtTheRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (provider.StoreStats{Messages: 2, MaxPerRecipient: 1}); got != want {
+	if want := (provider.StoreStats{Messages: 2, MaxPerRecipient: 1, MaxInAnySecond: 2}); got != want {
 		t.Fatalf("two recipients, one message each: %+v, want %+v", got, want)
 	}
 
@@ -134,7 +142,7 @@ func TestStoreStatsDetectDuplicatesAtTheRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (provider.StoreStats{Messages: 3, DuplicateRecipients: 1, MaxPerRecipient: 2}); got != want {
+	if want := (provider.StoreStats{Messages: 3, DuplicateRecipients: 1, MaxPerRecipient: 2, MaxInAnySecond: 3}); got != want {
 		t.Errorf("after a second key for one recipient: %+v, want %+v", got, want)
 	}
 }
@@ -159,10 +167,10 @@ func TestStoreStatsScopeByCampaignAndChannel(t *testing.T) {
 		campaign string
 		want     provider.StoreStats
 	}{
-		{"sms c1", contract.ChannelSMS, "c1", provider.StoreStats{Messages: 3, DuplicateRecipients: 1, MaxPerRecipient: 2}},
-		{"sms c2", contract.ChannelSMS, "c2", provider.StoreStats{Messages: 1, MaxPerRecipient: 1}},
-		{"sms, all campaigns", contract.ChannelSMS, "", provider.StoreStats{Messages: 6, DuplicateRecipients: 1, MaxPerRecipient: 2}},
-		{"email c1", contract.ChannelEmail, "c1", provider.StoreStats{Messages: 1, MaxPerRecipient: 1}},
+		{"sms c1", contract.ChannelSMS, "c1", provider.StoreStats{Messages: 3, DuplicateRecipients: 1, MaxPerRecipient: 2, MaxInAnySecond: 3}},
+		{"sms c2", contract.ChannelSMS, "c2", provider.StoreStats{Messages: 1, MaxPerRecipient: 1, MaxInAnySecond: 1}},
+		{"sms, all campaigns", contract.ChannelSMS, "", provider.StoreStats{Messages: 6, DuplicateRecipients: 1, MaxPerRecipient: 2, MaxInAnySecond: 6}},
+		{"email c1", contract.ChannelEmail, "c1", provider.StoreStats{Messages: 1, MaxPerRecipient: 1, MaxInAnySecond: 1}},
 		{"sms, unknown campaign", contract.ChannelSMS, "nope", provider.StoreStats{}},
 	}
 	for _, tc := range tests {
@@ -195,8 +203,105 @@ func TestStoreStatsCountReplaysAndRecoveredAckLosses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := provider.StoreStats{Messages: 4, Replays: 3, AckLost: 2, AckLostRecovered: 1, MaxPerRecipient: 1}
+	want := provider.StoreStats{Messages: 4, Replays: 3, AckLost: 2, AckLostRecovered: 1, MaxPerRecipient: 1, MaxInAnySecond: 4}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Stats (-want +got):\n%s", diff)
+	}
+}
+
+// slidingFrom inserts n messages of campaign c, accepted from start on, one
+// microsecond apart, each to its own recipient.
+func slidingFrom(t *testing.T, store *provider.PostgresStore, campaign, prefix string, start time.Time, n int) {
+	t.Helper()
+	for i := range n {
+		id := prefix + strconv.Itoa(i)
+		insertMsg(t, store, msg{
+			id: "sms_" + id, key: campaign + ":" + id, to: "+90555" + id, campaign: campaign,
+			at: start.Add(time.Duration(i) * time.Microsecond),
+		})
+	}
+}
+
+// S1 as the provider saw it: the busiest second is the busiest window of one
+// second wherever it starts, not the busiest calendar second. A sender that
+// puts 60 messages at the end of one second and 40 at the start of the next
+// sent 100 within about a second; calendar buckets would call it 60.
+func TestStoreStatsMaxInAnySecondIsASlidingWindowNotCalendarSeconds(t *testing.T) {
+	store, _ := newStore(t)
+	t0 := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	slidingFrom(t, store, "c1", "a", t0.Add(500*time.Millisecond), 60)  // second 0: 60
+	slidingFrom(t, store, "c1", "b", t0.Add(1300*time.Millisecond), 40) // second 1: 40
+
+	got, err := store.Stats(t.Context(), contract.ChannelSMS, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Messages != 100 || got.MaxInAnySecond != 100 {
+		t.Errorf("Messages = %d, MaxInAnySecond = %d, want 100 and 100 (the calendar seconds hold 60 and 40)", got.Messages, got.MaxInAnySecond)
+	}
+}
+
+// A window is one second wide and half open: a message exactly one second
+// after another is not in the same window; one microsecond sooner is.
+func TestStoreStatsMaxInAnySecondTheWindowEndsExactlyOneSecondLater(t *testing.T) {
+	t0 := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		gap   time.Duration
+		wants int64
+	}{
+		{"exactly 1.000000 s apart", time.Second, 1},
+		{"0.999999 s apart", time.Second - time.Microsecond, 2},
+		{"the same microsecond", 0, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, _ := newStore(t)
+			insertMsg(t, store, msg{id: "sms_1", key: "k1", to: "+905551230002", campaign: "c1", at: t0})
+			insertMsg(t, store, msg{id: "sms_2", key: "k2", to: "+905551230003", campaign: "c1", at: t0.Add(tc.gap)})
+
+			got, err := store.Stats(t.Context(), contract.ChannelSMS, "c1")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got.MaxInAnySecond != tc.wants {
+				t.Errorf("MaxInAnySecond = %d, want %d", got.MaxInAnySecond, tc.wants)
+			}
+		})
+	}
+}
+
+// The window counts the campaign's own messages on the channel asked about:
+// another campaign's or the other channel's burst in the same second is not
+// this campaign's rate.
+func TestStoreStatsMaxInAnySecondIsScopedByCampaignAndChannel(t *testing.T) {
+	store, _ := newStore(t)
+	t0 := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	slidingFrom(t, store, "c1", "a", t0, 5)
+	slidingFrom(t, store, "c2", "b", t0, 7)
+	for i := range 3 {
+		id := "mail_" + strconv.Itoa(i)
+		insertMsg(t, store, msg{id: id, key: "c1:" + id, to: id + "@example.com", campaign: "c1", channel: contract.ChannelEmail, at: t0.Add(time.Duration(i) * time.Microsecond)})
+	}
+
+	for _, tc := range []struct {
+		channel  contract.Channel
+		campaign string
+		want     int64
+	}{
+		{contract.ChannelSMS, "c1", 5},
+		{contract.ChannelSMS, "c2", 7},
+		{contract.ChannelSMS, "", 12}, // the whole channel
+		{contract.ChannelEmail, "c1", 3},
+		{contract.ChannelSMS, "nope", 0},
+	} {
+		got, err := store.Stats(t.Context(), tc.channel, tc.campaign)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.MaxInAnySecond != tc.want {
+			t.Errorf("Stats(%s, %q).MaxInAnySecond = %d, want %d", tc.channel, tc.campaign, got.MaxInAnySecond, tc.want)
+		}
 	}
 }

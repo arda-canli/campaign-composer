@@ -88,6 +88,11 @@ type StoreStats struct {
 	// distinct messages any one pair received. Both count messages that carry
 	// a campaign_id tag; without one there is nothing to be a duplicate of.
 	DuplicateRecipients, MaxPerRecipient int64
+	// MaxInAnySecond is the most messages accepted within any one second: the
+	// largest count in a sliding window of 1 s over accepted_at, not in
+	// aligned calendar seconds. It is what the provider saw of the sender's
+	// rate (S1), whatever the sender believes it did.
+	MaxInAnySecond int64
 }
 
 // querier is the part of a pgx pool or transaction the store uses.
@@ -246,14 +251,27 @@ const (
 		FROM (SELECT count(*) AS n FROM provider_messages WHERE `
 	statsRecipientsTail = ` AND campaign_ref IS NOT NULL GROUP BY campaign_ref, recipient) per_recipient`
 
+	// The busiest second is a sliding window: for each message, how many were
+	// accepted from its moment up to but not including one second later (999999
+	// microseconds is the widest span of the same second at Postgres's
+	// resolution, so a message exactly 1.000000 s later is outside). Calendar
+	// buckets would split a burst across two seconds and report half of it, which
+	// is exactly the sender's mistake this number is there to catch.
+	statsWindowHead = `SELECT COALESCE(max(n), 0)::bigint AS max_in_any_second
+		FROM (SELECT count(*) OVER (ORDER BY accepted_at RANGE BETWEEN CURRENT ROW AND INTERVAL '999999 microseconds' FOLLOWING) AS n
+		        FROM provider_messages WHERE `
+	statsWindowTail = `) windows`
+
 	// One statement, so the numbers come from one snapshot even while a load
 	// test is still writing.
 	statsSQLByChannel = `WITH m AS (` + statsMessagesHead + statsByChannel + `),
-		d AS (` + statsRecipientsHead + statsByChannel + statsRecipientsTail + `)
-		SELECT m.messages, m.replays, m.ack_lost, m.recovered, d.duplicates, d.max_per_recipient FROM m, d`
+		d AS (` + statsRecipientsHead + statsByChannel + statsRecipientsTail + `),
+		w AS (` + statsWindowHead + statsByChannel + statsWindowTail + `)
+		SELECT m.messages, m.replays, m.ack_lost, m.recovered, d.duplicates, d.max_per_recipient, w.max_in_any_second FROM m, d, w`
 	statsSQLByCampaign = `WITH m AS (` + statsMessagesHead + statsByCampaign + `),
-		d AS (` + statsRecipientsHead + statsByCampaign + statsRecipientsTail + `)
-		SELECT m.messages, m.replays, m.ack_lost, m.recovered, d.duplicates, d.max_per_recipient FROM m, d`
+		d AS (` + statsRecipientsHead + statsByCampaign + statsRecipientsTail + `),
+		w AS (` + statsWindowHead + statsByCampaign + statsWindowTail + `)
+		SELECT m.messages, m.replays, m.ack_lost, m.recovered, d.duplicates, d.max_per_recipient, w.max_in_any_second FROM m, d, w`
 )
 
 // Stats implements Store. With a campaign the work is an index range scan on
@@ -267,7 +285,7 @@ func (s *PostgresStore) Stats(ctx context.Context, channel contract.Channel, cam
 	}
 	var st StoreStats
 	if err := s.db.QueryRow(ctx, sql, args...).Scan(
-		&st.Messages, &st.Replays, &st.AckLost, &st.AckLostRecovered, &st.DuplicateRecipients, &st.MaxPerRecipient,
+		&st.Messages, &st.Replays, &st.AckLost, &st.AckLostRecovered, &st.DuplicateRecipients, &st.MaxPerRecipient, &st.MaxInAnySecond,
 	); err != nil {
 		return StoreStats{}, fmt.Errorf("read stats: %w", err)
 	}

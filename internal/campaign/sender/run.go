@@ -82,7 +82,7 @@ func (r *run) execute(ctx context.Context) error {
 	// sending without an answer (fail closed).
 	consented, err := r.w.consent.Consented(ctx, m.Channel, m.CustomerID)
 	if err != nil {
-		return r.retryOrGiveUp(ctx, codeConsentUnavailable, fmt.Errorf("consent check: %w", err))
+		return r.retryOrGiveUp(ctx, CodeConsentUnavailable, fmt.Errorf("consent check: %w", err))
 	}
 	if !consented {
 		return r.skip(ctx)
@@ -91,7 +91,7 @@ func (r *run) execute(ctx context.Context) error {
 	// 3. Tries. Every provider call counts, so a provider that keeps
 	// answering 429 cannot keep one message alive for ever.
 	if m.Attempts >= r.w.maxTries {
-		return r.failFinally(ctx, outcomeFailedFinal, codeTooManyTries,
+		return r.failFinally(ctx, outcomeFailedFinal, CodeTooManyTries,
 			fmt.Sprintf("gave up after %d tries", m.Attempts), nil)
 	}
 
@@ -107,7 +107,7 @@ func (r *run) execute(ctx context.Context) error {
 	// a message that will not be sent never takes a slot of the channel's rate.
 	snooze, err := r.w.pacer.Wait(ctx, m.Channel)
 	if err != nil {
-		return r.retryOrGiveUp(ctx, codePacerUnavailable, fmt.Errorf("pacer: %w", err))
+		return r.retryOrGiveUp(ctx, CodePacerUnavailable, fmt.Errorf("pacer: %w", err))
 	}
 	if snooze > 0 {
 		r.finish(ctx, slog.LevelDebug, outcomeSnoozedPacer, "held back by the pacer", slog.Duration("snooze", snooze))
@@ -152,7 +152,7 @@ func (r *run) render(ctx context.Context) (req contract.SendRequest, ok bool, er
 	m := r.msg
 	set, err := r.w.templates.get(ctx, m.CampaignID)
 	if errors.Is(err, errInvalidTemplate) {
-		return req, false, r.failFinally(ctx, outcomeFailedFinal, codeInvalidTemplate, truncate(err.Error(), maxDetailBytes), river.JobCancel)
+		return req, false, r.failFinally(ctx, outcomeFailedFinal, CodeInvalidTemplate, truncate(err.Error(), maxDetailBytes), river.JobCancel)
 	}
 	if err != nil {
 		return req, false, fmt.Errorf("load templates: %w", err)
@@ -176,7 +176,7 @@ func (r *run) render(ctx context.Context) (req contract.SendRequest, ok bool, er
 		}
 	}
 	if over != "" {
-		return req, false, r.failFinally(ctx, outcomeTooLong, codeTooLongAfterRender, over, river.JobCancel)
+		return req, false, r.failFinally(ctx, outcomeTooLong, CodeTooLongAfterRender, over, river.JobCancel)
 	}
 	return req, true, nil
 }
@@ -213,7 +213,7 @@ func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr err
 		// A 5xx, a timeout, a network error, or anything else we did not
 		// expect: the outcome is unknown, so the retry reuses the key.
 		observe("unavailable")
-		return r.retryOrGiveUp(ctx, codeProviderUnavail, fmt.Errorf("send to provider: %w", sendErr))
+		return r.retryOrGiveUp(ctx, CodeProviderUnavailable, fmt.Errorf("send to provider: %w", sendErr))
 	}
 }
 
@@ -352,7 +352,7 @@ func (r *run) retryOrGiveUp(ctx context.Context, code string, err error) error {
 // skip ends a message whose recipient no longer consents.
 func (r *run) skip(ctx context.Context) error {
 	_, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateSkipped, domain.ActorWorker,
-		domain.MessagePatch{ErrorCode: strPtr(codeConsentRevoked)})
+		domain.MessagePatch{ErrorCode: strPtr(CodeConsentRevoked)})
 	if err != nil {
 		return fmt.Errorf("skip message: %w", err)
 	}

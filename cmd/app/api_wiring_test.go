@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	"go.uber.org/goleak"
 
@@ -57,7 +60,11 @@ func TestRoutes_EverythingButTheCallbacksAndTheOperationalEndpointsNeedsASession
 	if len(patterns) < 12 {
 		t.Fatalf("only %d patterns: %v", len(patterns), patterns)
 	}
-	for _, want := range []string{"GET /v1/app", "GET /v1/campaigns/{id}/provider-stats", runner.RoutePattern, live.RoutePattern} {
+	for _, want := range []string{
+		"GET /v1/app", "GET /v1/campaigns/{id}/provider-stats", runner.RoutePattern, live.RoutePattern,
+		// The insight routes (T13) are walked like all the others.
+		"GET /v1/campaigns/{id}/funnel", "GET /v1/campaigns/{id}/sample", "GET /v1/campaigns/{id}/stats",
+	} {
 		if !slices.Contains(patterns, want) {
 			t.Errorf("the route list lacks %q: %v", want, patterns)
 		}
@@ -284,23 +291,127 @@ func TestApp_ReportsThePacingFromTheWorkersSettings(t *testing.T) {
 	})
 }
 
-// /v1/system probes the crm and both services over their /readyz.
-func TestSystem_ProbesTheThreeServicesAndReportsTheirModes(t *testing.T) {
-	s := newStack(t, stackOptions{env: map[string]string{"SMS_SERVICE_MODE": "prod"}})
+// systemOf is the part of /v1/system the wiring tests read.
+type systemOf struct {
+	Services []struct{ Name, Mode, Status string }
+	Queues   []struct {
+		Name                                     string
+		Available, Running, Retryable, Scheduled int
+	}
+	Pacer []struct {
+		Channel         string
+		TargetPerSec    float64 `json:"target_per_sec"`
+		Paused          bool
+		PausedUntil     *string `json:"paused_until"`
+		ReservedAheadMS int64   `json:"reserved_ahead_ms"`
+	}
+}
+
+type serviceRow = struct{ Name, Mode, Status string }
+
+// /v1/system probes the api itself, the database and the crm and both services
+// over their /readyz, in the order the status screen lists them. The worker is
+// listed only where the deployment says where it is (WORKER_URL).
+func TestSystem_ProbesTheApiThePostgresAndTheServicesInOrderAndOmitsAnUnsetWorker(t *testing.T) {
+	s := newStack(t, stackOptions{env: map[string]string{"SMS_SERVICE_MODE": "prod", "APP_ENV": "uat"}})
 	s.login()
 
-	got := getJSON[struct {
-		Services []struct{ Name, Mode, Status string }
-	}](s, "/v1/system")
+	got := getJSON[systemOf](s, "/v1/system")
 
-	want := []struct{ Name, Mode, Status string }{{"crm", "mock", "up"}, {"sms-service", "prod", "up"}, {"email-service", "mock", "up"}}
-	if len(got.Services) != len(want) {
-		t.Fatalf("services = %+v, want %+v", got.Services, want)
+	want := []serviceRow{
+		{"api", "uat", "up"}, {"postgres", "", "up"}, {"crm", "mock", "up"}, {"sms-service", "prod", "up"}, {"email-service", "mock", "up"},
 	}
-	for i := range want {
-		if got.Services[i] != want[i] {
-			t.Errorf("service %d = %+v, want %+v", i, got.Services[i], want[i])
+	if diff := cmp.Diff(want, got.Services); diff != "" {
+		t.Errorf("services (-want +got):\n%s", diff)
+	}
+}
+
+// The postgres probe is the database's own ping, not a stand-in that says yes:
+// with the database down the status says so.
+func TestProbes_PostgresIsThePoolsPingAndTheApiIsAlwaysUp(t *testing.T) {
+	down := errors.New("the database is down")
+	probes := (appConfig{apiConfig: apiConfig{AppEnv: "uat"}}).probes(pinger{err: down}, http.DefaultClient)
+
+	var names []string
+	checks := map[string]error{}
+	for _, p := range probes {
+		names = append(names, p.Name)
+		checks[p.Name] = p.Check(t.Context())
+	}
+	if diff := cmp.Diff([]string{"api", "postgres", "crm", "sms-service", "email-service"}, names); diff != "" {
+		t.Errorf("probes (-want +got):\n%s", diff)
+	}
+	if checks["api"] != nil || !errors.Is(checks["postgres"], down) {
+		t.Errorf("api = %v, postgres = %v; want the api up whatever the database does, and postgres to report the ping's error", checks["api"], checks["postgres"])
+	}
+}
+
+type pinger struct{ err error }
+
+func (p pinger) Ping(context.Context) error { return p.err }
+
+func TestSystem_TheWorkerIsProbedAtWorkerURLBetweenPostgresAndTheCrm(t *testing.T) {
+	var asked atomic.Int32
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/readyz" {
+			asked.Add(1)
+			return
 		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(worker.Close)
+	s := newStack(t, stackOptions{env: map[string]string{"WORKER_URL": worker.URL}})
+	s.login()
+
+	got := getJSON[systemOf](s, "/v1/system")
+
+	var names []string
+	for _, svc := range got.Services {
+		names = append(names, svc.Name+"="+svc.Status)
+	}
+	want := []string{"api=up", "postgres=up", "worker=up", "crm=up", "sms-service=up", "email-service=up"}
+	if diff := cmp.Diff(want, names); diff != "" {
+		t.Errorf("services (-want +got):\n%s", diff)
+	}
+	if asked.Load() != 1 {
+		t.Errorf("the worker's /readyz was asked %d times, want once", asked.Load())
+	}
+}
+
+func TestSystem_AWorkerThatIsDownIsReportedDown(t *testing.T) {
+	s := newStack(t, stackOptions{env: map[string]string{"WORKER_URL": "http://" + deadAddr(t)}})
+	s.login()
+
+	got := getJSON[systemOf](s, "/v1/system")
+
+	status := map[string]string{}
+	for _, svc := range got.Services {
+		status[svc.Name] = svc.Status
+	}
+	if status["worker"] != "down" || status["api"] != "up" || status["postgres"] != "up" || status["crm"] != "up" {
+		t.Errorf("services = %v, want only the worker down", status)
+	}
+}
+
+// The queues and the pacer come from the api's own database, through the
+// packages that own them: every queue is listed, and the pacer's targets are
+// the worker's settings.
+func TestSystem_ReportsTheQueuesAndThePacerFromTheDatabase(t *testing.T) {
+	s := newStack(t, stackOptions{env: map[string]string{"SMS_RATE_PER_SEC": "50", "EMAIL_RATE_PER_SEC": "20", "PACER_HEADROOM": "0.25"}})
+	s.login()
+
+	got := getJSON[systemOf](s, "/v1/system")
+
+	var queues []string
+	for _, q := range got.Queues {
+		queues = append(queues, q.Name)
+	}
+	if diff := cmp.Diff([]string{"send_sms", "send_email", "default"}, queues); diff != "" {
+		t.Errorf("queues (-want +got):\n%s", diff)
+	}
+	if len(got.Pacer) != 2 || got.Pacer[0].Channel != "sms" || got.Pacer[0].TargetPerSec != 37.5 ||
+		got.Pacer[1].Channel != "email" || got.Pacer[1].TargetPerSec != 15 || got.Pacer[0].Paused || got.Pacer[1].PausedUntil != nil {
+		t.Errorf("pacer = %+v, want sms at 37.5 and email at 15, neither paused", got.Pacer)
 	}
 }
 
@@ -336,8 +447,8 @@ func TestRun_TheAPIRoleWaitsForACrmThatIsStillStarting(t *testing.T) {
 
 	if got := getJSON[struct {
 		Services []struct{ Name, Status string }
-	}](s, "/v1/system"); len(got.Services) != 3 {
-		t.Fatalf("services = %+v", got.Services)
+	}](s, "/v1/system"); len(got.Services) != 5 {
+		t.Fatalf("services = %+v, want the api, postgres, the crm and the two messaging services", got.Services)
 	}
 	if n := asked.Load(); n < 4 {
 		t.Errorf("the crm was asked %d times, want the 3 failures and a success", n)

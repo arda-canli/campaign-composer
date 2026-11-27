@@ -27,10 +27,10 @@ import (
 // MaxPageSize is the CRM's export limit.
 const MaxPageSize = 1000
 
-// codeTooLongAfterRender is the error code of a message that was not sent
+// CodeTooLongAfterRender is the error code of a message that was not sent
 // because its rendered text broke a limit. It is the same string the send
 // worker records for the same defence in depth.
-const codeTooLongAfterRender = "too_long_after_render"
+const CodeTooLongAfterRender = "too_long_after_render"
 
 // WorkerOptions configures NewWorker.
 type WorkerOptions struct {
@@ -276,7 +276,7 @@ func (w *Worker) build(c domain.Campaign, ch domain.Channel, page []crmclient.Re
 		}
 		if detail := w.overLimit(ch, tpl, vars); detail != "" {
 			finished := now
-			m.State, m.ErrorCode, m.ErrorDetail, m.FinishedAt = domain.StateFailed, codeTooLongAfterRender, detail, &finished
+			m.State, m.ErrorCode, m.ErrorDetail, m.FinishedAt = domain.StateFailed, CodeTooLongAfterRender, detail, &finished
 		} else {
 			queued[m.ID] = true
 		}
@@ -387,9 +387,9 @@ func ruleProblems(e *crmclient.InvalidRuleError) string {
 	return strings.Join(parts, "; ")
 }
 
-// codeCampaignFailed is the error code of a message that was failed because
+// CodeCampaignFailed is the error code of a message that was failed because
 // its campaign failed before the message was sent.
-const codeCampaignFailed = "campaign_failed"
+const CodeCampaignFailed = "campaign_failed"
 
 // failCampaign ends the campaign as failed with a reason the marketer can
 // read, and cancels the job. The reason carries no recipient data: only what
@@ -415,7 +415,7 @@ func (w *Worker) failCampaign(ctx context.Context, log *slog.Logger, id uuid.UUI
 		if err := w.store.TransitionCampaign(ctx, tx, id, domain.StatusApproving, domain.StatusFailed, domain.CampaignPatch{FailureReason: &reason}); err != nil {
 			return err
 		}
-		stopped, err = w.store.FailQueuedMessages(ctx, tx, id, codeCampaignFailed)
+		stopped, err = w.store.FailQueuedMessages(ctx, tx, id, CodeCampaignFailed)
 		return err
 	})
 	if err != nil {

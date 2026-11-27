@@ -37,6 +37,12 @@ type Stats struct {
 	// MaxPerRecipient is the most distinct messages any one (campaign,
 	// recipient) pair got; 1 when nothing was duplicated, 0 with no messages.
 	MaxPerRecipient int64 `json:"max_per_recipient"`
+	// MaxInAnySecond is the most messages accepted within any one second:
+	// the largest count in a sliding window of 1 s over the acceptance
+	// times, so a burst split across two calendar seconds is still seen as
+	// one. It is the S1 evidence from the provider's side: a send rate the
+	// sender's own pacer reports is a claim, this is what arrived.
+	MaxInAnySecond int64 `json:"max_in_any_second"`
 }
 
 // ReplayStats separates the two reasons a stored message is answered again.
@@ -91,5 +97,6 @@ func (s *Service) Stats(ctx context.Context, campaign string) (Stats, error) {
 		Faults:              FaultStats{FiveXX: c.fiveXX.Load(), AckLost: st.AckLost},
 		DuplicateRecipients: st.DuplicateRecipients,
 		MaxPerRecipient:     st.MaxPerRecipient,
+		MaxInAnySecond:      st.MaxInAnySecond,
 	}, nil
 }

@@ -131,6 +131,10 @@ type Stats struct {
 	// MaxPerRecipient is the most distinct messages any one recipient got of
 	// the campaign: 1 when nothing was duplicated, 0 with no messages.
 	MaxPerRecipient int64 `json:"max_per_recipient"`
+	// MaxInAnySecond is the most messages the service accepted within any
+	// one second (a sliding window, not calendar seconds): the send rate as
+	// the provider saw it, to be read against the cap (S1).
+	MaxInAnySecond int64 `json:"max_in_any_second"`
 }
 
 // ReplayStats separates the two reasons a stored message is answered again.

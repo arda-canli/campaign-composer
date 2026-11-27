@@ -64,7 +64,7 @@ type providerStatsJSON struct {
 // S2 measured at the provider: the report screen shows "duplicates: 0" from
 // what the two services themselves counted.
 func TestProviderStats_ReportsWhatEachServiceCountedOfTheCampaign(t *testing.T) {
-	sms := answers(contract.Stats{Accepted: 120, DuplicateRecipients: 0, MaxPerRecipient: 1, Replays: contract.ReplayStats{Idempotent: 3}})
+	sms := answers(contract.Stats{Accepted: 120, DuplicateRecipients: 0, MaxPerRecipient: 1, MaxInAnySecond: 93, Replays: contract.ReplayStats{Idempotent: 3}})
 	email := answers(contract.Stats{Accepted: 100, DuplicateRecipients: 0, MaxPerRecipient: 1, Faults: contract.FaultStats{AckLost: 2}})
 	f := newFixture(t, withStats(sms, email))
 	c := f.seed(1, nil)
@@ -80,6 +80,11 @@ func TestProviderStats_ReportsWhatEachServiceCountedOfTheCampaign(t *testing.T) 
 	got := decode[providerStatsJSON](t, rec)
 	if got.SMS == nil || got.SMS.Accepted != 120 || got.SMS.Replays.Idempotent != 3 || got.SMS.MaxPerRecipient != 1 {
 		t.Errorf("sms = %+v, want what the sms service counted", got.SMS)
+	}
+	// S1 as the provider saw it travels untouched: the report sets it against
+	// the cap.
+	if !strings.Contains(rec.Body.String(), `"max_in_any_second":93`) || got.SMS.MaxInAnySecond != 93 {
+		t.Errorf("max_in_any_second was not passed through: %s", rec.Body)
 	}
 	if got.Email == nil || got.Email.Accepted != 100 || got.Email.Faults.AckLost != 2 {
 		t.Errorf("email = %+v, want what the email service counted", got.Email)

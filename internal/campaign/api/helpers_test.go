@@ -78,17 +78,23 @@ type fakeCRM struct {
 	mu    sync.Mutex
 	rules []segment.Rule
 	count func(segment.Rule) (crmclient.Count, error)
+	// countCtx, when set, answers instead of count and sees the call's
+	// context, which the funnel's deadline and concurrency tests need.
+	countCtx func(context.Context, segment.Rule) (crmclient.Count, error)
 }
 
-func (f *fakeCRM) Count(_ context.Context, r segment.Rule) (crmclient.Count, error) {
+func (f *fakeCRM) Count(ctx context.Context, r segment.Rule) (crmclient.Count, error) {
 	f.mu.Lock()
 	f.rules = append(f.rules, r)
-	count := f.count
+	count, countCtx := f.count, f.countCtx
 	f.mu.Unlock()
-	if count == nil {
-		return crmAnswer(r), nil
+	switch {
+	case countCtx != nil:
+		return countCtx(ctx, r)
+	case count != nil:
+		return count(r)
 	}
-	return count(r)
+	return crmAnswer(r), nil
 }
 
 func (f *fakeCRM) asked() []segment.Rule {
@@ -101,6 +107,12 @@ func (f *fakeCRM) script(fn func(segment.Rule) (crmclient.Count, error)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.count = fn
+}
+
+func (f *fakeCRM) scriptCtx(fn func(context.Context, segment.Rule) (crmclient.Count, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.countCtx = fn
 }
 
 type approveCall struct {
@@ -291,6 +303,15 @@ type fixtureOptions struct {
 	app          api.AppInfo
 	stats        map[domain.Channel]api.StatsSource
 	statsTimeout time.Duration
+	customers    func(context.Context) (int, error)
+	funnelTime   time.Duration
+	sampler      api.Sampler
+	// campaignStats replaces the real store as the stats reader; noRunStats
+	// leaves it out, which the route answers with 503.
+	campaignStats api.CampaignStatsReader
+	noRunStats    bool
+	queues        api.QueueDepth
+	pacer         api.PacerState
 }
 
 func newFixture(t *testing.T, mods ...func(*fixtureOptions)) *fixture {
@@ -311,9 +332,17 @@ func newFixture(t *testing.T, mods ...func(*fixtureOptions)) *fixture {
 		t.Fatalf("auth.New: %v", err)
 	}
 	f.auth = a
+	var runStats api.CampaignStatsReader = env.Store
+	switch {
+	case fo.noRunStats:
+		runStats = nil
+	case fo.campaignStats != nil:
+		runStats = fo.campaignStats
+	}
 	f.api, err = api.New(api.Options{
 		Store: f.spy, Approver: f.approver, CRM: f.crm, Catalog: func() segment.Catalog { return catalog },
-		Probes: fo.probes, ProbeTimeout: fo.probeTimeout, App: fo.app, Stats: fo.stats, StatsTimeout: fo.statsTimeout, Clock: env.Clock,
+		Probes: fo.probes, ProbeTimeout: fo.probeTimeout, App: fo.app, Stats: fo.stats, StatsTimeout: fo.statsTimeout,
+		CustomerCount: fo.customers, FunnelTimeout: fo.funnelTime, Sampler: fo.sampler, CampaignStats: runStats, Queues: fo.queues, Pacer: fo.pacer, Clock: env.Clock,
 		Log:        slog.New(slog.NewJSONHandler(f.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Registerer: f.reg,
 	})
