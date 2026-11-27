@@ -29,9 +29,10 @@ type summaryJSON struct {
 	CreatedAt string           `json:"created_at"`
 	UpdatedAt string           `json:"updated_at"`
 	Totals    map[string]int   `json:"totals"`
+	Composing bool             `json:"composing"`
 }
 
-var summaryKeys = sorted("id", "name", "status", "audience", "created_at", "updated_at", "totals")
+var summaryKeys = sorted("id", "name", "status", "audience", "created_at", "updated_at", "totals", "composing")
 
 // seedMessages gives campaign c n messages on ch in state, for customers
 // numbered from first.

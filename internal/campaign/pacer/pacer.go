@@ -110,11 +110,15 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 )
 
+// DefaultHeadroom is the share of a cap the pacer leaves unused when it is not
+// told otherwise. It is exported so that whatever reports the pacing (the api's
+// /v1/app) says the same number the worker uses.
+const DefaultHeadroom = 0.10
+
 const (
-	defaultRate     = 100
-	minRate         = 1
-	maxRate         = 10000
-	defaultHeadroom = 0.10
+	defaultRate = 100
+	minRate     = 1
+	maxRate     = 10000
 	// maxHeadroom is exclusive: with half the rate given away the pacer is a
 	// misconfiguration, not a safety margin.
 	maxHeadroom    = 0.5
@@ -257,7 +261,7 @@ type Pacer struct {
 func New(o Options) (*Pacer, error) {
 	headroom := o.Headroom
 	if headroom == 0 {
-		headroom = defaultHeadroom
+		headroom = DefaultHeadroom
 	}
 	horizon := o.Horizon
 	if horizon == 0 {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -262,3 +263,33 @@ func TestActor_Valid(t *testing.T) {
 		}
 	}
 }
+
+func TestCampaign_ComposingIsTrueUpToAndIncludingTheLeaseDeadline(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name  string
+		lease *time.Time
+		want  bool
+	}{
+		{"never leased", nil, false},
+		{"a lease in the future", ptrTime(now.Add(time.Second)), true},
+		{"a lease whose deadline is now", ptrTime(now), true},
+		{"a lease that lapsed a nanosecond ago", ptrTime(now.Add(-time.Nanosecond)), false},
+		{"a long lapsed lease", ptrTime(now.Add(-time.Hour)), false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := domain.Campaign{ComposeLeaseUntil: tc.lease}
+			s := domain.CampaignSummary{ComposeLeaseUntil: tc.lease}
+
+			if got := c.Composing(now); got != tc.want {
+				t.Errorf("Campaign.Composing = %v, want %v", got, tc.want)
+			}
+			if got := s.Composing(now); got != tc.want {
+				t.Errorf("CampaignSummary.Composing = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func ptrTime(t time.Time) *time.Time { return &t }

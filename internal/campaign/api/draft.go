@@ -339,7 +339,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	}
 	a.metrics.edit(opPatch, resultOK)
 	a.log.DebugContext(ctx, "draft saved", slog.String("campaign_id", id.String()), slog.Int("version", saved.Version))
-	httpx.WriteJSON(w, http.StatusOK, newCampaignView(saved, domain.NewCounts()))
+	httpx.WriteJSON(w, http.StatusOK, newCampaignView(saved, domain.NewCounts(), a.clock.Now()))
 }
 
 // checkView is the answer of the dry run.

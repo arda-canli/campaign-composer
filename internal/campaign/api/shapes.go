@@ -41,11 +41,15 @@ type campaignView struct {
 	CreatedAt      time.Time        `json:"created_at"`
 	UpdatedAt      time.Time        `json:"updated_at"`
 	Counts         domain.Counts    `json:"counts"`
+	// Composing says that a compose run holds the draft right now: the editor
+	// and the approve button are off until it ends.
+	Composing bool `json:"composing"`
 }
 
 // newCampaignView builds the view of c. counts are the campaign's message
-// counts; a draft has no messages, so its callers pass domain.NewCounts().
-func newCampaignView(c domain.Campaign, counts domain.Counts) campaignView {
+// counts; a draft has no messages, so its callers pass domain.NewCounts(). now
+// is the API's clock, which decides whether the compose lease is still live.
+func newCampaignView(c domain.Campaign, counts domain.Counts, now time.Time) campaignView {
 	return campaignView{
 		ID: c.ID, Name: c.Name, Brief: c.Brief, Status: c.Status, Version: c.Version,
 		Rule: c.Rule, RuleDescription: c.RuleDescription,
@@ -54,7 +58,7 @@ func newCampaignView(c domain.Campaign, counts domain.Counts) campaignView {
 		Audience:   c.Audience,
 		ApprovedBy: textPtr(c.ApprovedBy), ApprovedAt: c.ApprovedAt, MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt,
 		FailureReason: textPtr(c.FailureReason),
-		CreatedAt:     c.CreatedAt, UpdatedAt: c.UpdatedAt, Counts: counts,
+		CreatedAt:     c.CreatedAt, UpdatedAt: c.UpdatedAt, Counts: counts, Composing: c.Composing(now),
 	}
 }
 
@@ -92,16 +96,18 @@ type summaryView struct {
 	UpdatedAt time.Time             `json:"updated_at"`
 	// Totals are the message counts per state, across both channels.
 	Totals map[domain.MessageState]int `json:"totals"`
+	// Composing is as on campaignView.
+	Composing bool `json:"composing"`
 }
 
-func newSummaryView(s domain.CampaignSummary, counts domain.Counts) summaryView {
+func newSummaryView(s domain.CampaignSummary, counts domain.Counts, now time.Time) summaryView {
 	totals := make(map[domain.MessageState]int, len(domain.AllMessageStates()))
 	for _, state := range domain.AllMessageStates() {
 		for _, perChannel := range counts {
 			totals[state] += perChannel[state]
 		}
 	}
-	return summaryView{ID: s.ID, Name: s.Name, Status: s.Status, Audience: s.Audience, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Totals: totals}
+	return summaryView{ID: s.ID, Name: s.Name, Status: s.Status, Audience: s.Audience, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Totals: totals, Composing: s.Composing(now)}
 }
 
 // campaignList is the answer to GET /v1/campaigns.

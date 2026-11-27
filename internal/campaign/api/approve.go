@@ -71,7 +71,7 @@ func (a *API) approve(w http.ResponseWriter, r *http.Request) {
 		a.metrics.approval(resultApproved)
 		// Counts are zero: the campaign has just been approved and nothing is
 		// materialised yet. The live stream carries the numbers from here.
-		httpx.WriteJSON(w, http.StatusAccepted, newCampaignView(c, domain.NewCounts()))
+		httpx.WriteJSON(w, http.StatusAccepted, newCampaignView(c, domain.NewCounts(), a.clock.Now()))
 	case errors.As(err, &refused):
 		a.metrics.approval(resultNotApprovable)
 		writeExtended(w, r, approvalProblem{

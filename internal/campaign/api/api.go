@@ -19,7 +19,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +31,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
+	"github.com/arda-canli/campaign-composer/internal/messaging/contract"
 	"github.com/arda-canli/campaign-composer/internal/platform/clock"
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
@@ -82,6 +85,16 @@ type Probe struct {
 	Check func(ctx context.Context) error
 }
 
+// StatsSource reads what one messaging service counted of a campaign.
+// *providerclient.Client implements it.
+type StatsSource interface {
+	Stats(ctx context.Context, campaignID string) (contract.Stats, error)
+}
+
+// DefaultStatsTimeout is how long provider-stats waits for the two services
+// together.
+const DefaultStatsTimeout = 2 * time.Second
+
 // Options configures New.
 type Options struct {
 	Store    Store
@@ -95,6 +108,14 @@ type Options struct {
 	Probes []Probe
 	// ProbeTimeout is how long a probe may take; zero means DefaultProbeTimeout.
 	ProbeTimeout time.Duration
+	// App describes the deployment for GET /v1/app.
+	App AppInfo
+	// Stats are the services provider-stats asks, per channel; a channel
+	// without one is reported as null.
+	Stats map[domain.Channel]StatsSource
+	// StatsTimeout bounds the stats calls together; zero means
+	// DefaultStatsTimeout.
+	StatsTimeout time.Duration
 	// Clock supplies "now" for /v1/system; nil means the system clock.
 	Clock clock.Clock
 	// Log receives failures, never a request body: nothing logged here can
@@ -112,6 +133,9 @@ type API struct {
 	catalog      func() segment.Catalog
 	probes       []Probe
 	probeTimeout time.Duration
+	app          AppInfo
+	stats        map[domain.Channel]StatsSource
+	statsTimeout time.Duration
 	clock        clock.Clock
 	log          *slog.Logger
 	metrics      *metrics
@@ -138,6 +162,27 @@ func New(o Options) (*API, error) {
 	if o.ProbeTimeout < 0 {
 		bad("ProbeTimeout must not be negative (zero means " + DefaultProbeTimeout.String() + ")")
 	}
+	if o.StatsTimeout < 0 {
+		bad("StatsTimeout must not be negative (zero means " + DefaultStatsTimeout.String() + ")")
+	}
+	for ch, src := range o.Stats {
+		if !ch.Valid() {
+			bad(fmt.Sprintf("Stats has a source for %q, which is not a channel", ch))
+		}
+		if src == nil {
+			bad(fmt.Sprintf("Stats has no source for %s: leave the channel out instead", ch))
+		}
+	}
+	if !slices.Contains([]string{"", EnvDemo, EnvUAT}, o.App.Environment) {
+		bad(fmt.Sprintf("App.Environment must be %q or %q (got %q)", EnvDemo, EnvUAT, o.App.Environment))
+	}
+	if p := o.App.Pacing; p.SMSPerSec < 0 || p.EmailPerSec < 0 || !(p.Headroom >= 0 && p.Headroom < 0.5) {
+		bad(fmt.Sprintf("App.Pacing must have rates of at least 0 and a headroom from 0 up to but not including 0.5 (got %d, %d, %v)",
+			p.SMSPerSec, p.EmailPerSec, p.Headroom))
+	}
+	if !slices.Contains([]string{"", LLMDemo, LLMAnthropic}, o.App.LLMMode) {
+		bad(fmt.Sprintf("App.LLMMode must be %q or %q (got %q)", LLMDemo, LLMAnthropic, o.App.LLMMode))
+	}
 	seen := make(map[string]bool, len(o.Probes))
 	for i, p := range o.Probes {
 		switch {
@@ -160,12 +205,17 @@ func New(o Options) (*API, error) {
 
 	a := &API{
 		store: o.Store, approver: o.Approver, crm: o.CRM, catalog: o.Catalog,
-		probes: o.Probes, probeTimeout: o.ProbeTimeout, clock: o.Clock, log: o.Log, metrics: m,
+		probes: o.Probes, probeTimeout: o.ProbeTimeout, app: o.App, stats: maps.Clone(o.Stats), statsTimeout: o.StatsTimeout,
+		clock: o.Clock, log: o.Log, metrics: m,
 		vars: content.DefaultVars(), limits: content.DefaultLimits(),
 	}
 	if a.probeTimeout == 0 {
 		a.probeTimeout = DefaultProbeTimeout
 	}
+	if a.statsTimeout == 0 {
+		a.statsTimeout = DefaultStatsTimeout
+	}
+	a.app = a.app.withDefaults()
 	if a.clock == nil {
 		a.clock = clock.Real{}
 	}
@@ -194,6 +244,8 @@ func (a *API) routes() []route {
 		{"GET /v1/campaigns/{id}/messages", a.listMessages},
 		{"GET /v1/campaigns/{id}/messages/{mid}", a.getMessage},
 		{"GET /v1/system", a.system},
+		{"GET /v1/app", a.appInfo},
+		{"GET /v1/campaigns/{id}/provider-stats", a.providerStats},
 	}
 }
 

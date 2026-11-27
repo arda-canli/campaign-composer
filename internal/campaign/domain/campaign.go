@@ -40,12 +40,29 @@ type Campaign struct {
 	CompletedAt       *time.Time
 	FailureReason     string
 
+	// ComposeLeaseUntil is when the lease of a compose run on this draft
+	// lapses unless renewed; nil when no run has ever held it. The value of a
+	// finished run is cleared, but a lease that lapsed by itself stays here, in
+	// the past. A reader asks Composing, not whether the field is set.
+	ComposeLeaseUntil *time.Time
+
 	// Version is bumped by every draft edit and every status change, so an
 	// editor holding a stale copy is refused instead of overwriting.
 	Version   int
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+// Composing reports whether a compose run holds the campaign at now. The lease
+// is live up to and including its deadline, the same boundary the store uses to
+// refuse a competing run or a manual edit, so "composing" is never reported
+// false at an instant when an edit is still refused.
+func (c Campaign) Composing(now time.Time) bool { return leaseLive(c.ComposeLeaseUntil, now) }
+
+// Composing is Campaign.Composing for the list view.
+func (s CampaignSummary) Composing(now time.Time) bool { return leaseLive(s.ComposeLeaseUntil, now) }
+
+func leaseLive(until *time.Time, now time.Time) bool { return until != nil && !until.Before(now) }
 
 // Audience is the size of the audience at the moment it was counted.
 type Audience struct {
@@ -65,12 +82,14 @@ type ChannelInts struct {
 
 // CampaignSummary is the list view of a campaign.
 type CampaignSummary struct {
-	ID        uuid.UUID
-	Name      string
-	Status    CampaignStatus
-	Audience  *Audience
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID       uuid.UUID
+	Name     string
+	Status   CampaignStatus
+	Audience *Audience
+	// ComposeLeaseUntil is as on Campaign.
+	ComposeLeaseUntil *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // Draft is what an edit of a draft campaign may change. UpdateDraft replaces
