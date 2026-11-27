@@ -272,9 +272,10 @@ func TestSendUnavailable(t *testing.T) {
 
 		_, err := c.Send(t.Context(), "k", smsReq)
 
-		var un *providerclient.UnavailableError
-		if !errors.As(err, &un) || un.Status != 0 || un.Err == nil {
-			t.Fatalf("err = %v, want *UnavailableError wrapping the dial error", err)
+		// Nothing was connected, so nothing was sent: the outcome is known.
+		var ns *providerclient.NotSentError
+		if !errors.As(err, &ns) || ns.Err == nil {
+			t.Fatalf("err = %v, want *NotSentError wrapping the dial error", err)
 		}
 	})
 

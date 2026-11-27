@@ -66,3 +66,24 @@ func (e *UnavailableError) Error() string {
 
 // Unwrap returns the underlying cause.
 func (e *UnavailableError) Unwrap() error { return e.Err }
+
+// NotSentError means the request never reached the service: no connection was
+// made, so not one byte of it was written. It is the one transport failure whose
+// outcome is known (nothing happened), unlike an UnavailableError, whose message
+// may or may not have been accepted. The worker uses the difference: a
+// NotSentError means the service is not listening, which pauses the channel
+// (the outage breaker) and costs the message no retry, while an unknown outcome
+// is retried with the same key (S2).
+//
+// Get and Stats return it too, for the same failure.
+type NotSentError struct {
+	// Err is the connection failure (a refused or timed-out dial, a DNS
+	// failure). It is reachable with errors.Is and errors.As.
+	Err error
+}
+
+// Error implements error.
+func (e *NotSentError) Error() string { return fmt.Sprintf("provider not reached: %v", e.Err) }
+
+// Unwrap returns the underlying cause.
+func (e *NotSentError) Unwrap() error { return e.Err }

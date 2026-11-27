@@ -101,6 +101,8 @@ func AttemptLabel(a domain.Attempt) string {
 		return "Timed out: no answer in time"
 	case domain.AttemptNetwork:
 		switch a.ErrorCode {
+		case domain.AttemptCodeNotSent:
+			return "Not sent: the service could not be reached"
 		case domain.AttemptCodeCanceled:
 			return "Cut short: the sender was stopping"
 		case domain.AttemptCodeUnexpected:

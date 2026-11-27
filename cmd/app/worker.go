@@ -73,11 +73,17 @@ func (c appConfig) registerWorkers(rt *service.Runtime, st *store.Store, insert 
 	}
 	// One pacer for both channels, in Postgres, so the caps hold however many
 	// workers run (S1).
-	pc, err := pacer.New(c.pacerOptions(rt.Pool, rt.Log, rt.Registry))
+	// The pacer times the slot handles it returns and the sender judges them
+	// against its own clock (the send-time guard): one clock, or the lateness
+	// would be a difference of two unrelated readings.
+	clk := clock.Real{}
+	po := c.pacerOptions(rt.Pool, rt.Log, rt.Registry)
+	po.Clock = clk
+	pc, err := pacer.New(po)
 	if err != nil {
 		return nil, err
 	}
-	send, err := sender.NewWorker(sender.Options{Store: st, Senders: senders, Consent: consent, Pacer: pc, Log: rt.Log, Registerer: rt.Registry})
+	send, err := sender.NewWorker(sender.Options{Store: st, Senders: senders, Consent: consent, Pacer: pc, Clock: clk, Log: rt.Log, Registerer: rt.Registry})
 	if err != nil {
 		return nil, fmt.Errorf("send worker: %w", err)
 	}

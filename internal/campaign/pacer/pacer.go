@@ -70,6 +70,26 @@
 // and the HTTP call, which come after the last look at the clock. Both are
 // short on a healthy system, and the headroom still covers them.
 //
+// # The send-time guard
+//
+// The write that marks the message sending is not short when the database
+// stalls, and the load proof found it (D1 in docs/load-testing.md): a stall of
+// 130 ms in that commit, on both channels at once, then everything released
+// together, 102 in one second. The pacer cannot see it, its look is before the
+// commit. So Wait returns a Slot, the handle of the slot it granted, with the
+// lateness it measured at its look and the local time of that look; the sender
+// asks slot.Late(now) right before the HTTP call, on the same local clock, with
+// no query. A slot that has gone stale is replaced by another Wait, or the
+// message goes back to the queue. Only differences of one clock are used, so
+// skew still cannot matter.
+//
+// What that buys is arithmetic, not a margin: every send starts between its
+// slot and the slot plus the tolerance plus the round trip of the look, and the
+// slots are one interval apart, so a sliding second holds at most
+// MaxStartsPerWindow starts (94 at the defaults) whatever the database does.
+// What happens between the start of the request and its arrival at the
+// provider is not ours to bound; that is what the headroom is left for.
+//
 // What it did, measured end to end through River with the race detector, 600
 // messages per channel at a cap of 100, and three more copies of the whole
 // test suite using the CPU (load average 15 to 19): the busiest second held 92
@@ -108,12 +128,20 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/platform/clock"
 )
 
 // DefaultHeadroom is the share of a cap the pacer leaves unused when it is not
 // told otherwise. It is exported so that whatever reports the pacing (the api's
 // /v1/app) says the same number the worker uses.
 const DefaultHeadroom = 0.10
+
+// DefaultLateTolerance is how long after its slot a send may still go out: about
+// three slot intervals at the default rate. It is well inside the headroom's
+// slack (111 ms), which leaves room for the delay that comes after the check.
+// It is exported because the derived bound on starts per second depends on it
+// (MaxStartsPerWindow).
+const DefaultLateTolerance = 30 * time.Millisecond
 
 const (
 	defaultRate = 100
@@ -124,12 +152,9 @@ const (
 	maxHeadroom    = 0.5
 	defaultHorizon = 500 * time.Millisecond
 
-	// defaultLateTolerance is about three slot intervals at the default rate.
-	// It is well inside the headroom's slack (111 ms), which leaves room for
-	// the delay that comes after the check. maxLateTolerance is exclusive: a tolerance of a
-	// second would let a late send share its second with every on-time one.
-	defaultLateTolerance = 30 * time.Millisecond
-	maxLateTolerance     = time.Second
+	// maxLateTolerance is exclusive: a tolerance of a second would let a late
+	// send share its second with every on-time one.
+	maxLateTolerance = time.Second
 	// maxReacquire is how many fresh slots one Wait takes after the first
 	// one, when each is late, before it gives up and snoozes.
 	maxReacquire = 3
@@ -226,6 +251,10 @@ type Options struct {
 	// one (see the package doc). Zero means the default, 30 ms; otherwise it
 	// must be in (0, 1 s).
 	LateTolerance time.Duration
+	// Clock is the local clock that times the slot handles Wait returns. It
+	// is never compared with a database timestamp. Defaults to the system
+	// clock; the sender's clock should be the same one.
+	Clock clock.Clock
 	// Sleep waits for d or until ctx ends, returning ctx.Err() in that case.
 	// Tests inject it; the default uses a timer.
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -247,6 +276,7 @@ type Pacer struct {
 	steps         map[domain.Channel]time.Duration
 	horizon       time.Duration
 	lateTolerance time.Duration
+	clock         clock.Clock
 	sleep         func(ctx context.Context, d time.Duration) error
 	// reread reads the channel once the sleep for slot is over: when its pause
 	// ends, and the database's clock. A field so that a test can make the
@@ -269,7 +299,7 @@ func New(o Options) (*Pacer, error) {
 	}
 	tolerance := o.LateTolerance
 	if tolerance == 0 {
-		tolerance = defaultLateTolerance
+		tolerance = DefaultLateTolerance
 	}
 	if err := validate(o, headroom, horizon, tolerance); err != nil {
 		return nil, fmt.Errorf("pacer: invalid options: %w", err)
@@ -280,6 +310,7 @@ func New(o Options) (*Pacer, error) {
 		steps:         make(map[domain.Channel]time.Duration, len(channels)),
 		horizon:       horizon,
 		lateTolerance: tolerance,
+		clock:         o.Clock,
 		sleep:         o.Sleep,
 		rand:          o.Rand,
 		log:           o.Log,
@@ -290,7 +321,10 @@ func New(o Options) (*Pacer, error) {
 		if !ok {
 			rate = defaultRate
 		}
-		p.steps[ch] = slotInterval(rate, headroom)
+		p.steps[ch] = SlotInterval(rate, headroom)
+	}
+	if p.clock == nil {
+		p.clock = clock.Real{}
 	}
 	if p.sleep == nil {
 		p.sleep = sleep
@@ -339,12 +373,12 @@ func validate(o Options, headroom float64, horizon, tolerance time.Duration) err
 	return errors.Join(errs...)
 }
 
-// slotInterval is the spacing of a channel's slots: one second divided by the
+// SlotInterval is the spacing of a channel's slots: one second divided by the
 // target rate, rounded up to a whole microsecond (Postgres's resolution), so
 // rounding can only make the rate lower, never higher. The tiny subtraction
 // keeps a result that is a whole number of microseconds in exact arithmetic
 // from being pushed up a step by floating-point error.
-func slotInterval(rate int, headroom float64) time.Duration {
+func SlotInterval(rate int, headroom float64) time.Duration {
 	target := float64(rate) * (1 - headroom)
 	return time.Duration(math.Ceil(1e6/target-1e-6)) * time.Microsecond
 }
@@ -408,9 +442,15 @@ func (p *Pacer) acquire(ctx context.Context, ch domain.Channel) (acquisition, er
 // holdBack is how long a request that got no slot waits before asking again,
 // and why: until the pause ends or the booking comes within the horizon,
 // whichever is later, plus jitter.
+//
+// PausedUntil is raised to DBNow when the channel is not paused, so it only
+// counts as a pause when it is ahead of DBNow. Without that test, a booking
+// that had come back inside the horizon by the time the state was read looked
+// like a pause, and the label said "paused" for waits that had nothing to do
+// with one.
 func (p *Pacer) holdBack(a acquisition) (time.Duration, string) {
 	until, reason := a.NextSlot.Add(-p.horizon), reasonHorizon
-	if a.PausedUntil.After(until) {
+	if a.PausedUntil.After(a.DBNow) && a.PausedUntil.After(until) {
 		until, reason = a.PausedUntil, reasonPaused
 	}
 	return p.jittered(until.Sub(a.DBNow)), reason
@@ -425,8 +465,10 @@ func (p *Pacer) jittered(wait time.Duration) time.Duration {
 }
 
 // Wait returns once the caller may send on ch, or says how long to snooze
-// first. A zero snooze with a nil error means send now; a positive snooze
-// means do not send, and ask again after it. It implements sender.Pacer.
+// first. A zero snooze with a nil error means send now, with the Slot that says
+// whether the grant is still fresh when the caller is about to send; a positive
+// snooze means do not send, and ask again after it (the Slot is then the zero
+// value). It implements sender.Pacer.
 //
 // In order: reserve a slot; if the horizon is full or the channel is paused,
 // snooze; otherwise sleep until the slot; then look at the pause once more, so
@@ -435,14 +477,14 @@ func (p *Pacer) jittered(wait time.Duration) time.Duration {
 // tolerance gives the slot up and starts again with a fresh one, at most
 // maxReacquire times, so that it does not send late into a second that is
 // already full of on-time sends (see the package doc).
-func (p *Pacer) Wait(ctx context.Context, ch domain.Channel) (time.Duration, error) {
+func (p *Pacer) Wait(ctx context.Context, ch domain.Channel) (Slot, time.Duration, error) {
 	for attempt := 0; ; attempt++ {
-		snooze, late, err := p.attempt(ctx, ch)
+		slot, snooze, late, err := p.attempt(ctx, ch)
 		if err != nil || !late {
-			return snooze, err
+			return slot, snooze, err
 		}
 		if attempt == maxReacquire {
-			return lateSnoozeFloor + time.Duration(p.rand()*float64(lateSnoozeSpread)), nil
+			return Slot{}, lateSnoozeFloor + time.Duration(p.rand()*float64(lateSnoozeSpread)), nil
 		}
 	}
 }
@@ -450,15 +492,15 @@ func (p *Pacer) Wait(ctx context.Context, ch domain.Channel) (time.Duration, err
 // attempt takes one slot and sleeps for it. Its snooze and error are Wait's
 // answer, unless late says the worker woke later than the tolerance after the
 // slot, in which case the slot is lost and Wait may try again.
-func (p *Pacer) attempt(ctx context.Context, ch domain.Channel) (snooze time.Duration, late bool, err error) {
+func (p *Pacer) attempt(ctx context.Context, ch domain.Channel) (slot Slot, snooze time.Duration, late bool, err error) {
 	a, err := p.acquire(ctx, ch)
 	if err != nil {
-		return 0, false, err
+		return Slot{}, 0, false, err
 	}
 	if !a.Granted {
 		snooze, reason := p.holdBack(a)
 		p.m.snoozes.WithLabelValues(string(ch), reason).Inc()
-		return snooze, false, nil
+		return Slot{}, snooze, false, nil
 	}
 	p.m.slots.WithLabelValues(string(ch)).Inc()
 
@@ -470,19 +512,22 @@ func (p *Pacer) attempt(ctx context.Context, ch domain.Channel) (snooze time.Dur
 		// takes the next one. A lost slot costs a gap of one interval, which
 		// is harmless.
 		if err := p.sleep(ctx, wait); err != nil {
-			return 0, false, err
+			return Slot{}, 0, false, err
 		}
 	}
 
 	until, now, err := p.reread(ctx, ch, a.Slot)
 	if err != nil {
-		return 0, false, err
+		return Slot{}, 0, false, err
 	}
+	// Taken as soon as the answer is in: this is the local reading that goes
+	// with the lateness measured below.
+	rereadAt := p.clock.Now()
 	// A pause decides before lateness: a paused channel is snoozed whatever
 	// the clock says, and its slot is not a late one.
 	if until.After(now) {
 		p.m.snoozes.WithLabelValues(string(ch), reasonPaused).Inc()
-		return p.jittered(until.Sub(now)), false, nil
+		return Slot{}, p.jittered(until.Sub(now)), false, nil
 	}
 	// Both times are the database's, so a skewed worker clock cannot matter.
 	// The database's clock and the timer can disagree by a fraction of a
@@ -490,10 +535,10 @@ func (p *Pacer) attempt(ctx context.Context, ch domain.Channel) (snooze time.Dur
 	lateness := max(now.Sub(a.Slot), 0)
 	p.m.late.WithLabelValues(string(ch)).Observe(lateness.Seconds())
 	if lateness <= p.lateTolerance {
-		return 0, false, nil
+		return NewSlot(lateness, rereadAt, p.lateTolerance), 0, false, nil
 	}
 	p.m.lateSlots.WithLabelValues(string(ch)).Inc()
-	return 0, true, nil
+	return Slot{}, 0, true, nil
 }
 
 // readAfterSleep is the default of Pacer.reread.

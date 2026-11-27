@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
 	"github.com/arda-canli/campaign-composer/internal/campaign/queue"
 	"github.com/arda-canli/campaign-composer/internal/messaging/contract"
 	"github.com/arda-canli/campaign-composer/internal/platform/logging"
@@ -29,7 +30,9 @@ type run struct {
 	attempts int
 	// markedSending is true once this run has moved the message to sending.
 	markedSending bool
-	log           *slog.Logger
+	// ticket is the breaker's admission of this run; see breaker.go.
+	ticket ticket
+	log    *slog.Logger
 }
 
 func (w *Worker) newRun(job *river.Job[queue.SendArgs], msg domain.Message) *run {
@@ -104,9 +107,24 @@ func (r *run) execute(ctx context.Context) error {
 		return err
 	}
 
-	// 5. Pacing. It comes after every check that can decide not to send, so
+	// 5. The outage breaker (D-022). While the service is known to be down,
+	// one request at a time probes it and the rest wait, before they take a
+	// slot: a slot taken for a request that is then held back is a slot wasted.
+	brk := r.w.breakers[m.Channel]
+	tk, admitted := brk.admit()
+	if !admitted {
+		snooze := r.snoozeFor(breakerBasePause)
+		r.finish(ctx, slog.LevelDebug, outcomeSnoozedBreaker, "the service is down; another request is probing it", slog.Duration("snooze", snooze))
+		return river.JobSnooze(snooze)
+	}
+	r.ticket = tk
+	// Whatever becomes of the run, the probe goes back, or a probe that never
+	// reached the service would keep the channel closed.
+	defer func() { brk.release(r.ticket) }()
+
+	// 6. Pacing. It comes after every check that can decide not to send, so
 	// a message that will not be sent never takes a slot of the channel's rate.
-	snooze, err := r.w.pacer.Wait(ctx, m.Channel)
+	slot, snooze, err := r.w.pacer.Wait(ctx, m.Channel)
 	if err != nil {
 		return r.retryOrGiveUp(ctx, CodePacerUnavailable, fmt.Errorf("pacer: %w", err), nil)
 	}
@@ -115,7 +133,7 @@ func (r *run) execute(ctx context.Context) error {
 		return river.JobSnooze(snooze)
 	}
 
-	// 6. Mark sending, counting the attempt before the call so a crash during
+	// 7. Mark sending, counting the attempt before the call so a crash during
 	// it still shows that one was made.
 	changed, err := r.w.store.TransitionMessage(ctx, m.ID, domain.StateSending, domain.ActorWorker,
 		domain.MessagePatch{IncrementAttempts: true})
@@ -139,13 +157,65 @@ func (r *run) execute(ctx context.Context) error {
 	r.attempts++
 	r.markedSending = true
 
-	// 7. Send. The call is timed on the worker's clock: started_at is the
+	// 8. Send-time guard (D-022). The pacer judged the slot before the write
+	// above; a stall in that commit is not covered by its check, and the first
+	// byte of the request is what the provider counts. So the slot is judged
+	// again right before the call, on the local clock, with no query.
+	if stop, err := r.guardSlot(ctx, slot); stop {
+		return err
+	}
+
+	// 9. Send. The call is timed on the worker's clock: started_at is the
 	// moment before the request goes out, and the attempt row says how long the
 	// provider took to answer.
 	start := r.w.clock.Now()
 	res, sendErr := r.w.senders[m.Channel].Send(ctx, m.ID.String(), req)
 	took := r.w.clock.Now().Sub(start)
 	return r.settle(ctx, res, sendErr, start, took)
+}
+
+// guardSlot takes a fresh slot when the one the send holds has gone stale
+// (more than the pacer's tolerance after its moment), because the commit that
+// marks the message sending took too long. stop says the job is over, with err
+// as its answer: the message is back in the queue and the job snoozes, or the
+// pacer failed and the job retries. When stop is false the send goes on, on
+// whichever slot is current.
+//
+// The fresh slot comes from the same Wait, so it is bounded by the pacer's own
+// re-acquire limit and is itself checked for lateness at its second look. The
+// time between that look and the call is the round trip the bound allows for
+// (pacer.MaxStartsPerWindow).
+func (r *run) guardSlot(ctx context.Context, slot pacer.Slot) (stop bool, err error) {
+	if !slot.Late(r.w.clock.Now()) {
+		return false, nil
+	}
+	ch := string(r.msg.Channel)
+	r.w.m.postCommitLate.WithLabelValues(ch).Inc()
+
+	_, snooze, werr := r.w.pacer.Wait(ctx, r.msg.Channel)
+	if werr != nil {
+		return true, r.retryOrGiveUp(ctx, CodePacerUnavailable, fmt.Errorf("pacer: %w", werr), nil)
+	}
+	if snooze > 0 {
+		r.requeue(ctx, nil)
+		r.finish(ctx, slog.LevelDebug, outcomeSnoozedLate, "the slot went stale and no fresh one is due yet", slog.Duration("snooze", snooze))
+		return true, river.JobSnooze(snooze)
+	}
+	return false, nil
+}
+
+// requeue puts a message this run marked sending back in the queue, with att
+// when a call is to be recorded with the move. It runs on a context that
+// outlives the job's, like the rest of the bookkeeping after a call. A failed
+// write is logged and left: the message stays sending, which the next run of
+// the job handles the same way.
+func (r *run) requeue(ctx context.Context, att *domain.Attempt) {
+	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
+	defer cancel()
+	_, err := r.w.store.TransitionMessage(bctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{Attempt: att})
+	if err != nil {
+		r.log.WarnContext(ctx, "could not put the message back in the queue", slog.String("error", err.Error()))
+	}
 }
 
 // render builds the request for the message. When ok is false the message
@@ -203,10 +273,17 @@ func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr err
 	var (
 		limited  *providerclient.RateLimitedError
 		rejected *providerclient.RejectedError
+		notSent  *providerclient.NotSentError
 	)
 	switch {
 	case sendErr == nil:
+		// The service answered: the outage, if there was one, is over.
+		r.w.breakers[r.msg.Channel].succeeded()
 		return r.accepted(bctx, res, observe, att)
+
+	case errors.As(sendErr, &notSent):
+		observe("not_sent")
+		return r.notSent(bctx, att)
 
 	case errors.As(sendErr, &limited):
 		observe("rate_limited")
@@ -228,12 +305,19 @@ func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr err
 // the message's own attempt counter and not River's: a job that snoozes after a
 // 429 gets its attempt back, so River's number would repeat and the second call
 // would collide with the first in the table.
+//
+// The counter is incremented when the message is marked sending, before the
+// call, so a slot that goes stale in that write (the send-time guard) and is
+// not replaced leaves one counted attempt with no row: nothing was sent, so
+// there is nothing to record. The next call is numbered after it, which leaves
+// a gap in the rows, like a crash between the count and the answer does.
 func (r *run) attemptOf(res providerclient.Result, sendErr error, start time.Time, took time.Duration) *domain.Attempt {
 	a := &domain.Attempt{Number: r.attempts, StartedAt: start, Duration: took}
 	var (
 		limited     *providerclient.RateLimitedError
 		rejected    *providerclient.RejectedError
 		unavailable *providerclient.UnavailableError
+		notSent     *providerclient.NotSentError
 	)
 	switch {
 	case sendErr == nil:
@@ -245,6 +329,10 @@ func (r *run) attemptOf(res providerclient.Result, sendErr error, start time.Tim
 		a.Outcome, a.HTTPStatus = domain.AttemptRateLimited, 429
 	case errors.As(sendErr, &rejected):
 		a.Outcome, a.HTTPStatus, a.ErrorCode = domain.AttemptRejected, rejected.Status, rejectionCode(rejected)
+	case errors.As(sendErr, &notSent):
+		// The call was tried and the message was not sent: no connection, so
+		// not a byte left. The log says so, instead of "unknown outcome".
+		a.Outcome, a.ErrorCode = domain.AttemptNetwork, domain.AttemptCodeNotSent
 	case errors.As(sendErr, &unavailable):
 		a.Outcome, a.HTTPStatus, a.ErrorCode = unavailableOutcome(unavailable)
 	default:
@@ -334,6 +422,30 @@ func (r *run) rateLimited(ctx context.Context, retryAfter time.Duration, att *do
 	snooze := r.snoozeFor(retryAfter)
 	r.finish(ctx, slog.LevelInfo, outcomeRateLimited, "the service rate limited the message",
 		slog.Duration("retry_after", retryAfter), slog.Duration("snooze", snooze))
+	return river.JobSnooze(snooze)
+}
+
+// notSent handles a call that never reached the service: it pauses the whole
+// channel for the breaker's next step, puts the message back in the queue with
+// the record of the call, and snoozes the job until the pause is over. It
+// returns a snooze and not an error, so River does not count an attempt: an
+// outage of any length leaves the message's retries intact. The attempt of the
+// message itself is counted (it was tried, and the row says it was not sent).
+//
+// Like rateLimited, the pause comes first and a failure to record it is only
+// logged: this message is handled either way, and the other requests would
+// then find out the hard way, by failing to connect themselves.
+func (r *run) notSent(ctx context.Context, att *domain.Attempt) error {
+	ch := string(r.msg.Channel)
+	r.w.m.notSent.WithLabelValues(ch).Inc()
+	pause := r.w.breakers[r.msg.Channel].failed(r.ticket)
+	if err := r.w.pacer.Pause(ctx, r.msg.Channel, pause); err != nil {
+		r.log.WarnContext(ctx, "could not pause the channel after a failed connect", slog.String("error", err.Error()))
+	}
+	r.requeue(ctx, att)
+	snooze := r.snoozeFor(pause)
+	r.finish(ctx, slog.LevelWarn, outcomeNotSent, "the service could not be reached; the channel is paused",
+		slog.Duration("pause", pause), slog.Duration("snooze", snooze))
 	return river.JobSnooze(snooze)
 }
 

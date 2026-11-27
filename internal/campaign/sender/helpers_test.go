@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/arda-canli/campaign-composer/internal/campaign"
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
 	"github.com/arda-canli/campaign-composer/internal/campaign/queue"
 	"github.com/arda-canli/campaign-composer/internal/campaign/sender"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
@@ -105,6 +107,8 @@ const (
 	unavailable
 	rateLimited
 	rejected
+	// notSent is a dial that failed: nothing reached the service.
+	notSent
 )
 
 type step struct {
@@ -164,6 +168,8 @@ func (p *fakeProvider) Send(ctx context.Context, key string, req contract.SendRe
 	switch st.kind {
 	case unavailable:
 		return providerclient.Result{}, &providerclient.UnavailableError{Status: 503}
+	case notSent:
+		return providerclient.Result{}, &providerclient.NotSentError{Err: errors.New("dial tcp: connection refused")}
 	case rateLimited:
 		return providerclient.Result{}, &providerclient.RateLimitedError{RetryAfter: st.retryAfter}
 	case rejected:
@@ -274,12 +280,26 @@ type pause struct {
 	ctxErr error
 }
 
+// waitAnswer is one scripted answer of fakePacer.Wait: a go-ahead whose slot
+// was lateness late at the (fake) second look, or a snooze, or an error.
+type waitAnswer struct {
+	lateness time.Duration
+	snooze   time.Duration
+	err      error
+}
+
 // fakePacer answers Wait from a script and records the channels it saw and the
-// pauses it was asked for.
+// pauses it was asked for. Once the script is used up it answers with snooze
+// and err; a go-ahead then carries a slot that is never late, unless clk is set,
+// which stamps each slot's re-read with the fake clock so a test can make it
+// late by advancing that clock.
 type fakePacer struct {
 	mu       sync.Mutex
 	snooze   time.Duration
 	err      error
+	script   []waitAnswer
+	clk      clock.Clock
+	stamps   []time.Time // the local time of each go-ahead's second look
 	channel  []domain.Channel
 	pauses   []pause
 	pauseErr error
@@ -298,11 +318,20 @@ func (p *fakePacer) pausesSeen() []pause {
 	return append([]pause(nil), p.pauses...)
 }
 
-func (p *fakePacer) Wait(_ context.Context, ch domain.Channel) (time.Duration, error) {
+func (p *fakePacer) Wait(_ context.Context, ch domain.Channel) (pacer.Slot, time.Duration, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.channel = append(p.channel, ch)
-	return p.snooze, p.err
+	ans := waitAnswer{snooze: p.snooze, err: p.err}
+	if len(p.script) > 0 {
+		ans, p.script = p.script[0], p.script[1:]
+	}
+	if ans.err != nil || ans.snooze > 0 || p.clk == nil {
+		return pacer.Slot{}, ans.snooze, ans.err
+	}
+	at := p.clk.Now()
+	p.stamps = append(p.stamps, at)
+	return pacer.NewSlot(ans.lateness, at, pacer.DefaultLateTolerance), 0, nil
 }
 
 func (p *fakePacer) calls() int {

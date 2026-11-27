@@ -148,6 +148,7 @@ func TestAttemptLabel_SaysWhatHappenedAndWhy(t *testing.T) {
 		{domain.Attempt{Outcome: domain.AttemptUnavailable, HTTPStatus: 200, ErrorCode: "bad_response"}, "The service's answer could not be read (HTTP 200)"},
 		{domain.Attempt{Outcome: domain.AttemptTimeout}, "Timed out: no answer in time"},
 		{domain.Attempt{Outcome: domain.AttemptNetwork}, "No connection to the service"},
+		{domain.Attempt{Outcome: domain.AttemptNetwork, ErrorCode: "not_sent"}, "Not sent: the service could not be reached"},
 		{domain.Attempt{Outcome: domain.AttemptNetwork, ErrorCode: "canceled"}, "Cut short: the sender was stopping"},
 		{domain.Attempt{Outcome: domain.AttemptNetwork, ErrorCode: "unexpected"}, "Failed before an answer (unexpected error)"},
 		{domain.Attempt{Outcome: domain.AttemptRejected, HTTPStatus: 422, ErrorCode: "invalid_recipient"}, "Rejected: Invalid phone number or email address"},
