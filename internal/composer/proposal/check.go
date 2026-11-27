@@ -185,20 +185,22 @@ func (r *run) audience(sel channels, c crmclient.Count) {
 
 // content is step 5: the copy of the selected channels, measured after
 // personalisation for the longest first name of each channel's own audience.
-// It returns the worst-case lengths and the SMS analysis.
+// It returns the worst-case lengths, the SMS analysis and whether the
+// audience's names (not the text) decided the SMS's encoding.
 //
 // The validation itself is content.ValidateChannels, the function approval
 // calls too, so the composer never proposes copy that approval then refuses.
-func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[string]int, sms *content.SMSInfo) {
+func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[string]int, sms *content.SMSInfo, names content.NamesEffect) {
 	if !sel.any() {
-		return nil, nil
+		return nil, nil, content.NamesNoEffect
 	}
-	smsMax, emailMax := c.MaxFirstNameLen.SMS, c.MaxFirstNameLen.Email
+	smsNames := content.FirstNames{MaxLen: c.MaxFirstNameLen.SMS, NonGSM: smsNonGSM(c.NonGSMNames)}
+	emailNames := content.FirstNames{MaxLen: c.MaxFirstNameLen.Email}
 	longest := func(field string) int {
 		if field == content.FieldSMSBody {
-			return smsMax
+			return smsNames.MaxLen
 		}
-		return emailMax
+		return emailNames.MaxLen
 	}
 
 	// Fields of a channel that is not selected are blank here and
@@ -215,78 +217,77 @@ func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[stri
 	vars := content.DefaultVars()
 
 	sizes := map[string]size{
-		content.FieldSMSBody:      sizeOf(d.SMSBody, vars, smsMax),
-		content.FieldEmailSubject: sizeOf(d.EmailSubject, vars, emailMax),
-		content.FieldEmailBody:    sizeOf(d.EmailBody, vars, emailMax),
+		content.FieldSMSBody:      sizeOf(d.SMSBody, vars, smsNames, true),
+		content.FieldEmailSubject: sizeOf(d.EmailSubject, vars, emailNames, false),
+		content.FieldEmailBody:    sizeOf(d.EmailBody, vars, emailNames, false),
 	}
-	for _, is := range content.ValidateChannels(d, vars, content.DefaultLimits(), sel.sms, sel.email, smsMax, emailMax) {
+	for _, is := range content.ValidateChannels(d, vars, content.DefaultLimits(), sel.sms, sel.email, smsNames.MaxLen, emailNames.MaxLen) {
 		if is.Code == content.CodeEmpty {
 			continue
 		}
-		r.add(is.Field, is.Code, "%s", contentMessage(is, sizes[is.Field], longest(is.Field)))
+		r.add(is.Field, is.Code, "%s", contentMessage(is, sizes[is.Field].usesName, longest(is.Field)))
 	}
 
 	worst = make(map[string]int, 2)
 	if s := sizes[content.FieldSMSBody]; sel.sms && s.parsed {
 		worst[content.FieldSMSBody] = s.length
-		info := content.AnalyzeSMS(s.rendered)
-		sms = &info
+		info := s.sms.Info
+		sms, names = &info, s.sms.Effect
 	}
 	if s := sizes[content.FieldEmailSubject]; sel.email && s.parsed {
 		worst[content.FieldEmailSubject] = s.length
 	}
-	return worst, sms
+	return worst, sms, names
 }
 
-// size is a template rendered for the longest first name.
+// smsNonGSM is the SMS number of the count's non_gsm_names, nil where the CRM
+// did not report it. Only an SMS has an encoding for a name to change.
+func smsNonGSM(c *crmclient.ChannelInts) *int {
+	if c == nil {
+		return nil
+	}
+	return &c.SMS
+}
+
+// size is a template sized for the longest first name.
 type size struct {
-	parsed   bool   // false when the template has syntax issues
-	usesName bool   // whether the template personalises with the first name
-	rendered string // the worst-case render
-	length   int    // its length in characters
+	parsed   bool             // false when the template has syntax issues
+	usesName bool             // whether the template personalises with the first name
+	length   int              // the worst-case length in characters
+	sms      content.SMSWorst // the worst-case SMS, for the SMS body only
 }
 
-func sizeOf(text string, vars map[string]content.Var, longest int) size {
+// sizeOf sizes text with the same functions the limits are checked with, so
+// the number shown is the number enforced. The SMS body also gets its encoding
+// for the audience's names.
+func sizeOf(text string, vars map[string]content.Var, names content.FirstNames, isSMS bool) size {
 	tpl, issues := content.Parse(text, vars)
 	if len(issues) > 0 {
 		return size{}
 	}
-	rendered := worstRender(tpl, longest)
-	return size{
-		parsed:   true,
-		usesName: slices.Contains(tpl.Vars(), content.VarFirstName),
-		rendered: rendered,
-		length:   utf8.RuneCountInString(rendered),
+	s := size{parsed: true, usesName: slices.Contains(tpl.Vars(), content.VarFirstName)}
+	if isSMS {
+		s.sms = tpl.WorstSMS(names)
+		s.length = s.sms.Chars
+		return s
 	}
-}
-
-// worstRender renders tpl for the longest first name: a name of n characters,
-// or the fallback where that is longer, since a customer with no name gets
-// the fallback. All occurrences of a variable take the same value, so the
-// longer of the two renders is the longer for every template. 'x' stands in
-// for the name's letters; only the length matters, except that a real name
-// with a Turkish letter could turn a GSM-7 SMS into UCS-2.
-func worstRender(tpl content.Template, n int) string {
-	long := tpl.Render(map[string]string{content.VarFirstName: strings.Repeat("x", n)})
-	fallback := tpl.Render(nil)
-	if utf8.RuneCountInString(fallback) > utf8.RuneCountInString(long) {
-		return fallback
-	}
-	return long
+	s.length = utf8.RuneCountInString(tpl.WorstRender(names.MaxLen))
+	return s
 }
 
 // contentMessage words a content issue for Claude, with the numbers it needs
-// to fix the text. Both length codes report the worst case, not the number
-// content.Validate happened to find first: a body that is too long for the
-// fallback name is usually longer still for the longest one, and a repair
-// sized to the smaller number would fail again and cost another round.
-func contentMessage(is content.Issue, s size, longest int) string {
-	if (is.Code == content.CodeTooLong || is.Code == content.CodeTooLongWorstCase) && s.parsed {
-		if !s.usesName {
-			return fmt.Sprintf("%s is %d characters; the limit is %d", is.Field, s.length, is.Limit)
+// to fix the text. Both length codes report the issue's own number, which is
+// the worst case (content.Validate reports the larger of the two lengths): a
+// body that is too long for the fallback name is usually longer still for the
+// longest one, and a repair sized to the smaller number would fail again and
+// cost another round.
+func contentMessage(is content.Issue, usesName bool, longest int) string {
+	if is.Code == content.CodeTooLong || is.Code == content.CodeTooLongWorstCase {
+		if !usesName {
+			return fmt.Sprintf("%s is %d characters; the limit is %d", is.Field, is.Actual, is.Limit)
 		}
 		return fmt.Sprintf("%s is %d characters for the longest first name in this audience (%d characters); the limit is %d",
-			is.Field, s.length, longest, is.Limit)
+			is.Field, is.Actual, longest, is.Limit)
 	}
 	return is.Field + ": " + is.Message
 }

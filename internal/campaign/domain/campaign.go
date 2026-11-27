@@ -97,6 +97,11 @@ type Audience struct {
 	// MaxFirstNameLen is the longest first name in the audience per channel,
 	// which the worst-case length check (C1) needs.
 	MaxFirstNameLen ChannelInts `json:"max_first_name_len"`
+	// NonGSMNames is how many of the consented people per channel have a first
+	// name with a character outside GSM-7, whose SMS is therefore UCS-2. It is
+	// nil for an audience stored before the CRM counted them: unknown is not
+	// zero, and a reader sizing an SMS assumes the safer UCS-2.
+	NonGSMNames *ChannelInts `json:"non_gsm_names"`
 }
 
 // ChannelInts holds one number per channel.

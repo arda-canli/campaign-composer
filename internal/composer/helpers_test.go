@@ -153,6 +153,9 @@ func standardCount(r segment.Rule) crmclient.Count {
 		// people with no consent, so the true overlap is not the bound.
 		Both:            1050,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
+		// Distinct numbers, so a test can tell the count it carries from a
+		// default: some people have names with letters outside GSM-7.
+		NonGSMNames: &crmclient.ChannelInts{SMS: 120, Email: 340},
 	}
 }
 

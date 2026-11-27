@@ -37,7 +37,10 @@ func TestApprove_MovesTheDraftToApprovingAndQueuesOneMaterialiseJobPerChannel(t 
 		t.Fatalf("Approve: %v", err)
 	}
 	both := 75
-	wantAudience := &domain.Audience{Total: 100, SMS: 80, Email: 90, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 10, Email: 12}}
+	wantAudience := &domain.Audience{
+		Total: 100, SMS: 80, Email: 90, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 10, Email: 12},
+		NonGSMNames: &domain.ChannelInts{SMS: 4, Email: 1},
+	}
 	want := draft
 	want.Status, want.Version, want.UpdatedAt = domain.StatusApproving, draft.Version+1, approvedAt
 	want.ApprovedBy, want.ApprovedAt, want.Audience = marketer, &approvedAt, wantAudience
@@ -562,5 +565,38 @@ func TestApprove_AnEmptyDraftBeingComposedIsAConflictNotAValidationError(t *test
 	}
 	if calls := f.crm.rules; len(calls) != 0 {
 		t.Errorf("the crm was asked to count %d times for a draft that is being written", len(calls))
+	}
+}
+
+// The audience that is stored is the one that was counted at approval, names
+// with letters outside GSM-7 included; a CRM that does not report them leaves
+// them unknown (null) and does not turn them into zeros.
+func TestApprove_StoresTheNonGSMNamesAsCounted(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		got  *crmclient.ChannelInts
+		want *domain.ChannelInts
+	}{
+		{"counted", &crmclient.ChannelInts{SMS: 7, Email: 0}, &domain.ChannelInts{SMS: 7}},
+		{"unknown", nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.crm.count.NonGSMNames = tt.got
+			svc := f.service(t)
+			draft := f.draft(t, 1, draftSpec{})
+
+			got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+
+			if err != nil {
+				t.Fatalf("Approve: %v", err)
+			}
+			if diff := cmp.Diff(tt.want, got.Audience.NonGSMNames); diff != "" {
+				t.Errorf("returned audience.NonGSMNames (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.want, f.campaign(t, draft.ID).Audience.NonGSMNames); diff != "" {
+				t.Errorf("stored audience.NonGSMNames (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

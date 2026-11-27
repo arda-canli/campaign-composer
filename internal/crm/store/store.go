@@ -21,6 +21,7 @@ import (
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 
+	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crm/segmentsql"
 	"github.com/arda-canli/campaign-composer/internal/platform/logging"
 	"github.com/arda-canli/campaign-composer/internal/segment"
@@ -83,10 +84,40 @@ func New(pool *pgxpool.Pool, opts ...Option) *Store {
 // worked out from the other numbers, because the audience also holds people
 // who consented to neither. MaxFirstNameLen is the longest first name, in
 // characters, among the customers consented on that channel: the worst case
-// the content limits (C1) must hold for.
+// the content limits (C1) must hold for. NonGSMNames is how many of those
+// customers have a first name with a character outside GSM-7: an SMS to them is
+// UCS-2, at 70 characters per part, which a worst case sized with plain letters
+// would miss.
 type AudienceCount struct {
 	Total, SMS, Email, Both int
 	MaxFirstNameLen         struct{ SMS, Email int }
+	NonGSMNames             struct{ SMS, Email int }
+}
+
+// nonGSMName is the SQL test that a first name has a character outside GSM-7:
+// the NFC-normalised name (as AnalyzeSMS judges it, so a letter written
+// decomposed counts as the letter it composes to) has a character that is not
+// in the alphabet. patternParam is the placeholder of nonGSMPattern().
+func nonGSMName(name, patternParam string) string {
+	return `normalize(` + name + `, NFC) ~ ` + patternParam + `::text`
+}
+
+// nonGSMPattern is the regular expression behind nonGSMName: a negated class
+// of the characters of content.GSMChars(). The alphabet comes from that one
+// table in Go, not from a second copy here, and a test asks the database and
+// AnalyzeSMS about every character of a large table. Each character is a \u
+// escape, so none needs quoting inside the class (], ^, - and \ are all in the
+// alphabet), and the class does not depend on the database's locale. It is a
+// regular expression and not translate(), which scans the whole alphabet for
+// every character of every name: 233 ms against 75 ms over 100,000 names.
+func nonGSMPattern() string {
+	var b strings.Builder
+	b.WriteString("[^")
+	for _, r := range content.GSMChars() {
+		fmt.Fprintf(&b, `\u%04x`, r)
+	}
+	b.WriteString("]")
+	return b.String()
 }
 
 // SampleCustomer is a customer as Claude may see them: the email and phone
@@ -116,7 +147,8 @@ func (s *Store) Count(ctx context.Context, r segment.Rule, now time.Time) (Audie
 
 	var out AudienceCount
 	err = s.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, q, a...).Scan(&out.Total, &out.SMS, &out.Email, &out.Both, &out.MaxFirstNameLen.SMS, &out.MaxFirstNameLen.Email)
+		return tx.QueryRow(ctx, q, a...).Scan(&out.Total, &out.SMS, &out.Email, &out.Both,
+			&out.MaxFirstNameLen.SMS, &out.MaxFirstNameLen.Email, &out.NonGSMNames.SMS, &out.NonGSMNames.Email)
 	})
 	if err != nil {
 		return AudienceCount{}, fmt.Errorf("store: count audience: %w", err)
@@ -140,18 +172,23 @@ func countQuery(r segment.Rule, now time.Time) (string, args, error) {
 		return "", nil, err
 	}
 
+	pattern := a.add(nonGSMPattern())
+
 	// MATERIALIZED makes Postgres evaluate the two consent predicates once
 	// per audience row. Without it the planner folds them into every FILTER
 	// below and runs each subquery two or three times over.
 	return `WITH audience AS MATERIALIZED (
-	          SELECT char_length(c.first_name) AS name_len, ` + sms + ` AS sms, ` + email + ` AS email
+	          SELECT char_length(c.first_name) AS name_len, ` + nonGSMName("c.first_name", pattern) + ` AS non_gsm,
+	                 ` + sms + ` AS sms, ` + email + ` AS email
 	          FROM customers c WHERE ` + where + `)
 	        SELECT count(*),
 	               count(*) FILTER (WHERE sms),
 	               count(*) FILTER (WHERE email),
 	               count(*) FILTER (WHERE sms AND email),
 	               COALESCE(max(name_len) FILTER (WHERE sms), 0),
-	               COALESCE(max(name_len) FILTER (WHERE email), 0)
+	               COALESCE(max(name_len) FILTER (WHERE email), 0),
+	               count(*) FILTER (WHERE sms AND non_gsm),
+	               count(*) FILTER (WHERE email AND non_gsm)
 	        FROM audience`, a, nil
 }
 

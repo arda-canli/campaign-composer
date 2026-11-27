@@ -43,6 +43,8 @@ func newCounter() *fakeCounter {
 	return &fakeCounter{count: crmclient.Count{
 		Total: 1284, SMS: 1100, Email: 1200,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
+		// No name has a letter outside GSM-7, unless a test says so.
+		NonGSMNames: &crmclient.ChannelInts{},
 	}}
 }
 
@@ -882,4 +884,77 @@ func TestValidateWarnings(t *testing.T) {
 			t.Errorf("warnings (-want +got):\n%s", diff)
 		}
 	})
+}
+
+// A GSM-7 text sent to people whose names have ç, ğ, ı, İ or ş goes out as
+// UCS-2 for them, at 70 characters per part, so the worst-case SMS the marketer
+// is shown (and the parts they are billed) must be that. The characters, which
+// the limit counts, do not change.
+func TestValidateSizesTheSMSForNamesOutsideGSM7(t *testing.T) {
+	// 141 characters and a 9-letter name: 150 characters, 1 part in GSM-7, 3 in UCS-2.
+	body := strings.Repeat("a", 141) + "{{first_name}}"
+	tests := []struct {
+		name         string
+		nonGSM       *crmclient.ChannelInts
+		wantEncoding content.Encoding
+		wantParts    int
+		wantNote     string
+	}{
+		{"none have such a name", &crmclient.ChannelInts{SMS: 0, Email: 12}, content.EncodingGSM7, 1, ""},
+		{"some have", &crmclient.ChannelInts{SMS: 41, Email: 0}, content.EncodingUCS2, 3, "41 of the people reached by SMS"},
+		{"only the email people have", &crmclient.ChannelInts{SMS: 0, Email: 41}, content.EncodingGSM7, 1, ""},
+		{"unknown is assumed to be the worst, and the warning says so", nil, content.EncodingUCS2, 3, "assum"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := validInput()
+			in["sms_body"] = body
+			c := newCounter()
+			c.count.NonGSMNames = tc.nonGSM
+
+			p, issues, err := validate(t, c, in, "")
+
+			if err != nil || len(issues) != 0 {
+				t.Fatalf("err = %v, issues = %+v", err, issues)
+			}
+			if p.SMS == nil || p.SMS.Encoding != tc.wantEncoding || p.SMS.Parts != tc.wantParts || p.SMS.Units != 150 {
+				t.Errorf("SMS = %+v, want %s, 150 units, %d part(s)", p.SMS, tc.wantEncoding, tc.wantParts)
+			}
+			if p.WorstCase["sms_body"] != 150 {
+				t.Errorf("WorstCase[sms_body] = %d, want 150: the encoding must not change the character count", p.WorstCase["sms_body"])
+			}
+			if tc.wantNote == "" {
+				if len(p.Warnings) != 0 {
+					t.Errorf("warnings = %+v, want none", p.Warnings)
+				}
+				return
+			}
+			if diff := cmp.Diff([]string{"sms_ucs2"}, codes(p.Warnings)); diff != "" {
+				t.Fatalf("warnings (-want +got):\n%s", diff)
+			}
+			if msg := p.Warnings[0].Message; !strings.Contains(msg, tc.wantNote) || strings.Contains(msg, "characters outside GSM-7 (") {
+				t.Errorf("warning = %q, want it to say %q and not blame a letter of the text", msg, tc.wantNote)
+			}
+			if len(p.SMS.NonGSM) != 0 {
+				t.Errorf("SMS.NonGSM = %q, want none: no character of the text forces UCS-2", p.SMS.NonGSM)
+			}
+		})
+	}
+}
+
+// Past the limit even with no name, the message states the worst case, the one
+// number the issue and the counters share (T17: one measure).
+func TestValidateTooLongMessageStatesTheWorstCase(t *testing.T) {
+	in := validInput()
+	in["sms_body"] = strings.Repeat("a", 197) + "{{first_name}}" // 204 with the fallback, 206 for 9 letters
+
+	_, issues, err := validate(t, newCounter(), in, "")
+
+	if err != nil || len(issues) != 1 || issues[0].Code != content.CodeTooLong {
+		t.Fatalf("err = %v, issues = %+v; want one too_long", err, issues)
+	}
+	const want = "sms_body is 206 characters for the longest first name in this audience (9 characters); the limit is 160"
+	if issues[0].Message != want {
+		t.Errorf("message = %q\nwant      %q", issues[0].Message, want)
+	}
 }

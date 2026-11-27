@@ -127,6 +127,7 @@ func newFakeCRM() *fakeCRM {
 			// 75 and not the bound 70: the audience holds people with no consent.
 			Total: 100, SMS: 80, Email: 90, Both: 75,
 			MaxFirstNameLen: crmclient.ChannelInts{SMS: 10, Email: 12},
+			NonGSMNames:     &crmclient.ChannelInts{SMS: 4, Email: 1},
 		},
 		recipients: map[domain.Channel][]crmclient.Recipient{},
 	}

@@ -62,15 +62,17 @@ func TestCount(t *testing.T) {
 			// Everyone: 7 consented to SMS, 5 to email, 4 to both. The longest
 			// first name among them is "Muhammed" (8) for SMS and "Gülşahnur"
 			// (9) for email; deniz's "Abdurrahman" (11) has no consent and must
-			// not count.
+			// not count. Of the SMS people Ayşe and İlker have a letter outside
+			// GSM-7; of the email people Ayşe, Gülşahnur and İlker do (Gül's ü
+			// is GSM-7).
 			name: "all customers",
 			rule: rule(segment.Condition{Type: segment.TypeSpend, Op: segment.OpGTE, Amount: ptr(0.0), Days: ptr(30)}),
-			want: counts(11, 7, 5, 4, 8, 9),
+			want: counts(11, 7, 5, 4, 8, 9, 2, 3),
 		},
-		{"istanbul", rule(city("İstanbul")), counts(5, 5, 3, 3, 5, 5)},
-		{"the example rule", caseRule(), counts(4, 4, 2, 2, 5, 5)},
-		{"nobody", rule(city("Mars")), counts(0, 0, 0, 0, 0, 0)},
-		{"nobody consented", rule(city("Bursa")), counts(1, 0, 0, 0, 0, 0)},
+		{"istanbul", rule(city("İstanbul")), counts(5, 5, 3, 3, 5, 5, 2, 2)},
+		{"the example rule", caseRule(), counts(4, 4, 2, 2, 5, 5, 2, 2)},
+		{"nobody", rule(city("Mars")), counts(0, 0, 0, 0, 0, 0, 0, 0)},
+		{"nobody consented", rule(city("Bursa")), counts(1, 0, 0, 0, 0, 0, 0, 0)},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -85,10 +87,57 @@ func TestCount(t *testing.T) {
 	}
 }
 
-func counts(total, sms, email, both, smsLen, emailLen int) store.AudienceCount {
+func counts(total, sms, email, both, smsLen, emailLen, smsNonGSM, emailNonGSM int) store.AudienceCount {
 	c := store.AudienceCount{Total: total, SMS: sms, Email: email, Both: both}
 	c.MaxFirstNameLen.SMS, c.MaxFirstNameLen.Email = smsLen, emailLen
+	c.NonGSMNames.SMS, c.NonGSMNames.Email = smsNonGSM, emailNonGSM
 	return c
+}
+
+// How many of the consented people have a first name that forces an SMS into
+// UCS-2. The names cover every case that tells the CRM's answer from a guess:
+// the Turkish letters outside GSM-7 (ş ğ ı İ ç), the ones inside it (Ç Ö Ü ö ü),
+// an extension character, a name written decomposed (which NFC turns into a
+// GSM-7 letter in one case and a non-GSM one in the other) and a character
+// outside the BMP. A person who declined both channels does not count however
+// their name is spelt.
+func TestCount_NonGSMNames(t *testing.T) {
+	pool := crmtest.NewPool(t)
+	both := map[string]bool{"sms": true, "email": true}
+	smsOnly, emailOnly := map[string]bool{"sms": true}, map[string]bool{"email": true}
+	crmtest.AddMany(t, pool,
+		crmtest.Customer{Key: "a", First: "Şule", Consents: both},
+		crmtest.Customer{Key: "b", First: "Buğra", Consents: smsOnly},
+		crmtest.Customer{Key: "c", First: "Kızıl", Consents: emailOnly},
+		crmtest.Customer{Key: "d", First: "İpek", Consents: both},
+		crmtest.Customer{Key: "e", First: "Seçil", Consents: smsOnly},
+		crmtest.Customer{Key: "f", First: "Çetin", Consents: both},
+		crmtest.Customer{Key: "g", First: "Özge", Consents: smsOnly},
+		crmtest.Customer{Key: "h", First: "Gökhan", Consents: emailOnly},
+		crmtest.Customer{Key: "i", First: "Ümit", Consents: both},
+		crmtest.Customer{Key: "j", First: "Ali€", Consents: smsOnly},
+		crmtest.Customer{Key: "k", First: "Gu\u0308l", Consents: emailOnly}, // u + diaeresis: ü after NFC
+		crmtest.Customer{Key: "l", First: "S\u0327ule", Consents: smsOnly},  // S + cedilla: Ş after NFC
+		crmtest.Customer{Key: "m", First: "Çağrı", Consents: map[string]bool{"sms": false, "email": false}},
+		crmtest.Customer{Key: "n", First: "Ay\U0001F600", Consents: emailOnly},
+		crmtest.Customer{Key: "o", First: "Gül", Consents: both},
+		crmtest.Customer{Key: "p", First: "Şener"}, // no consent row at all
+	)
+	s := store.New(pool)
+
+	got, err := s.Count(t.Context(), rule(city("İstanbul")), crmtest.Now())
+
+	if err != nil {
+		t.Fatalf("Count: %v", err)
+	}
+	// SMS: a b d e f g i j l o, of which a b d e l have such a name.
+	// Email: a c d f h i k n o, of which a c d n do.
+	if got.Total != 16 || got.SMS != 10 || got.Email != 9 {
+		t.Fatalf("total, sms, email = %d, %d, %d; want 16, 10, 9: the fixture changed", got.Total, got.SMS, got.Email)
+	}
+	if got.NonGSMNames.SMS != 5 || got.NonGSMNames.Email != 4 {
+		t.Errorf("non-GSM names sms, email = %d, %d; want 5, 4", got.NonGSMNames.SMS, got.NonGSMNames.Email)
+	}
 }
 
 // The standard customers hold every consent combination: ayse, fatih, gul and

@@ -101,7 +101,8 @@ type Proposal struct {
 	// cap is a sanity bound and is not shown.
 	WorstCase map[string]int
 	// SMS is the encoding and part count of the worst-case SMS, when sms is
-	// selected.
+	// selected: sized for the longest first name, and as UCS-2 when some
+	// recipients' names have a character outside GSM-7 (or it is not known).
 	SMS      *content.SMSInfo
 	Warnings []Warning
 }
@@ -166,9 +167,10 @@ func Validate(ctx context.Context, raw []byte, cat segment.Catalog, crm Counter,
 
 	var worst map[string]int
 	var sms *content.SMSInfo
+	var names content.NamesEffect
 	if counted {
 		r.audience(selected, count)
-		worst, sms = r.content(in, selected, count)
+		worst, sms, names = r.content(in, selected, count)
 	}
 
 	if len(r.issues) > 0 {
@@ -189,7 +191,7 @@ func Validate(ctx context.Context, raw []byte, cat segment.Catalog, crm Counter,
 		Count:       count,
 		WorstCase:   worst,
 		SMS:         sms,
-		Warnings:    warnings(brief, cat, rule, selected, count, sms),
+		Warnings:    warnings(brief, cat, rule, selected, count, sms, names),
 	}, nil, nil
 }
 

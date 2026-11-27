@@ -34,6 +34,13 @@ const (
 	gsmExtension = "^{}\\[~]|€\f"
 )
 
+// GSMChars returns every character of the GSM 03.38 alphabet, the basic set and
+// the extension table, once each. It is the one source of the alphabet for
+// whoever has to decide, outside this package, whether a text is GSM-7: the CRM
+// builds its count of names with other letters from it, so that its answer and
+// AnalyzeSMS's cannot drift apart.
+func GSMChars() string { return gsmBasic + gsmExtension }
+
 const (
 	gsmSinglePart = 160 // septets in a one-part GSM-7 message
 	gsmMultiPart  = 153 // septets per part once concatenated (UDH takes 7)

@@ -12,6 +12,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/composer"
+	"github.com/arda-canli/campaign-composer/internal/crmclient"
 )
 
 // The messages are for the marketer: short, in plain words, and without
@@ -207,6 +208,7 @@ func (r *Runner) finishRecord(j *job, res composer.Result) (store.FinishRun, err
 			Audience: &domain.Audience{
 				Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email, Both: &p.Count.Both,
 				MaxFirstNameLen: domain.ChannelInts{SMS: p.Count.MaxFirstNameLen.SMS, Email: p.Count.MaxFirstNameLen.Email},
+				NonGSMNames:     nonGSMNames(p.Count.NonGSMNames),
 			},
 		}
 	}
@@ -301,4 +303,13 @@ func errKind(err error) string {
 		}
 		err = next
 	}
+}
+
+// nonGSMNames is the count's non_gsm_names as the audience stores it: a copy,
+// and nil where the CRM did not report it, because unknown is not zero.
+func nonGSMNames(c *crmclient.ChannelInts) *domain.ChannelInts {
+	if c == nil {
+		return nil
+	}
+	return &domain.ChannelInts{SMS: c.SMS, Email: c.Email}
 }

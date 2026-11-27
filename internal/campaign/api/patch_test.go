@@ -66,7 +66,7 @@ func TestPatch_SavesTheDraftWithTheNormalisedRuleAndTheFreshAudience(t *testing.
 	}
 	got := decode[campaignJSON](t, rec)
 	both := 750
-	wantAudience := &domain.Audience{Total: 1000, SMS: 800, Email: 900, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 12, Email: 14}}
+	wantAudience := &domain.Audience{Total: 1000, SMS: 800, Email: 900, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 12, Email: 14}, NonGSMNames: &domain.ChannelInts{}}
 	wantRule := istanbul("İstanbul")
 	if got.Version != 2 || got.Name != "Sepet hatırlatması" || got.Status != "draft" {
 		t.Errorf("version, name, status = %d, %q, %q; want 2, the trimmed name, draft", got.Version, got.Name, got.Status)

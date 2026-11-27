@@ -102,6 +102,9 @@ type CountView struct {
 	Email           int                   `json:"email"`
 	Both            int                   `json:"both"`
 	MaxFirstNameLen crmclient.ChannelInts `json:"max_first_name_len"`
+	// NonGSMNames is how many of the consented people have a first name with a
+	// character outside GSM-7, as the CRM counted them; nil is unknown.
+	NonGSMNames *crmclient.ChannelInts `json:"non_gsm_names"`
 }
 
 // QuestionEvent is Claude's question to the marketer.

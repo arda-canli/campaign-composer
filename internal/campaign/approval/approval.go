@@ -214,6 +214,7 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 	audience := domain.Audience{
 		Total: count.Total, SMS: count.SMS, Email: count.Email, Both: &count.Both,
 		MaxFirstNameLen: domain.ChannelInts{SMS: count.MaxFirstNameLen.SMS, Email: count.MaxFirstNameLen.Email},
+		NonGSMNames:     nonGSMNames(count.NonGSMNames),
 	}
 	var approved domain.Campaign
 	err = s.store.InTx(ctx, func(tx pgx.Tx) error {
@@ -255,6 +256,15 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 		slog.Int("audience_sms", audience.SMS), slog.Int("audience_email", audience.Email),
 		slog.Any("channels", channels))
 	return approved, nil
+}
+
+// nonGSMNames is the count's non_gsm_names as the audience stores it: a copy,
+// and nil where the CRM did not report it, because unknown is not zero.
+func nonGSMNames(c *crmclient.ChannelInts) *domain.ChannelInts {
+	if c == nil {
+		return nil
+	}
+	return &domain.ChannelInts{SMS: c.SMS, Email: c.Email}
 }
 
 // checkDraft refuses a campaign that is not a draft at the expected version.
