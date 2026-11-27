@@ -21,6 +21,10 @@
 - new store file `internal/campaign/store/composer.go`, plus a **minimal** change to `UpdateDraft` (the lease guard)
 - a new package `internal/composer/runner` (service + SSE handler)
 
+**Additions after T9a-2 (2026-11-27):**
+1. **A failed or canceled run appends nothing.** `Result.Appended` is empty and `Owed` is unchanged; that is engine behaviour. `FinishComposeRun` for such a run writes only the run record and releases the lease. The conversation and the draft are untouched.
+2. **Promote T9a-2's `checkPlacement`** (in `internal/composer/helpers_test.go`) into `llm.CheckInvariants` as a fifth rule: a `role: system` message must follow a user message and be last or be followed by an assistant message. Add a test for it in `llm/invariants_test.go`. Then the runner's tests and T9b get it for free; T9a-2's test helper can then call `CheckInvariants` alone.
+
 **Out of scope:**
 - `cmd/app` wiring and config (T10)
 - the Anthropic client (T9b)
