@@ -8,6 +8,8 @@ import {
   DpBanner,
   DpButton,
   DpCircledZero,
+  DpConstellation,
+  DpConveyor,
   DpDieSet,
   DpDrawer,
   DpEmpty,
@@ -16,6 +18,7 @@ import {
   DpMail,
   DpMeter,
   DpPhone,
+  DpRoutingSlip,
   DpSegmented,
   DpSignature,
   DpSmsCounter,
@@ -24,14 +27,16 @@ import {
   DpTable,
   DpTabs,
   DpTally,
+  DpTape,
   DpVar,
   renderTemplate,
   segments,
   useToast,
   type TallyItem,
 } from '@/components/ds'
-import { counterGSM, reduced } from '@/motion'
+import { counterGSM, reduced, type SlipRow } from '@/motion'
 import { cancelFrame, frame, now } from '@/motion/job'
+import { useStreamDemos } from './useStreamDemos'
 
 const toast = useToast()
 // Braces inside a template expression would be read as the end of it, so the token is built here.
@@ -190,11 +195,35 @@ function replayCircle() {
   void nextTick(() => (circlePlay.value = true))
 }
 
+// ---------------------------------------------------------------- stream-driven components
+// In the app these follow real events (the section below plays a script at them). Each also keeps the
+// mock's timed animation, for the landing and for here.
+const { compose, live, composeNote, liveNote, playCompose, playLive, resetStreams } = useStreamDemos()
+const REPLAY_STEPS: SlipRow[] = [
+  { key: '1', tool: 'get_schema', label: 'Read the audience schema', state: 'done', ms: 300 },
+  { key: '2', tool: 'count_audience', label: 'Count audience: 1,284', state: 'done', ms: 200 },
+  { key: '3', tool: 'sample_customers', label: 'Sample 5 customers', state: 'done', ms: 200 },
+  { key: '4', tool: 'propose_campaign', label: 'Propose campaign', state: 'done', ms: 6100, stamp: 'valid' },
+]
+const slipReplay = useTemplateRef<InstanceType<typeof DpRoutingSlip>>('slipReplay')
+const tapeReplay = useTemplateRef<InstanceType<typeof DpTape>>('tapeReplay')
+const conveyorReplay = useTemplateRef<InstanceType<typeof DpConveyor>>('conveyorReplay')
+const constellationReplay = useTemplateRef<InstanceType<typeof DpConstellation>>('constellationReplay')
+const replaySlip = () => void slipReplay.value?.play()
+const replayTape = () => void tapeReplay.value?.play()
+const replayConveyor = () => void conveyorReplay.value?.play()
+const replayConstellation = () => constellationReplay.value?.replay()
+const n = (v: number) => v.toLocaleString('en-US')
+
 function replayAll() {
   replayFlaps()
   replayChips()
   void replaySign()
   replayCircle()
+  replaySlip()
+  replayTape()
+  replayConveyor()
+  replayConstellation()
 }
 
 // ---------------------------------------------------------------- SMS counter and previews
@@ -227,6 +256,7 @@ const sections = [
   ['gal-circle', 'Circled zero'],
   ['gal-gsm', 'SMS counter'],
   ['gal-previews', 'Previews'],
+  ['gal-stream', 'Streams'],
 ] as const
 </script>
 
@@ -516,8 +546,55 @@ const sections = [
       </div>
     </section>
 
-    <section class="gal-sec" aria-labelledby="h-later">
-      <header class="gal-sec__head"><p class="dp-eyebrow">Coming next</p><h2 id="h-later">Stream-driven components</h2><p>The routing slip, receipt tape, ticket conveyor and audience constellation are driven by live streams and arrive with FE2c.</p></header>
+    <!-- STREAMS -->
+    <section id="gal-stream" class="gal-sec" aria-labelledby="h-stream">
+      <header class="gal-sec__head"><p class="dp-eyebrow">DpRoutingSlip · DpTape · DpConveyor · DpConstellation</p><h2 id="h-stream">Stream-driven components</h2><p>The four that move with a run. In the app they show what the server has said and nothing more: a step is done when its done event arrives, the tape prints what Claude has written so far, a belt never gets ahead of the last snapshot. Here a scripted player stands in for the server, on the same frame clock the tests drive.</p></header>
+      <div class="gal-bar" style="margin-bottom: 16px">
+        <DpButton variant="primary" size="sm" data-play="compose" @click="playCompose"><i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i>Play the compose run</DpButton>
+        <DpButton variant="primary" size="sm" data-play="live" @click="playLive"><i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i>Play the live send</DpButton>
+        <DpButton variant="ghost" size="sm" data-reset="streams" @click="resetStreams">Reset</DpButton>
+      </div>
+
+      <div class="dp-card dp-cq gal-demo">
+        <div class="gal-bar"><h3>A compose run</h3><span class="gal-note" data-testid="compose-note">{{ composeNote }}</span></div>
+        <div class="gal-stream-top">
+          <DpRoutingSlip data-stream="slip" :steps="compose.rows" :aside="`${compose.rows.length} of max 8 calls`" />
+          <DpConstellation data-stream="constellation" :total="compose.audience.total" :sms="compose.audience.sms" :email="compose.audience.email" :population="5000" />
+        </div>
+        <DpBanner v-if="compose.repairs > 0" tone="ok" title="Repaired">The first SMS was 197 characters for the longest name. The validator sent it back, and Claude wrote the field again: the tape tore off and printed the new one.</DpBanner>
+        <div class="gal-tapes">
+          <DpTape data-stream="tape-sms" :text="compose.smsBody.text" :final="compose.smsBody.final" head="SMS · draft 1" channel="sms" :vars="vars" lang="tr" />
+          <DpTape data-stream="tape-email-subject" :text="compose.emailSubject.text" :final="compose.emailSubject.final" head="Email · draft 1" label="Subject" channel="email" :vars="vars" lang="tr" />
+          <DpTape data-stream="tape-email-body" :text="compose.emailBody.text" :final="compose.emailBody.final" head="Email · draft 1" label="Body" channel="email" :vars="vars" lang="tr" />
+        </div>
+      </div>
+
+      <div class="dp-card dp-cq gal-demo" style="margin-top: 20px">
+        <div class="gal-bar"><h3>A live send</h3><span class="gal-note" data-testid="live-note">{{ liveNote }}</span></div>
+        <p class="gal-note">The server last said: SMS <b data-testid="real-sms">{{ n(live.sms.sent) }}</b> of 1,102 · email <b data-testid="real-email">{{ n(live.email.sent) }}</b> of 968. The belts fill the time between snapshots at the speed the last two implied, and never get ahead of these numbers.</p>
+        <div class="gal-belts">
+          <DpConveyor data-stream="conveyor-sms" channel="sms" :total="1102" :sent="live.sms.sent" :paused="live.sms.paused" pause-text="PAUSED · Retry-After 1s" :done="live.sms.done" caption="worker → sms-service" />
+          <DpConveyor data-stream="conveyor-email" channel="email" :total="968" :sent="live.email.sent" :paused="live.email.paused" :done="live.email.done" caption="worker → email-service" />
+        </div>
+      </div>
+
+      <div class="dp-card dp-cq gal-demo" style="margin-top: 20px">
+        <div class="gal-bar"><h3>Replay</h3><span class="gal-note">The mock's timed animations, for the landing and for this page. Every component keeps one.</span></div>
+        <div class="gal-stream-top">
+          <div class="dp-stack">
+            <DpRoutingSlip ref="slipReplay" data-stream="slip-replay" mode="replay" :steps="REPLAY_STEPS" aside="4 of max 8 calls" :options="{ timeScale: 0.3 }" />
+            <div><DpButton variant="secondary" size="sm" data-replay="slip" @click="replaySlip"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div>
+          </div>
+          <div class="dp-stack">
+            <DpTape ref="tapeReplay" data-stream="tape-replay" mode="replay" :text="SMS_T" :vars="vars" head="SMS · tape 01 · TR" channel="sms" lang="tr" :line-duration="0.15" />
+            <div><DpButton variant="secondary" size="sm" data-replay="tape" @click="replayTape"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div>
+          </div>
+        </div>
+        <DpConveyor ref="conveyorReplay" data-stream="conveyor-replay" mode="replay" channel="sms" :total="400" :sent="0" :pause-at="2" :pause-for="1" caption="queue → sms-service" />
+        <div><DpButton variant="secondary" size="sm" data-replay="conveyor" @click="replayConveyor"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div>
+        <DpConstellation ref="constellationReplay" data-stream="constellation-replay" :total="1284" :sms="1102" :email="968" :population="5000" />
+        <div><DpButton variant="secondary" size="sm" data-replay="constellation" @click="replayConstellation"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div>
+      </div>
     </section>
   </div>
 </template>
@@ -551,4 +628,7 @@ const sections = [
 .gal-gsm-preview { padding: 14px 16px; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px var(--dp-line-card); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; min-height: 72px; }
 .gal-previews { padding: clamp(18px, 4vw, 44px); display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; justify-content: center; }
 .gal-previews :deep(.dp-mail) { flex: 1 1 340px; max-width: 520px; }
+.gal-stream-top { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); align-items: start; }
+.gal-tapes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px 40px; }
+.gal-belts { display: grid; gap: 14px; }
 </style>

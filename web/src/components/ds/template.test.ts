@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { KNOWN_VARIABLES, renderTemplate, segments } from './template'
+import { KNOWN_VARIABLES, renderTemplate, segments, wrapWords } from './template'
 
 describe('template segments (FE2b rows 1 and 4)', () => {
   it('knows the one variable the server allows today', () => {
@@ -53,5 +53,51 @@ describe('renderTemplate (FE2b row 1)', () => {
 
   it('normalises to NFC like the server', () => {
     expect(renderTemplate('{{first_name}}', { first_name: 'Gül' })).toBe('Gül')
+  })
+})
+
+// The approved mock's wrap (docs/design/final/app-compose.html), word for word.
+function mockWrap(text: string, width: number): string[] {
+  const words = text.split(' ')
+  const lines: string[] = []
+  let line = ''
+  words.forEach((w) => {
+    const next = line ? line + ' ' + w : w
+    if (line && next.length > width) {
+      lines.push(line)
+      line = w
+    } else line = next
+  })
+  if (line) lines.push(line)
+  return lines
+}
+
+describe('wrapWords: the rows of a replayed tape (FE2c row 2)', () => {
+  it.each([
+    'Selam {{first_name}}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.',
+    '{{first_name}}, sepetin seni bekliyor: %30 indirim içeride',
+    'kısa',
+    'bir iki üç dört beş altı yedi sekiz dokuz on on bir on iki on üç',
+  ])('breaks at spaces exactly as the mock does: %s', (text) => {
+    const lines = wrapWords(text, 30)
+    expect(lines).toEqual(mockWrap(text, 30))
+    expect(lines.join(' ')).toBe(text)
+  })
+
+  it('never makes a line longer than the width, unless one word is', () => {
+    for (const line of wrapWords('aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk', 10)) expect(line.length).toBeLessThanOrEqual(10)
+    expect(wrapWords('x supercalifragilistic y', 10)).toEqual(['x', 'supercalifragilistic', 'y'])
+  })
+
+  it('the width is 30 unless given', () => {
+    expect(wrapWords('a'.repeat(20) + ' ' + 'b'.repeat(20))).toEqual(['a'.repeat(20), 'b'.repeat(20)])
+  })
+
+  it('keeps the paragraphs of a body: a blank line stays a blank row', () => {
+    expect(wrapWords('Merhaba,\n\nsepetin seni bekliyor', 30)).toEqual(['Merhaba,', '', 'sepetin seni bekliyor'])
+  })
+
+  it('nothing is no rows', () => {
+    expect(wrapWords('')).toEqual([])
   })
 })

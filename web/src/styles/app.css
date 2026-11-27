@@ -47,3 +47,19 @@
 
 /* An action inside a toast (useToast) sits beside the text and does not stretch. */
 .dp-toast .dp-toast__action { flex: none; align-self: center; }
+
+/* The receipt tape (DpTape). The mock's papers took their width from rows wrapped at 30
+   characters by hand. A streamed paper wraps by itself, so it is given that width: the same
+   narrow tape however much has been printed. The strip a repair tears off falls from the top
+   of the live paper, over it. */
+.app-tape .dp-receipt__paper { box-sizing: border-box; width: calc(30ch + 36px); max-width: 100%; }
+.app-tape__scrap { position: absolute; left: 0; top: 0; z-index: 1; max-width: 100%; pointer-events: none; }
+
+/* The audience constellation (DpConstellation). The mock gave the count box and the legend their
+   frosted look in the page's own CSS (.pg-hud, .pg-legend); it lives here so every screen gets it. */
+.app-constellation__hud { padding: 8px 12px 9px; border-radius: 12px; background: rgba(255, 255, 255, .74); box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), var(--dp-shadow-2); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.app-constellation__hud p { margin-top: 5px; font-size: 12.5px; color: var(--dp-ink-2); }
+.app-constellation__legend { width: max-content; max-width: 100%; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .76); }
+/* The plane has an aspect ratio, and a grid item with one is not stretched across its cell: it is sized
+   from its height, which overflows a narrow cell. Stretch it, and let it shrink. */
+.dp-constellation { justify-self: stretch; min-width: 0; }

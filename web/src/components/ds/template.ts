@@ -53,3 +53,26 @@ export function renderTemplate(template: string, vars: Readonly<Record<string, s
     .join('')
     .normalize('NFC')
 }
+
+/**
+ * Breaks a template into the rows of a receipt: at spaces, so no row is longer than `width`
+ * characters unless one word is. It is the mock's wrap, so a replayed tape looks the same. The
+ * width counts the template (`{{first_name}}` is 14), as the mock does. A newline is a paragraph
+ * break, and a blank paragraph stays a blank row.
+ */
+export function wrapWords(text: string, width = 30): string[] {
+  if (text === '') return []
+  const rows: string[] = []
+  for (const paragraph of text.split('\n')) {
+    let line = ''
+    for (const word of paragraph.split(' ')) {
+      const next = line ? `${line} ${word}` : word
+      if (line && next.length > width) {
+        rows.push(line)
+        line = word
+      } else line = next
+    }
+    rows.push(line)
+  }
+  return rows
+}

@@ -522,3 +522,54 @@ export function constellation(canvas: HTMLCanvasElement, opts: ConstellationOpti
   }
   return api
 }
+
+// ---------------------------------------------------------------------------------------------
+// Follow mode (FE2c). The picture needs no new motion: setLit() already re-lights the dots with
+// the replay's ripple, dimming them when the count drops and lighting them when it rises. What
+// follow adds is the translation from the real numbers of an `audience` event to the dots.
+// ---------------------------------------------------------------------------------------------
+
+/** The most dots the plane carries: it represents a big population, it does not enumerate it. */
+export const CONSTELLATION_MAX_DOTS = 5000
+
+export interface AudienceDots {
+  /** Points on the plane: the constructor's `total`. */
+  dots: number
+  /** Dots that are lit: the audience, in proportion. */
+  lit: number
+  /** Of the lit dots, those with SMS and with email consent. */
+  sms: number
+  email: number
+  /** The real numbers, for the legend. `out` is null when the population is not known. */
+  legend: { both: number; smsOnly: number; emailOnly: number; noConsent: number; out: number | null }
+}
+
+const whole = (n: number): number => Math.max(0, Math.floor(Number(n) || 0))
+
+/**
+ * What the plane shows for an audience. With a known `population` one dot stands for one customer
+ * up to `maxDots`, and for more (population / maxDots) customers beyond that; the audience is lit in
+ * the same proportion, and at least one dot while it is not empty. Without a population the plane is
+ * a full one and the audience is shown as many dots as it has people, up to the cap. The legend
+ * numbers are never scaled: they are the real counts. An audience is never bigger than its
+ * population, and a channel never bigger than the audience.
+ */
+export function audienceDots(a: { total: number; sms: number; email: number; population?: number | null }, maxDots: number = CONSTELLATION_MAX_DOTS): AudienceDots {
+  const total = whole(a.total)
+  const sms = Math.min(whole(a.sms), total)
+  const email = Math.min(whole(a.email), total)
+  const population = a.population == null ? null : Math.max(whole(a.population), total)
+  const dots = population == null ? maxDots : Math.max(1, Math.min(population, maxDots))
+  let lit = population == null ? Math.min(total, dots) : Math.round((total * dots) / population)
+  if (total > 0 && lit === 0) lit = 1
+  // Each channel keeps its share of the lit dots.
+  const share = total > 0 ? lit / total : 0
+  const both = Math.max(0, sms + email - total)
+  return {
+    dots,
+    lit,
+    sms: Math.round(sms * share),
+    email: Math.round(email * share),
+    legend: { both, smsOnly: sms - both, emailOnly: email - both, noConsent: Math.max(0, total - sms - email), out: population == null ? null : population - total },
+  }
+}

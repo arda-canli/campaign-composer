@@ -1,9 +1,11 @@
 // The design system as Vue components (D-014, D-018, D-019). Screens import from here and never
-// call a motion module directly; the stream-driven pieces (routing slip, receipt tape, ticket
-// conveyor, constellation) are FE2c.
+// call a motion module directly. The four that move with a run (routing slip, receipt tape, ticket
+// conveyor, constellation) follow real events; each also has a replay of the mock's timed animation.
 export { default as DpBanner } from './DpBanner.vue'
 export { default as DpButton } from './DpButton.vue'
 export { default as DpCircledZero } from './DpCircledZero.vue'
+export { default as DpConstellation } from './DpConstellation.vue'
+export { default as DpConveyor } from './DpConveyor.vue'
 export { default as DpDie } from './DpDie.vue'
 export { default as DpDieSet } from './DpDieSet.vue'
 export { default as DpDrawer } from './DpDrawer.vue'
@@ -13,6 +15,7 @@ export { default as DpFlap } from './DpFlap.vue'
 export { default as DpMail } from './DpMail.vue'
 export { default as DpMeter } from './DpMeter.vue'
 export { default as DpPhone } from './DpPhone.vue'
+export { default as DpRoutingSlip } from './DpRoutingSlip.vue'
 export { default as DpSegmented } from './DpSegmented.vue'
 export { default as DpSignature } from './DpSignature.vue'
 export { default as DpSmsCounter } from './DpSmsCounter.vue'
@@ -20,6 +23,7 @@ export { default as DpStamp } from './DpStamp.vue'
 export { default as DpStatusPill } from './DpStatusPill.vue'
 export { default as DpTable } from './DpTable.vue'
 export { default as DpTabs } from './DpTabs.vue'
+export { default as DpTape } from './DpTape.vue'
 export { default as DpTally, type TallyItem } from './DpTally.vue'
 export { default as DpToastHost } from './DpToastHost.vue'
 export { default as DpVar } from './DpVar.vue'

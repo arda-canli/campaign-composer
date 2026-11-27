@@ -153,3 +153,112 @@ export function slip(list: HTMLElement | null | undefined, steps: readonly SlipS
   }
   return wait(j, +(opts.delay ?? 0) || 0).then(next)
 }
+
+// ---------------------------------------------------------------------------------------------
+// Follow mode (FE2c). The replay above plays a script on its own clock. This one plays nothing:
+// the rows are the server's `step` events, and a row changes the moment its state is given a
+// new value, never before. It has no timers and waits for no frame, so it cannot run ahead of
+// the stream; it only draws what it is told, with the replay's own motion on each change.
+// ---------------------------------------------------------------------------------------------
+
+export type SlipRowState = 'pending' | 'running' | 'done' | 'error'
+
+export interface SlipRow {
+  /** Identity of the row across updates (a tool call's turn and index). */
+  key: string
+  tool: string
+  /** The event's summary: ours, built from the tool's input. */
+  label: string
+  state: SlipRowState
+  /** The real duration from the step's done or error event; shown once the row has settled. */
+  ms?: number
+  /** The stamp's word; default "done", or "failed" for an error. */
+  stamp?: string
+}
+
+export interface SlipFollower {
+  /**
+   * Brings the list to `rows`. A row is matched by key and position: a changed state is drawn in
+   * place, a new row is appended, and rows from the first mismatch on are dropped (a new run).
+   * `instant` draws without motion, for rows that were already there (a reopened screen).
+   */
+  sync(rows: readonly SlipRow[], opts?: { instant?: boolean }): void
+  /** Stops drawing: a late sync does nothing. The rows stay as they are. */
+  destroy(): void
+}
+
+// What a screen reader hears after the label: the hole and the stamp are drawings.
+const STATE_WORDS: Record<SlipRowState, string> = { pending: ', waiting', running: ', running', done: ', done', error: ', failed' }
+
+const settledState = (state: SlipRowState): boolean => state === 'done' || state === 'error'
+
+function setText(el: Element | null, text: string): void {
+  if (el && el.textContent !== text) el.textContent = text
+}
+
+function setAttr(el: Element, name: string, value: string | null): void {
+  if (value === null) {
+    if (el.hasAttribute(name)) el.removeAttribute(name)
+  } else if (el.getAttribute(name) !== value) el.setAttribute(name, value)
+}
+
+function paintRow(li: HTMLElement, row: SlipRow): void {
+  const settled = settledState(row.state)
+  setAttr(li, 'data-state', row.state)
+  setAttr(li, 'data-ms', settled && row.ms != null ? String(row.ms) : null)
+  setText(li.querySelector('.dp-slip__label'), row.label || row.tool)
+  setText(li.querySelector('.dp-slip__time'), settled && row.ms != null ? fmtMs(row.ms) : '')
+  setText(li.querySelector('.dp-slip__stamp'), row.stamp || (row.state === 'error' ? 'failed' : 'done'))
+  setText(li.querySelector('.dp-slip__body > .dp-sr'), STATE_WORDS[row.state])
+}
+
+/**
+ * Routing slip fed by real events. The rows use the replay's markup, so system.css styles both
+ * the same. Motion, when it is wanted at all: a new row flicks in on hard steps, and a row that
+ * settles (done or error) stamps in, exactly as the replay's stamp does. Reduced motion changes
+ * the states and draws nothing else.
+ * @param list The <ol class="dp-slip__rows">.
+ */
+export function slipFollow(list: HTMLElement | null | undefined): SlipFollower {
+  if (!list || typeof document === 'undefined') return { sync() {}, destroy() {} }
+  const rows: Array<{ key: string; li: HTMLElement; row: SlipRow }> = []
+  let destroyed = false
+  const stampIn = (li: HTMLElement): void => {
+    accent(li.querySelector('.dp-slip__stamp'), [{ scale: '1.7', opacity: 0 }, { scale: '1', opacity: 0.9 }], { duration: 140, easing: 'steps(2, end)' })
+  }
+  return {
+    sync(next, opts = {}) {
+      if (destroyed) return
+      const animate = !opts.instant
+      let keep = 0
+      while (keep < rows.length && keep < next.length && rows[keep]!.key === next[keep]!.key) keep++
+      for (const gone of rows.splice(keep)) gone.li.remove()
+      for (let i = 0; i < keep; i++) {
+        const held = rows[i]!
+        const row = next[i]!
+        const was = held.row.state
+        paintRow(held.li, row)
+        held.row = { ...row }
+        if (animate && row.state !== was && settledState(row.state)) stampIn(held.li)
+      }
+      for (let i = keep; i < next.length; i++) {
+        const row = next[i]!
+        const li = slipRow({ tool: row.tool, label: row.label, state: 'done' })
+        li.querySelector('.dp-slip__body')?.appendChild(mk('span', 'dp-sr'))
+        paintRow(li, row)
+        list.appendChild(li)
+        // A copy: a store changes its rows in place, and the next sync must still see what this one drew.
+        rows.push({ key: row.key, li, row: { ...row } })
+        if (animate) {
+          accent(li, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'steps(3, end)' })
+          if (settledState(row.state)) stampIn(li)
+        }
+      }
+      if (next.some((r) => !settledState(r.state))) setAttr(list, 'aria-busy', 'true')
+      else setAttr(list, 'aria-busy', null)
+    },
+    destroy() {
+      destroyed = true
+    },
+  }
+}
