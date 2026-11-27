@@ -17,9 +17,9 @@ Conventions:
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | — (blocked on Gate B: composer design + browser auth; Gate A: final mockups) |
-| **Gate B pending** | Composer design v2 (`docs/plan/composer-design.md`, 5 decisions); browser auth for the campaign API |
-| **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N); OK for local commits (parallel worktrees) |
+| **Running** | Next: T3c (customer condition), T6b-1 (auth), T9a-1 (composer core), in parallel worktrees |
+| **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
+| **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
 
 ---
@@ -62,9 +62,8 @@ Checked 2026-11-22.
   - Either upgrade Docker Desktop or stay within v2.15 features. Reviewers will likely run a recent Docker.
 - **Go:** 1.27.4, installed with brew on 2026-11-25. golangci-lint 2.15.0 is also installed (brew).
 - **Node:** 22.14.0, npm 10.9.2.
-- **Git:** `git init` done on 2026-11-25; **no commits yet** (the user hasn't authorized any). GitHub CLI is logged in as `arda-canli`.
-  - Reviewed work is *staged* (`git add`) as the review baseline, so `git diff` shows only unreviewed changes. Staging is not committing.
-  - Until commits are allowed, parallel tasks run in plain copies of the tree under the scratchpad, and the orchestrator merges them back by hand.
+- **Git:** `git init` done on 2026-11-25. **Local commits authorised on 2026-11-27 (never push without a separate OK).** The baseline commit `377ee14` holds everything reviewed through T8c. GitHub CLI is logged in as `arda-canli`.
+  - From now on each task runs in its own git worktree on a `task/<id>` branch under the scratchpad. The orchestrator reviews `git diff main...task/<id>`, re-runs the gates and merges into `main` (no fast-forward), one reviewed task per merge.
 - **Docker:** started on 2026-11-25; the engine is still 20.10.23 / Compose v2.15.1 (no `start_interval` on healthchecks).
 - **Go module cache gotcha (2026-11-25):** `GOPATH` is `~/Documents/goworkspace`, and `~/Documents` is synced to iCloud Drive (a file-provider domain). Tooling hangs intermittently: `go list`, `golangci-lint` and `go test -cover` block in read syscalls.
   - Workaround: every session and subagent exports `GOMODCACHE` to the session scratchpad (`<scratchpad>/gomodcache`). With that, lint runs in about 4 s.
@@ -184,6 +183,23 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — Gate B answered; local commits allowed; baseline committed.**
+  - **The user's answers:**
+    - composer design v2 approved as recommended (D-015)
+    - add the `customer` condition (D-016)
+    - browser auth = simple demo login with a signed HttpOnly cookie (D-017)
+    - local commits yes, never push
+  - **Baseline commit `377ee14`** (T1–T8c, docs). The unapproved final mockups (`docs/design/final/`) stay untracked until Gate A.
+  - **Next, in parallel worktrees:**
+    - T3c: customer condition
+    - T6b-1: demo login (`internal/auth`)
+    - T9a-1: composer core (loop, tools, validation, scripted mock)
+  - **Then:**
+    - T6b-2: campaign API + mounting
+    - T9a-2: persistence + SSE + demo mock
+    - T9b: the Anthropic implementation
+    - T10: the walking skeleton
 
 - **2026-11-27 — T8c merged (lost-callback reconciler).** Full suite (`-race`), vet, lint and compose were clean.
   - **What it does:**

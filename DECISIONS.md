@@ -268,3 +268,78 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 **Consequences.**
 - System actions animate mechanically and human actions smoothly. That contrast carries the product's idea: the machine drafts and sends, a person decides.
 - Final mockups (`docs/design/final/`) become the spec for the Vue build once approved.
+
+---
+
+## D-015 — Composer: Claude's tool loop, tools and streaming (2026-11-27)
+
+**Context.** LLM integration is a quarter of the grade, and the spec asks for Claude's output to be made reliable (AI1), tested without a key (AI2), and streamed (F2). The full design, v2, revised after the advisor's review, is in `docs/plan/composer-design.md`.
+
+**Decision (user, all four of §11 as recommended; the advisor agreed with each).**
+1. **No `get_audience_schema` tool.** The catalog summary, today's date and the customer count go in the conversation's first user message. The top-level `system` prompt stays frozen per prompt version.
+2. **An `ask_marketer` tool.** Claude asks only when it cannot reasonably assume. The marketer's reply comes back as that call's `tool_result`.
+3. **`POST /v1/campaigns/{id}/compose` answers with the SSE stream itself**, read with fetch streaming. A page reload recovers by polling.
+4. **`effort: medium`** (pinned), with these budgets: 120 s, 8 model turns, 2 repairs, 1 nudge, token caps, ≤8 concurrent runs per process. All are config.
+
+**Why.**
+- A frozen prefix, append-only history and thinking blocks replayed byte-for-byte are what Opus 5.5's preserved thinking requires. Editing any of them is a 400 on new accounts.
+- One round trip less per run.
+- A question can be told apart from a forgotten proposal.
+- The stream rides the request, so any api replica works.
+
+**Consequences.**
+- The proposal arrives through a strict `propose_campaign` tool with `eager_input_streaming`.
+- Validation:
+  - Go validates everything: a strict decode, the rule (A1), a fresh count, and content after personalisation (C1/C2).
+  - At most 2 repairs.
+  - Invalid streamed JSON is re-issued, not appended.
+- Runs hold a Postgres lease, and draft edits are refused while one does.
+- Tests:
+  - A scripted mock records requests, so the API's invariants are tested.
+  - A recorded cassette and a `live`-tagged mini-eval measure real output.
+
+---
+
+## D-016 — A `customer` condition in the segment DSL (2026-11-27)
+
+**Context.** `find_customer` lets Claude find a person ("send it to Ayşe"), but the rule language had no condition that reaches one customer. The tool was a dead end (advisor finding).
+
+**Options.**
+- (a) Add an identity condition.
+- (b) Drop `find_customer` and support audiences only.
+
+**Decision (user): (a).** A `customer` condition with 1 to 10 customer IDs, validated against the catalog bounds and compiled by the crm into parameterised SQL. It is ANDed with the consent filter like every rule.
+
+**Why.** It keeps the user's single-customer example working end to end, at the cost of one small task (T3c).
+
+**Consequences.**
+- The strict tool schema gains a variant.
+- The crm compiles `id = ANY($n)`.
+- Consent still applies: a customer who didn't consent on a channel isn't reached on it.
+
+---
+
+## D-017 — Browser authentication: a simple demo login (2026-11-27)
+
+**Context.** The campaign API had no authentication decision. The mocks show "Signed in as Elif K.", and approval records an approver.
+
+**Options.**
+1. No login, localhost only.
+2. A simple demo login.
+3. A static API token.
+
+**Decision (user): a simple demo login.**
+- One demo user from `.env`: username, password and display name, with demo defaults.
+- `POST /v1/session` checks the password in constant time, with a small rate limit on failures.
+- It sets a **signed, HttpOnly, SameSite=Strict session cookie** (HMAC with `SESSION_SECRET`, with an expiry), and `DELETE /v1/session` logs out.
+- State-changing requests also require same-origin.
+- The approver is the logged-in user's display name.
+
+**Why.**
+- It is closer to a real product than no login, at little cost.
+- Cookies ride along on the SSE and fetch streams automatically, which a bearer header on `EventSource` cannot do.
+
+**Consequences.**
+- Not production auth: there is no user store, password hashing service or SSO. The README says so.
+- The callback route keeps its own HMAC auth and is not behind the session.
+- Health and metrics stay open on the internal network.

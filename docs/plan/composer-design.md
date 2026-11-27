@@ -1,6 +1,6 @@
 # Composer design: Claude's tool loop, schemas, validation and streaming
 
-Status: **v2, for Gate B** (2026-11-26). This expands `backend-plan.md` §3.11. The architecture (D-005) already approved the shape:
+Status: **v2, approved by the user on 2026-11-27 (D-015; decision 5 = option (a), D-016).** This expands `backend-plan.md` §3.11. The architecture (D-005) already approved the shape:
 - our own tool loop and narrow tools
 - a strict `propose_campaign`
 - validation with a bounded repair loop
