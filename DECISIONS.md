@@ -298,6 +298,10 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
   - A scripted mock records requests, so the API's invariants are tested.
   - A recorded cassette and a `live`-tagged mini-eval measure real output.
 
+**Amendment (2026-11-27, after the advisor's prompt review; verified in the claude-api skill).** Two delivery details of decision 2 and §7 changed. The marketer sees the same behaviour.
+- **The marketer's answer.** It now arrives as a **user text block after a neutral `ask_marketer` result** (`{"status":"answered"}`), not inside the tool result. The migration guide says user text inside a `tool_result` may be read as untrusted (stated for Sonnet/Haiku 5.5; for Opus 5.5 unverified, and following it costs nothing).
+- **The context and the date.** The run's context (date, customer count, catalog summary) and a later day's "Today is …" are `role: system` messages placed **after** the user message. The API requires a mid-conversation system message to follow a user message and be last or be followed by an assistant turn.
+
 ---
 
 ## D-016 — A `customer` condition in the segment DSL (2026-11-27)

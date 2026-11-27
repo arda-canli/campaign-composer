@@ -224,13 +224,13 @@ Refines minutes apart still hit the cache.
 - The top-level `system` is the versioned prompt file and nothing else.
 - The `tools` are fixed for the conversation.
 - Dynamic facts go into `messages`:
-  - today's date, the catalog summary and the customer count, in the first user message
-  - for a refine on a later day, a `role: "system"` message ("Today is 2026-11-27")
+  - today's date, the catalog summary and the customer count, in a `role: "system"` message right after the brief (amended 2026-11-27, D-015)
+  - for a refine on a later day, a `role: "system"` message ("Today is 2026-11-27") after that run's user message
 
 **Refine and answer:**
 - The new user turn starts with the `tool_result`s for every pending `tool_use` of the last assistant turn:
   - the proposal's is "saved as draft v3, 1,284 people"
-  - for a question, the marketer's answer is `ask_marketer`'s result
+  - for a question, `ask_marketer` gets a neutral result, and the marketer's answer follows as user text after the results (amended 2026-11-27, D-015: user text never goes inside a `tool_result`)
 - It then states the marketer's **manual edits since that proposal**, as a short before/after, so Claude refines what is on screen.
 - It ends with the message.
 - The same validation, limits and lease apply, and a refine is only allowed while the campaign is `draft`.
