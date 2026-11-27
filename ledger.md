@@ -16,10 +16,10 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T9b (Anthropic client), FE2c (stream-driven components) — git worktrees. Next: FE3b (campaigns + system), FE3a (sign-in, after approval), FE4 compose |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | FE2c (stream-driven components), FE3b (campaigns + system) — git worktrees. Next: FE3a (sign-in, after approval), FE4 compose, then FE5–FE8, T11 UAT, T12 load |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
-| **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
+| **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact); an `ANTHROPIC_API_KEY` + OK to spend for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
 
 ---
@@ -183,6 +183,36 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T9b merged (Anthropic client); a Docker build OOM found and fixed; FE3b started.**
+  - **T9b:** `internal/composer/llm/anthropic` on `anthropic-sdk-go` v1.84.0 (beta namespace). Every advisor amendment is applied:
+    - errors classified by type first
+    - `Raw` built by index, with stdlib escaping, so the SDK's re-encode is a no-op (proven with `<`, `&`, U+2028)
+    - no env autoload, plus `WithoutOpenTelemetry` (the SDK sends trace headers if a global tracer exists; found by the implementer)
+    - the caller's ctx vs the SDK timeout
+    - `LLM_TIMEOUT`, `LLM_THINKING_MISMATCH`
+    - `make eval` / `make record-cassette` refuse to start without a key; not run
+  - **Skill vs SDK differences found:**
+    - `role: system` content is an array of text blocks in the SDK (the docs show a string)
+    - `NewBetaToolResultBlock` always sets `is_error`
+    - `WithoutEnvironmentDefaults` and `WithoutOpenTelemetry` aren't in the skill's Go docs
+  - **Unverified until the first live run:**
+    - that the API accepts system-message content as an array
+    - `strict` + `eager` + `effort` together
+    - the 1h top-level cache with the 1h marker
+    - the zero-argument tool input
+  - **Merge:** conflicted with T13 in `cmd/app/api.go` and `go.mod`; resolved by hand. Full suite (`-race`), lint and `-tags live` vet/lint are green.
+  - **Docker build OOM (found by the orchestrator's smoke re-run):**
+    - The SDK's main package (~150k lines) peaks at **2.1 GB** to compile.
+    - Every image compiled all three binaries, in parallel, so a 3.8 GB Docker VM killed the compiler.
+    - **Fix:**
+      - per-binary build stages (only `app` compiles the SDK)
+      - a locked BuildKit Go cache mount (one compile at a time)
+      - `GOMEMLIMIT=1200MiB` + `-gcflags=<sdk>=-c=1` for the SDK (measured **1.48 GB**, +20 s)
+      - the README states that Docker needs ~3 GB
+    - Smoke PASS after the fix.
+  - **Lesson:** re-run the full Docker path after adding a dependency. Unit gates can't see build-time memory.
+  - **FE3b running:** the Campaigns home and the System screen, with the rule "never show a number the API didn't give".
 
 - **2026-11-27 — T13 and FE2b merged; FE2c started.**
   - **T13 (insight endpoints):**
