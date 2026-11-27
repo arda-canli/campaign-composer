@@ -41,6 +41,16 @@ func spend(op string, amount float64, days int) segment.Condition {
 	return segment.Condition{Type: segment.TypeSpend, Op: op, Amount: ptr(amount), Days: ptr(days)}
 }
 
+// Two customer IDs in canonical form, for the golden and rejection tests.
+const (
+	idA = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+	idB = "9b2d4f1e-7c3a-4d8e-8f10-aa11bb22cc33"
+)
+
+func customers(ids ...string) segment.Condition {
+	return segment.Condition{Type: segment.TypeCustomer, Op: segment.OpIn, IDs: ids}
+}
+
 func rule(cs ...segment.Condition) segment.Rule { return segment.Rule{Conditions: cs} }
 
 // eventSQL is the subquery shared by the event golden tests: it takes the
@@ -155,6 +165,46 @@ func TestCompile_Golden(t *testing.T) {
 			},
 		},
 		{
+			// The IDs travel as one array, however many there are.
+			name:     "customer in",
+			rule:     rule(customers(idA, idB)),
+			wantSQL:  "c.id = ANY($1::uuid[])",
+			wantArgs: []any{[]string{idA, idB}},
+		},
+		{
+			name:     "customer in, one id",
+			rule:     rule(customers(idA)),
+			wantSQL:  "c.id = ANY($1::uuid[])",
+			wantArgs: []any{[]string{idA}},
+		},
+		{
+			name:     "customer with a city",
+			rule:     rule(customers(idA, idB), attr("city", segment.OpIn, "İstanbul")),
+			wantSQL:  "c.id = ANY($1::uuid[]) AND c.city = ANY($2::text[])",
+			wantArgs: []any{[]string{idA, idB}, []string{"İstanbul"}},
+		},
+		{
+			name:     "two customer conditions are ANDed",
+			rule:     rule(customers(idA, idB), customers(idB)),
+			wantSQL:  "c.id = ANY($1::uuid[]) AND c.id = ANY($2::uuid[])",
+			wantArgs: []any{[]string{idA, idB}, []string{idB}},
+		},
+		{
+			name:     "customer placeholders start after the offset",
+			rule:     rule(attr("city", segment.OpIn, "Ankara"), customers(idA)),
+			offset:   3,
+			wantSQL:  "c.city = ANY($4::text[]) AND c.id = ANY($5::uuid[])",
+			wantArgs: []any{[]string{"Ankara"}, []string{idA}},
+		},
+		{
+			// Validate writes IDs in lower case; Compile does too, so the
+			// argument never depends on how the caller spelt it.
+			name:     "an upper-case id is compiled in canonical form",
+			rule:     rule(customers("3F2504E0-4F89-41D3-9A0C-0305E82C3301")),
+			wantSQL:  "c.id = ANY($1::uuid[])",
+			wantArgs: []any{[]string{idA}},
+		},
+		{
 			name:     "placeholders start after the offset",
 			rule:     rule(attr("city", segment.OpIn, "Ankara"), event("purchase", segment.OpNotOccurredWithinDays, 10)),
 			offset:   4,
@@ -222,6 +272,17 @@ func TestCompile_RejectsWhatItCannotCompile(t *testing.T) {
 		{"NaN spend", rule(spend(segment.OpGTE, math.NaN(), 5))},
 		{"infinite spend", rule(spend(segment.OpLTE, math.Inf(1), 5))},
 		{"second condition is bad", rule(attr("city", segment.OpIn, "Ankara"), attr("planet", segment.OpIn, "Mars"))},
+		{"customer without ids", rule(segment.Condition{Type: segment.TypeCustomer, Op: segment.OpIn})},
+		{"customer with an empty id list", rule(customers())},
+		{"customer not_in", rule(segment.Condition{Type: segment.TypeCustomer, Op: segment.OpNotIn, IDs: []string{idA}})},
+		{"customer without an op", rule(segment.Condition{Type: segment.TypeCustomer, IDs: []string{idA}})},
+		{"customer id that is not a uuid", rule(customers("ayse"))},
+		{"customer id with sql in it", rule(customers(idA, `'); DROP TABLE customers; --`))},
+		{"braced customer id", rule(customers("{" + idA + "}"))},
+		{"urn customer id", rule(customers("urn:uuid:" + idA))},
+		{"customer id without hyphens", rule(customers("3f2504e04f8941d39a0c0305e82c3301"))},
+		{"blank customer id", rule(customers(idA, ""))},
+		{"a bad customer id after a good condition", rule(attr("city", segment.OpIn, "Ankara"), customers("nope"))},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -267,6 +328,31 @@ func TestCompile_ValuesNeverReachTheSQLText(t *testing.T) {
 	}
 }
 
+// Row 6: the IDs are values like any other, so none of them may be in the SQL
+// text, and the text is the same whichever customers are named.
+func TestCompile_CustomerIDsNeverReachTheSQLText(t *testing.T) {
+	gotSQL, gotArgs, err := segmentsql.Compile(rule(customers(idA, idB)), now, 0)
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	if want := "c.id = ANY($1::uuid[])"; gotSQL != want {
+		t.Errorf("SQL = %q, want %q", gotSQL, want)
+	}
+	for _, id := range []string{idA, idB} {
+		if strings.Contains(gotSQL, id) || strings.Contains(gotSQL, id[:8]) {
+			t.Errorf("an ID reached the SQL text: %s", gotSQL)
+		}
+	}
+	if diff := cmp.Diff([]any{[]string{idA, idB}}, gotArgs); diff != "" {
+		t.Errorf("the IDs must travel as one array argument (-want +got):\n%s", diff)
+	}
+
+	otherSQL, _, err := segmentsql.Compile(rule(customers("00000000-0000-4000-8000-000000000001")), now, 0)
+	if err != nil || otherSQL != gotSQL {
+		t.Errorf("the SQL text depends on the IDs\n first: %s\nsecond: %s (%v)", gotSQL, otherSQL, err)
+	}
+}
+
 func TestCompile_DoesNotShareMemoryWithTheRule(t *testing.T) {
 	r := rule(attr("city", segment.OpIn, "Ankara"))
 
@@ -282,6 +368,23 @@ func TestCompile_DoesNotShareMemoryWithTheRule(t *testing.T) {
 
 	if r.Conditions[0].Values[0] != "Ankara" {
 		t.Error("mutating the compiled args changed the caller's rule")
+	}
+
+	c := rule(customers(idA))
+	_, args, err = segmentsql.Compile(c, now, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(args) != 1 {
+		t.Fatalf("args = %v, want one", args)
+	}
+	ids, ok := args[0].([]string)
+	if !ok {
+		t.Fatalf("args[0] = %T, want []string", args[0])
+	}
+	ids[0] = "changed"
+	if c.Conditions[0].IDs[0] != idA {
+		t.Error("mutating the compiled args changed the caller's customer IDs")
 	}
 }
 
