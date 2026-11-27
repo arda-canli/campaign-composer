@@ -442,3 +442,37 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 **Consequences.**
 - **The demo stays fully mocked.** `PROVIDER_MODE=prod` still starts with a warning and behaves like mock.
 - **The README** lists UAT under "Not done" with the plan: a Resend driver behind the messaging contract, a `compose.uat.yml` override giving `email-service` egress, an allowlist enforced in the service, signed Resend webhooks mapped to our callbacks.
+
+## D-022: The send-time guard and the outage breaker (2026-11-28)
+
+**Context.** The load proof (T12a) found two S1 breaches, documented in `docs/load-testing.md`.
+- **D1:** in 2 of 3 clean runs, both channels stalled ~130 ms at once, after the pacer's late-slot check (in the mark-sending commit), then released a burst. The provider's busiest window was 101–102.
+- **D2:** during a 10 s SMS service outage, requests waited in `connect` (5 s dial timeout) and arrived together on its return: 141 in one second.
+
+**Options.**
+1. Guard at the send, plus an outage breaker (advisor-refined).
+2. More headroom only (pace at 80/s).
+
+**Decision (user).** Option 1.
+
+1. **Send-time guard.**
+   - `pacer.Wait` returns a slot handle carrying the lateness measured at its post-sleep re-read and the local time of that re-read.
+   - Right before the HTTP call (after the mark-sending commit), the sender computes the lateness with the injected monotonic clock. That is no extra query, and no clock-skew problem.
+   - Over 30 ms late → `Wait` again (bounded). If that snoozes → revert to `queued` and `JobSnooze`.
+   - Result, by construction: every request starts within 30 ms + re-read RTT of a slot on an 11.1 ms lattice, so at most ~94 starts per channel in any sliding second.
+2. **Outage breaker.**
+   - Dial timeout 300 ms.
+   - A dial failure (nothing written) is classified **not sent**: pause the channel through the shared pacer pause (1 s doubling to 10 s, reset on the first success), revert to `queued`, and `JobSnooze`. No River attempt is used up.
+   - A half-open probe (one in-process flag) lets a single request test recovery while the others wait.
+   - Errors after bytes were written keep the unknown-outcome retry path (S2).
+3. **Hygiene, not the fix:** compose Postgres `max_wal_size=4GB`, `checkpoint_timeout=15min`. Headroom stays 0.10. Fix the mislabelled `paused` snooze reason.
+
+**Why.** It bounds what our system controls, with arithmetic, rather than tuning a margin until the test passes. The breaker also stops outage retries from burning attempts.
+
+**Consequences.**
+- **The honest S1 claim:** the sender bound is ≤ ~94 per channel per sliding second, by construction. Arrival at the provider matches unless network or provider delay varies by more than ~110 ms within a second, and the 10% headroom absorbs that.
+- **Attempt counter:** a late slot adds one counted, unsent attempt.
+- **Load re-run (T12a, full matrix) asserts:**
+  - the sender window ≤ the derived bound
+  - the guard counters > 0 when stalls happen
+  - R5's provider window ≤ 100 with 0 failed messages
