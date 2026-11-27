@@ -2,6 +2,7 @@ package pacer
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
@@ -30,3 +31,19 @@ func (p *Pacer) Horizon() time.Duration { return p.horizon }
 
 // DefaultSleep is the sleeper used when Options.Sleep is nil.
 var DefaultSleep = sleep
+
+// LateTolerance is how late after its slot a send may go out.
+func (p *Pacer) LateTolerance() time.Duration { return p.lateTolerance }
+
+// FabricateNowAfterSleep makes the state read after each sleep report the
+// database's clock as now(n, slot), where n counts the reads from 1 and slot is
+// the slot just slept for. The pause is still read for real. It lets a test
+// make a worker late without sleeping.
+func (p *Pacer) FabricateNowAfterSleep(now func(n int, slot time.Time) time.Time) {
+	realRead := p.reread
+	var n atomic.Int64
+	p.reread = func(ctx context.Context, ch domain.Channel, slot time.Time) (time.Time, time.Time, error) {
+		pausedUntil, _, err := realRead(ctx, ch, slot)
+		return pausedUntil, now(int(n.Add(1)), slot), err
+	}
+}

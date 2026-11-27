@@ -36,16 +36,55 @@
 // into one second. That is the slack the headroom buys, for 10% of the
 // throughput and nothing else.
 //
-// Why 10% and not 5%: measured with the race detector, 100 jobs starting at
-// once. Steady-state sends differ by about 3 ms, but the first sends of a
-// burst are 25 to 45 ms late on a quiet machine and over 100 ms on a busy one
-// (new database connections, and the burst's own queries queueing). With 5%
-// (52 ms of slack) the busiest second held 97 to 100 messages on a quiet
-// machine and 99 to 103 under load, so the cap was exceeded; with 10% it held
-// 92 to 95 under the same load. Warm the connection pool (pgxpool MinConns)
-// and size it for the workers, so a worker that has just woken for its slot
-// does not queue for a connection; each such wait comes straight out of the
-// headroom.
+// Why 10% and not 5%: measured before the late-slot guard below, with the race
+// detector, 100 jobs starting at once. Steady-state sends differ by about 3 ms,
+// but the first sends of a burst are 25 to 45 ms late on a quiet machine and
+// over 100 ms on a busy one (new database connections, and the burst's own
+// queries queueing). With 5% (52 ms of slack) the busiest second held 97 to
+// 100 messages on a quiet machine and 99 to 103 under load, so the cap was
+// exceeded; with 10% it held 92 to 95 under the same load. Warm the connection
+// pool (pgxpool MinConns) and size it for the workers, so a worker that has
+// just woken for its slot does not queue for a connection; each such wait
+// comes straight out of the headroom.
+//
+// # The late-slot guard
+//
+// The slots are exactly one interval apart, so the schedule alone never breaks
+// the cap. What breaks it is lateness: the provider sees a send at its slot
+// plus the delay that worker had, and a worker that wakes late (a busy pool,
+// a starved CPU, a GC pause) fires into the second that later, on-time sends
+// are already in. The headroom covers delays that differ by less than its
+// slack (111 ms at the default); a pause longer than that is not covered by
+// any fixed percentage.
+//
+// So after the sleep and the second look at the pause, Wait compares the
+// database's clock with the slot it slept for. A send more than LateTolerance
+// (30 ms) after its slot is not made: the slot is given up, which leaves a gap
+// of one interval, and the worker takes a fresh one, at most three times in a
+// call. A worker that is late on all four slots gets a short jittered snooze
+// of 10 to 50 ms instead, because it is the machine that is busy, not the
+// channel.
+//
+// With the guard, any two sends' delays differ by at most the tolerance, plus
+// the time that is still unguarded: the write that marks the message sending
+// and the HTTP call, which come after the last look at the clock. Both are
+// short on a healthy system, and the headroom still covers them.
+//
+// What it did, measured end to end through River with the race detector, 600
+// messages per channel at a cap of 100, and three more copies of the whole
+// test suite using the CPU (load average 15 to 19): the busiest second held 92
+// to 97 messages, against 94 to 106 without the guard (2 of 10 runs over the
+// cap). What it costs is the slots it gives up: typically 2% to 9% of them, and
+// up to 20% on the worst runs, so throughput fell to 64 to 90 per second where
+// the target is 90. That is the trade the cap asks for: S1 is a hard limit and
+// throughput is not. A larger tolerance gives up fewer slots but spends more
+// of the headroom: at a load average of 27, a tolerance of 50 ms reached 106
+// in one run and 30 ms peaked at 100.
+//
+// pacer_late_seconds records the lateness of every slot that is used or given
+// up, including the ones within tolerance, and pacer_late_slots_total counts
+// the slots given up: how often the guard fires, and how late the workers were
+// when it did not.
 //
 // # What Wait does not do
 //
@@ -81,6 +120,21 @@ const (
 	maxHeadroom    = 0.5
 	defaultHorizon = 500 * time.Millisecond
 
+	// defaultLateTolerance is about three slot intervals at the default rate.
+	// It is well inside the headroom's slack (111 ms), which leaves room for
+	// the delay that comes after the check. maxLateTolerance is exclusive: a tolerance of a
+	// second would let a late send share its second with every on-time one.
+	defaultLateTolerance = 30 * time.Millisecond
+	maxLateTolerance     = time.Second
+	// maxReacquire is how many fresh slots one Wait takes after the first
+	// one, when each is late, before it gives up and snoozes.
+	maxReacquire = 3
+	// lateSnoozeFloor and lateSnoozeSpread bound the snooze of a worker that
+	// was late on every slot: uniform in [10 ms, 50 ms), short because the
+	// machine is busy, not the channel.
+	lateSnoozeFloor  = 10 * time.Millisecond
+	lateSnoozeSpread = 40 * time.Millisecond
+
 	// The jitter that spreads snoozed jobs out is uniform below a bound of
 	// 20% of the wait, kept between minJitterBound and maxJitterBound. The
 	// floor spreads even a short wait; the cap stops a long pause from
@@ -111,7 +165,9 @@ const (
 //
 // A request that queued for the row lock still carries the clock it read
 // before waiting, so it sleeps a little longer than the slot needs. That is a
-// late send, one of the delays the headroom absorbs (see the package doc).
+// late send: the late-slot guard in Wait gives the slot up if it is later
+// than the tolerance, and the headroom absorbs what is within it (see the
+// package doc).
 //
 // It does not return the row's state: the statement's snapshot predates any
 // update it waited for, so that state would be stale exactly when it is
@@ -161,6 +217,11 @@ type Options struct {
 	// be placed beyond it is held back instead, which bounds how long a
 	// worker can sit sleeping. Zero means the default, 500 ms.
 	Horizon time.Duration
+	// LateTolerance is how long after its slot a send may still go out. A
+	// worker that wakes later than this gives its slot up and takes a fresh
+	// one (see the package doc). Zero means the default, 30 ms; otherwise it
+	// must be in (0, 1 s).
+	LateTolerance time.Duration
 	// Sleep waits for d or until ctx ends, returning ctx.Err() in that case.
 	// Tests inject it; the default uses a timer.
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -179,12 +240,17 @@ var channels = []domain.Channel{domain.ChannelSMS, domain.ChannelEmail}
 type Pacer struct {
 	pool *pgxpool.Pool
 	// steps is each channel's slot interval. It is read-only after New.
-	steps   map[domain.Channel]time.Duration
-	horizon time.Duration
-	sleep   func(ctx context.Context, d time.Duration) error
-	rand    func() float64
-	log     *slog.Logger
-	m       *metrics
+	steps         map[domain.Channel]time.Duration
+	horizon       time.Duration
+	lateTolerance time.Duration
+	sleep         func(ctx context.Context, d time.Duration) error
+	// reread reads the channel once the sleep for slot is over: when its pause
+	// ends, and the database's clock. A field so that a test can make the
+	// clock say a worker is late without sleeping.
+	reread func(ctx context.Context, ch domain.Channel, slot time.Time) (pausedUntil, now time.Time, err error)
+	rand   func() float64
+	log    *slog.Logger
+	m      *metrics
 }
 
 // New validates o and returns the pacer.
@@ -197,18 +263,24 @@ func New(o Options) (*Pacer, error) {
 	if horizon == 0 {
 		horizon = defaultHorizon
 	}
-	if err := validate(o, headroom, horizon); err != nil {
+	tolerance := o.LateTolerance
+	if tolerance == 0 {
+		tolerance = defaultLateTolerance
+	}
+	if err := validate(o, headroom, horizon, tolerance); err != nil {
 		return nil, fmt.Errorf("pacer: invalid options: %w", err)
 	}
 
 	p := &Pacer{
-		pool:    o.Pool,
-		steps:   make(map[domain.Channel]time.Duration, len(channels)),
-		horizon: horizon,
-		sleep:   o.Sleep,
-		rand:    o.Rand,
-		log:     o.Log,
+		pool:          o.Pool,
+		steps:         make(map[domain.Channel]time.Duration, len(channels)),
+		horizon:       horizon,
+		lateTolerance: tolerance,
+		sleep:         o.Sleep,
+		rand:          o.Rand,
+		log:           o.Log,
 	}
+	p.reread = p.readAfterSleep
 	for _, ch := range channels {
 		rate, ok := o.RatePerSec[ch]
 		if !ok {
@@ -237,7 +309,7 @@ func New(o Options) (*Pacer, error) {
 	return p, nil
 }
 
-func validate(o Options, headroom float64, horizon time.Duration) error {
+func validate(o Options, headroom float64, horizon, tolerance time.Duration) error {
 	var errs []error
 	if o.Pool == nil {
 		errs = append(errs, errors.New("a pool is required"))
@@ -256,6 +328,9 @@ func validate(o Options, headroom float64, horizon time.Duration) error {
 	}
 	if horizon < 0 {
 		errs = append(errs, fmt.Errorf("horizon is %s, want a positive duration", horizon))
+	}
+	if tolerance < 0 || tolerance >= maxLateTolerance {
+		errs = append(errs, fmt.Errorf("late tolerance is %s, want a duration in (0, %s)", tolerance, maxLateTolerance))
 	}
 	return errors.Join(errs...)
 }
@@ -351,16 +426,35 @@ func (p *Pacer) jittered(wait time.Duration) time.Duration {
 //
 // In order: reserve a slot; if the horizon is full or the channel is paused,
 // snooze; otherwise sleep until the slot; then look at the pause once more, so
-// a slot reserved before a 429 never fires into a paused provider.
+// a slot reserved before a 429 never fires into a paused provider; then check
+// that the slot is not too far in the past. A worker that is later than the
+// tolerance gives the slot up and starts again with a fresh one, at most
+// maxReacquire times, so that it does not send late into a second that is
+// already full of on-time sends (see the package doc).
 func (p *Pacer) Wait(ctx context.Context, ch domain.Channel) (time.Duration, error) {
+	for attempt := 0; ; attempt++ {
+		snooze, late, err := p.attempt(ctx, ch)
+		if err != nil || !late {
+			return snooze, err
+		}
+		if attempt == maxReacquire {
+			return lateSnoozeFloor + time.Duration(p.rand()*float64(lateSnoozeSpread)), nil
+		}
+	}
+}
+
+// attempt takes one slot and sleeps for it. Its snooze and error are Wait's
+// answer, unless late says the worker woke later than the tolerance after the
+// slot, in which case the slot is lost and Wait may try again.
+func (p *Pacer) attempt(ctx context.Context, ch domain.Channel) (snooze time.Duration, late bool, err error) {
 	a, err := p.acquire(ctx, ch)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if !a.Granted {
 		snooze, reason := p.holdBack(a)
 		p.m.snoozes.WithLabelValues(string(ch), reason).Inc()
-		return snooze, nil
+		return snooze, false, nil
 	}
 	p.m.slots.WithLabelValues(string(ch)).Inc()
 
@@ -372,19 +466,36 @@ func (p *Pacer) Wait(ctx context.Context, ch domain.Channel) (time.Duration, err
 		// takes the next one. A lost slot costs a gap of one interval, which
 		// is harmless.
 		if err := p.sleep(ctx, wait); err != nil {
-			return 0, err
+			return 0, false, err
 		}
 	}
 
-	until, _, now, err := p.readState(ctx, ch)
+	until, now, err := p.reread(ctx, ch, a.Slot)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
+	// A pause decides before lateness: a paused channel is snoozed whatever
+	// the clock says, and its slot is not a late one.
 	if until.After(now) {
 		p.m.snoozes.WithLabelValues(string(ch), reasonPaused).Inc()
-		return p.jittered(until.Sub(now)), nil
+		return p.jittered(until.Sub(now)), false, nil
 	}
-	return 0, nil
+	// Both times are the database's, so a skewed worker clock cannot matter.
+	// The database's clock and the timer can disagree by a fraction of a
+	// millisecond, so an early reading counts as on time.
+	lateness := max(now.Sub(a.Slot), 0)
+	p.m.late.WithLabelValues(string(ch)).Observe(lateness.Seconds())
+	if lateness <= p.lateTolerance {
+		return 0, false, nil
+	}
+	p.m.lateSlots.WithLabelValues(string(ch)).Inc()
+	return 0, true, nil
+}
+
+// readAfterSleep is the default of Pacer.reread.
+func (p *Pacer) readAfterSleep(ctx context.Context, ch domain.Channel, _ time.Time) (pausedUntil, now time.Time, err error) {
+	pausedUntil, _, now, err = p.readState(ctx, ch)
+	return pausedUntil, now, err
 }
 
 // readState returns when ch's pause ends and when its next slot is, each

@@ -612,7 +612,10 @@ func TestMetrics_AreRegisteredFromTheStart(t *testing.T) {
 	}
 	// A series that exists at zero lets rate() and alerts work before the
 	// first event; both channels and both reasons are known in advance.
-	for name, want := range map[string]int{"pacer_slots_total": 2, "pacer_snoozes_total": 4, "pacer_wait_seconds": 2} {
+	for name, want := range map[string]int{
+		"pacer_slots_total": 2, "pacer_snoozes_total": 4, "pacer_wait_seconds": 2,
+		"pacer_late_slots_total": 2, "pacer_late_seconds": 2,
+	} {
 		if seen[name] != want {
 			t.Errorf("%s has %d series, want %d", name, seen[name], want)
 		}
