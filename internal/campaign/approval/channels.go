@@ -44,11 +44,3 @@ func enabledChannels(c domain.Campaign) []domain.Channel {
 	}
 	return out
 }
-
-// fieldChannel says which channel a draft field belongs to.
-func fieldChannel(field string) domain.Channel {
-	if field == content.FieldSMSBody {
-		return domain.ChannelSMS
-	}
-	return domain.ChannelEmail
-}

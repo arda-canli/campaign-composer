@@ -6,13 +6,17 @@ import (
 	"unicode/utf8"
 )
 
-// foldKey is the key under which two spellings of a value count as the same.
+// FoldKey is the key under which two spellings of a value count as the same.
 //
 // It lower-cases with the Turkish letters in mind and is deliberately a bit
 // more lenient than strict Turkish case rules: dotted and dotless i are one
 // letter here, because people and models routinely type "Istanbul" or
 // "ISTANBUL" for "İstanbul". Other diacritics are kept, so ş and s stay apart.
-func foldKey(s string) string {
+//
+// It is exported so that whoever matches Turkish text against the catalog's
+// values, a brief against the city names for instance, folds exactly as the
+// validator does.
+func FoldKey(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch r {
 		case 'İ', 'I', 'ı', 'i':
@@ -28,9 +32,9 @@ func foldKey(s string) string {
 // canonicalValue maps s onto the catalog's spelling of the same value. The
 // first known value with an equal fold key wins.
 func canonicalValue(s string, known []string) (string, bool) {
-	key := foldKey(s)
+	key := FoldKey(s)
 	for _, k := range known {
-		if foldKey(k) == key {
+		if FoldKey(k) == key {
 			return k, true
 		}
 	}
@@ -41,11 +45,11 @@ func canonicalValue(s string, known []string) (string, bool) {
 // is near enough to be a plausible typo (distance of at most a third of the
 // value's length).
 func closestValue(s string, known []string) (string, bool) {
-	key := foldKey(s)
+	key := FoldKey(s)
 	limit := utf8.RuneCountInString(key) / 3
 	best, bestDist := "", limit+1
 	for _, k := range known {
-		if d := levenshtein(key, foldKey(k)); d < bestDist {
+		if d := levenshtein(key, FoldKey(k)); d < bestDist {
 			best, bestDist = k, d
 		}
 	}

@@ -264,24 +264,13 @@ func reach(count crmclient.Count, channels []domain.Channel) int {
 	return n
 }
 
-// validateContent checks the copy of the enabled channels against the longest
-// first name any of their recipients has. The two channels share one worst
-// case, the larger of the two: that is conservative for the other channel, and
-// acceptable.
+// validateContent checks the copy of the enabled channels, each against the
+// longest first name of its own audience. It is the same function the composer
+// validates a proposal with, so the composer never proposes copy that approval
+// refuses here.
 func (s *Service) validateContent(c domain.Campaign, count crmclient.Count, channels []domain.Channel) []content.Issue {
-	longest := 0
-	for _, ch := range channels {
-		if ch == domain.ChannelSMS {
-			longest = max(longest, count.MaxFirstNameLen.SMS)
-		} else {
-			longest = max(longest, count.MaxFirstNameLen.Email)
-		}
-	}
 	draft := content.Draft{SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody}
-	all := content.Validate(draft, s.vars, s.limits, content.MaxLens{"first_name": longest})
-	// Validate checks all three fields; the ones of a channel the campaign
-	// does not use are empty by design.
-	return slices.DeleteFunc(all, func(i content.Issue) bool {
-		return !slices.Contains(channels, fieldChannel(i.Field))
-	})
+	return content.ValidateChannels(draft, s.vars, s.limits,
+		slices.Contains(channels, domain.ChannelSMS), slices.Contains(channels, domain.ChannelEmail),
+		count.MaxFirstNameLen.SMS, count.MaxFirstNameLen.Email)
 }
