@@ -47,3 +47,21 @@ This is the engineering answer to "what happens at 10× or 50×".
 4. Deviations.
 5. The limits and recommended fixes.
 6. Open questions.
+
+### Amendments after the advisor's review (2026-11-27); these override the sections above
+
+1. **R4 must vary the configuration coherently,** or the first "limit" is the configuration itself.
+   - Sizing: workers ≈ rate × (horizon + job time). 64 workers × a 500 ms horizon caps about 115/s per channel.
+   - Two worker replicas × `DB_MAX_CONNS` 160 + api 40 + slack exceed `max_connections` 300.
+   - **Per step,** set (cap, workers per queue, `PACER_HORIZON`, `DB_MAX_CONNS`, Postgres `max_connections`) together, with the formula written in the doc.
+   - Relax "env only" for Postgres: a `command:` override for `max_connections`, `shared_preload_libraries=pg_stat_statements`, and one **`synchronous_commit=off` variant**, labelled non-durable, to separate disk from lock and CPU.
+   - Use `pg_stat_statements` to isolate D-020's attempt insert and the pacer row's UPDATE.
+2. **Cap R4 at ~70% of R1's saturation point.** Above it the mock provider is the bottleneck by definition. Say so where it applies.
+3. **R1 generator pitfalls:**
+   - **Open-loop**, so there is no coordinated omission.
+   - A sized keep-alive pool (`MaxIdleConnsPerHost` ≥ the concurrency).
+   - **Run it in a container on the compose network**, not through host port forwarding.
+   - Report the CPU split from `docker stats`.
+   - Replay keys come from an earlier phase, not from in-flight requests.
+4. **What to expect, so it is checked rather than assumed:** the pacer's hot row (one autocommit UPDATE per slot, one WAL flush, serialised by the row lock), and ~3 commits per message. Confirm or refute these with evidence.
+5. **Honesty:** the 4 shared vCPUs make replica scaling and absolute numbers above 100/s indicative only. Say so in the doc next to each such number.

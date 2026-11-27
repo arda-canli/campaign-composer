@@ -8,6 +8,8 @@
 
 These must hold clean, with injected faults, and through crashes. Measure what it costs. Publish everything a skeptical reviewer would ask for.
 
+**Read §"Amendments after the advisor's review" at the end first: it overrides the table above it.**
+
 **Requirements:** S1, S2, A2, F4, F5, T1; `docs/plan/backend-plan.md` §6, runs 2, 3, 5 and 6 (runs 1 and 4 are T12b); D-020 (the attempt write's cost); the user's emphasis (ledger 2026-11-25).
 
 **Context:**
@@ -84,3 +86,57 @@ Each run: reset the stack (`down -v`, `up`), seed, warm up, then run **3 times**
 4. Deviations from §6, each with its reason.
 5. Defects found.
 6. Open questions.
+
+### Amendments after the advisor's review (2026-11-27); these override the sections above
+
+The orchestrator verified the code facts below.
+
+1. **What each S1 series measures.**
+   - **The provider's `accepted_at`** is stamped *after* the mock's latency sleep (`service.admit` → `mock.pause`, then `newRecord`). With faults on, each stamp carries up to 100 ms of independent jitter, which can hide or invent a breach.
+     - In R3, set `MOCK_LATENCY_MIN = MOCK_LATENCY_MAX` (a constant shift keeps every window count).
+     - It counts **stored messages**: 429- and 5xx-refused requests excluded, replays adding no row.
+   - **`message_attempts.started_at`** (pre-HTTP, the worker's clock) is the arrival-side series. It counts **requests**, including 429s, 5xx and replays, all of which are paced.
+   - Both must be ≤ the cap, and the doc says what each counts.
+2. **Negative controls: the detector must be shown to work.**
+   - Assert provider `accepted` == the app's messages at accepted-or-beyond (exact in R2), and > 0. A wrong `campaign_id` returns zeros, and every assertion would pass vacuously.
+   - Run **one deliberate breach** (`SMS_RATE_PER_SEC=130`, with the harness still asserting 100), and **post one extra key by hand** for a seeded recipient with the campaign tag. **Both must trip the harness.**
+   - Publish these as "the detector works".
+3. **S1 is per channel.**
+   - Assert it on the **channel-wide** (unfiltered) `max_in_any_second`: warm-up and R6's compose campaigns share the stack. Use per-campaign stats only for duplicates.
+   - Assert channel-wide stored messages == Σ per-campaign (untagged rows would be invisible to the duplicate count).
+4. **R2 is truly clean:**
+   - `MOCK_RATE_LIMIT=10000` as well as `MOCK_FAULTS=off`. The 120/s limiter (burst 12) can 429 a bunch of paced slots and cause a 1 s pause.
+   - Assert `rate_limited.limiter == 0`.
+5. **The consent assertion (d) as a real test.** The CRM keeps only the current consent. Instead:
+   - Choose a subset K (~1%, consented on both channels).
+   - PATCH their consent off at ~30% progress (`PATCH /v1/customers/{id}/consents` on the CRM).
+   - Take T_rev from the CRM's `consents.updated_at` (the VM clock).
+   - **Assert:** each k ∈ K is either `skipped/consent_revoked` with no provider row, or has a provider row with `accepted_at ≤ T_rev + G`, where G ≈ 20 ms batch window + 500 ms horizon + 30 ms tolerance + latency ≈ 0.6 s (state the G you use). There are zero rows after.
+   - Report the max lag.
+   - Also join **every** provider row to the CRM's consent flag at approval (the approve-time filter).
+   - **Count, don't fail,** the known ack-lost→revoke edge ("skipped in the app, provider row before T_rev"; see `sender/run.go`).
+6. **R5: the provider kill vs the retry budget.**
+   - The sender has `MaxAttempts` 6, base 1 s × 2, full jitter. Only 429 pauses a channel, so a 10 s provider outage can exhaust some messages' attempts.
+   - **Assert that the count of messages `failed` with `provider_unavailable` (or any network/unavailable code) is 0.** If it isn't, that is a **defect**: stop and report it with the numbers. The orchestrator will propose the fix (for example, pause the channel on consecutive connection failures).
+7. **R5 definitions:**
+   - Trigger each kill at a stats threshold (30% accepted).
+   - Snapshot `sending` and River `running` at the kill, and assert > 0 (else the kill is vacuous).
+   - **Recovery:** throughput back to ≥ 80% of **the run's own pre-kill median**.
+   - **"Completed within D"** subsumes ghosts, with D = drain + the 60 s rescue + 2 min reconcile + slack. Report rescued jobs, `reconcile:*` events, and `status_unknown` = 0.
+   - **The api kill:** 502s are expected. Each viewer must reconnect and get a snapshot with `at` after the restart, then `completed`. Count connection errors, not only 5xx.
+8. **R6 sits on the hub cap:**
+   - `live.DefaultMaxSubscribers = 1000` per process. Use **990 viewers** (the harness's own observer is one more), or raise the limit if an env var exists. Say which.
+   - nginx's default `worker_connections` (1024 × workers) and 2 connections per viewer may bind first. Count refused connections, and say what bound.
+9. **Statistical honesty:**
+   - n = 3, so report min/median/max only across runs; per-second series (~550 samples) support p5.
+   - Phrase S1 as "0 of ~N sliding windows over 100 in 3 runs, margin X", not "never".
+   - Unsupportable on this host, so don't claim them: absolute throughput above 100/s, replica scaling, the durability cost.
+   - Log the load average and the other project's container CPU (`docker stats`) per run.
+   - Fix and record `MOCK_FAULT_SEED` and the harness seeds.
+10. **Budget and details:**
+    - R3's limited channel at L ≈ 85 (not 70: every 429 pauses 1 s, so L = 70 vs a 90 target gives ~23/s), or fewer recipients. State the run time.
+    - Report the actual N per channel (consent ≈ 80% SMS / 70% email).
+    - Define drain as approve → last `accepted_at` **and** approve → `completed` (the second adds the mock lifecycle and callbacks).
+    - Dropping §6's rate floor is a deviation; list it.
+    - Log in once and share the cookie (the login throttle is per client).
+    - The `at` → receipt latency crosses the host/VM clocks: run the viewers in a container on the network, or measure and subtract the offset.
