@@ -38,14 +38,19 @@ func envOf(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
 }
 
-// servicesEnv are the settings the worker role needs to reach the crm and the
-// two messaging services. Nothing connects to them at startup, so tests that
-// do not exercise them point at addresses nothing listens on.
+// servicesEnv are the settings every role needs to reach the crm and the two
+// messaging services, plus what the api role needs to sign people in and to
+// verify the services' callbacks. Tests that do not exercise them point at
+// addresses nothing listens on; startOn replaces the crm's with a stub when an
+// api role has to read its schema at startup.
 func servicesEnv() map[string]string {
 	return map[string]string{
 		"CRM_URL": "http://127.0.0.1:9", "CRM_API_TOKEN": "crm-token-0123456789",
 		"SMS_SERVICE_URL": "http://127.0.0.1:9", "SMS_SERVICE_TOKEN": "sms-token-0123456789",
 		"EMAIL_SERVICE_URL": "http://127.0.0.1:9", "EMAIL_SERVICE_TOKEN": "email-token-0123456789",
+		"DEMO_USERNAME": "elif", "DEMO_PASSWORD": "demo-password-1", "DEMO_DISPLAY_NAME": "Elif K.",
+		"SESSION_SECRET":      "session-secret-0123456789-0123456789",
+		"SMS_CALLBACK_SECRET": "sms-callback-secret-0123456789-abcd", "EMAIL_CALLBACK_SECRET": "email-callback-secret-0123456789-abc",
 	}
 }
 
@@ -73,6 +78,14 @@ func startWith(t *testing.T, role string, servers []string, stdout io.Writer, en
 // it, and listen to it, before the app starts.
 func startOn(t *testing.T, url, role string, servers []string, stdout io.Writer, env map[string]string) *servicetest.Instance {
 	t.Helper()
+	return startOnOverriding(t, url, role, servers, stdout, env, overrides{})
+}
+
+// startOnOverriding is startOn with parts of the api role replaced. A role that
+// serves the api reads the crm's schema at startup and waits for it, so unless
+// the test brings its own crm it gets a stub that answers that one request.
+func startOnOverriding(t *testing.T, url, role string, servers []string, stdout io.Writer, env map[string]string, ov overrides) *servicetest.Instance {
+	t.Helper()
 	vars := withServices(map[string]string{
 		"DATABASE_URL":     url,
 		"HTTP_ADDR":        "127.0.0.1:0",
@@ -80,10 +93,28 @@ func startOn(t *testing.T, url, role string, servers []string, stdout io.Writer,
 		"APP_ROLE":         role,
 	})
 	maps.Copy(vars, env)
+	if role != "worker" && env["CRM_URL"] == "" {
+		vars["CRM_URL"] = crmSchemaStub(t).URL
+	}
 	getenv := envOf(vars)
 	return servicetest.Start(t, servers, func(ctx context.Context, on service.ListenFunc) error {
-		return runWith(ctx, nil, getenv, stdout, on)
+		return runOverriding(ctx, nil, getenv, stdout, on, ov)
 	})
+}
+
+// crmSchemaStub is a crm that answers GET /v1/audience/schema and nothing else:
+// what an api role needs to finish starting.
+func crmSchemaStub(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/audience/schema" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(contract.Schema{Catalog: segment.DefaultCatalog([]string{"İstanbul", "Ankara"}), Today: "2026-11-27", Customers: 100})
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 func TestRun_ServesOperationalEndpointsPerRole(t *testing.T) {
@@ -379,9 +410,11 @@ func TestRun_ConcurrentStartupsOnOneDatabaseBothSucceed(t *testing.T) {
 	done := make(chan result, len(roles))
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	// The api roles read the crm's schema before they listen.
+	crmURL := crmSchemaStub(t).URL
 	for _, role := range roles {
 		getenv := envOf(withServices(map[string]string{
-			"DATABASE_URL": url, "HTTP_ADDR": "127.0.0.1:0", "WORKER_HTTP_ADDR": "127.0.0.1:0", "APP_ROLE": role,
+			"DATABASE_URL": url, "HTTP_ADDR": "127.0.0.1:0", "WORKER_HTTP_ADDR": "127.0.0.1:0", "APP_ROLE": role, "CRM_URL": crmURL,
 		}))
 		go func() {
 			err := runWith(ctx, nil, getenv, io.Discard, func(name string, _ net.Addr) { listening <- role + "/" + name })
@@ -413,7 +446,7 @@ func TestRun_ConcurrentStartupsOnOneDatabaseBothSucceed(t *testing.T) {
 	}
 }
 
-func TestLoadConfig_WorkerRolesNeedTheCrmAndBothMessagingServices(t *testing.T) {
+func TestLoadConfig_EveryRoleNeedsTheCrmAndBothMessagingServices(t *testing.T) {
 	onlyDB := map[string]string{"DATABASE_URL": "postgres://u:p@localhost/db"}
 	allSix := []string{"CRM_URL", "CRM_API_TOKEN", "SMS_SERVICE_URL", "SMS_SERVICE_TOKEN", "EMAIL_SERVICE_URL", "EMAIL_SERVICE_TOKEN"}
 	tests := []struct {
@@ -423,7 +456,7 @@ func TestLoadConfig_WorkerRolesNeedTheCrmAndBothMessagingServices(t *testing.T) 
 	}{
 		{"worker role", map[string]string{"APP_ROLE": "worker"}, allSix},
 		{"all role (the default)", map[string]string{}, allSix},
-		{"api role needs none of them", map[string]string{"APP_ROLE": "api"}, nil},
+		{"api role needs them too (probes, provider stats and the catalog)", map[string]string{"APP_ROLE": "api"}, allSix},
 		{
 			"every bad value is listed together",
 			map[string]string{

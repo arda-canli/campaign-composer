@@ -18,6 +18,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/messaging/contract"
 	"github.com/arda-canli/campaign-composer/internal/platform/config"
 	"github.com/arda-canli/campaign-composer/internal/platform/httpx"
+	"github.com/arda-canli/campaign-composer/internal/provider"
 	"github.com/arda-canli/campaign-composer/internal/provider/providertest"
 	"github.com/arda-canli/campaign-composer/internal/providerclient"
 )
@@ -491,4 +492,105 @@ func TestErrorMessagesAreSafeToLog(t *testing.T) {
 	if !errors.Is(errs[3], context.DeadlineExceeded) {
 		t.Error("UnavailableError must unwrap to its cause")
 	}
+}
+
+// The campaign's provider-side numbers, read from the real service: the app
+// shows "duplicates: 0, measured at the provider" from them (S2).
+func TestStatsAgainstTheRealService(t *testing.T) {
+	srv := providertest.Start(t, providertest.Options{Token: token, Mock: &provider.MockOptions{RateLimit: 100000}})
+	c := newClient(t, srv.URL)
+	sendAs := func(key, to, campaign string) {
+		t.Helper()
+		req := contract.SendRequest{To: to, Body: "Merhaba", Tags: map[string]string{"campaign_id": campaign}}
+		if _, err := c.Send(t.Context(), key, req); err != nil {
+			t.Fatalf("send %s: %v", key, err)
+		}
+	}
+	sendAs("k1", "+905551110001", "camp-1")
+	sendAs("k2", "+905551110002", "camp-1")
+	sendAs("k1", "+905551110001", "camp-1") // a replay: the same message again
+	sendAs("k3", "+905551110003", "camp-2")
+
+	got, err := c.Stats(t.Context(), "camp-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Accepted != 2 || got.DuplicateRecipients != 0 || got.MaxPerRecipient != 1 || got.Replays.Idempotent != 1 {
+		t.Errorf("stats of camp-1 = %+v, want 2 accepted, 1 replay, no duplicate recipients and at most 1 message per recipient", got)
+	}
+	// The campaign filter is honoured: camp-2's message is not camp-1's.
+	if other, err := c.Stats(t.Context(), "camp-2"); err != nil || other.Accepted != 1 {
+		t.Errorf("stats of camp-2 = %+v (err %v), want 1 accepted", other, err)
+	}
+}
+
+func TestStatsSendsTheCampaignAndTheToken(t *testing.T) {
+	f := newFake(t, respond(http.StatusOK, nil, `{"accepted":3,"duplicate_recipients":0,"max_per_recipient":1}`))
+
+	got, err := newClient(t, f.URL).Stats(t.Context(), "0190-camp & more")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Accepted != 3 || got.MaxPerRecipient != 1 {
+		t.Errorf("stats = %+v, want what the service said", got)
+	}
+	last := f.last.Load()
+	if last.Method != http.MethodGet || last.URL.Path != "/v1/stats" || last.URL.Query().Get("campaign_id") != "0190-camp & more" {
+		t.Errorf("request = %s %s, want GET /v1/stats with the campaign id as one escaped query value", last.Method, last.URL)
+	}
+	if last.Header.Get("Authorization") != "Bearer "+token {
+		t.Errorf("Authorization = %q, want the bearer token", last.Header.Get("Authorization"))
+	}
+}
+
+func TestStatsClassifiesEveryFailureLikeSend(t *testing.T) {
+	t.Run("an unfiltered scan is not offered", func(t *testing.T) {
+		f := newFake(t, respond(http.StatusOK, nil, `{}`))
+
+		_, err := newClient(t, f.URL).Stats(t.Context(), "")
+
+		if err == nil || f.calls.Load() != 0 {
+			t.Errorf("err = %v after %d calls, want an error before any request", err, f.calls.Load())
+		}
+	})
+	t.Run("a prod-mode service has no stats", func(t *testing.T) {
+		f := newFake(t, respond(http.StatusNotFound, nil, `{"title":"Not Found","status":404,"code":"not_found"}`))
+
+		_, err := newClient(t, f.URL).Stats(t.Context(), "camp-1")
+
+		var rej *providerclient.RejectedError
+		if !errors.As(err, &rej) || rej.Status != 404 {
+			t.Errorf("err = %v, want a 404 *RejectedError", err)
+		}
+	})
+	t.Run("429 carries Retry-After", func(t *testing.T) {
+		f := newFake(t, respond(http.StatusTooManyRequests, http.Header{"Retry-After": {"3"}}, `{}`))
+
+		_, err := newClient(t, f.URL).Stats(t.Context(), "camp-1")
+
+		var rl *providerclient.RateLimitedError
+		if !errors.As(err, &rl) || rl.RetryAfter != 3*time.Second {
+			t.Errorf("err = %v, want *RateLimitedError after 3s", err)
+		}
+	})
+	t.Run("5xx and unreadable bodies are unavailable", func(t *testing.T) {
+		for name, h := range map[string]http.HandlerFunc{
+			"503":     respond(http.StatusServiceUnavailable, nil, `{"code":"unavailable"}`),
+			"garbage": respond(http.StatusOK, nil, `<html>proxy error</html>`),
+		} {
+			f := newFake(t, h)
+
+			_, err := newClient(t, f.URL).Stats(t.Context(), "camp-1")
+
+			var un *providerclient.UnavailableError
+			if !errors.As(err, &un) {
+				t.Errorf("%s: err = %v, want *UnavailableError", name, err)
+			}
+			if f.calls.Load() != 1 {
+				t.Errorf("%s: %d calls, want 1: the client never retries", name, f.calls.Load())
+			}
+		}
+	})
 }

@@ -465,3 +465,101 @@ func TestNewService_RequiresItsDependencies(t *testing.T) {
 		}
 	}
 }
+
+// Row 4 (approval half): while Claude composes the draft, approving it would
+// send a version the marketer has not seen, so the approval is refused as a
+// conflict that says why.
+func TestApprove_RefusesAWhileAComposeRunHoldsTheDraft(t *testing.T) {
+	f := newFixture(t)
+	svc := f.service(t)
+	draft := f.draft(t, 1, draftSpec{})
+	if err := f.Store.AcquireComposeLease(t.Context(), draft.ID, uuid.New(), f.Clock.Now().Add(45*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+
+	var le *store.LeaseError
+	if !errors.As(err, &le) || le.Reason != store.LeaseComposing {
+		t.Fatalf("err = %v, want a *store.LeaseError with reason %q", err, store.LeaseComposing)
+	}
+	if !errors.Is(err, store.ErrConflict) {
+		t.Errorf("err = %v, want it to be an ErrConflict so the API answers 409", err)
+	}
+	if got := f.campaign(t, draft.ID); got.Status != domain.StatusDraft || got.Version != draft.Version {
+		t.Errorf("campaign = %s at version %d, want the untouched draft at %d", got.Status, got.Version, draft.Version)
+	}
+	if jobs := f.riverJobs(t, ""); len(jobs) != 0 {
+		t.Errorf("jobs = %+v, want none", jobs)
+	}
+}
+
+// A run that begins while the audience is being counted is caught too: the
+// decision is made under the row lock, not on the early read.
+func TestApprove_RefusesAComposeRunThatBeganWhileCounting(t *testing.T) {
+	f := newFixture(t)
+	svc := f.service(t)
+	draft := f.draft(t, 1, draftSpec{})
+	f.crm.onCount = func() {
+		if err := f.Store.AcquireComposeLease(t.Context(), draft.ID, uuid.New(), f.Clock.Now().Add(45*time.Second)); err != nil {
+			t.Errorf("a run beginning meanwhile: %v", err)
+		}
+	}
+
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+
+	var le *store.LeaseError
+	if !errors.As(err, &le) || le.Reason != store.LeaseComposing {
+		t.Fatalf("err = %v, want a *store.LeaseError with reason %q", err, store.LeaseComposing)
+	}
+	if got := f.campaign(t, draft.ID); got.Status != domain.StatusDraft {
+		t.Errorf("campaign = %s, want it still a draft", got.Status)
+	}
+}
+
+// The lease is live up to and including its deadline, as everywhere else; a
+// lapsed one (a crashed run) must not block the marketer for ever.
+func TestApprove_ALapsedComposeLeaseDoesNotBlock(t *testing.T) {
+	f := newFixture(t)
+	svc := f.service(t)
+	draft := f.draft(t, 1, draftSpec{})
+	until := f.Clock.Now().Add(45 * time.Second)
+	if err := f.Store.AcquireComposeLease(t.Context(), draft.ID, uuid.New(), until); err != nil {
+		t.Fatal(err)
+	}
+
+	f.Clock.Set(until)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	var le *store.LeaseError
+	if !errors.As(err, &le) {
+		t.Fatalf("at the deadline: err = %v, want the lease to still hold", err)
+	}
+
+	f.Clock.Set(until.Add(time.Nanosecond))
+	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version); err != nil {
+		t.Fatalf("a nanosecond after the deadline: %v", err)
+	}
+}
+
+// A first compose run starts from a draft with no rule and no copy. Telling
+// the marketer who presses approve meanwhile that "the campaign has no
+// audience rule" would be wrong: Claude is writing it. The refusal that says so
+// takes priority over the validation of the half-empty draft.
+func TestApprove_AnEmptyDraftBeingComposedIsAConflictNotAValidationError(t *testing.T) {
+	f := newFixture(t)
+	svc := f.service(t)
+	draft := f.draft(t, 1, draftSpec{noRule: true, smsBody: ptr(""), emailSubject: ptr(""), emailBody: ptr("")})
+	if err := f.Store.AcquireComposeLease(t.Context(), draft.ID, uuid.New(), f.Clock.Now().Add(45*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+
+	var le *store.LeaseError
+	if !errors.As(err, &le) || le.Reason != store.LeaseComposing {
+		t.Fatalf("err = %v, want a *store.LeaseError with reason %q (not a ValidationError)", err, store.LeaseComposing)
+	}
+	if calls := f.crm.rules; len(calls) != 0 {
+		t.Errorf("the crm was asked to count %d times for a draft that is being written", len(calls))
+	}
+}

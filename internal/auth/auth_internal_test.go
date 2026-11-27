@@ -41,7 +41,7 @@ func TestClientIP(t *testing.T) {
 		r.RemoteAddr = c.remote
 		r.Header.Set("X-Forwarded-For", "198.51.100.99")
 
-		if got := clientIP(r); got != c.want {
+		if got := (&Auth{}).clientIP(r); got != c.want {
 			t.Errorf("clientIP(%q) = %q, want %q", c.remote, got, c.want)
 		}
 	}

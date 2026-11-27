@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -166,7 +167,8 @@ func NewService(o Options) (*Service, error) {
 //
 // Errors: store.ErrNotFound for an unknown id; store.ErrConflict when the
 // campaign is not a draft at version (including a draft edited, or approved by
-// someone else, while this call was counting); *ValidationError when the
+// someone else, while this call was counting) or a compose run holds it (a
+// *store.LeaseError, reason store.LeaseComposing); *ValidationError when the
 // marketer has something to fix; *DependencyError when the CRM cannot answer.
 // Whatever the error, nothing was written.
 func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, version int) (domain.Campaign, error) {
@@ -178,6 +180,12 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 		return domain.Campaign{}, err
 	}
 	if err := checkDraft(c, version); err != nil {
+		return domain.Campaign{}, err
+	}
+	// Before the draft is judged: one Claude has not finished writing is not
+	// one the marketer has something to fix in. The same check is made again
+	// under the row lock below, which is the one that decides.
+	if err := checkNotComposing(c, s.clock.Now()); err != nil {
 		return domain.Campaign{}, err
 	}
 	if c.Rule == nil {
@@ -220,6 +228,13 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 			return err
 		}
 		now := s.clock.Now()
+		// Claude is still writing this draft: what the marketer reviewed is
+		// about to change, and a run that finishes later would find the
+		// campaign approved. The lease is read under the row lock, so a run
+		// that began while the audience was being counted is caught too.
+		if err := checkNotComposing(cur, now); err != nil {
+			return err
+		}
 		patch := domain.CampaignPatch{ApprovedBy: &approver, ApprovedAt: &now, Audience: &audience}
 		if err := s.store.TransitionCampaign(ctx, tx, id, domain.StatusDraft, domain.StatusApproving, patch); err != nil {
 			return err
@@ -247,6 +262,14 @@ func checkDraft(c domain.Campaign, version int) error {
 	if c.Status != domain.StatusDraft || c.Version != version {
 		return fmt.Errorf("campaign %s is %s at version %d, not a draft at version %d: %w",
 			c.ID, c.Status, c.Version, version, store.ErrConflict)
+	}
+	return nil
+}
+
+// checkNotComposing refuses a campaign that a compose run holds at now.
+func checkNotComposing(c domain.Campaign, now time.Time) error {
+	if c.Composing(now) {
+		return fmt.Errorf("campaign %s is being composed by Claude: %w", c.ID, &store.LeaseError{Reason: store.LeaseComposing})
 	}
 	return nil
 }

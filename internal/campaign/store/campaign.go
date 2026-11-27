@@ -21,7 +21,7 @@ const (
 
 const campaignColumns = `id, name, brief, status, rule, rule_description, sms_body, email_subject, email_body,
 	audience, approved_by, approved_at, materialize_cursor, materialized_at, completed_at, failure_reason,
-	version, created_at, updated_at`
+	compose_lease_until, version, created_at, updated_at`
 
 func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	var (
@@ -32,7 +32,7 @@ func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	)
 	err := row.Scan(&c.ID, &c.Name, &c.Brief, &status, &c.Rule, &ruleDescription, &smsBody, &emailSubject, &emailBody,
 		&c.Audience, &approvedBy, &c.ApprovedAt, &c.MaterializeCursor, &c.MaterializedAt, &c.CompletedAt, &failureReason,
-		&c.Version, &c.CreatedAt, &c.UpdatedAt)
+		&c.ComposeLeaseUntil, &c.Version, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -40,6 +40,7 @@ func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	c.RuleDescription, c.SMSBody, c.EmailSubject, c.EmailBody = orEmpty(ruleDescription), orEmpty(smsBody), orEmpty(emailSubject), orEmpty(emailBody)
 	c.ApprovedBy, c.FailureReason = orEmpty(approvedBy), orEmpty(failureReason)
 	c.ApprovedAt, c.MaterializedAt, c.CompletedAt = utcPtr(c.ApprovedAt), utcPtr(c.MaterializedAt), utcPtr(c.CompletedAt)
+	c.ComposeLeaseUntil = utcPtr(c.ComposeLeaseUntil)
 	c.CreatedAt, c.UpdatedAt = utc(c.CreatedAt), utc(c.UpdatedAt)
 	return c, nil
 }
@@ -88,7 +89,7 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 	case limit > MaxListLimit:
 		limit = MaxListLimit
 	}
-	query := `SELECT id, name, status, audience, created_at, updated_at FROM campaigns`
+	query := `SELECT id, name, status, audience, compose_lease_until, created_at, updated_at FROM campaigns`
 	args := []any{limit}
 	if before != nil {
 		query += ` WHERE id < $2`
@@ -106,10 +107,11 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 	for rows.Next() {
 		var c domain.CampaignSummary
 		var status string
-		if err := rows.Scan(&c.ID, &c.Name, &status, &c.Audience, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &status, &c.Audience, &c.ComposeLeaseUntil, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("list campaigns: %w", err)
 		}
 		c.Status = domain.CampaignStatus(status)
+		c.ComposeLeaseUntil = utcPtr(c.ComposeLeaseUntil)
 		c.CreatedAt, c.UpdatedAt = utc(c.CreatedAt), utc(c.UpdatedAt)
 		out = append(out, c)
 	}

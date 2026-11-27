@@ -169,6 +169,28 @@ func (c *Client) Get(ctx context.Context, id string) (contract.Message, error) {
 	return m, nil
 }
 
+// Stats fetches what the service counted of one campaign. Only a service in
+// mock mode has the endpoint; any other answers 404, a *RejectedError. Errors
+// are the same three types as Send's.
+//
+// The campaign id is required: without one the service scans every message it
+// has ever stored, which is for an operator at a prompt, not for a client.
+func (c *Client) Stats(ctx context.Context, campaignID string) (contract.Stats, error) {
+	if campaignID == "" {
+		return contract.Stats{}, errors.New("providerclient: campaign id is required")
+	}
+	q := url.Values{"campaign_id": {campaignID}}
+	resp, err := c.do(ctx, http.MethodGet, "/v1/stats?"+q.Encode(), nil, "")
+	if err != nil {
+		return contract.Stats{}, err
+	}
+	var st contract.Stats
+	if err := json.Unmarshal(resp.body, &st); err != nil {
+		return contract.Stats{}, &UnavailableError{Status: resp.status, Err: fmt.Errorf("unreadable response: %w", err)}
+	}
+	return st, nil
+}
+
 type response struct {
 	status int
 	header http.Header

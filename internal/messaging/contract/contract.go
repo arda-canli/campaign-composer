@@ -110,3 +110,43 @@ type CallbackEvent struct {
 	ErrorCode         string    `json:"error_code,omitempty"`
 	OccurredAt        time.Time `json:"occurred_at"`
 }
+
+// Stats is the answer to GET /v1/stats?campaign_id=, served by a service in
+// mock mode only: what the provider counted of one campaign, so S2 ("the same
+// message never reaches the same person twice") is measured at the recipient's
+// side instead of inferred from the sender's. The semantics of each number are
+// documented on internal/provider.Stats, which produces it; a test in that
+// package keeps the two JSON shapes identical.
+type Stats struct {
+	// Accepted is the number of distinct messages accepted.
+	Accepted int64       `json:"accepted"`
+	Replays  ReplayStats `json:"replays"`
+	// Rejected counts refused requests by problem code.
+	Rejected    map[string]int64 `json:"rejected"`
+	RateLimited RateLimitStats   `json:"rate_limited"`
+	Faults      FaultStats       `json:"faults"`
+	// DuplicateRecipients is how many (campaign, recipient) pairs were
+	// accepted more than once. It must be 0.
+	DuplicateRecipients int64 `json:"duplicate_recipients"`
+	// MaxPerRecipient is the most distinct messages any one recipient got of
+	// the campaign: 1 when nothing was duplicated, 0 with no messages.
+	MaxPerRecipient int64 `json:"max_per_recipient"`
+}
+
+// ReplayStats separates the two reasons a stored message is answered again.
+type ReplayStats struct {
+	Idempotent   int64 `json:"idempotent"`
+	AfterAckLost int64 `json:"after_ack_lost"`
+}
+
+// RateLimitStats counts 429 answers by where they came from.
+type RateLimitStats struct {
+	Limiter int64 `json:"limiter"`
+	Random  int64 `json:"random"`
+}
+
+// FaultStats counts the injected failures that answered 503.
+type FaultStats struct {
+	FiveXX  int64 `json:"5xx"`
+	AckLost int64 `json:"ack_lost"`
+}

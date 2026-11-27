@@ -59,6 +59,7 @@ func main() { service.Main("app", run) }
 
 type appConfig struct {
 	service.Common
+	apiConfig
 	Role string
 	// WorkerAddr is where the worker role serves its health and metrics
 	// endpoints, so it can be probed like any other service.
@@ -126,28 +127,26 @@ func loadConfig(getenv func(string) string) (appConfig, error) {
 		PacerHorizon:    l.Duration("PACER_HORIZON", 0),
 	}
 	servicesErr := c.loadServices(l)
+	var apiErr error
+	if c.runsAPI() {
+		apiErr = c.loadAPI(l)
+	}
 	var addrErr error
 	if err := service.CheckAddr(c.WorkerAddr); err != nil {
 		addrErr = fmt.Errorf("WORKER_HTTP_ADDR: %w", err)
 	}
-	return c, service.ConfigError(l.Err(), commonErr, addrErr, servicesErr, c.checkQueue(), c.checkPacer(), c.checkReconciler())
+	return c, service.ConfigError(l.Err(), commonErr, addrErr, servicesErr, apiErr, c.checkQueue(), c.checkPacer(), c.checkReconciler())
 }
 
 // loadServices reads where the crm and the two messaging services are and the
-// tokens to present to them. The worker role calls all three (it exports the
-// audience, re-checks consent and sends), so it requires them; an api-only
-// process does not talk to them yet and takes whatever is set.
+// tokens to present to them. Every role needs all three: the worker exports
+// the audience, re-checks consent and sends, and the api reads the crm's
+// catalog, counts audiences, probes the three for /v1/system and asks the two
+// messaging services for their numbers.
 func (c *appConfig) loadServices(l *config.Loader) error {
-	required := c.runsWorker()
-	varURL := func(key string) string {
-		if required {
-			return l.Required(key)
-		}
-		return l.String(key, "")
-	}
-	c.CRMURL, c.CRMToken = varURL("CRM_URL"), l.Secret("CRM_API_TOKEN", required)
-	c.SMSServiceURL, c.SMSServiceToken = varURL("SMS_SERVICE_URL"), l.Secret("SMS_SERVICE_TOKEN", required)
-	c.EmailServiceURL, c.EmailServiceToken = varURL("EMAIL_SERVICE_URL"), l.Secret("EMAIL_SERVICE_TOKEN", required)
+	c.CRMURL, c.CRMToken = l.Required("CRM_URL"), l.Secret("CRM_API_TOKEN", true)
+	c.SMSServiceURL, c.SMSServiceToken = l.Required("SMS_SERVICE_URL"), l.Secret("SMS_SERVICE_TOKEN", true)
+	c.EmailServiceURL, c.EmailServiceToken = l.Required("EMAIL_SERVICE_URL"), l.Secret("EMAIL_SERVICE_TOKEN", true)
 
 	var errs []error
 	for _, u := range []struct{ name, value string }{
@@ -250,13 +249,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 // runWith is run plus a hook that reports each bound listen address, which
 // lets tests start the app on ephemeral ports.
 func runWith(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, onListen service.ListenFunc) error {
+	return runOverriding(ctx, args, getenv, stdout, onListen, overrides{})
+}
+
+// runOverriding is runWith plus the parts of the api role a test replaces.
+func runOverriding(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, onListen service.ListenFunc, ov overrides) error {
 	cmd := "serve"
 	if len(args) > 0 {
 		cmd = args[0]
 	}
 	switch cmd {
 	case "serve":
-		return serve(ctx, getenv, stdout, onListen)
+		return serve(ctx, getenv, stdout, onListen, ov)
 	case "healthcheck":
 		return healthcheck(ctx, getenv)
 	default:
@@ -264,7 +268,7 @@ func runWith(ctx context.Context, args []string, getenv func(string) string, std
 	}
 }
 
-func serve(ctx context.Context, getenv func(string) string, stdout io.Writer, onListen service.ListenFunc) (err error) {
+func serve(ctx context.Context, getenv func(string) string, stdout io.Writer, onListen service.ListenFunc, ov overrides) (err error) {
 	cfg, err := loadConfig(getenv)
 	if err != nil {
 		return err
@@ -338,7 +342,14 @@ func serve(ctx context.Context, getenv func(string) string, stdout io.Writer, on
 
 	var servers []service.Server
 	if cfg.runsAPI() {
-		servers = append(servers, rt.Server(roleAPI, cfg.HTTPAddr, nil))
+		role, buildErr := cfg.buildAPI(ctx, rt, insertClient, ov)
+		if buildErr != nil {
+			return fmt.Errorf("startup: %w", buildErr)
+		}
+		// Registered after the queue's stop and the pool's close above, so it
+		// runs before both: the compose runs and the live hub use the pool.
+		defer role.shutdown(ctx)
+		servers = append(servers, rt.Server(roleAPI, cfg.HTTPAddr, role.mountRoutes))
 	}
 	if cfg.runsWorker() {
 		servers = append(servers, rt.Server(roleWorker, cfg.WorkerAddr, nil))

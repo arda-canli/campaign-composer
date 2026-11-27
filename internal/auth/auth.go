@@ -28,7 +28,9 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -88,6 +90,9 @@ type Options struct {
 	// FailLimit is how many failed logins one client may make per minute
 	// before it is answered 429. Zero means 5.
 	FailLimit int
+	// TrustedProxies are the reverse proxies whose X-Real-IP header names the
+	// client (see clientIP). Empty trusts none.
+	TrustedProxies []netip.Prefix
 	// Clock supplies "now" for expiry and the failure window; nil means the
 	// system clock.
 	Clock clock.Clock
@@ -107,6 +112,7 @@ type Auth struct {
 	verifyKeys [][]byte
 	ttl        time.Duration
 	secure     bool
+	proxies    []netip.Prefix
 	clock      clock.Clock
 	log        *slog.Logger
 	metrics    *metrics
@@ -146,6 +152,12 @@ func New(o Options) (*Auth, error) {
 	case failLimit < 0:
 		bad("FailLimit must not be negative (zero means " + strconv.Itoa(defaultFailLimit) + ")")
 	}
+	for i, p := range o.TrustedProxies {
+		// The zero Prefix would match nothing and hide a parsing slip.
+		if !p.IsValid() {
+			bad("TrustedProxies[" + strconv.Itoa(i) + "] is not a valid prefix")
+		}
+	}
 	m, err := newMetrics(o.Registerer)
 	if err != nil {
 		problems = append(problems, fmt.Errorf("auth: %w", err))
@@ -178,6 +190,7 @@ func New(o Options) (*Auth, error) {
 		verifyKeys: keys,
 		ttl:        ttl,
 		secure:     o.Secure,
+		proxies:    slices.Clone(o.TrustedProxies),
 		clock:      clk,
 		log:        log,
 		metrics:    m,
@@ -253,7 +266,7 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	// on success. Counting after the comparison would let a burst of parallel
 	// guesses all pass the check before any of them was recorded.
 	now := a.clock.Now()
-	client := clientIP(r)
+	client := a.clientIP(r)
 	if retry, ok := a.throttle.reserve(client, now); !ok {
 		a.metrics.login(loginThrottled)
 		a.log.InfoContext(ctx, "login refused", slog.String("reason", "throttled"))
@@ -378,20 +391,57 @@ func (a *Auth) sameOrigin(w http.ResponseWriter, r *http.Request) bool {
 
 func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
 
-// clientIP is the host of the connection's peer. X-Forwarded-For is ignored:
-// the client writes it, so trusting it would let anyone pick a fresh address
-// for every guess.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+// clientIP is the address the login throttle counts a request against: the
+// host of the connection's peer, except when that peer is one of the trusted
+// proxies and names the client in a single, valid X-Real-IP header.
+//
+// Behind nginx every browser reaches us from nginx's address, so keying on the
+// peer would give all of them one shared budget. Only a configured proxy is
+// believed, because anyone else could write the header and pick a fresh
+// address for every guess. X-Forwarded-For is never used: it is a list the
+// client may prepend to, and "which entry is ours" depends on how many
+// proxies there are.
+func (a *Auth) clientIP(r *http.Request) string {
+	peer := canonicalHost(r.RemoteAddr)
+	if !peer.valid || !slices.ContainsFunc(a.proxies, func(p netip.Prefix) bool { return p.Contains(peer.addr) }) {
+		return peer.text
+	}
+	// A header sent twice is ambiguous: neither value can be told from a
+	// forgery, so the proxy's own address stands.
+	values := r.Header.Values("X-Real-IP")
+	if len(values) != 1 {
+		return peer.text
+	}
+	claimed, err := netip.ParseAddr(strings.TrimSpace(values[0]))
 	if err != nil {
-		host = r.RemoteAddr
+		return peer.text
 	}
-	// One canonical spelling, so "::ffff:192.0.2.1" and "192.0.2.1" are one client.
-	if addr, err := netip.ParseAddr(host); err == nil {
-		return addr.Unmap().WithZone("").String()
-	}
-	return host
+	return canonical(claimed)
 }
+
+// host is a peer address in its one canonical spelling.
+type host struct {
+	addr  netip.Addr
+	valid bool
+	text  string
+}
+
+// canonicalHost reads the host out of a "host:port" RemoteAddr.
+func canonicalHost(remoteAddr string) host {
+	h, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		h = remoteAddr
+	}
+	addr, err := netip.ParseAddr(h)
+	if err != nil {
+		return host{text: h}
+	}
+	return host{addr: addr.Unmap().WithZone(""), valid: true, text: canonical(addr)}
+}
+
+// canonical is one spelling per client, so "::ffff:192.0.2.1" and "192.0.2.1"
+// are one client.
+func canonical(addr netip.Addr) string { return addr.Unmap().WithZone("").String() }
 
 // retryAfterSeconds rounds up to whole seconds, and is never 0: "retry after
 // 0" would invite an immediate retry that is refused again.

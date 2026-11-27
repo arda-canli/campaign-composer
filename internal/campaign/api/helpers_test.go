@@ -288,6 +288,9 @@ type fixture struct {
 type fixtureOptions struct {
 	probes       []api.Probe
 	probeTimeout time.Duration
+	app          api.AppInfo
+	stats        map[domain.Channel]api.StatsSource
+	statsTimeout time.Duration
 }
 
 func newFixture(t *testing.T, mods ...func(*fixtureOptions)) *fixture {
@@ -310,7 +313,7 @@ func newFixture(t *testing.T, mods ...func(*fixtureOptions)) *fixture {
 	f.auth = a
 	f.api, err = api.New(api.Options{
 		Store: f.spy, Approver: f.approver, CRM: f.crm, Catalog: func() segment.Catalog { return catalog },
-		Probes: fo.probes, ProbeTimeout: fo.probeTimeout, Clock: env.Clock,
+		Probes: fo.probes, ProbeTimeout: fo.probeTimeout, App: fo.app, Stats: fo.stats, StatsTimeout: fo.statsTimeout, Clock: env.Clock,
 		Log:        slog.New(slog.NewJSONHandler(f.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Registerer: f.reg,
 	})
@@ -515,12 +518,13 @@ type campaignJSON struct {
 	CreatedAt       string                    `json:"created_at"`
 	UpdatedAt       string                    `json:"updated_at"`
 	Counts          map[string]map[string]int `json:"counts"`
+	Composing       bool                      `json:"composing"`
 }
 
 // campaignKeys are the keys of a Campaign, as the task spec lists them.
 var campaignKeys = sorted("id", "name", "brief", "status", "version", "rule", "rule_description", "sms_body", "email_subject",
 	"email_body", "channels", "audience", "approved_by", "approved_at", "materialized_at", "completed_at", "failure_reason",
-	"created_at", "updated_at", "counts")
+	"created_at", "updated_at", "counts", "composing")
 
 // stateNames are the seven states of a message, as JSON keys of counts.
 var stateNames = []string{"queued", "sending", "accepted", "delivered", "undelivered", "failed", "skipped"}

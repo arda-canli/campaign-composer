@@ -67,7 +67,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	}
 	a.log.InfoContext(r.Context(), "campaign created", slog.String("campaign_id", id.String()))
 	w.Header().Set("Location", "/v1/campaigns/"+id.String())
-	httpx.WriteJSON(w, http.StatusCreated, newCampaignView(c, domain.NewCounts()))
+	httpx.WriteJSON(w, http.StatusCreated, newCampaignView(c, domain.NewCounts(), a.clock.Now()))
 }
 
 // derivedName is the first 60 characters of the brief, with whitespace
@@ -130,9 +130,10 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 		a.storeFailure(w, r, "list", "campaign", err)
 		return
 	}
+	now := a.clock.Now()
 	out := campaignList{Campaigns: make([]summaryView, len(rows)), Next: next}
 	for i, row := range rows {
-		out.Campaigns[i] = newSummaryView(row, totals[row.ID])
+		out.Campaigns[i] = newSummaryView(row, totals[row.ID], now)
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
@@ -154,5 +155,5 @@ func (a *API) get(w http.ResponseWriter, r *http.Request) {
 		a.storeFailure(w, r, "get", "campaign", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, newCampaignView(c, counts))
+	httpx.WriteJSON(w, http.StatusOK, newCampaignView(c, counts, a.clock.Now()))
 }
