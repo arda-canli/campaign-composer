@@ -30,3 +30,20 @@
 .app-placeholder { max-width: 62ch; }
 .app-placeholder__task { font-family: var(--dp-font-mono); font-size: var(--dp-text-sm); color: var(--dp-ink-2); }
 .app-center { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px; }
+
+/* The SMS counter (DpSmsCounter). The gallery laid its counter out in the page's own <style>
+   (.g-gsm-stats), not in system.css, so the layout lives here. Colours and type are system tokens. */
+.app-sms-counter { display: grid; gap: 10px; }
+.app-sms-counter__stats { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 26px; margin: 0; }
+.app-sms-counter__stats > div { display: grid; gap: 4px; }
+.app-sms-counter__stats dt { font-size: 12px; color: var(--dp-ink-3); }
+.app-sms-counter__stats dd { margin: 0; font-family: var(--dp-font-mono); font-weight: 500; font-size: 14px; }
+.app-sms-counter__stats dd.app-sms-counter__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-family: var(--dp-font-body); font-weight: 400; font-size: 13.5px; color: var(--dp-ink-2); }
+.app-sms-counter__why { font-size: 13px; color: var(--dp-ink-2); }
+
+/* An unknown message state (DpStatusPill): neutral, with its word, never a colour that claims a meaning. */
+.app-state--unknown { background: rgba(15, 37, 48, .06); color: var(--dp-ink-2); }
+.app-state--unknown::before { background: var(--dp-mute); }
+
+/* An action inside a toast (useToast) sits beside the text and does not stretch. */
+.dp-toast .dp-toast__action { flex: none; align-self: center; }

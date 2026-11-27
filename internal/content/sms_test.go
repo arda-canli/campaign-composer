@@ -127,7 +127,7 @@ func TestAnalyzeSMSPartsAndCapacity(t *testing.T) {
 		{name: "ascii 307", text: ascii(307), enc: "GSM-7", units: 307, parts: 3, perPart: 153},
 		{name: "159 ascii plus euro", text: ascii(159) + "€", enc: "GSM-7", units: 161, parts: 2, perPart: 153},
 		{name: "158 ascii plus euro fits", text: ascii(158) + "€", enc: "GSM-7", units: 160, parts: 1, perPart: 160},
-		{name: "empty", text: "", enc: "GSM-7", units: 0, parts: 1, perPart: 160},
+		{name: "empty has no parts", text: "", enc: "GSM-7", units: 0, parts: 0, perPart: 160},
 		{name: "one dotless i", text: "ı", enc: "UCS-2", units: 1, parts: 1, perPart: 70},
 		{name: "ucs2 70", text: ucs(70), enc: "UCS-2", units: 70, parts: 1, perPart: 70},
 		{name: "ucs2 71", text: ucs(71), enc: "UCS-2", units: 71, parts: 2, perPart: 67},
@@ -143,6 +143,44 @@ func TestAnalyzeSMSPartsAndCapacity(t *testing.T) {
 			if got.Encoding != tc.enc || got.Units != tc.units || got.Parts != tc.parts || got.PerPart != tc.perPart {
 				t.Fatalf("got {%s units=%d parts=%d per_part=%d}, want {%s units=%d parts=%d per_part=%d}",
 					got.Encoding, got.Units, got.Parts, got.PerPart, tc.enc, tc.units, tc.parts, tc.perPart)
+			}
+		})
+	}
+}
+
+// A handset never splits an escape pair or a surrogate pair across parts: the
+// pair that does not fit moves whole to the next part. So Parts is the greedy
+// packing, not ceil(units / per-part). These are the cases where the two differ,
+// each with a control that must not change.
+func TestAnalyzeSMSPacksPartsLikeAHandset(t *testing.T) {
+	a := func(n int) string { return strings.Repeat("a", n) }
+	tests := []struct {
+		name                  string
+		text                  string
+		units, parts, perPart int
+	}{
+		// 76 escape pairs fill 152 septets; the 77th cannot start in a 153-septet part.
+		{name: "153 extension characters", text: strings.Repeat("{", 153), units: 306, parts: 3, perPart: 153},
+		{name: "euro at the first boundary", text: a(152) + "€" + a(152), units: 306, parts: 3, perPart: 153},
+		// 33 surrogate pairs fill 66 units of a 67-unit part.
+		{name: "emoji at the first boundary", text: strings.Repeat("ş", 66) + "😀" + strings.Repeat("ş", 66), units: 134, parts: 3, perPart: 67},
+		{name: "one hundred emoji", text: strings.Repeat("😀", 100), units: 200, parts: 4, perPart: 67},
+		// Controls: the same shapes where the pair does fit, so ceil and greedy agree.
+		{name: "escape pair exactly filling a part", text: a(151) + "{" + a(30), units: 183, parts: 2, perPart: 153},
+		{name: "escape pair moved to the second part", text: a(152) + "{" + a(20), units: 174, parts: 2, perPart: 153},
+		{name: "emoji exactly filling a part", text: strings.Repeat("ş", 65) + "😀" + strings.Repeat("ş", 10), units: 77, parts: 2, perPart: 67},
+		{name: "two full GSM-7 parts", text: a(306), units: 306, parts: 2, perPart: 153},
+		{name: "empty has no parts", text: "", units: 0, parts: 0, perPart: 160},
+		// Up to the single-part limit nothing is split, whatever the characters are.
+		{name: "escape pairs filling the single part", text: strings.Repeat("{", 80), units: 160, parts: 1, perPart: 160},
+		{name: "emoji filling the single part", text: strings.Repeat("😀", 35), units: 70, parts: 1, perPart: 70},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := content.AnalyzeSMS(tc.text)
+			if got.Units != tc.units || got.Parts != tc.parts || got.PerPart != tc.perPart {
+				t.Fatalf("got units=%d parts=%d per_part=%d, want units=%d parts=%d per_part=%d",
+					got.Units, got.Parts, got.PerPart, tc.units, tc.parts, tc.perPart)
 			}
 		})
 	}

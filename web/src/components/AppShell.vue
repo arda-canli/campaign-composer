@@ -4,6 +4,7 @@
 // and the mock; this component only fills them with live data.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import DpToastHost from '@/components/ds/DpToastHost.vue'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import { crumbsFor } from '@/utils/crumbs'
@@ -171,4 +172,6 @@ async function signOut() {
       </main>
     </div>
   </div>
+  <!-- The one place toasts appear (useToast): mounted here so the live region exists before the first one. -->
+  <DpToastHost />
 </template>

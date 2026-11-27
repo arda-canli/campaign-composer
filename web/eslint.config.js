@@ -25,10 +25,13 @@ export default defineConfig([
       'vue/singleline-html-element-content-newline': 'off',
       'vue/html-self-closing': 'off',
       'vue/html-closing-bracket-newline': 'off',
+      // With type-based props (`label?: string`) "not given" is already the typed default;
+      // the rule exists for runtime declarations and would ask for `label: undefined` everywhere.
+      'vue/require-default-prop': 'off',
     },
   },
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'scripts/**/*.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
 ])

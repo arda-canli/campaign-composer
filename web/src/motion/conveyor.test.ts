@@ -500,6 +500,55 @@ describe('conveyor: observers and destroy (row 8)', () => {
     expect(env.clock.pending).toBe(0)
   })
 
+  // FE2b row 5. Vue unmounts a screen and a late live event can still call finish() or run()
+  // on the controller it held: a dead component must not be called into.
+  describe('after destroy() (FE2b row 5)', () => {
+    function destroyed(opts: Partial<ConveyorOptions> = {}) {
+      const r = rig({ ...JAM, ...opts })
+      r.ctl.destroy()
+      r.ticks.length = 0
+      r.events.length = 0
+      return r
+    }
+
+    it('finish() does nothing: no tick, no event, no belt, state stays destroyed', () => {
+      const { ctl, ticks, events, track } = destroyed()
+      expect(ctl.finish()).toBe(ctl)
+      expect(ticks).toEqual([])
+      expect(events).toEqual([])
+      expect(ctl.state()).toBe('destroyed')
+      expect(track.querySelector('.dp-conveyor__belt')).toBeNull()
+    })
+
+    it('run() does nothing: it resolves false, fires nothing, requests no frame and stays destroyed', async () => {
+      const { ctl, ticks, events } = destroyed()
+      expect(await ctl.run()).toBe(false)
+      expect(env.clock.pending).toBe(0)
+      await env.clock.advance(2000, 20)
+      expect(ticks).toEqual([])
+      expect(events).toEqual([])
+      expect(ctl.state()).toBe('destroyed')
+    })
+
+    it('does not run under reduced motion either', async () => {
+      setReduced()
+      const { ctl, ticks, events } = destroyed()
+      expect(await ctl.run()).toBe(false)
+      expect(ticks).toEqual([])
+      expect(events).toEqual([])
+    })
+
+    it('a controller that was never destroyed still finishes and runs', async () => {
+      const { ctl, ticks, events } = rig({ total: 200, ratePerSec: 100 })
+      ctl.finish()
+      expect(ticks.at(-1)?.sent).toBe(200)
+      const run = ctl.run()
+      await env.clock.drain(20)
+      expect(await run).toBe(true)
+      expect(events.map((e) => e.name)).toContain('done')
+    })
+  })
+
   it('builds a fresh belt on the same track and drops the old one', () => {
     const host = html(MARKUP('sms'))
     const track = layout(host.querySelector<HTMLElement>('.dp-conveyor__track')!, { clientWidth: 600 })

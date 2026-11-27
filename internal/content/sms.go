@@ -50,11 +50,13 @@ type SMSInfo struct {
 	// Units is the message size in the encoding's own unit: septets for
 	// GSM-7 (extension characters count 2), UTF-16 code units for UCS-2.
 	Units int `json:"units"`
-	// Parts is how many SMS the message needs.
+	// Parts is how many SMS a handset bills for the message: 0 for empty text,
+	// 1 up to the single-part capacity, otherwise the parts of a greedy packing
+	// that never splits an escape pair or a surrogate pair.
 	Parts int `json:"parts"`
 	// PerPart is the capacity of each part for this message: the single-part
-	// capacity (160 or 70) when Parts is 1, the concatenated capacity (153
-	// or 67) otherwise.
+	// capacity (160 or 70) when Parts is 0 or 1, the concatenated capacity
+	// (153 or 67) otherwise.
 	PerPart int `json:"per_part"`
 	// NonGSM lists the distinct characters that forced UCS-2, in the order
 	// first seen, at most ten. It is empty (never nil) for GSM-7.
@@ -65,10 +67,11 @@ type SMSInfo struct {
 // NFC-normalised first, so a decomposed "u" + diaeresis counts as the single
 // GSM character ü.
 //
-// Parts follows the usual ceil(units / per-part) rule. A real handset never
-// splits an extension character or surrogate pair across parts, so in rare
-// boundary cases the true count can be one higher; the figure is
-// informational, not a billing guarantee.
+// Parts is what a handset bills. Up to the single-part capacity the message is
+// one SMS (none when it is empty). Beyond it the parts hold 153 septets or 67
+// units each, filled greedily, and a character that does not fit moves whole to
+// the next part: an escape pair (two septets) or a surrogate pair (two units) is
+// never split. So a text can need one part more than ceil(units / per-part).
 func AnalyzeSMS(text string) SMSInfo {
 	text = norm.NFC.String(text)
 
@@ -103,10 +106,35 @@ func AnalyzeSMS(text string) SMSInfo {
 	} else {
 		info.Encoding, info.Units, single, multi = EncodingUCS2, utf16Units, ucsSinglePart, ucsMultiPart
 	}
-	if info.Units <= single {
+	switch {
+	case info.Units == 0:
+		info.Parts, info.PerPart = 0, single
+	case info.Units <= single:
 		info.Parts, info.PerPart = 1, single
-	} else {
-		info.Parts, info.PerPart = (info.Units+multi-1)/multi, multi
+	default:
+		info.Parts, info.PerPart = countParts(text, gsm, multi), multi
 	}
 	return info
+}
+
+// countParts packs the characters of text into parts of at most perPart units,
+// in order, and returns how many parts that takes. A character is never split,
+// so one that does not fit in the room left starts the next part.
+func countParts(text string, gsm bool, perPart int) int {
+	parts, used := 1, 0
+	for _, r := range text {
+		w := 1
+		switch {
+		case gsm && strings.ContainsRune(gsmExtension, r):
+			w = 2
+		case !gsm && r >= 0x10000:
+			w = 2
+		}
+		if used+w > perPart {
+			parts++
+			used = 0
+		}
+		used += w
+	}
+	return parts
 }

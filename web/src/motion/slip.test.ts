@@ -254,6 +254,65 @@ describe('slip: cancellation (row 6)', () => {
   })
 })
 
+describe('slip: a step without ms (FE2b row 5)', () => {
+  // A live tool call has no known duration until it returns, so the screens pass none and the
+  // row plays for the slip's minimum instead of for 0 s.
+  const NO_MS: SlipStep[] = [
+    { tool: 'get_schema', label: 'Read the audience schema' },
+    { tool: 'count_audience', label: 'Count audience', ms: 1000 },
+  ]
+
+  it('plays for the minimum on screen (default 0.25 s) and shows no time, running or done', async () => {
+    const list = listIn()
+    const at: Record<string, number> = {}
+    const run = slip(list, NO_MS, { timeScale: 1, onStep: (i, p) => (at[`${i} ${p}`] = env.clock.t) })
+    const seen: string[] = []
+    for (let i = 0; i < 40; i++) {
+      await env.clock.frame(10)
+      if (states(list)[0] === 'running') seen.push(times(list)[0]!)
+    }
+    await env.clock.drain(10)
+    await run
+    expect(at['0 done']! - at['0 start']!).toBeGreaterThanOrEqual(250)
+    expect(at['0 done']! - at['0 start']!).toBeLessThanOrEqual(270)
+    expect(seen.length).toBeGreaterThan(10)
+    expect(seen.every((t) => t === '')).toBe(true) // never "0 ms"
+    expect(times(list)).toEqual(['', '1.0 s'])
+    expect(rowsOf(list)[0]!.hasAttribute('data-ms')).toBe(false)
+  })
+
+  it('takes the min option as that minimum, and scales and clamps the steps that do have ms as before', async () => {
+    const list = listIn()
+    const at: Record<string, number> = {}
+    const run = slip(list, NO_MS, { timeScale: 0.5, min: 0.6, onStep: (i, p) => (at[`${i} ${p}`] = env.clock.t) })
+    await env.clock.drain(10)
+    await run
+    expect(at['0 done']! - at['0 start']!).toBeGreaterThanOrEqual(600)
+    expect(at['0 done']! - at['0 start']!).toBeLessThanOrEqual(620)
+    expect(at['1 done']! - at['1 start']!).toBeGreaterThanOrEqual(600) // 1000 ms x 0.5 = 0.5 s, raised to min
+    expect(at['1 done']! - at['1 start']!).toBeLessThanOrEqual(620)
+  })
+
+  it('under reduced motion it is done at once, with no time', async () => {
+    setReduced()
+    const list = listIn()
+    expect(await slip(list, NO_MS)).toBe(true)
+    expect(states(list)).toEqual(['done', 'done'])
+    expect(times(list)).toEqual(['', '1.0 s'])
+  })
+
+  it('replaying the rows keeps a row that had no time without one', async () => {
+    setReduced()
+    const list = listIn()
+    await slip(list, NO_MS)
+    setReduced(false)
+    const run = slip(list, null, { timeScale: 0.1 })
+    await env.clock.drain(10)
+    expect(await run).toBe(true)
+    expect(times(list)).toEqual(['', '1.0 s'])
+  })
+})
+
 describe('slip: frame by frame, the same as the approved source (row 6)', () => {
   const fixture = () => fragment(LIST)
   const listOf = (root: HTMLElement) => root.querySelector<HTMLElement>('.dp-slip__rows')!
