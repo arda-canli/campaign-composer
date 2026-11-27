@@ -2,6 +2,7 @@ package segmentsql_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -11,6 +12,9 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/crm/segmentsql"
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
+
+// idOf is the ID crmtest gives the customer named key.
+func idOf(key string) string { return crmtest.ID(key).String() }
 
 // matching runs where over the standard dataset and returns the keys it selects.
 func matching(t *testing.T, pool *pgxpool.Pool, where string, args []any) []string {
@@ -91,6 +95,42 @@ func TestCompile_SemanticsOnTheStandardDataset(t *testing.T) {
 			rule: rule(attr("city", segment.OpIn, "İstanbul"), age(segment.OpGTE, 30), attr("language", segment.OpIn, "tr")),
 			want: []string{"ayse", "ece"},
 		},
+		// Customer conditions: the IDs are those crmtest gives its customers.
+		{"customer in one", rule(customers(idOf("ayse"))), []string{"ayse"}},
+		{"customer in several", rule(customers(idOf("cem"), idOf("ayse"), idOf("bora"))), []string{"ayse", "bora", "cem"}},
+		{"customer in, nobody has that id", rule(customers("00000000-0000-4000-8000-000000000001")), nil},
+		{"customer in, one of the ids exists", rule(customers("00000000-0000-4000-8000-000000000001", idOf("deniz"))), []string{"deniz"}},
+		{"customer in, written in upper case", rule(customers(strings.ToUpper(idOf("ayse")))), []string{"ayse"}},
+		{
+			// A named customer who does not fit the rest of the rule is not reached.
+			name: "customer and city together",
+			rule: rule(customers(idOf("ayse"), idOf("cem"), idOf("deniz"), idOf("ece")), attr("city", segment.OpIn, "İstanbul")),
+			want: []string{"ayse", "ece"},
+		},
+		{
+			name: "customer and the example rule together",
+			rule: rule(
+				customers(idOf("ayse"), idOf("cem"), idOf("ilker"), idOf("fatih")),
+				attr("city", segment.OpIn, "İstanbul"),
+				event("cart_add", segment.OpOccurredWithinDays, 30),
+				event("purchase", segment.OpNotOccurredWithinDays, 30),
+			),
+			want: []string{"ayse", "ilker"},
+		},
+		{
+			// Row 3 of T3c: overlapping customer conditions apply their intersection.
+			name: "two overlapping customer conditions apply the intersection",
+			rule: rule(
+				customers(idOf("ayse"), idOf("bora"), idOf("cem")),
+				customers(idOf("bora"), idOf("cem"), idOf("deniz")),
+			),
+			want: []string{"bora", "cem"},
+		},
+		{
+			name: "two disjoint customer conditions match nobody",
+			rule: rule(customers(idOf("ayse")), customers(idOf("bora"))),
+			want: nil,
+		},
 		{
 			name: "contradictory conditions match nobody",
 			rule: rule(attr("city", segment.OpIn, "Ankara"), attr("city", segment.OpIn, "İzmir")),
@@ -146,6 +186,41 @@ func TestConsentPredicate_Semantics(t *testing.T) {
 			}
 			if diff := cmp.Diff(tc.want, matching(t, pool, where, args)); diff != "" {
 				t.Errorf("consented customers (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// A named customer is reached only on the channels they consented to. The
+// predicate is ANDed on exactly as the CRM's export does it.
+func TestCompile_CustomerConditionRespectsConsent(t *testing.T) {
+	pool := crmtest.NewPool(t)
+	crmtest.AddMany(t, pool, crmtest.Standard()...)
+	now := crmtest.Now()
+
+	// ayse has both, bora only SMS, cem only email, deniz has no consent row,
+	// hakan declined both.
+	named := rule(customers(idOf("ayse"), idOf("bora"), idOf("cem"), idOf("deniz"), idOf("hakan")))
+	tests := []struct {
+		channel string
+		want    []string
+	}{
+		{"sms", []string{"ayse", "bora"}},
+		{"email", []string{"ayse", "cem"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.channel, func(t *testing.T) {
+			where, args, err := segmentsql.Compile(named, now, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			consent, cargs, err := segmentsql.ConsentPredicate(tc.channel, len(args))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := matching(t, pool, where+" AND "+consent, append(args, cargs...))
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("reached on %s (-want +got):\n%s", tc.channel, diff)
 			}
 		})
 	}

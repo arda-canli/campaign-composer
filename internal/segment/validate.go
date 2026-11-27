@@ -23,17 +23,23 @@ const (
 	CodeUnexpectedField = "unexpected_field"
 	// CodeOutOfRange means a number is outside its bounds.
 	CodeOutOfRange = "out_of_range"
-	// CodeTooMany means there are too many conditions or too many values.
+	// CodeTooMany means there are too many conditions, values or customer IDs.
 	CodeTooMany = "too_many"
 	// CodeTooLong means a value is longer than the attribute allows.
 	CodeTooLong = "too_long"
 	// CodeUnknownValue means a value is not one of the attribute's known values.
 	CodeUnknownValue = "unknown_value"
-	// CodeEmpty means there are no conditions, or an empty or blank value list.
+	// CodeEmpty means there are no conditions, or an empty or blank list or value.
 	CodeEmpty = "empty"
+	// CodeInvalid means a value is not in the form its field requires, such as
+	// a customer ID that is not a UUID.
+	CodeInvalid = "invalid"
 	// CodeContradiction means the rule can never match anyone.
 	CodeContradiction = "contradiction"
 )
+
+// conditionTypes lists the condition types for error messages.
+const conditionTypes = "attribute, number, event, spend, customer"
 
 // maxMinCount bounds [Condition.MinCount]. The catalog has no field for it:
 // the number only guards against absurd input, not business policy.
@@ -54,6 +60,8 @@ type FieldError struct {
 //     all become "İstanbul");
 //   - a value repeated inside one list, and an exact duplicate condition,
 //     are dropped (the first wins; nothing is sorted, the order is the author's);
+//   - customer IDs are trimmed and written in canonical lower-case form, and
+//     an ID repeated inside one list is dropped;
 //   - min_count is filled with 1 on occurred_within_days, and removed from
 //     not_occurred_within_days, where the tool schema forces the author to
 //     send a filler 1.
@@ -113,7 +121,7 @@ func (v *validator) condition(i int, c Condition) (out Condition, ok bool) {
 
 	switch c.Type {
 	case "":
-		v.add(base+".type", CodeRequired, "type is required; use one of attribute, number, event, spend")
+		v.add(base+".type", CodeRequired, "type is required; use one of "+conditionTypes)
 	case TypeAttribute:
 		out = v.attribute(base, c)
 	case TypeNumber:
@@ -122,8 +130,10 @@ func (v *validator) condition(i int, c Condition) (out Condition, ok bool) {
 		out = v.event(base, c)
 	case TypeSpend:
 		out = v.spend(base, c)
+	case TypeCustomer:
+		out = v.customer(base, c)
 	default:
-		v.add(base+".type", CodeUnknownType, "unknown type %q; use one of attribute, number, event, spend", c.Type)
+		v.add(base+".type", CodeUnknownType, "unknown type %q; use one of "+conditionTypes, c.Type)
 	}
 	return out, len(v.errs) == before
 }
@@ -135,6 +145,7 @@ type fieldSet uint
 const (
 	fField fieldSet = 1 << iota
 	fValues
+	fIDs
 	fValue
 	fEvent
 	fDays
@@ -153,6 +164,7 @@ func (v *validator) rejectUnexpected(base string, c Condition, allowed fieldSet)
 	}{
 		{fField, "field", c.Field != ""},
 		{fValues, "values", c.Values != nil},
+		{fIDs, "ids", c.IDs != nil},
 		{fValue, "value", c.Value != nil},
 		{fEvent, "event", c.Event != ""},
 		{fDays, "days", c.Days != nil},
@@ -339,6 +351,54 @@ func (v *validator) spend(base string, c Condition) Condition {
 	return out
 }
 
+func (v *validator) customer(base string, c Condition) Condition {
+	v.rejectUnexpected(base, c, fIDs)
+	out := Condition{Type: TypeCustomer}
+
+	out.Op = v.op(base, c, OpIn)
+
+	switch {
+	case c.IDs == nil:
+		v.add(base+".ids", CodeRequired, "ids is required for a customer condition")
+	case len(c.IDs) == 0:
+		v.add(base+".ids", CodeEmpty, "ids must list at least one customer ID")
+	default:
+		out.IDs = v.customerIDs(base+".ids", c.IDs)
+	}
+	return out
+}
+
+// customerIDs bounds one ID list, writes each ID in canonical form and drops
+// repeats. The bound is on the IDs sent, not on the distinct ones, as for
+// attribute values.
+func (v *validator) customerIDs(path string, raw []string) []string {
+	if len(raw) > v.cat.MaxCustomerIDs {
+		v.add(path, CodeTooMany, "a customer condition takes at most %d ids, got %d", v.cat.MaxCustomerIDs, len(raw))
+	}
+
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for j, s := range raw {
+		ip := fmt.Sprintf("%s[%d]", path, j)
+		s = strings.TrimSpace(s)
+		if s == "" {
+			v.add(ip, CodeEmpty, "an id must not be blank")
+			continue
+		}
+		id, ok := ParseCustomerID(s)
+		if !ok {
+			v.add(ip, CodeInvalid, "%q is not a UUID; use customer IDs exactly as find_customer returned them", s)
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
 // days validates a day window and returns a copy, or nil when it is invalid.
 func (v *validator) days(base string, d *int) *int {
 	switch {
@@ -399,7 +459,7 @@ func (c Catalog) hasEvent(name string) bool {
 // exact duplicates without comparing every pair.
 type conditionKey struct {
 	typ, field, op, event string
-	values                string
+	values, ids           string
 	value, days, minCount opt[int]
 	amount                opt[float64]
 }
@@ -422,6 +482,7 @@ func keyOf(c Condition) conditionKey {
 		// %q quotes each element, so no choice of characters can make two
 		// different lists print alike.
 		values:   fmt.Sprintf("%q", c.Values),
+		ids:      fmt.Sprintf("%q", c.IDs),
 		value:    optOf(c.Value),
 		days:     optOf(c.Days),
 		minCount: optOf(c.MinCount),
@@ -437,11 +498,13 @@ type crossChecks struct {
 	occurred    map[string]window // event -> shortest "occurred" window so far
 	notOccurred map[string]window // event -> longest "not occurred" window so far
 	attributes  map[string]*allowedValues
+	customers   *allowedValues // customer conditions all constrain the one customer ID
 }
 
 // allowedValues tracks, for one attribute field, which values can still
 // match: those in every "in" list and in no "not_in" list. A customer has one
 // value per attribute, so all the conditions on the field must agree on it.
+// Customer conditions reuse it for the ID, which has "in" lists only.
 type allowedValues struct {
 	candidates map[string]struct{} // intersection of the "in" lists; nil until the first one
 	excluded   map[string]struct{} // union of the "not_in" lists
@@ -465,6 +528,8 @@ func (x *crossChecks) check(i int, c Condition) []FieldError {
 		return x.checkEvent(i, c)
 	case TypeAttribute:
 		return x.checkAttribute(i, c)
+	case TypeCustomer:
+		return x.checkCustomer(i, c)
 	}
 	return nil
 }
@@ -522,12 +587,37 @@ func (x *crossChecks) checkAttribute(i int, c Condition) []FieldError {
 	}
 	a.empty = true
 
-	refs := make([]string, len(a.conditions))
-	for k, idx := range a.conditions {
+	return []FieldError{contradiction(fmt.Sprintf("conditions[%d]", i),
+		"no %s value can satisfy %s together", c.Field, conditionRefs(a.conditions))}
+}
+
+// checkCustomer flags the customer condition that leaves no customer who
+// could match: every customer condition must hold, and a person has one ID,
+// so the IDs allowed are the intersection of the lists.
+func (x *crossChecks) checkCustomer(i int, c Condition) []FieldError {
+	if x.customers == nil {
+		x.customers = &allowedValues{excluded: map[string]struct{}{}}
+	}
+	a := x.customers
+	a.conditions = append(a.conditions, i)
+	a.intersect(c.IDs)
+
+	if a.empty || !a.isEmpty() {
+		return nil
+	}
+	a.empty = true
+
+	return []FieldError{contradiction(fmt.Sprintf("conditions[%d]", i),
+		"no customer can match %s together: their customer ID lists have no ID in common", conditionRefs(a.conditions))}
+}
+
+// conditionRefs names conditions by path, for contradiction messages.
+func conditionRefs(indices []int) string {
+	refs := make([]string, len(indices))
+	for k, idx := range indices {
 		refs[k] = fmt.Sprintf("conditions[%d]", idx)
 	}
-	return []FieldError{contradiction(fmt.Sprintf("conditions[%d]", i),
-		"no %s value can satisfy %s together", c.Field, strings.Join(refs, ", "))}
+	return strings.Join(refs, ", ")
 }
 
 // intersect narrows the candidates to the values of one more "in" list.

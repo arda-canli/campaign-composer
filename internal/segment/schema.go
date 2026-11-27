@@ -27,6 +27,9 @@ func ToolSchema(c Catalog) map[string]any {
 		variants = append(variants, eventVariant(c))
 	}
 	variants = append(variants, spendVariant(c))
+	if c.MaxCustomerIDs >= 1 {
+		variants = append(variants, customerVariant(c))
+	}
 
 	return object(
 		"Audience rule: every condition must hold (AND). There is no OR; to match any of several values, "+
@@ -155,5 +158,21 @@ func spendVariant(c Catalog) map[string]any {
 			"description": fmt.Sprintf("Amount in TRY, 0 to %s.", formatAmount(c.Spend.MaxAmount)),
 		}},
 		integerProp("days", fmt.Sprintf("Window length in whole days, 1 to %d, counted back from now.", c.MaxDays)),
+	)
+}
+
+func customerVariant(c Catalog) map[string]any {
+	return object(
+		"Target specific customers by ID, for example one person the marketer named. "+
+			"Only IDs that the find_customer tool returned may be used; never invent or guess an ID.",
+		typeConst(TypeCustomer),
+		enumProp("op", "in: the customer is one of ids.", []string{OpIn}),
+		prop{"ids", map[string]any{
+			"type": "array",
+			// The uuid format is one strict schemas support; a length or pattern
+			// keyword is not, so ParseCustomerID is the real check.
+			"items":       map[string]any{"type": "string", "format": "uuid"},
+			"description": fmt.Sprintf("1 to %d customer IDs (UUIDs), copied exactly from find_customer results.", c.MaxCustomerIDs),
+		}},
 	)
 }

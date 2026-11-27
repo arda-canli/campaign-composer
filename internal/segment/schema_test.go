@@ -147,6 +147,7 @@ func TestToolSchemaIsStrictEverywhere(t *testing.T) {
 		"free-text cities":  segment.DefaultCatalog(nil),
 		"attributes only":   {Attributes: testCatalog().Attributes, MaxConditions: 3, MaxDays: 30},
 		"spend only":        {Spend: segment.SpendSpec{MaxAmount: 100}, MaxConditions: 3, MaxDays: 30},
+		"customers only":    {MaxCustomerIDs: 5, MaxConditions: 3, MaxDays: 30},
 		"no known city set": segment.DefaultCatalog([]string{}),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -181,7 +182,7 @@ func TestToolSchemaVariantsAndEnumsFollowCatalog(t *testing.T) {
 	for _, v := range variants {
 		types = append(types, constOf(t, v))
 	}
-	if diff := cmp.Diff([]string{"attribute", "number", "event", "spend"}, types); diff != "" {
+	if diff := cmp.Diff([]string{"attribute", "number", "event", "spend", "customer"}, types); diff != "" {
 		t.Fatalf("variant types mismatch (-want +got):\n%s", diff)
 	}
 
@@ -200,6 +201,7 @@ func TestToolSchemaVariantsAndEnumsFollowCatalog(t *testing.T) {
 		{"events", enum(2, "event"), []string{"cart_add", "purchase", "product_view"}},
 		{"event ops", enum(2, "op"), []string{"occurred_within_days", "not_occurred_within_days"}},
 		{"spend ops", enum(3, "op"), []string{"gte", "lte"}},
+		{"customer ops", enum(4, "op"), []string{"in"}},
 	}
 	for _, tc := range tests {
 		if diff := cmp.Diff(tc.want, tc.got); diff != "" {
@@ -213,6 +215,7 @@ func TestToolSchemaVariantsAndEnumsFollowCatalog(t *testing.T) {
 		{"type", "field", "op", "value"},
 		{"type", "event", "op", "days", "min_count"},
 		{"type", "op", "amount", "days"},
+		{"type", "op", "ids"},
 	}
 	for i, v := range variants {
 		got := make([]string, 0)
@@ -251,6 +254,10 @@ func TestToolSchemaDescriptionsStateTheBounds(t *testing.T) {
 	tree := schemaTree(t, testCatalog())
 	variants := variantsOf(t, tree)
 	desc := func(variant int, prop string) string {
+		if variant >= len(variants) {
+			t.Errorf("the tool schema has no variant %d", variant)
+			return ""
+		}
 		s, _ := propOf(t, variants[variant], prop)["description"].(string)
 		return s
 	}
@@ -271,6 +278,8 @@ func TestToolSchemaDescriptionsStateTheBounds(t *testing.T) {
 		{"event min_count", desc(2, "min_count"), "1 to 1000"},
 		{"spend amount", desc(3, "amount"), "0 to 10,000,000"},
 		{"spend days", desc(3, "days"), "1 to 365"},
+		{"customer ids", desc(4, "ids"), "1 to 10"},
+		{"customer ids", desc(4, "ids"), "find_customer"},
 	}
 	for _, tc := range tests {
 		if !strings.Contains(tc.text, tc.want) {
@@ -283,6 +292,7 @@ func TestToolSchemaSkipsVariantsThatHaveNothingToChoose(t *testing.T) {
 	c := testCatalog()
 	c.Numbers = nil
 	c.Events = nil
+	c.MaxCustomerIDs = 0
 
 	var types []string
 	for _, v := range variantsOf(t, schemaTree(t, c)) {
@@ -326,5 +336,76 @@ func TestToolSchemaGolden(t *testing.T) {
 	}
 	if !bytes.Equal(got, want) {
 		t.Errorf("tool schema differs from %s (run with -update to accept):\n%s", path, cmp.Diff(string(want), string(got)))
+	}
+}
+
+// Row 4: the customer variant is typed, strict and carries the uuid format,
+// which strict schemas support, instead of a length or pattern keyword, which
+// they do not.
+func TestToolSchemaCustomerVariant(t *testing.T) {
+	c := testCatalog()
+	var variant map[string]any
+	for _, v := range variantsOf(t, schemaTree(t, c)) {
+		if constOf(t, v) == "customer" {
+			variant = v
+		}
+	}
+	if variant == nil {
+		t.Fatal("no customer variant in the tool schema")
+	}
+
+	if ap, ok := variant["additionalProperties"].(bool); !ok || ap {
+		t.Errorf("additionalProperties = %v, want false", variant["additionalProperties"])
+	}
+	required := asStrings(t, variant["required"], "required")
+	if diff := cmp.Diff([]string{"type", "op", "ids"}, required); diff != "" {
+		t.Errorf("required mismatch (-want +got):\n%s", diff)
+	}
+
+	ids := propOf(t, variant, "ids")
+	if ids["type"] != "array" {
+		t.Errorf("ids type = %v, want array", ids["type"])
+	}
+	items := asMap(t, ids["items"], "ids.items")
+	if diff := cmp.Diff(map[string]any{"type": "string", "format": "uuid"}, items); diff != "" {
+		t.Errorf("ids.items mismatch (-want +got):\n%s", diff)
+	}
+
+	for name, text := range map[string]string{
+		"variant": fmt.Sprint(variant["description"]),
+		"ids":     fmt.Sprint(ids["description"]),
+	} {
+		if !strings.Contains(text, "find_customer") {
+			t.Errorf("%s description %q does not tell Claude where the IDs come from", name, text)
+		}
+	}
+	if got := fmt.Sprint(ids["description"]); !strings.Contains(got, "1 to 10") {
+		t.Errorf("ids description %q does not state the bound", got)
+	}
+
+	// The bound follows the catalog.
+	c.MaxCustomerIDs = 3
+	for _, v := range variantsOf(t, schemaTree(t, c)) {
+		if constOf(t, v) != "customer" {
+			continue
+		}
+		if got := fmt.Sprint(propOf(t, v, "ids")["description"]); !strings.Contains(got, "1 to 3") {
+			t.Errorf("ids description %q does not follow MaxCustomerIDs = 3", got)
+		}
+	}
+}
+
+// A catalog that allows no customer IDs would make the variant a promise the
+// validator always breaks, so Claude is not offered it.
+func TestToolSchemaOmitsCustomerVariantWithoutALimit(t *testing.T) {
+	c := testCatalog()
+	c.MaxCustomerIDs = 0
+
+	var types []string
+	for _, v := range variantsOf(t, schemaTree(t, c)) {
+		types = append(types, constOf(t, v))
+	}
+	if diff := cmp.Diff([]string{"attribute", "number", "event", "spend"}, types); diff != "" {
+		t.Errorf("variant types mismatch (-want +got):\n%s", diff)
 	}
 }

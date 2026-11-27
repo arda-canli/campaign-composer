@@ -1,6 +1,7 @@
 package segment_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/arda-canli/campaign-composer/internal/segment"
@@ -72,6 +73,10 @@ func TestDescribeConditions(t *testing.T) {
 			"spent at least 1,234,567.50 TRY in the last 30 days"},
 		{"spend of zero", segment.Condition{Type: "spend", Op: "lte", Amount: ptr(0.0), Days: ptr(30)},
 			"spent at most 0 TRY in the last 30 days"},
+
+		{"one customer", customers(idA), "customer is a specific customer"},
+		{"several customers", customers(idA, idB, idC), "customer is one of 3 specific customers"},
+		{"two customers", customers(idA, idB), "customer is one of 2 specific customers"},
 	}
 	c := testCatalog()
 	for _, tc := range tests {
@@ -109,7 +114,25 @@ func TestDescribeDoesNotPanicOnUnvalidatedRules(t *testing.T) {
 		{Type: "number"},
 		{Type: "spend"},
 		{Type: "attribute"},
+		{Type: "customer"},
 		{Type: "mystery"},
 	}}
 	_ = segment.Describe(r, testCatalog())
+}
+
+// IDs mean nothing to a marketer, so they are never part of the wording.
+func TestDescribeNeverPrintsCustomerIDs(t *testing.T) {
+	r := segment.Rule{Conditions: []segment.Condition{
+		{Type: "attribute", Field: "city", Op: "in", Values: []string{"İstanbul"}},
+		customers(idA, idB),
+	}}
+	got := segment.Describe(r, testCatalog())
+	if want := "city is İstanbul and customer is one of 2 specific customers"; got != want {
+		t.Errorf("Describe = %q, want %q", got, want)
+	}
+	for _, id := range []string{idA, idB} {
+		if strings.Contains(got, id) || strings.Contains(got, id[:8]) {
+			t.Errorf("Describe %q prints part of the ID %s", got, id)
+		}
+	}
 }

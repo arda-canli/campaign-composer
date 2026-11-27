@@ -76,3 +76,30 @@ func levenshtein(a, b string) int {
 	}
 	return prev[len(rb)]
 }
+
+// ParseCustomerID returns s in canonical form (lower-case, 36 characters,
+// hyphens after 8, 4, 4 and 4 digits) if it is a UUID written that way. Only
+// that one spelling is accepted: braces, a "urn:uuid:" prefix and a missing
+// hyphen are all legal for Postgres or other parsers, but two spellings of one
+// ID would defeat the duplicate and contradiction checks, so there is one.
+// Trimming whitespace is left to the caller.
+func ParseCustomerID(s string) (string, bool) {
+	if len(s) != 36 {
+		return "", false
+	}
+	b := []byte(s)
+	for i, c := range b {
+		switch {
+		case i == 8 || i == 13 || i == 18 || i == 23:
+			if c != '-' {
+				return "", false
+			}
+		case '0' <= c && c <= '9', 'a' <= c && c <= 'f':
+		case 'A' <= c && c <= 'F':
+			b[i] = c + ('a' - 'A')
+		default:
+			return "", false
+		}
+	}
+	return string(b), true
+}

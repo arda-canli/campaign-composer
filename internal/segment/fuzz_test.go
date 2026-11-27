@@ -31,6 +31,12 @@ func FuzzValidate(f *testing.F) {
 		`{"conditions":[{"type":"event","event":"cart_add","op":"occurred_within_days","days":9223372036854775807}]}`,
 		`{"conditions":[{"type":"attribute","field":"city","op":"in","values":["\u0000"," Ankara "]}]}`,
 		`{"conditions":[{"type":"attribute","op":"in","extra":1}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["3F2504E0-4F89-41D3-9A0C-0305E82C3301"," 9b2d4f1e-7c3a-4d8e-8f10-aa11bb22cc33 ","3f2504e0-4f89-41d3-9a0c-0305e82c3301"]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["3f2504e0-4f89-41d3-9a0c-0305e82c3301"]},{"type":"customer","op":"in","ids":["9b2d4f1e-7c3a-4d8e-8f10-aa11bb22cc33"]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["3f2504e0-4f89-41d3-9a0c-0305e82c3301","0f8fad5b-d9cb-469f-a165-70867728950e"]},{"type":"customer","op":"in","ids":["0f8fad5b-d9cb-469f-a165-70867728950e"]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["{3f2504e0-4f89-41d3-9a0c-0305e82c3301}","urn:uuid:3f2504e0-4f89-41d3-9a0c-0305e82c3301",""]}]}`,
+		`{"conditions":[{"type":"customer","op":"not_in","ids":[]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["3f2504e0-4f89-41d3-9a0c-0305e82c3301"],"values":["x"]}]}`,
 		`[]`,
 		`null`,
 	}
@@ -70,6 +76,16 @@ func FuzzValidate(f *testing.F) {
 		for i, cond := range out.Conditions {
 			if cond.Days != nil && (*cond.Days < 1 || *cond.Days > c.MaxDays) {
 				t.Fatalf("conditions[%d].days = %d escaped validation", i, *cond.Days)
+			}
+			if cond.Type == segment.TypeCustomer {
+				if n := len(cond.IDs); n < 1 || n > c.MaxCustomerIDs {
+					t.Fatalf("conditions[%d] has %d ids, want 1 to %d", i, n, c.MaxCustomerIDs)
+				}
+				for _, id := range cond.IDs {
+					if canon, ok := segment.ParseCustomerID(id); !ok || canon != id {
+						t.Fatalf("conditions[%d] holds the non-canonical id %q", i, id)
+					}
+				}
 			}
 		}
 
