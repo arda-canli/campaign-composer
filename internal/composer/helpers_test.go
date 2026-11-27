@@ -224,8 +224,8 @@ func newEnv(t *testing.T, script *llm.Script, mods ...func(*composer.Options)) *
 }
 
 // run drives Engine.Run and checks, for every run of every test, what no
-// test may forget: the requests keep the provider's invariants and the system
-// message placement, and the events follow the protocol.
+// test may forget: the requests keep the provider's invariants (system
+// message placement included), and the events follow the protocol.
 func (e *env) run(in composer.RunInput) composer.Result {
 	e.t.Helper()
 	return e.runCtx(context.Background(), in)
@@ -245,9 +245,6 @@ func (e *env) checkRequests() {
 	reqs := e.script.Requests()
 	if err := llm.CheckInvariants(reqs); err != nil {
 		e.t.Errorf("the requests break the provider's invariants:\n%v", err)
-	}
-	if err := checkPlacement(reqs); err != nil {
-		e.t.Errorf("a system message is misplaced:\n%v", err)
 	}
 	for i, r := range reqs {
 		if r.System != e.eng.System() {
@@ -331,37 +328,6 @@ func eventsOf(events []composer.Event, typ string) []any {
 		}
 	}
 	return out
-}
-
-// checkPlacement enforces the provider's rule for mid-conversation system
-// messages, which llm.CheckInvariants does not know: a system message must
-// follow a user message and be the last entry or be followed by an assistant
-// turn. It also keeps results out of system messages.
-func checkPlacement(reqs []llm.TurnRequest) error {
-	var errs []string
-	for i, r := range reqs {
-		n := len(r.Messages)
-		for j, m := range r.Messages {
-			if m.Role != llm.RoleSystem {
-				continue
-			}
-			if j == 0 || r.Messages[j-1].Role != llm.RoleUser {
-				errs = append(errs, fmt.Sprintf("request %d: messages[%d] is a system message that does not follow a user message", i, j))
-			}
-			if j != n-1 && r.Messages[j+1].Role != llm.RoleAssistant {
-				errs = append(errs, fmt.Sprintf("request %d: messages[%d] is a system message followed by a %s message, not the end or an assistant turn", i, j, r.Messages[j+1].Role))
-			}
-			for _, b := range m.Blocks {
-				if b.Type != llm.BlockText {
-					errs = append(errs, fmt.Sprintf("request %d: messages[%d] is a system message holding a %s block", i, j, b.Type))
-				}
-			}
-		}
-	}
-	if len(errs) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s", strings.Join(errs, "\n"))
 }
 
 func jsonEqual(a, b any) bool {

@@ -123,16 +123,32 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 // returning the new row. It applies only while the campaign is still a draft
 // and still at version: an editor working from a stale copy gets ErrConflict
 // instead of silently overwriting a newer edit. An unknown id is ErrNotFound.
+//
+// It is also refused while a compose run holds the campaign's lease (live up
+// to and including its deadline), so a proposal never races a manual edit.
+// That refusal is a *LeaseError, an ErrConflict, and it is reported even for
+// a stale version: no version would be accepted anyway.
 func (s *Store) UpdateDraft(ctx context.Context, id uuid.UUID, version int, d domain.Draft) (domain.Campaign, error) {
+	now := s.clock.Now()
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `
 		UPDATE campaigns
 		   SET name = $3, rule = $4, rule_description = $5, sms_body = $6, email_subject = $7, email_body = $8,
 		       audience = $9, version = version + 1, updated_at = $10
 		 WHERE id = $1 AND status = 'draft' AND version = $2
+		   AND (compose_lease_until IS NULL OR compose_lease_until < $10)
 		RETURNING `+campaignColumns,
 		id, version, d.Name, d.Rule, nullable(d.RuleDescription), nullable(d.SMSBody), nullable(d.EmailSubject),
-		nullable(d.EmailBody), d.Audience, s.clock.Now()))
+		nullable(d.EmailBody), d.Audience, now))
 	if errors.Is(err, pgx.ErrNoRows) {
+		var composing bool
+		if err := s.pool.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM campaigns WHERE id = $1 AND status = 'draft' AND compose_lease_until >= $2)`,
+			id, now).Scan(&composing); err != nil {
+			return domain.Campaign{}, fmt.Errorf("update draft %s: %w", id, err)
+		}
+		if composing {
+			return domain.Campaign{}, fmt.Errorf("campaign %s is being composed by Claude: %w", id, &LeaseError{Reason: LeaseComposing})
+		}
 		return domain.Campaign{}, s.refusal(ctx, s.pool, id, fmt.Sprintf("not a draft at version %d", version))
 	}
 	if err != nil {
