@@ -14,7 +14,10 @@ function setup() {
   return { router, session: useSessionStore(pinia) }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 describe('router and auth guard (row 5)', () => {
   it('sends a signed-out visitor to /signin?next=<the page they asked for>', async () => {
@@ -99,6 +102,7 @@ describe('router and auth guard (row 5)', () => {
   })
 
   it('puts every route except /, /signin and the 404 under /app', () => {
+    vi.stubEnv('DEV', false) // the dev-only gallery is covered below
     const { router } = setup()
     const outside = router
       .getRoutes()
@@ -119,5 +123,37 @@ describe('router and auth guard (row 5)', () => {
     const { router } = setup()
     await router.push('/app/system')
     expect(document.title).toBe('System · Composer')
+  })
+
+  // FE2b row 6: the component gallery is a reviewer's tool, so it exists in development only.
+  describe('the dev gallery (FE2b row 6)', () => {
+    it('is at /app/dev/gallery in development, behind the same sign-in as every app screen', async () => {
+      stubFetch(problemResponse(401, { code: 'unauthenticated' }))
+      const { router } = setup()
+      expect(router.getRoutes().map((r) => r.path)).toContain('/app/dev/gallery')
+      await router.push('/app/dev/gallery')
+      expect(router.currentRoute.value.name).toBe('signin')
+      expect(router.currentRoute.value.query.next).toBe('/app/dev/gallery')
+    })
+
+    it('opens inside the shell once signed in, titled Gallery, with no rail item lit', async () => {
+      stubFetch(jsonResponse(ELIF))
+      const { router } = setup()
+      await router.push('/app/dev/gallery')
+      expect(router.currentRoute.value.name).toBe('gallery')
+      expect(router.currentRoute.value.meta.title).toBe('Gallery')
+      expect(router.currentRoute.value.meta.section).toBeUndefined()
+      expect(document.title).toBe('Gallery · Composer')
+    })
+
+    it('is not registered when the build is not a development one: the path is a 404', async () => {
+      vi.stubEnv('DEV', false)
+      stubFetch(jsonResponse(ELIF))
+      const { router } = setup()
+      expect(router.getRoutes().map((r) => r.path)).not.toContain('/app/dev/gallery')
+      expect(router.getRoutes().map((r) => String(r.name))).not.toContain('gallery')
+      await router.push('/app/dev/gallery')
+      expect(router.currentRoute.value.name).toBe('notfound')
+    })
   })
 })

@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App.vue'
+import { useToast } from '@/components/ds'
 import { createAppRouter } from '@/router'
 import { useSessionStore } from '@/stores/session'
 import { callsTo, jsonResponse, stubFetch } from '@/test/helpers'
@@ -177,6 +178,17 @@ describe('AppShell (row 6)', () => {
 
     expect(callsTo(fetchMock, 'DELETE', '/v1/session')).toBe(1)
     expect(session.user).toBeNull()
+  })
+
+  it('has the one toast host (FE2b), so any screen\'s toast lands in a live region that already exists', async () => {
+    const { wrapper } = await shell()
+    const hosts = wrapper.findAll('.dp-toasts')
+    expect(hosts).toHaveLength(1)
+    expect(hosts[0]?.attributes('role')).toBe('status')
+    expect(hosts[0]?.attributes('aria-live')).toBe('polite')
+    useToast().show('Draft saved.', { timeout: 0 })
+    expect(document.querySelectorAll('.dp-toasts')).toHaveLength(1)
+    expect(hosts[0]?.find('.dp-toast').exists()).toBe(true)
   })
 
   it('closes the avatar menu on Escape', async () => {

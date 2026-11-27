@@ -5,8 +5,11 @@ import { reduced } from './reduced'
 export interface SlipStep {
   tool: string
   label: string
-  /** The real duration, shown as the row's time. */
-  ms: number
+  /**
+   * The real duration, shown as the row's time. Optional: a tool call whose duration is not
+   * known (yet) plays for the slip's minimum (`min`) and shows no time.
+   */
+  ms?: number
   stamp?: string
   state?: 'done' | 'error'
 }
@@ -36,7 +39,8 @@ export interface SlipOptions {
 
 interface Row {
   li: HTMLElement
-  ms: number
+  /** null when the step has no duration: it plays for `min` and has no time to count up. */
+  ms: number | null
   time: HTMLElement | null
   stamp: Element | null
   final: string
@@ -89,12 +93,13 @@ export function slip(list: HTMLElement | null | undefined, steps: readonly SlipS
   const model: Row[] = rows.map((li, i) => {
     const s: Partial<SlipStep> = given ? steps[i]! : {}
     const time = li.querySelector<HTMLElement>('.dp-slip__time')
-    const ms = s.ms != null ? +s.ms : +(li.getAttribute('data-ms') || 0)
+    const dataMs = li.getAttribute('data-ms')
+    const ms = s.ms != null ? +s.ms : dataMs ? +dataMs : null
     const finalState = s.state || (given ? 'done' : li.getAttribute('data-final') || li.getAttribute('data-state') || 'done')
     if (!given && !li.hasAttribute('data-final')) li.setAttribute('data-final', finalState)
-    const finalTime = given ? (s.ms != null ? fmtMs(ms) : '') : li.getAttribute('data-time') || (time ? time.textContent : '') || ''
+    const finalTime = given ? (ms != null ? fmtMs(ms) : '') : li.getAttribute('data-time') || (time ? time.textContent : '') || ''
     if (!given && time && !li.hasAttribute('data-time')) li.setAttribute('data-time', finalTime)
-    return { li, ms, time, stamp: li.querySelector('.dp-slip__stamp'), final: finalState, finalTime, step: given ? s : { ms } }
+    return { li, ms, time, stamp: li.querySelector('.dp-slip__stamp'), final: finalState, finalTime, step: given ? s : ms == null ? {} : { ms } }
   })
   const onStep = callback(opts.onStep)
   const settle = (m: Row): void => {
@@ -134,8 +139,9 @@ export function slip(list: HTMLElement | null | undefined, steps: readonly SlipS
     const idx = i
     m.li.setAttribute('data-state', 'running')
     onStep(idx, 'start', m.step)
-    return tween(j, clamp((m.ms / 1000) * scale, lo, hi), (p) => {
-      if (m.time) m.time.textContent = fmtMs(m.ms * p)
+    const ms = m.ms
+    return tween(j, ms == null ? lo : clamp((ms / 1000) * scale, lo, hi), (p) => {
+      if (m.time && ms != null) m.time.textContent = fmtMs(ms * p)
     }).then((ok2) => {
       if (!ok2) return false
       settle(m)

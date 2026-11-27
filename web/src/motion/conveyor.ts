@@ -356,6 +356,9 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
 
   const ctl: ConveyorController = {
     run() {
+      // Deliberately different from the source: a screen that was unmounted can still get a late
+      // live event, and a dead belt must not call its owner's callbacks.
+      if (state === 'destroyed') return Promise.resolve(false)
       ctl.stop()
       if (reduced()) {
         state = 'running'
@@ -389,6 +392,7 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
       return ctl
     },
     finish() {
+      if (state === 'destroyed') return ctl
       complete()
       return ctl
     },
