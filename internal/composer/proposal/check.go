@@ -183,32 +183,28 @@ func (r *run) audience(sel channels, c crmclient.Count) {
 		"the audience is empty on the selected channels; widen the rule (%d people match in total, reachable: %s)", c.Total, strings.Join(parts, ", "))
 }
 
-// firstNameVar is the one personalisation variable the CRM can size.
-const firstNameVar = "first_name"
-
 // content is step 5: the copy of the selected channels, measured after
-// personalisation for the longest first name among them. It returns the
-// worst-case lengths and the SMS analysis.
+// personalisation for the longest first name of each channel's own audience.
+// It returns the worst-case lengths and the SMS analysis.
 //
-// The CRM reports the longest first name per channel. The draft is sized with
-// the larger of the selected channels' numbers, so that one validation pass
-// covers it; that is slightly pessimistic for a channel with shorter names.
+// The validation itself is content.ValidateChannels, the function approval
+// calls too, so the composer never proposes copy that approval then refuses.
 func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[string]int, sms *content.SMSInfo) {
 	if !sel.any() {
 		return nil, nil
 	}
-	longest := 0
-	if sel.sms {
-		longest = max(longest, c.MaxFirstNameLen.SMS)
-	}
-	if sel.email {
-		longest = max(longest, c.MaxFirstNameLen.Email)
+	smsMax, emailMax := c.MaxFirstNameLen.SMS, c.MaxFirstNameLen.Email
+	longest := func(field string) int {
+		if field == content.FieldSMSBody {
+			return smsMax
+		}
+		return emailMax
 	}
 
-	// Fields of a channel that is not selected are blank here, so the only
-	// thing content.Validate can say about them is "empty", which is dropped
-	// below with the selected fields' own: emptiness was already judged,
-	// against the channels, in bounds.
+	// Fields of a channel that is not selected are blank here and
+	// ValidateChannels does not look at them. The "empty" issues of the
+	// selected ones are dropped below: emptiness was already judged, against
+	// the channels, in bounds.
 	var d content.Draft
 	if sel.sms {
 		d.SMSBody = in.SMSBody
@@ -219,35 +215,27 @@ func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[stri
 	vars := content.DefaultVars()
 
 	sizes := map[string]size{
-		content.FieldSMSBody:      sizeOf(d.SMSBody, vars, longest),
-		content.FieldEmailSubject: sizeOf(d.EmailSubject, vars, longest),
-		content.FieldEmailBody:    sizeOf(d.EmailBody, vars, longest),
+		content.FieldSMSBody:      sizeOf(d.SMSBody, vars, smsMax),
+		content.FieldEmailSubject: sizeOf(d.EmailSubject, vars, emailMax),
+		content.FieldEmailBody:    sizeOf(d.EmailBody, vars, emailMax),
 	}
-	for _, is := range content.Validate(d, vars, content.DefaultLimits(), content.MaxLens{firstNameVar: longest}) {
+	for _, is := range content.ValidateChannels(d, vars, content.DefaultLimits(), sel.sms, sel.email, smsMax, emailMax) {
 		if is.Code == content.CodeEmpty {
 			continue
 		}
-		r.add(is.Field, is.Code, "%s", contentMessage(is, sizes[is.Field], longest))
+		r.add(is.Field, is.Code, "%s", contentMessage(is, sizes[is.Field], longest(is.Field)))
 	}
 
 	worst = make(map[string]int, 2)
-	for _, f := range []string{content.FieldSMSBody, content.FieldEmailSubject} {
-		if s := sizes[f]; s.parsed && selectedField(f, sel) {
-			worst[f] = s.length
-		}
-	}
 	if s := sizes[content.FieldSMSBody]; sel.sms && s.parsed {
+		worst[content.FieldSMSBody] = s.length
 		info := content.AnalyzeSMS(s.rendered)
 		sms = &info
 	}
-	return worst, sms
-}
-
-func selectedField(field string, sel channels) bool {
-	if field == content.FieldSMSBody {
-		return sel.sms
+	if s := sizes[content.FieldEmailSubject]; sel.email && s.parsed {
+		worst[content.FieldEmailSubject] = s.length
 	}
-	return sel.email
+	return worst, sms
 }
 
 // size is a template rendered for the longest first name.
@@ -266,7 +254,7 @@ func sizeOf(text string, vars map[string]content.Var, longest int) size {
 	rendered := worstRender(tpl, longest)
 	return size{
 		parsed:   true,
-		usesName: slices.Contains(tpl.Vars(), firstNameVar),
+		usesName: slices.Contains(tpl.Vars(), content.VarFirstName),
 		rendered: rendered,
 		length:   utf8.RuneCountInString(rendered),
 	}
@@ -279,7 +267,7 @@ func sizeOf(text string, vars map[string]content.Var, longest int) size {
 // for the name's letters; only the length matters, except that a real name
 // with a Turkish letter could turn a GSM-7 SMS into UCS-2.
 func worstRender(tpl content.Template, n int) string {
-	long := tpl.Render(map[string]string{firstNameVar: strings.Repeat("x", n)})
+	long := tpl.Render(map[string]string{content.VarFirstName: strings.Repeat("x", n)})
 	fallback := tpl.Render(nil)
 	if utf8.RuneCountInString(fallback) > utf8.RuneCountInString(long) {
 		return fallback

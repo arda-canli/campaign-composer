@@ -32,12 +32,16 @@ type Var struct {
 	MaxLen int
 }
 
+// VarFirstName is the personalisation variable for the recipient's first
+// name, the only one the CRM can size.
+const VarFirstName = "first_name"
+
 // DefaultVars returns the allow-list of personalisation variables. Only
 // first_name exists today. Each call returns a fresh map, so callers may
 // modify their copy.
 func DefaultVars() map[string]Var {
 	return map[string]Var{
-		"first_name": {Name: "first_name", Fallback: "Merhaba", MaxLen: 50},
+		VarFirstName: {Name: VarFirstName, Fallback: "Merhaba", MaxLen: 50},
 	}
 }
 

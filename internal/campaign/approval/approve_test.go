@@ -95,6 +95,29 @@ func TestApprove_SMSOnlyCampaignQueuesOneJobAndIgnoresTheEmailFields(t *testing.
 	}
 }
 
+// Each channel is sized with its own audience's longest first name: an SMS that
+// fits the people who receive it is not refused because the email audience
+// has a longer name. The composer validates the same way, so it never proposes
+// copy that approval then refuses.
+func TestApprove_AnSMSThatFitsItsOwnAudienceIsApprovedWhateverTheEmailNames(t *testing.T) {
+	f := newFixture(t)
+	svc := f.service(t)
+	// 151 literal characters: 158 with the fallback name, 156 with the SMS
+	// audience's longest (5, so the fallback's 7 counts), 163 with the email
+	// audience's 12.
+	f.crm.count.MaxFirstNameLen = crmclient.ChannelInts{SMS: 5, Email: 12}
+	draft := f.draft(t, 1, draftSpec{smsBody: ptr(padded(151))})
+
+	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+
+	if err != nil {
+		t.Fatalf("Approve: %v", err)
+	}
+	if got.Status != domain.StatusApproving {
+		t.Errorf("status = %s, want approving", got.Status)
+	}
+}
+
 func TestApprove_EmailOnlyCampaignQueuesOneEmailJob(t *testing.T) {
 	f := newFixture(t)
 	svc := f.service(t)
@@ -204,17 +227,20 @@ func TestApprove_Refusals(t *testing.T) {
 			}},
 		},
 		{
-			name: "the worst case is the longest name on either channel",
-			// The SMS audience's longest name is 5, but the email audience has
-			// one of 12: the two channels share one conservative worst case.
-			spec: draftSpec{smsBody: ptr(padded(151))},
+			name: "the email subject is sized with the email audience's longest name",
+			// The SMS audience's longest name is 5 and the email audience's is
+			// 12: 69 + 1 literal characters and the name is 82 for email.
+			spec: draftSpec{emailSubject: ptr(padded(70))},
 			setup: func(f *fixture, c domain.Campaign) (uuid.UUID, int) {
 				f.crm.count.MaxFirstNameLen = crmclient.ChannelInts{SMS: 5, Email: 12}
 				return c.ID, c.Version
 			},
 			want: want{invalid: func(t *testing.T, ve *approval.ValidationError) {
-				if len(ve.Content) != 1 || ve.Content[0].Code != content.CodeTooLongWorstCase || ve.Content[0].Actual != 163 {
-					t.Errorf("content issues = %+v, want one too_long_worst_case of 163", ve.Content)
+				if len(ve.Content) != 1 {
+					t.Fatalf("content issues = %+v, want exactly one", ve.Content)
+				}
+				if got := ve.Content[0]; got.Field != content.FieldEmailSubject || got.Code != content.CodeTooLongWorstCase || got.Limit != 80 || got.Actual != 82 {
+					t.Errorf("issue = %+v, want email_subject too_long_worst_case 82 > 80", got)
 				}
 			}},
 		},

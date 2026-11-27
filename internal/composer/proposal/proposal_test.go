@@ -480,12 +480,49 @@ func TestValidateWorstCaseUsesOnlyTheSelectedChannels(t *testing.T) {
 	counts := crmclient.ChannelInts{SMS: 5, Email: 12}
 	body := "Merhaba {{first_name}}"
 
-	t.Run("both: the longest name of the two", func(t *testing.T) {
+	t.Run("both: each field is sized with its own channel's longest name", func(t *testing.T) {
 		c := newCounter()
 		c.count.MaxFirstNameLen = counts
-		p, _, _ := validate(t, c, validInput(), "")
-		if p.WorstCase["sms_body"] != worstLen(field(validInput(), "sms_body"), 12) {
-			t.Errorf("WorstCase = %v, want both sized with 12", p.WorstCase)
+		p, issues, err := validate(t, c, validInput(), "")
+		if err != nil || len(issues) != 0 {
+			t.Fatalf("err = %v, issues = %+v", err, issues)
+		}
+		want := map[string]int{
+			// SMS names are 5 characters at most, so the fallback "Merhaba" (7) is the longer.
+			"sms_body":      worstLen(field(validInput(), "sms_body"), 7),
+			"email_subject": worstLen(field(validInput(), "email_subject"), 12),
+		}
+		if diff := cmp.Diff(want, p.WorstCase); diff != "" {
+			t.Errorf("WorstCase (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("an sms that fits the sms audience but not the email audience is valid", func(t *testing.T) {
+		in := validInput()
+		in["sms_body"] = strings.Repeat("a", 151) + "{{first_name}}" // 158 with 5 or fewer, 163 with 12
+		c := newCounter()
+		c.count.MaxFirstNameLen = counts
+		_, issues, err := validate(t, c, in, "")
+		if err != nil || len(issues) != 0 {
+			t.Errorf("err = %v, issues = %+v; want a valid proposal", err, issues)
+		}
+	})
+
+	t.Run("an email subject too long for the email audience, though sms names are short", func(t *testing.T) {
+		in := validInput()
+		in["email_subject"] = strings.Repeat("s", 70) + "{{first_name}}" // 77 with 5 or fewer, 82 with 12
+		c := newCounter()
+		c.count.MaxFirstNameLen = counts
+		_, issues, err := validate(t, c, in, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(issues) != 1 || issues[0].Field != "email_subject" || issues[0].Code != content.CodeTooLongWorstCase {
+			t.Fatalf("issues = %+v, want one too_long_worst_case on email_subject", issues)
+		}
+		const want = "email_subject is 82 characters for the longest first name in this audience (12 characters); the limit is 80"
+		if issues[0].Message != want {
+			t.Errorf("message = %q\nwant      %q", issues[0].Message, want)
 		}
 	})
 

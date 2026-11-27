@@ -97,6 +97,29 @@ func Validate(d Draft, vars map[string]Var, lim Limits, worst MaxLens) []Issue {
 	return issues
 }
 
+// ValidateChannels is Validate for a campaign that uses only some channels,
+// with the longest first name of each channel's own audience: sms_body is
+// sized with smsMax, email_subject and email_body with emailMax. A field of a
+// channel that is not selected is not looked at, so a draft may leave it
+// blank or half-written. The issues come in the same order as Validate's.
+//
+// Compose-time validation and approval both call this, so the composer never
+// proposes copy that approval then refuses, and neither is stricter than the
+// people actually reached on each channel warrant.
+func ValidateChannels(d Draft, vars map[string]Var, lim Limits, sms, email bool, smsMax, emailMax int) []Issue {
+	var issues []Issue
+	if sms {
+		worst := MaxLens{VarFirstName: smsMax}
+		issues = append(issues, checkField(FieldSMSBody, d.SMSBody, lim.SMSBody, vars, worst)...)
+	}
+	if email {
+		worst := MaxLens{VarFirstName: emailMax}
+		issues = append(issues, checkField(FieldEmailSubject, d.EmailSubject, lim.EmailSubject, vars, worst)...)
+		issues = append(issues, checkField(FieldEmailBody, d.EmailBody, lim.EmailBody, vars, worst)...)
+	}
+	return issues
+}
+
 func checkField(field, text string, limit int, vars map[string]Var, worst MaxLens) []Issue {
 	label := strings.ReplaceAll(field, "_", " ")
 	if strings.TrimSpace(text) == "" {

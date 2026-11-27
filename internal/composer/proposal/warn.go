@@ -68,36 +68,19 @@ func citiesMissingFromRule(brief string, cat segment.Catalog, rule segment.Rule)
 		}
 	}
 
-	folded := foldTR(brief)
+	folded := segment.FoldKey(brief)
 	var out []string
 	for _, a := range cat.Attributes {
 		if a.Name != cityAttribute {
 			continue
 		}
 		for _, city := range a.Values {
-			if mentionsWord(folded, foldTR(city)) {
+			if mentionsWord(folded, segment.FoldKey(city)) {
 				out = append(out, city)
 			}
 		}
 	}
 	return out
-}
-
-// foldTR lower-cases s with the Turkish letters in mind: dotted and dotless
-// i are one letter, because people write "Istanbul" for "İstanbul". Other
-// diacritics stay, so ş and s stay apart. It is segment's own folding,
-// repeated here because that one is not exported.
-func foldTR(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch r {
-		case 'İ', 'I', 'ı', 'i':
-			return 'i'
-		case '̇':
-			// A combining dot above: "İ" written as "I" + U+0307.
-			return -1
-		}
-		return unicode.ToLower(r)
-	}, s)
 }
 
 // mentionsWord reports whether word occurs in text as a whole word: not as
