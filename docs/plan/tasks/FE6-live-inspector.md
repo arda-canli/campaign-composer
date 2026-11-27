@@ -13,14 +13,14 @@
   - `GET …/live` (SSE `Snapshot`: `counts` per channel and state, `totals`, `pacing` per channel (T14), status and times)
   - `GET …/stats` (T13 + T16: `rate` series with `peak_per_second`, `retries`, `retries_by_cause`, `replays`, `reports`, `timing`, `reasons`)
   - `GET …/provider-stats` (`duplicate_recipients`, `max_per_recipient`, `max_in_any_second`, replays)
-  - `GET …/messages?channel=&state=&limit=&before=` and `GET …/messages/{mid}` (`rendered`, `events`, `idempotency_key`, `attempts` from T16)
+  - `GET …/messages?channel=&state=&limit=&before=` and `GET …/messages/{mid}` (`rendered`, `events`, `idempotency_key`, and `attempt_log` from T16: the attempt array. `attempts` stays the integer counter)
   - `GET /v1/app` (`pacing`), `GET /v1/system` (services strip)
 - **Components:** `DpConveyor` (follow: `total`, `sent`, `paused`/`pauseText`, `done`), `DpFlap`, `DpTally`, `DpCircledZero`, `DpDrawer`, `DpTable`, `DpStatusPill`, `DpPhone`/`DpMail` (the rendered message), `DpBanner`.
 
 **Scope:**
 - `web/src/views/{Live,Message}.vue`, `web/src/views/live/*`, `web/src/views/message/*`
 - `web/src/stores/live.ts`
-- API types and functions for the T16 additions (attempts, `retries_by_cause`, `replays`, `reports`, `timing`)
+- API types and functions for the T16 additions (`attempt_log`, `retries_by_cause`, `replays`, `reports`, `timing`, `pending_question`)
 
 **Out of scope:**
 - the report (FE7)
@@ -61,7 +61,7 @@
 - **Header:** the message id as `#…` short form, channel, recipient (first name + masked address), state.
 - **Timeline** (in time order), from the record:
   - queued (`queued_at`)
-  - each attempt from `attempts[]`: outcome label, HTTP status, duration, "same Idempotency-Key", "replayed: the service had already accepted this key" when `replayed`
+  - each attempt from `attempt_log[]` (`attempt`, `outcome`, `http_status`, `error_code`, `label`, `started_at`, `duration_ms`): outcome label, HTTP status, duration, "same Idempotency-Key", "replayed: the service had already accepted this key" when `replayed`
   - accepted (`accepted_at`, `provider_message_id`)
   - delivery reports from `events[]` (status, outcome `applied`/`stale`, "signature verified": every stored event was verified, which is how it got stored)
   - finished
