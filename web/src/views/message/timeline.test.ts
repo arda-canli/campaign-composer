@@ -209,6 +209,17 @@ describe('FE6 row 8: other ends', () => {
     expect(r).toContainEqual(['sub', null, 'signature verified · arrived after the message had finished, so it changed nothing', ''])
   })
 
+  it('a report the reconciler applied says so, and does not claim a verified signature', () => {
+    const d = messageDetail({
+      events: [
+        { event_id: 'reconcile:0d3d2f1c-0000-4000-8000-000000000009:delivered', status: 'delivered', outcome: 'applied', occurred_at: '2026-11-27T14:05:10.000Z', received_at: '2026-11-27T14:05:10.010Z' },
+      ],
+    })
+    const r = rows(d)
+    expect(r).toContainEqual(['sub', null, 'found by the reconciler: no callback came, so the service was asked · applied once', ''])
+    expect(r.some((row) => String(row[2]).includes('signature verified'))).toBe(false)
+  })
+
   it('a report that changed nothing does not explain how the message ended: the message still gets its closing row', () => {
     const d = messageDetail({
       state: 'undelivered',

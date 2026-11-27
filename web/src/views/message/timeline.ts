@@ -81,9 +81,11 @@ function acceptedUnit(d: MessageDetail, lost: boolean): Unit {
 function reportUnits(d: MessageDetail): Unit[] {
   return d.events.map((e): Unit => {
     const tone: RowTone = e.outcome !== 'applied' ? '' : e.status === 'delivered' ? 'ok' : e.status === 'undelivered' ? 'err' : ''
-    // Every stored report was verified: it is how it got stored.
     const verdict = e.outcome === 'applied' ? 'applied once' : e.outcome === 'stale' ? 'arrived after the message had finished, so it changed nothing' : e.outcome
-    return [event(e.occurred_at, `${e.status} · event ${e.event_id}`, tone), sub(`signature verified · ${verdict}`)]
+    // A callback is stored only once its signature checks out. The reconciler's reports (ids
+    // "reconcile:…") came from asking the service when no callback arrived, so they carry no signature.
+    const how = e.event_id.startsWith('reconcile:') ? 'found by the reconciler: no callback came, so the service was asked' : 'signature verified'
+    return [event(e.occurred_at, `${e.status} · event ${e.event_id}`, tone), sub(`${how} · ${verdict}`)]
   })
 }
 
