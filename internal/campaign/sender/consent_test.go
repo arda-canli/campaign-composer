@@ -631,10 +631,15 @@ func TestConsentBatcher_Metrics(t *testing.T) {
 	b := sender.NewConsentBatcher(src, sender.BatchOptions{MaxBatch: 2, After: w.after}, discardLog(), reg)
 	defer b.Close()
 
+	// The batch records its metrics before it answers its waiters, so the
+	// test waits for both answers; reading the metrics any earlier races the
+	// flush on a slow machine.
+	var smsDone sync.WaitGroup
 	for range 2 { // one full batch of two
-		go func() { _, _ = b.Consented(t.Context(), domain.ChannelSMS, uuid.New()) }()
+		smsDone.Go(func() { _, _ = b.Consented(t.Context(), domain.ChannelSMS, uuid.New()) })
 	}
 	<-src.called
+	smsDone.Wait()
 	src.mu.Lock()
 	src.err = errors.New("down")
 	src.mu.Unlock()

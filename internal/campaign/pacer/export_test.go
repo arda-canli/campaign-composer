@@ -43,7 +43,15 @@ func (p *Pacer) FabricateNowAfterSleep(now func(n int, slot time.Time) time.Time
 	realRead := p.reread
 	var n atomic.Int64
 	p.reread = func(ctx context.Context, ch domain.Channel, slot time.Time) (time.Time, time.Time, error) {
-		pausedUntil, _, err := realRead(ctx, ch, slot)
-		return pausedUntil, now(int(n.Add(1)), slot), err
+		pausedUntil, realNow, err := realRead(ctx, ch, slot)
+		fake := now(int(n.Add(1)), slot)
+		// The real read raises pausedUntil to the database's clock, as production
+		// compares it with that same clock. Against a fabricated now that is
+		// behind the real one (a slow machine, a slot in the past), the raised
+		// value would look like a pause. Only a pause past the real clock is one.
+		if !pausedUntil.After(realNow) {
+			pausedUntil = fake
+		}
+		return pausedUntil, fake, err
 	}
 }
