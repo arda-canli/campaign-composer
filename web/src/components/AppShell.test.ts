@@ -32,10 +32,10 @@ async function mountApp(opts: { path?: string; app?: AppInfo | Response; display
   const fetchMock = stubFetch((url) => {
     const path = String(url)
     if (path === '/v1/app') return appAnswer.clone()
-    // One campaign's routes answer as a real server does for an id it doesn't know: these tests are
-    // about the shell, and the routed screens handle a 404 (a partial body would make them throw).
-    if (/^\/v1\/campaigns\/[^?]/.test(path)) return problemResponse(404, { status: 404, code: 'not_found', detail: 'no such campaign' })
-    if (path.startsWith('/v1/campaigns')) return jsonResponse({ campaigns: [], next: null })
+    if (path === '/v1/campaigns' || path.startsWith('/v1/campaigns?')) return jsonResponse({ campaigns: [], next: null })
+    // One campaign is not the list: the review, approve and live screens read it, and a list in its place is not
+    // a campaign. The shell is under test here, so those screens meet a campaign that is not there.
+    if (path.startsWith('/v1/campaigns/')) return problemResponse(404, { code: 'not_found', detail: 'campaign not found' })
     if (path === '/v1/system') return jsonResponse(system())
     return new Response(null, { status: 204 })
   })
