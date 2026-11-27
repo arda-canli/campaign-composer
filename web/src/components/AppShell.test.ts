@@ -7,7 +7,7 @@ import { useToast } from '@/components/ds'
 import { createAppRouter } from '@/router'
 import { useSessionStore } from '@/stores/session'
 import { system } from '@/test/fixtures'
-import { callsTo, jsonResponse, stubFetch } from '@/test/helpers'
+import { callsTo, jsonResponse, problemResponse, stubFetch } from '@/test/helpers'
 import type { AppInfo } from '@/api'
 
 const demoApp = (over: Partial<AppInfo> = {}): AppInfo => ({
@@ -32,6 +32,9 @@ async function mountApp(opts: { path?: string; app?: AppInfo | Response; display
   const fetchMock = stubFetch((url) => {
     const path = String(url)
     if (path === '/v1/app') return appAnswer.clone()
+    // One campaign's routes answer as a real server does for an id it doesn't know: these tests are
+    // about the shell, and the routed screens handle a 404 (a partial body would make them throw).
+    if (/^\/v1\/campaigns\/[^?]/.test(path)) return problemResponse(404, { status: 404, code: 'not_found', detail: 'no such campaign' })
     if (path.startsWith('/v1/campaigns')) return jsonResponse({ campaigns: [], next: null })
     if (path === '/v1/system') return jsonResponse(system())
     return new Response(null, { status: 204 })
