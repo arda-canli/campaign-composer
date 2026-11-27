@@ -184,6 +184,20 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 
 ## Log
 
+- **2026-11-27 — Specs FE6, FE7, T12a and T12b written; the advisor reviewed T12 and found defects that would have made the load proof unsound.** Verified by the orchestrator in the code.
+  - **The provider stamps `accepted_at` after the mock's latency sleep.** With faults on, its S1 window measures jittered stamps, not arrivals. R3 uses a constant latency, and `message_attempts.started_at` is the arrival-side series.
+  - **Vacuous passes:** a wrong `campaign_id` returns zeros and every assertion passes.
+    - Fix: assert provider accepted == app messages.
+    - Add a deliberate breach (rate 130 vs assert 100) and a hand-posted duplicate. Both must trip the harness.
+  - **The "clean" run wasn't clean:** the 120/s limiter (burst 12) can 429 bunched slots. R2 raises `MOCK_RATE_LIMIT` and asserts `limiter == 0`.
+  - **Consent (d) was unmeasurable:** the CRM keeps no history. It is now a real test: revoke a 1% subset mid-run and assert no send after T_rev + G.
+  - **Likely real weakness (to be measured, not assumed):** a 10 s provider outage vs 6 attempts with full jitter from a 1 s base. Only 429 pauses a channel, so messages may fail with `provider_unavailable`.
+    - R5 asserts 0; a non-zero count is a stop-and-report defect.
+    - The candidate fix: pause the channel on consecutive connection failures (a circuit breaker).
+  - **R6 at exactly the hub cap (1,000)** → 990 viewers. nginx `worker_connections` may bind first.
+  - **T12b:** at higher rates the first "limit" would have been our own config (64 workers × 500 ms horizon ≈ 115/s; the connection budget). The configuration now varies coherently, R4 is capped at 70% of the provider's saturation, and costs are isolated with `pg_stat_statements` and a `synchronous_commit=off` variant.
+  - **Lesson (third time):** ask the advisor "which assertion could pass while the property is violated". Test plans need the same skepticism as code.
+
 - **2026-11-27 — T15 and FE4 merged; D-020 approved (a record of every send attempt); FE5 and T16 started.**
   - **T15:** the CRM counts `both` (the true SMS∩email overlap), carried through client, composer events, the count tool result Claude sees, the stored audience (null for older rows), the funnel steps and the web types.
     - The legend shows Both/SMS only/Email only/No consent only with a real `both`.
