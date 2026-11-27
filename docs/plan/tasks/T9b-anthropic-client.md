@@ -4,6 +4,8 @@
 
 **Requirements:** U7, AI1, AI2, F1, F2, RS1; rules §7 (all of it); `docs/plan/composer-design.md` §5 "Request settings" + "Caching" + "Errors" + "Observability", §8 ("`anthropic`" and "Verifying real output"), D-015 and its 2026-11-27 amendment.
 
+**Read §7 first: the advisor's review amendments override anything above them.**
+
 **Read first** (rules §7: never guess SDK names or API shapes). The claude-api skill files are under `/private/tmp/claude-501/bundled-skills/2.1.294/2409be76657f59d9d8d02ecd7d777bd4/claude-api/`:
 - `go/claude-api/README.md`, `go/claude-api/streaming.md`, `go/claude-api/tool-use.md`
 - `shared/tool-use-concepts.md` (the "Eager input streaming" section)
@@ -156,3 +158,48 @@ Also:
 6. The Makefile and `.env.example` lines needed.
 7. Deviations.
 8. Open questions.
+
+### 7. Amendments after the advisor's review (2026-11-27); these override §1–§6
+
+The Fable advisor read the SDK source (`anthropic-sdk-go` v1.84.0) and the skill docs. The orchestrator spot-checked the SDK lines cited. Pin **v1.84.0 or later**, and re-verify every line cited below against the version you pin.
+
+1. **Classify by error type first, then status.**
+   - A mid-stream SSE `error` event surfaces with the **open stream's status, 200** (`packages/ssestream/ssestream.go`, `richErrorDecoder`). The kind is only in `err.Type()`.
+   - Map `overloaded_error` → `ErrOverloaded`, `rate_limit_error` → `ErrRateLimited`, `api_error` → `ErrUnavailable`, `authentication_error`/`permission_error` → `ErrAuth`, `invalid_request_error`/`not_found_error`/`request_too_large` → `ErrInvalidRequest`; then fall back to §3's status table.
+   - Say why in a comment. Row 5's mid-stream case must go through this path.
+2. **The byte-identical replay needs a specific encoding of `Raw`.**
+   - The SDK honours `param.Override` on a message param, but re-encodes it **compact with HTML escaping on** (`packages/param/encoder.go`, `internal/encoding/json/shims/shims.go: EscapeHTMLByDefault = true`). So `<`, `>`, `&`, U+2028 and U+2029 become `\u003c` and so on.
+   - **Build `Raw` with the standard library `encoding/json` defaults** (compact, HTML escaping on), so the SDK's pass is a no-op.
+   - Row 2 stays as written. Add a case with `<`, `&` and U+2028 in the copy.
+   - Do **not** use the role-system raw override: `role: "system"` is typed (`BetaMessageParamRoleSystem`). Don't use `NewBetaSystemMessage`: it's the per-message `output_config` form.
+3. **Never take `Raw` or any tool `Input` from the SDK's `Accumulate`.**
+   - `betamessageutil.go` silently rewrites non-JSON tool input to `{}` ("so the block marshals"), so a `max_tokens` cut would look replayable.
+   - `Accumulate` also errors on an out-of-order `content_block_start`.
+   - Build the blocks yourself, keyed by `index`; deltas and stops of open blocks may interleave.
+   - Take usage and the stop fields from the events directly, or from `Accumulate` only for those.
+   - **Unknown block types** from `content_block_start` pass through to `Raw` verbatim.
+4. **`input_transformations`** arrive on **`message_start.message`**, and again on the final `message_delta` only after a mid-stream fallback (SDK `BetaMessage.InputTransformations`, `BetaRawMessageDeltaEvent.InputTransformations`; the skill's `preserved-thinking-migration/drop_block_probe.py` reads them the same way). Merge both. Row 3's fixture puts the entry in `message_start`.
+5. **No environment autoload.**
+   - `anthropic.NewClient` reads `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, profiles and federation by itself. A key and a token together give a 401; a stray `ANTHROPIC_BASE_URL` silently redirects the one outbound call.
+   - Use **`option.WithoutEnvironmentDefaults()`** + explicit `option.WithAPIKey`.
+   - **New test row 10:** with those variables set to junk in the test env, the request still reaches the fake server, carrying only `X-Api-Key` (no `Authorization`).
+6. **Timeouts.**
+   - `option.WithRequestTimeout` is per attempt and bounds the whole stream read.
+   - An SDK-internal deadline shows up as `context.DeadlineExceeded` from the SDK's own context. So check **the caller's** `ctx.Err() != nil` first; only then is it cancellation.
+   - The internal timeout maps to `ErrUnavailable`. Test both.
+7. **Table gaps:**
+   - 408 and 409 are SDK-retried; after the retries → `ErrUnavailable`.
+   - 402 (`billing_error`) → `ErrAuth`, with a message saying it is a billing/credit problem (no new kind; the interface stays as it is).
+8. **Retry backoff is real time** in the SDK (`time.After`, honouring `Retry-After-Ms`/`Retry-After`). Every retry fixture sends `Retry-After-Ms: 0`, so the tests don't sleep.
+9. **Live mini-eval and cassette:**
+   - **A config knob for the mismatch behaviour:** `LLM_THINKING_MISMATCH` = `drop_block` (default) or `error`. The eval runs with **`error`**, so any history edit fails loudly (`model-migration.md`, the three-step check: "In CI, set `error`").
+   - **The eval asserts, per turn:**
+     - `input_transformations` is empty
+     - `cache_read_input_tokens > 0` from the second turn on (`prompt-caching.md` § Verifying cache hits)
+   - **The eval includes one refine:** a second run on the same campaign that **reloads the conversation from Postgres** (`composer_turns` bytea) and replays it. A single run never exercises storage.
+   - **The cassette:** the SDK stream exposes no raw bytes, so record through `option.WithMiddleware`, teeing the response body. Keep no headers in the cassette (or scrub `request-id`, `anthropic-organization-id`, `anthropic-ratelimit-*`).
+10. **Tool schemas:** `BetaToolInputSchemaParam` has typed `Properties`/`Required`/`Type` only. Pass our schema with `param.Override[BetaToolInputSchemaParam](schema)`, keeping `propose_campaign`'s ordered properties. Row 1 compares against the golden tool file **modulo the SDK's HTML escaping**.
+
+**Recorded for the README** (orchestrator):
+- **No server-side refusal fallbacks.** A fallback model can't read Opus 5.5 thinking blocks, and our conversation fingerprint pins the model; a refusal ends the run with its stated reason.
+- **Caching TTLs stay as approved** (1h on the system marker and 1h on the automatic tail). The advisor notes that a 5-minute tail would cost less per turn. The live eval's cache write/read numbers decide whether to propose that change.
