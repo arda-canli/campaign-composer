@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T9a-2 (composer loop), T7c (pacer late-slot guard) — git worktrees |
+| **Running** | T9a-2 (composer loop), T7c (pacer late-slot guard), T6b-2 (campaign API), T9a-4 (demo LLM) — git worktrees. Next: T9a-3 (composer persistence + lease + SSE endpoint), then T10 walking skeleton |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
 | **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
