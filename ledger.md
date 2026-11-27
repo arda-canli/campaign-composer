@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | FE7 (report) — git worktree. Next: FE3a sign-in (after approval), T12a/T12b load proof, T11 UAT (needs a Resend key), README + ai-sessions |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T12a (load proof) — alone on the machine. Next: FE3a sign-in (after approval), T12a/T12b load proof, T11 UAT (needs a Resend key), README + ai-sessions |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,23 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — FE7 merged (the campaign report); every screen except sign-in is built.**
+  - **FE7:**
+    - six claims, each with its number and source (the cap per channel at the provider, one final state, duplicates across retries, consent at send, reports applied)
+    - headline tiles; a print run per channel; the shared throughput chart (moved to `views/shared/`); not delivered by reason with a drawer; the drafting runs
+  - **Real runs:** default faults, then 429 and 5xx at 5% + 2% lost acks (251 retries, 129 × 429, 8 replays, 0 duplicates). All claims green; busiest second 84/s.
+  - **What the 5% 429 run shows:** every 429 pauses the channel for Retry-After (≥1 s), so throughput falls to ~14/s average. That's correct provider semantics, and worth a line in the load report.
+  - **FE7 found on the real stack and fixed test-first:**
+    - a same-millisecond tie put "accepted" after the lost answer
+    - an `approving` campaign said "Nothing was queued"
+  - **Rulings (orchestrator):**
+    1. **"sent" = accepted by a provider** (accepted + delivered + undelivered). One shared `sentOf` in `views/shared/counts.ts`, pinned across Live, Campaigns and the report.
+    2. **The reports claim says "applied"** (signed callbacks + the reconciler), not "verified".
+  - **Orchestrator follow-up, test-first:** the inspector labelled reconciled reports "signature verified". They now say "found by the reconciler".
+  - **Backlog:** a `code` filter and a min-attempts filter on the messages list (the report's reason drawer pages client-side; no "inspect a retried message" link yet).
+  - **Gates on main (exit codes):** web-test 0 (2,343 tests), web-lint 0, web-build 0.
+  - **Next:** T12a alone on the machine (quiet), then T12b.
 
 - **2026-11-27 — FE8 merged (the landing with a lazy three.js audience).**
   - **The story:** the approved scroll story with example data (asserted consistent). The 5,000 customers are a three.js point cloud lit by channel, plus ring/flash at sign-off and leave-on-send.
