@@ -137,6 +137,9 @@ type Draft struct {
 	EmailSubject    string
 	EmailBody       string
 	Audience        *Audience
+	// Brief, when set, replaces the campaign's brief. It applies only while
+	// Claude has not drafted from it (the campaign has no conversation).
+	Brief *string
 }
 
 // CampaignPatch is what a status transition may set along the way. A nil or

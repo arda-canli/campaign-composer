@@ -134,6 +134,10 @@ type messageDetail struct {
 	// IdempotencyKey is the key the send carried to the provider: the
 	// message's id.
 	IdempotencyKey uuid.UUID `json:"idempotency_key"`
+	// AttemptLog is every call made to the messaging service for this message,
+	// in order (D-020). It is not called attempts: that key is the row's
+	// counter, and the screens already read it as a number.
+	AttemptLog []attemptRecordView `json:"attempt_log"`
 }
 
 // renderedView holds the fields of the message's channel.
@@ -181,6 +185,11 @@ func (a *API) getMessage(w http.ResponseWriter, r *http.Request) {
 		a.storeFailure(w, r, "get message", "message", err)
 		return
 	}
+	attempts, err := a.store.AttemptsFor(ctx, messageID)
+	if err != nil {
+		a.storeFailure(w, r, "get message", "message", err)
+		return
+	}
 
 	detail := messageDetail{
 		messageRow:        newMessageRow(m),
@@ -189,6 +198,7 @@ func (a *API) getMessage(w http.ResponseWriter, r *http.Request) {
 		Rendered:          a.render(c, m),
 		Events:            eventViews(records),
 		IdempotencyKey:    m.ID,
+		AttemptLog:        attemptViews(attempts),
 	}
 	httpx.WriteJSON(w, http.StatusOK, detail)
 }
@@ -221,6 +231,33 @@ func (a *API) render(c domain.Campaign, m domain.Message) renderedView {
 		out.SMSBody = one(c.SMSBody)
 	} else {
 		out.EmailSubject, out.EmailBody = one(c.EmailSubject), one(c.EmailBody)
+	}
+	return out
+}
+
+// attemptRecordView is one call to the messaging service.
+type attemptRecordView struct {
+	Attempt    int                   `json:"attempt"`
+	Outcome    domain.AttemptOutcome `json:"outcome"`
+	HTTPStatus *int                  `json:"http_status"`
+	ErrorCode  *string               `json:"error_code"`
+	Label      string                `json:"label"`
+	StartedAt  time.Time             `json:"started_at"`
+	DurationMS int64                 `json:"duration_ms"`
+}
+
+func attemptViews(attempts []domain.Attempt) []attemptRecordView {
+	out := make([]attemptRecordView, len(attempts))
+	for i, a := range attempts {
+		v := attemptRecordView{
+			Attempt: a.Number, Outcome: a.Outcome, ErrorCode: textPtr(a.ErrorCode), Label: AttemptLabel(a),
+			StartedAt: a.StartedAt, DurationMS: a.Duration.Milliseconds(),
+		}
+		if a.HTTPStatus != 0 {
+			status := a.HTTPStatus
+			v.HTTPStatus = &status
+		}
+		out[i] = v
 	}
 	return out
 }

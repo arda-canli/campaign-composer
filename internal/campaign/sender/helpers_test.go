@@ -180,7 +180,7 @@ func (p *fakeProvider) Send(ctx context.Context, key string, req contract.SendRe
 	if st.kind == acceptThenUnavailable {
 		return providerclient.Result{}, &providerclient.UnavailableError{Status: 503}
 	}
-	return providerclient.Result{ID: id, Status: contract.StatusAccepted, Replayed: seen, AcceptedAt: epoch.Add(time.Second)}, nil
+	return providerclient.Result{ID: id, Status: contract.StatusAccepted, HTTPStatus: 202, Replayed: seen, AcceptedAt: epoch.Add(time.Second)}, nil
 }
 
 func (p *fakeProvider) callLog() []providerCall {

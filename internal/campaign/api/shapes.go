@@ -43,6 +43,11 @@ type campaignView struct {
 	// Composing says that a compose run holds the draft right now: the editor
 	// and the approve button are off until it ends.
 	Composing bool `json:"composing"`
+	// PendingQuestion is the question Claude asked and the marketer has not
+	// answered, so a reload still shows it. It is null where nobody asked, while
+	// a run is working on the answer, and in every answer that does not read it
+	// (see attachPendingQuestion). It is model text, for the signed-in marketer.
+	PendingQuestion *string `json:"pending_question"`
 }
 
 // newCampaignView builds the view of c. counts are the campaign's message

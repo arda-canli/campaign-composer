@@ -13,9 +13,12 @@ import (
 )
 
 // ComposeRecords reads what Claude's runs left on a campaign: the draft it last
-// proposed and the record of each run. *store.Store implements it.
+// proposed, the question it is waiting on, whether it has drafted from the brief
+// and the record of each run. *store.Store implements it.
 type ComposeRecords interface {
 	LastProposal(ctx context.Context, id uuid.UUID) (*store.ProposalSnapshot, error)
+	PendingQuestion(ctx context.Context, id uuid.UUID) (string, error)
+	HasConversation(ctx context.Context, id uuid.UUID) (bool, error)
 	ComposeRuns(ctx context.Context, id uuid.UUID, limit int) ([]store.ComposeRun, error)
 }
 

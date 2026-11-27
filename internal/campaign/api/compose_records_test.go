@@ -131,12 +131,13 @@ func TestProposal_IsWhatClaudeProposedAndStaysSoWhenTheMarketerEditsTheDraft(t *
 	}
 }
 
-// A proposal stored before the rule was kept has the copy and no rule.
+// A proposal stored before the rule was kept has the copy and no rule. Such a
+// row is also from before last_proposed, so the test makes it one.
 func TestProposal_ASnapshotWithoutARuleHasANullRule(t *testing.T) {
 	f := newFixture(t)
 	c := f.seed(1, nil)
 	f.composeRun(c)
-	if _, err := f.env.Pool.Exec(t.Context(), `UPDATE composer_conversations SET last_proposal = '{"name":"Sepet","sms_body":"Selam","email_subject":"Konu","email_body":"Gövde"}'::jsonb WHERE campaign_id = $1`, c.ID); err != nil {
+	if _, err := f.env.Pool.Exec(t.Context(), `UPDATE composer_conversations SET last_proposed = NULL, last_proposal = '{"name":"Sepet","sms_body":"Selam","email_subject":"Konu","email_body":"Gövde"}'::jsonb WHERE campaign_id = $1`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 

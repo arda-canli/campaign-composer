@@ -929,7 +929,8 @@ func TestLastProposal_IsWhatTheRunProposedAndStaysSoWhenTheMarketerEditsTheDraft
 }
 
 // A snapshot stored before the rule was kept has the copy and no rule: it is
-// still the copy Claude proposed, and the route says the rule is unknown.
+// still the copy Claude proposed, and the route says the rule is unknown. Such a
+// row is also from before last_proposed, so the test makes it one.
 func TestLastProposal_ASnapshotStoredWithoutARuleStillGivesItsCopy(t *testing.T) {
 	e := newEnv(t)
 	c := e.createDraft(t, 1)
@@ -937,7 +938,7 @@ func TestLastProposal_ASnapshotStoredWithoutARuleStillGivesItsCopy(t *testing.T)
 	if _, err := e.store.FinishComposeRun(t.Context(), finish(c, run)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.pool.Exec(t.Context(), `UPDATE composer_conversations SET last_proposal = '{"name":"Sepet %30","sms_body":"Selam","email_subject":"Konu","email_body":"Gövde"}'::jsonb WHERE campaign_id = $1`, c.ID); err != nil {
+	if _, err := e.pool.Exec(t.Context(), `UPDATE composer_conversations SET last_proposed = NULL, last_proposal = '{"name":"Sepet %30","sms_body":"Selam","email_subject":"Konu","email_body":"Gövde"}'::jsonb WHERE campaign_id = $1`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 

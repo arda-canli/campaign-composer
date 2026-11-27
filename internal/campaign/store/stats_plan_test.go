@@ -128,3 +128,116 @@ func TestCampaignStats_PlansAtOneHundredThousandMessages(t *testing.T) {
 		t.Errorf("CampaignStats of 100,000 messages took %s, want well under 3s", took)
 	}
 }
+
+// seedAttemptsAndReports gives every message of the world the attempts it
+// counted (the last one the success, one in 25 of them a replay, the earlier
+// ones spread over the four failure causes) and every delivered message a
+// delivery report, one in 33 of them with a stale second.
+func (e env) seedAttemptsAndReports(t *testing.T) (attempts, reports int) {
+	t.Helper()
+	if _, err := e.pool.Exec(t.Context(), `
+		INSERT INTO message_attempts (campaign_id, message_id, channel, attempt, outcome, http_status, started_at, duration_ms)
+		SELECT m.campaign_id, m.id, m.channel, n,
+		       CASE WHEN n = m.attempts THEN CASE WHEN abs(hashtext(m.id::text)) % 25 = 0 THEN 'replayed' ELSE 'accepted' END
+		            ELSE (ARRAY['unavailable', 'rate_limited', 'timeout', 'network'])[1 + abs(hashtext(m.id::text || n)) % 4] END,
+		       CASE WHEN n = m.attempts THEN 202 ELSE 503 END,
+		       m.queued_at + n * interval '1 second', 20
+		  FROM messages m, LATERAL generate_series(1, m.attempts) n
+		 WHERE m.attempts >= 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(t.Context(), `
+		INSERT INTO delivery_events (event_id, message_id, channel, status, provider_message_id, occurred_at, received_at, outcome)
+		SELECT 'evt_' || m.id || '_applied', m.id, m.channel, 'delivered', 'p', m.finished_at, m.finished_at, 'applied'
+		  FROM messages m WHERE m.state = 'delivered'
+		UNION ALL
+		SELECT 'evt_' || m.id || '_stale', m.id, m.channel, 'undelivered', 'p', m.finished_at, m.finished_at, 'stale'
+		  FROM messages m WHERE m.state = 'delivered' AND abs(hashtext(m.id::text)) % 33 = 0`); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"message_attempts", "delivery_events"} {
+		if _, err := e.pool.Exec(t.Context(), "VACUUM ANALYZE "+table); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM message_attempts), (SELECT count(*) FROM delivery_events)`).Scan(&attempts, &reports); err != nil {
+		t.Fatal(err)
+	}
+	return attempts, reports
+}
+
+// Row 6 (T16): the two statements the attempt record added, at 100,000
+// messages in the target campaign (about 105,000 attempts of its own, among
+// about 210,000 in the table) and the delivery reports of 200,000 messages.
+// The plans and timings are logged (run with -v) for the report. What is
+// asserted is what makes the read scale with the campaign: the attempts
+// statement walks the campaign's own index, and the whole read stays far below
+// the interval at which the live screen polls it.
+func TestCampaignStats_AttemptStatementsPlanAtOneHundredThousandMessages(t *testing.T) {
+	e := newEnv(t)
+	c := e.seedStatsWorld(t, 100_000, 4, 25_000)
+	attempts, reports := e.seedAttemptsAndReports(t)
+	var own int
+	if err := e.pool.QueryRow(t.Context(), `SELECT count(*) FROM message_attempts WHERE campaign_id = $1`, c.ID).Scan(&own); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("world: %d attempts in all, %d of the campaign's own; %d delivery reports", attempts, own, reports)
+
+	// The reports statement reaches delivery_events through the campaign's
+	// messages. For half of all messages the planner is right to hash-join the
+	// two (it reads each once); what makes it scale with the campaign and not
+	// with the table is that a small campaign in the same table is read through
+	// the message_id index (checked below).
+	for _, q := range []struct{ name, sql, index string }{
+		{"attempts", store.StatsAttemptsSQL, "message_attempts_campaign"},
+		{"reports", store.StatsReportsSQL, ""},
+		{"latencies, with the timing columns", store.StatsLatencySQL, "messages_campaign_channel_state"},
+	} {
+		t.Run(q.name, func(t *testing.T) {
+			plan := e.explainAnalyze(t, q.sql, c.ID)
+			t.Logf("EXPLAIN ANALYZE of the %s statement:\n%s", q.name, plan)
+			if q.index != "" && !strings.Contains(plan, q.index) {
+				t.Errorf("the %s statement does not use %s:\n%s", q.name, q.index, plan)
+			}
+		})
+	}
+
+	started := time.Now()
+	got, err := e.store.CampaignStats(t.Context(), c.ID)
+	took := time.Since(started)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("CampaignStats of 100,000 messages with their attempts and reports took %s", took)
+	sms := got.Channels[domain.ChannelSMS]
+	if sms == nil || sms.RetriesByCause.Unavailable == 0 || sms.Reports.Applied == 0 {
+		t.Fatalf("sms = %+v, want retries and reports counted", sms)
+	}
+	if took > 3*time.Second {
+		t.Errorf("CampaignStats took %s, want well under 3s", took)
+	}
+}
+
+// A small campaign among the same 200,000 messages and 185,000 reports: its
+// delivery reports are found through the message_id index, so the read costs
+// what the campaign costs and not what the table does.
+func TestCampaignStats_ASmallCampaignReadsItsReportsThroughTheIndex(t *testing.T) {
+	e := newEnv(t)
+	e.seedStatsWorld(t, 100_000, 4, 25_000)
+	small := e.createDraft(t, 10)
+	if _, err := e.pool.Exec(t.Context(), `
+		INSERT INTO messages (id, campaign_id, customer_id, channel, address, vars, state, attempts, queued_at, accepted_at, finished_at, updated_at)
+		SELECT gen_random_uuid(), $1, gen_random_uuid(), 'sms', '+905550000000', '{}', 'delivered', 1, $2::timestamptz,
+		       $2::timestamptz + interval '1 second', $2::timestamptz + interval '2 seconds', $2::timestamptz
+		  FROM generate_series(1, 500)`, small.ID, epoch); err != nil {
+		t.Fatal(err)
+	}
+	e.seedAttemptsAndReports(t)
+
+	plan := e.explainAnalyze(t, store.StatsReportsSQL, small.ID)
+
+	t.Logf("EXPLAIN ANALYZE of the reports statement for a campaign of 500 messages:\n%s", plan)
+	if !strings.Contains(plan, "delivery_events_message_id") {
+		t.Errorf("the reports of a small campaign are not read through the message_id index:\n%s", plan)
+	}
+}

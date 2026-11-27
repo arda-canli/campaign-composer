@@ -51,6 +51,28 @@ type Rate struct {
 	Series        []RatePoint
 }
 
+// RetriesByCause counts the provider attempts that did not settle their message
+// because another attempt followed, by what went wrong with them. Replays are
+// counted apart: a replay is a success (the service had already accepted the
+// key), and it is how a lost acknowledgement ends.
+type RetriesByCause struct {
+	RateLimited, Unavailable, Timeout, Network, Replays int
+}
+
+// Reports counts the delivery reports received for a channel's messages: the
+// ones that moved a message (Applied) and the ones that arrived after it had
+// finished (Stale).
+type Reports struct{ Applied, Stale int }
+
+// Timing is when a channel's run started and ended, for the time to drain. A
+// value is nil until it has happened.
+type Timing struct {
+	// FirstQueued is when the first message was queued; FirstAccepted and
+	// LastAccepted bound the acceptances; LastFinished is the last time a
+	// message reached a final state.
+	FirstQueued, FirstAccepted, LastAccepted, LastFinished *time.Time
+}
+
 // ChannelStats is how one channel's run went.
 type ChannelStats struct {
 	Total int
@@ -68,6 +90,11 @@ type ChannelStats struct {
 	// to the delivery report, over the delivered ones.
 	QueueToAccept, AcceptToDelivered Latency
 	Rate                             Rate
+	// RetriesByCause, Reports and Timing are the attempt record (D-020), the
+	// delivery reports and the run's own clock.
+	RetriesByCause RetriesByCause
+	Reports        Reports
+	Timing         Timing
 }
 
 // CampaignStats is how a campaign's run went, per channel that has messages.
@@ -90,10 +117,11 @@ const (
 // grows in whole minutes (see bucketWidth).
 var bucketLadder = []int64{1, 2, 5, 10, 30, 60}
 
-// The stats are four statements of one read-only snapshot (see CampaignStats),
-// each a pass over the campaign's rows: how many messages are in which state
-// with which code and attempts; the latencies and the span of the acceptances;
-// the acceptances per bucket; and the busiest second.
+// The stats are six statements of one read-only snapshot (see CampaignStats):
+// four passes over the campaign's messages (how many are in which state with
+// which code and attempts; the latencies, the span of the acceptances and the
+// run's timing; the acceptances per bucket; and the busiest second), and two
+// over what hangs off them, the attempts and the delivery reports.
 const (
 	statsGroupsSQL = `
 	SELECT channel, state, error_code, attempts, count(*)
@@ -117,8 +145,8 @@ const (
 	SELECT channel,
 	       count(q), percentile_cont(ARRAY[0.5, 0.95]) WITHIN GROUP (ORDER BY q), max(q),
 	       count(d), percentile_cont(ARRAY[0.5, 0.95]) WITHIN GROUP (ORDER BY d), max(d),
-	       min(accepted_at), max(accepted_at)
-	  FROM (SELECT channel, accepted_at,
+	       min(accepted_at), max(accepted_at), min(queued_at), max(finished_at)
+	  FROM (SELECT channel, queued_at, accepted_at, finished_at,
 	               CASE WHEN accepted_at IS NOT NULL
 	                    THEN GREATEST(0, date_part('epoch', accepted_at - queued_at) * 1000) END AS q,
 	               CASE WHEN state = 'delivered' AND accepted_at IS NOT NULL AND finished_at IS NOT NULL
@@ -137,6 +165,33 @@ const (
 	 WHERE campaign_id = $1 AND accepted_at IS NOT NULL
 	 GROUP BY channel, bucket`
 
+	// A retry is an attempt that another attempt of the same message followed:
+	// the last attempt settles the message (accepted, replayed, rejected, or the
+	// one that gave up) and an attempt whose retry has not happened yet is still
+	// to be counted when it does. Counting the attempts that have a later one is
+	// what makes the causes add up to the messages' attempts beyond the first
+	// (ChannelStats.Retries), whatever the cause. The later attempt is a point
+	// lookup on the primary key (message_id, attempt). A replay is a success, and
+	// is counted wherever it is.
+	statsAttemptsSQL = `
+	SELECT a.channel, a.outcome, count(*)
+	  FROM message_attempts a
+	 WHERE a.campaign_id = $1
+	   AND a.outcome IN ('replayed', 'rate_limited', 'unavailable', 'timeout', 'network')
+	   AND (a.outcome = 'replayed'
+	        OR EXISTS (SELECT 1 FROM message_attempts later WHERE later.message_id = a.message_id AND later.attempt > a.attempt))
+	 GROUP BY a.channel, a.outcome`
+
+	// Delivery reports carry no campaign, only the message they are about, so
+	// they are reached through the campaign's messages. delivery_events has an
+	// index on message_id for exactly this join.
+	statsReportsSQL = `
+	SELECT m.channel, e.outcome, count(*)
+	  FROM messages m
+	  JOIN delivery_events e ON e.message_id = m.id
+	 WHERE m.campaign_id = $1
+	 GROUP BY m.channel, e.outcome`
+
 	statsPeakSQL = `
 	SELECT channel, max(n)
 	  FROM (SELECT channel, count(*) AS n
@@ -147,7 +202,7 @@ const (
 )
 
 // CampaignStats reads how a campaign's run went, per channel that has messages.
-// All four statements run in one read-only, repeatable-read transaction, so the
+// All the statements run in one read-only, repeatable-read transaction, so the
 // totals, the latencies and the series describe the same instant even while
 // the campaign is being written. An unknown campaign has no channels.
 func (s *Store) CampaignStats(ctx context.Context, campaignID uuid.UUID) (CampaignStats, error) {
@@ -181,6 +236,12 @@ func (s *Store) campaignStats(ctx context.Context, campaignID uuid.UUID) (Campai
 		return CampaignStats{}, err
 	}
 	if err := readRate(ctx, tx, campaignID, stats.Channels, spans); err != nil {
+		return CampaignStats{}, err
+	}
+	if err := readRetries(ctx, tx, campaignID, stats.Channels); err != nil {
+		return CampaignStats{}, err
+	}
+	if err := readReports(ctx, tx, campaignID, stats.Channels); err != nil {
 		return CampaignStats{}, err
 	}
 	return stats, nil
@@ -272,8 +333,8 @@ func readLatencies(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channel
 		var qn, dn int
 		var qpct, dpct []float64 // [p50, p95]; NULL (nil) when the interval is over no message
 		var qmax, dmax *float64
-		var first, last *time.Time
-		if err := rows.Scan(&channel, &qn, &qpct, &qmax, &dn, &dpct, &dmax, &first, &last); err != nil {
+		var first, last, queued, finished *time.Time
+		if err := rows.Scan(&channel, &qn, &qpct, &qmax, &dn, &dpct, &dmax, &first, &last, &queued, &finished); err != nil {
 			return nil, fmt.Errorf("measure latencies: %w", err)
 		}
 		cs := channels[domain.Channel(channel)]
@@ -282,6 +343,7 @@ func readLatencies(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channel
 		}
 		cs.QueueToAccept = latency(qn, qpct, qmax)
 		cs.AcceptToDelivered = latency(dn, dpct, dmax)
+		cs.Timing = Timing{FirstQueued: utcPtr(queued), FirstAccepted: utcPtr(first), LastAccepted: utcPtr(last), LastFinished: utcPtr(finished)}
 		if first != nil && last != nil {
 			spans[domain.Channel(channel)] = span{first.UTC(), last.UTC()}
 		}
@@ -388,6 +450,73 @@ func readRate(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channels map
 	}
 	if err := peaks.Err(); err != nil {
 		return fmt.Errorf("find the busiest second: %w", err)
+	}
+	return nil
+}
+
+// readRetries fills the retries by cause and the replays of every channel that
+// has any.
+func readRetries(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channels map[domain.Channel]*ChannelStats) error {
+	rows, err := tx.Query(ctx, statsAttemptsSQL, campaignID)
+	if err != nil {
+		return fmt.Errorf("count retries: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var channel, outcome string
+		var n int
+		if err := rows.Scan(&channel, &outcome, &n); err != nil {
+			return fmt.Errorf("count retries: %w", err)
+		}
+		cs := channels[domain.Channel(channel)]
+		if cs == nil {
+			continue
+		}
+		switch domain.AttemptOutcome(outcome) {
+		case domain.AttemptReplayed:
+			cs.RetriesByCause.Replays = n
+		case domain.AttemptRateLimited:
+			cs.RetriesByCause.RateLimited = n
+		case domain.AttemptUnavailable:
+			cs.RetriesByCause.Unavailable = n
+		case domain.AttemptTimeout:
+			cs.RetriesByCause.Timeout = n
+		case domain.AttemptNetwork:
+			cs.RetriesByCause.Network = n
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("count retries: %w", err)
+	}
+	return nil
+}
+
+// readReports fills the delivery report counts of every channel that has any.
+func readReports(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channels map[domain.Channel]*ChannelStats) error {
+	rows, err := tx.Query(ctx, statsReportsSQL, campaignID)
+	if err != nil {
+		return fmt.Errorf("count delivery reports: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var channel, outcome string
+		var n int
+		if err := rows.Scan(&channel, &outcome, &n); err != nil {
+			return fmt.Errorf("count delivery reports: %w", err)
+		}
+		cs := channels[domain.Channel(channel)]
+		if cs == nil {
+			continue
+		}
+		switch outcome {
+		case "applied":
+			cs.Reports.Applied = n
+		case "stale":
+			cs.Reports.Stale = n
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("count delivery reports: %w", err)
 	}
 	return nil
 }

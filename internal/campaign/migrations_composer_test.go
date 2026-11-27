@@ -209,13 +209,14 @@ func TestMigrations_DownFromTheComposerRemovesItsTablesAndColumns(t *testing.T) 
 		t.Fatalf("before going down: tables = %v %v %v, compose columns = %d (err %v); want all present", conversations, turns, runs, columns, err)
 	}
 
-	// Down rolls back the newest migration, which is this one.
-	res, err := provider.Down(t.Context())
+	// The composer's is no longer the newest migration (the attempts' is, and it
+	// is tested on its own), so go down past both.
+	results, err := provider.DownTo(t.Context(), 6)
 	if err != nil {
-		t.Fatalf("Down: %v", err)
+		t.Fatalf("DownTo: %v", err)
 	}
-	if res.Source.Version != 7 {
-		t.Errorf("Down rolled back migration %d, want 7 (the composer's)", res.Source.Version)
+	if n := len(results); n != 2 || results[n-1].Source.Version != 7 {
+		t.Errorf("DownTo(6) rolled back %d migrations, want 2 ending with 7 (the composer's)", n)
 	}
 
 	if err := pool.QueryRow(t.Context(), probe).Scan(&conversations, &turns, &runs, &columns, &campaigns, &throttle); err != nil {

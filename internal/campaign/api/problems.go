@@ -119,6 +119,10 @@ func (a *API) storeFailure(w http.ResponseWriter, r *http.Request, op, what stri
 	case errors.Is(err, store.ErrNotFound):
 		notFound(w, r, what)
 		return resultNotFound
+	case errors.Is(err, store.ErrBriefLocked):
+		// Before ErrConflict, which it is one of: "reload it" would not help.
+		problem(w, r, http.StatusConflict, CodeConflict, "the brief can't change once Claude has drafted from it; start a new campaign")
+		return resultConflict
 	case errors.Is(err, store.ErrConflict):
 		problem(w, r, http.StatusConflict, CodeConflict, "the campaign changed or is no longer a draft; reload it and try again")
 		return resultConflict

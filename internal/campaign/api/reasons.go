@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 )
 
 // reasonLabels say, in plain English, what an error code of messages.error_code
@@ -70,4 +72,46 @@ func ReasonLabel(code string) string {
 		}
 	}
 	return code
+}
+
+// AttemptLabel says in plain English how one call to the messaging service
+// ended, for the message inspector's timeline. A rejection carries the words of
+// the reason it was refused for. An outcome nobody wrote a label for is its own
+// label, which is honest and never empty.
+func AttemptLabel(a domain.Attempt) string {
+	withStatus := func(base string) string {
+		if a.HTTPStatus == 0 {
+			return base
+		}
+		return fmt.Sprintf("%s (HTTP %d)", base, a.HTTPStatus)
+	}
+	switch a.Outcome {
+	case domain.AttemptAccepted:
+		return "Accepted"
+	case domain.AttemptReplayed:
+		return "Replayed: the service had already accepted this key"
+	case domain.AttemptRateLimited:
+		return "Rate limited (429): the channel paused"
+	case domain.AttemptUnavailable:
+		if a.ErrorCode == domain.AttemptCodeBadResponse {
+			return withStatus("The service's answer could not be read")
+		}
+		return withStatus("Service unavailable")
+	case domain.AttemptTimeout:
+		return "Timed out: no answer in time"
+	case domain.AttemptNetwork:
+		switch a.ErrorCode {
+		case domain.AttemptCodeCanceled:
+			return "Cut short: the sender was stopping"
+		case domain.AttemptCodeUnexpected:
+			return "Failed before an answer (unexpected error)"
+		}
+		return "No connection to the service"
+	case domain.AttemptRejected:
+		if a.ErrorCode != "" {
+			return "Rejected: " + ReasonLabel(a.ErrorCode)
+		}
+		return withStatus("Rejected by the service")
+	}
+	return string(a.Outcome)
 }

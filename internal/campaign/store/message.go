@@ -135,14 +135,31 @@ func (s *Store) GetMessage(ctx context.Context, id uuid.UUID) (domain.Message, e
 // makes Postgres re-check that guard against the newest row, so of a callback
 // and a worker racing on one message, each sees the other's result.
 //
-// target exists only to tell "no such message" from "guard refused": the final
-// SELECT returns (found, updated).
+// target tells "no such message" from "guard refused" (the final SELECT returns
+// (found, updated)) and carries the campaign and channel an attempt row needs.
+//
+// att records the provider call the transition settles (D-020) in this same
+// statement, so the attempt and the state change commit or roll back together
+// with no transaction to open: a statement is atomic, and the send path keeps
+// its one round trip. It is inserted whether or not the guard let the state
+// change through, because the call happened either way, and ON CONFLICT makes
+// a job that River hands out again after a crash write it once. A data-modifying
+// CTE runs to completion although nothing reads it. With no attempt ($12 is
+// NULL) it inserts nothing; for an unknown message, target is empty and so is
+// the insert.
 //
 // accepted_at and finished_at take the patch's value first, then the stored
 // one, and only then the transition time, so a no-op repeat never overwrites
 // an earlier timestamp.
 const transitionMessageSQL = `
-	WITH target AS (SELECT 1 FROM messages WHERE id = $1),
+	WITH target AS (SELECT campaign_id, channel FROM messages WHERE id = $1),
+	att AS (
+		INSERT INTO message_attempts (campaign_id, message_id, channel, attempt, outcome, http_status, error_code, started_at, duration_ms)
+		SELECT campaign_id, $1, channel, $12::int, $13::text, $14::int, $15::text, $16::timestamptz, $17::int
+		  FROM target
+		 WHERE $12::int IS NOT NULL
+		ON CONFLICT (message_id, attempt) DO NOTHING
+		RETURNING 1),
 	upd AS (
 		UPDATE messages
 		   SET state = $2::text,
@@ -168,6 +185,10 @@ const transitionMessageSQL = `
 // rather than a quiet false, so a worker cannot mistake a missing message for
 // one that is already past sending, and an unknown actor is an error rather
 // than a refusal for the same reason.
+//
+// patch.Attempt, when set, is recorded with the transition and also when the
+// guard refuses it (see transitionMessageSQL). An attempt the database would
+// refuse is an error and applies nothing.
 func (s *Store) TransitionMessage(ctx context.Context, id uuid.UUID, to domain.MessageState, by domain.Actor, patch domain.MessagePatch) (changed bool, err error) {
 	if !by.Valid() {
 		return false, fmt.Errorf("transition message %s to %s: unknown actor %d", id, to, by)
@@ -181,11 +202,18 @@ func (s *Store) TransitionMessage(ctx context.Context, id uuid.UUID, to domain.M
 	if patch.IncrementAttempts {
 		attempts = 1
 	}
+	if patch.Attempt != nil {
+		if err := validateAttempt(patch.Attempt); err != nil {
+			return false, fmt.Errorf("transition message %s to %s: %w", id, to, err)
+		}
+	}
+	att := newAttemptArgs(patch.Attempt)
 
 	var found, updated int64
 	err = s.pool.QueryRow(ctx, transitionMessageSQL,
 		id, string(to), attempts, patch.ProviderMessageID, patch.ErrorCode, patch.ErrorDetail,
-		patch.AcceptedAt, patch.FinishedAt, s.clock.Now(), from, to.Terminal()).Scan(&found, &updated)
+		patch.AcceptedAt, patch.FinishedAt, s.clock.Now(), from, to.Terminal(),
+		att.number, att.outcome, att.httpStatus, att.errorCode, att.startedAt, att.durationMS).Scan(&found, &updated)
 	if err != nil {
 		return false, fmt.Errorf("transition message %s to %s: %w", id, to, err)
 	}

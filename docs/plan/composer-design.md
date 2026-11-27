@@ -68,7 +68,7 @@ Every tool is narrow and read-only, with `strict: true`, `additionalProperties: 
 
 | Tool | Input | Result (JSON) | Purpose |
 |---|---|---|---|
-| `count_audience` | `{rule}` | `{rule (normalised), description, total, sms, email, max_first_name_len}`, or `is_error` with field paths | Size the rule and get the worst-case name length. The prompt says to count before proposing. |
+| `count_audience` | `{rule}` | `{rule (normalised), description, total, sms, email, both, max_first_name_len}`, or `is_error` with field paths | Size the rule and get the worst-case name length. The prompt says to count before proposing. |
 | `sample_audience` | `{rule, limit}` (1–5 in Go) | Masked customers: first name, last initial, district, consents, last cart, last purchase | Check that the rule matches the brief, and see real names |
 | `find_customer` | `{query}` (2–100 characters) | Up to 5 masked customers, each **with `id`** | Single-customer briefs ("send X to Ayşe"). See decision 5: it needs a `customer` condition to be useful. |
 | `ask_marketer` | `{question}` (≤300 characters in Go) | Ends the run in `question`. The marketer's answer comes back later **as this call's `tool_result`**. | Only when the brief can't be acted on with stated assumptions. The prompt biases hard toward "assume and say so". |

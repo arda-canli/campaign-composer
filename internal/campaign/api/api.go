@@ -62,6 +62,7 @@ type Store interface {
 	GetMessage(ctx context.Context, id uuid.UUID) (domain.Message, error)
 	ListMessages(ctx context.Context, campaignID uuid.UUID, channel domain.Channel, state domain.MessageState, limit int, before *uuid.UUID) ([]domain.Message, error)
 	DeliveryEventsFor(ctx context.Context, messageID uuid.UUID) ([]store.DeliveryEventRecord, error)
+	AttemptsFor(ctx context.Context, messageID uuid.UUID) ([]domain.Attempt, error)
 }
 
 // Approver approves a draft campaign. *approval.Service implements it. Its

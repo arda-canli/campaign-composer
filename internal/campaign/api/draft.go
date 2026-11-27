@@ -23,8 +23,10 @@ import (
 type draftRequest struct {
 	// Version is the draft's version the edit was made from. PATCH requires
 	// it; the check ignores it.
-	Version      *int          `json:"version"`
-	Name         *string       `json:"name"`
+	Version *int    `json:"version"`
+	Name    *string `json:"name"`
+	// Brief replaces the campaign's brief, while Claude has not drafted from it.
+	Brief        *string       `json:"brief"`
 	Rule         *segment.Rule `json:"rule"`
 	SMSBody      *string       `json:"sms_body"`
 	EmailSubject *string       `json:"email_subject"`
@@ -57,7 +59,9 @@ const (
 
 // draftFields is the draft as it would be after the edit.
 type draftFields struct {
-	name                string
+	name string
+	// brief is the new brief, nil when the edit leaves it alone.
+	brief               *string
 	rule                *segment.Rule
 	sms, subject, email string
 }
@@ -67,6 +71,14 @@ type draftFields struct {
 // string in the database would mean nothing to anyone.
 func merge(c domain.Campaign, req draftRequest) draftFields {
 	d := draftFields{name: c.Name, rule: c.Rule, sms: c.SMSBody, subject: c.EmailSubject, email: c.EmailBody}
+	if req.Brief != nil {
+		d.brief = req.Brief
+		// The name the brief gave follows the brief; a name the marketer chose
+		// (or sends in the same request) does not.
+		if req.Name == nil && c.Name == derivedName(c.Brief) {
+			d.name = derivedName(*req.Brief)
+		}
+	}
 	if req.Name != nil {
 		d.name = strings.TrimSpace(*req.Name)
 	}
@@ -123,6 +135,11 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 	ev := evaluation{fields: merge(c, req), issues: []issueView{}, warnings: []warningView{}}
 	d := ev.fields
 
+	if req.Brief != nil {
+		if code, message := briefProblem(*req.Brief); code != "" {
+			ev.issues = append(ev.issues, issueView{Field: "brief", Code: code, Message: message})
+		}
+	}
 	if req.Name != nil {
 		ev.issues = append(ev.issues, nameIssues(d.name)...)
 	}
@@ -329,7 +346,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	d := ev.fields
 	saved, err := a.store.UpdateDraft(ctx, id, *req.Version, domain.Draft{
 		Name: d.name, Rule: ev.rule, RuleDescription: ev.description,
-		SMSBody: d.sms, EmailSubject: d.subject, EmailBody: d.email, Audience: ev.audience,
+		SMSBody: d.sms, EmailSubject: d.subject, EmailBody: d.email, Audience: ev.audience, Brief: d.brief,
 	})
 	if err != nil {
 		// A concurrent edit between the read above and this write is a
@@ -339,7 +356,13 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	}
 	a.metrics.edit(opPatch, resultOK)
 	a.log.DebugContext(ctx, "draft saved", slog.String("campaign_id", id.String()), slog.Int("version", saved.Version))
-	httpx.WriteJSON(w, http.StatusOK, newCampaignView(saved, domain.NewCounts(), a.clock.Now()))
+	view := newCampaignView(saved, domain.NewCounts(), a.clock.Now())
+	if err := a.attachPendingQuestion(ctx, &view, saved); err != nil {
+		// The edit is saved; only the question could not be read. The next read
+		// of the campaign shows it, so this is not worth failing the save for.
+		a.log.WarnContext(ctx, "could not read the pending question", slog.String("campaign_id", id.String()), slog.Any("error", err))
+	}
+	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
 // checkView is the answer of the dry run.
@@ -373,6 +396,14 @@ func (a *API) check(w http.ResponseWriter, r *http.Request) {
 	cur, err := a.store.GetCampaign(ctx, id)
 	if err == nil {
 		err = editable(cur, 0)
+	}
+	if err == nil && req.Brief != nil && a.records != nil {
+		// A save of this edit would be refused for the brief, so the check says
+		// so too.
+		var drafted bool
+		if drafted, err = a.records.HasConversation(ctx, id); err == nil && drafted {
+			err = fmt.Errorf("campaign %s: %w", id, store.ErrBriefLocked)
+		}
 	}
 	if err != nil {
 		a.metrics.edit(opCheck, a.storeFailure(w, r, "check", "campaign", err))

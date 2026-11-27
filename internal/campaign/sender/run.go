@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"time"
 	"unicode/utf8"
 
@@ -82,7 +83,7 @@ func (r *run) execute(ctx context.Context) error {
 	// sending without an answer (fail closed).
 	consented, err := r.w.consent.Consented(ctx, m.Channel, m.CustomerID)
 	if err != nil {
-		return r.retryOrGiveUp(ctx, CodeConsentUnavailable, fmt.Errorf("consent check: %w", err))
+		return r.retryOrGiveUp(ctx, CodeConsentUnavailable, fmt.Errorf("consent check: %w", err), nil)
 	}
 	if !consented {
 		return r.skip(ctx)
@@ -107,7 +108,7 @@ func (r *run) execute(ctx context.Context) error {
 	// a message that will not be sent never takes a slot of the channel's rate.
 	snooze, err := r.w.pacer.Wait(ctx, m.Channel)
 	if err != nil {
-		return r.retryOrGiveUp(ctx, CodePacerUnavailable, fmt.Errorf("pacer: %w", err))
+		return r.retryOrGiveUp(ctx, CodePacerUnavailable, fmt.Errorf("pacer: %w", err), nil)
 	}
 	if snooze > 0 {
 		r.finish(ctx, slog.LevelDebug, outcomeSnoozedPacer, "held back by the pacer", slog.Duration("snooze", snooze))
@@ -138,11 +139,13 @@ func (r *run) execute(ctx context.Context) error {
 	r.attempts++
 	r.markedSending = true
 
-	// 7. Send.
+	// 7. Send. The call is timed on the worker's clock: started_at is the
+	// moment before the request goes out, and the attempt row says how long the
+	// provider took to answer.
 	start := r.w.clock.Now()
 	res, sendErr := r.w.senders[m.Channel].Send(ctx, m.ID.String(), req)
 	took := r.w.clock.Now().Sub(start)
-	return r.settle(ctx, res, sendErr, took)
+	return r.settle(ctx, res, sendErr, start, took)
 }
 
 // render builds the request for the message. When ok is false the message
@@ -187,11 +190,15 @@ func (r *run) render(ctx context.Context) (req contract.SendRequest, ok bool, er
 // the answer is known, so the bookkeeping runs on a context that is not
 // cancelled with it. Dropping a 202 on the floor would not double-send (the
 // retry is a replay), but it would leave the message sending for no reason.
-func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr error, took time.Duration) error {
+//
+// Every outcome here also records the attempt (D-020), in the same statement
+// as the message's state change, so the record and the state cannot disagree.
+func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr error, start time.Time, took time.Duration) error {
 	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
 	defer cancel()
 	ch := string(r.msg.Channel)
 	observe := func(result string) { r.w.m.provider.WithLabelValues(ch, result).Observe(took.Seconds()) }
+	att := r.attemptOf(res, sendErr, start, took)
 
 	var (
 		limited  *providerclient.RateLimitedError
@@ -199,26 +206,85 @@ func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr err
 	)
 	switch {
 	case sendErr == nil:
-		return r.accepted(bctx, res, observe)
+		return r.accepted(bctx, res, observe, att)
 
 	case errors.As(sendErr, &limited):
 		observe("rate_limited")
-		return r.rateLimited(bctx, limited.RetryAfter)
+		return r.rateLimited(bctx, limited.RetryAfter, att)
 
 	case errors.As(sendErr, &rejected):
 		observe("rejected")
-		return r.rejected(bctx, rejected)
+		return r.rejected(bctx, rejected, att)
 
 	default:
 		// A 5xx, a timeout, a network error, or anything else we did not
 		// expect: the outcome is unknown, so the retry reuses the key.
 		observe("unavailable")
-		return r.retryOrGiveUp(ctx, CodeProviderUnavailable, fmt.Errorf("send to provider: %w", sendErr))
+		return r.retryOrGiveUp(ctx, CodeProviderUnavailable, fmt.Errorf("send to provider: %w", sendErr), att)
 	}
 }
 
-func (r *run) accepted(ctx context.Context, res providerclient.Result, observe func(string)) error {
-	patch := domain.MessagePatch{ProviderMessageID: &res.ID}
+// attemptOf builds the record of the call that has just returned. The number is
+// the message's own attempt counter and not River's: a job that snoozes after a
+// 429 gets its attempt back, so River's number would repeat and the second call
+// would collide with the first in the table.
+func (r *run) attemptOf(res providerclient.Result, sendErr error, start time.Time, took time.Duration) *domain.Attempt {
+	a := &domain.Attempt{Number: r.attempts, StartedAt: start, Duration: took}
+	var (
+		limited     *providerclient.RateLimitedError
+		rejected    *providerclient.RejectedError
+		unavailable *providerclient.UnavailableError
+	)
+	switch {
+	case sendErr == nil:
+		a.Outcome, a.HTTPStatus = domain.AttemptAccepted, res.HTTPStatus
+		if res.Replayed {
+			a.Outcome = domain.AttemptReplayed
+		}
+	case errors.As(sendErr, &limited):
+		a.Outcome, a.HTTPStatus = domain.AttemptRateLimited, 429
+	case errors.As(sendErr, &rejected):
+		a.Outcome, a.HTTPStatus, a.ErrorCode = domain.AttemptRejected, rejected.Status, rejectionCode(rejected)
+	case errors.As(sendErr, &unavailable):
+		a.Outcome, a.HTTPStatus, a.ErrorCode = unavailableOutcome(unavailable)
+	default:
+		// Nothing the client is documented to return. The outcome of the call
+		// is unknown, which is what the network outcome says, and the code says
+		// that we do not know why.
+		a.Outcome, a.ErrorCode = domain.AttemptNetwork, domain.AttemptCodeUnexpected
+	}
+	return a
+}
+
+// rejectionCode is the code a rejected message fails with: the provider's own,
+// or the status when the answer came without one.
+func rejectionCode(rej *providerclient.RejectedError) string {
+	if rej.Code != "" {
+		return rej.Code
+	}
+	return fmt.Sprintf("http_%d", rej.Status)
+}
+
+// unavailableOutcome tells the ways a call without a usable answer went wrong
+// apart: it ran out of time, it was cut short by our own cancellation, an
+// answer came but could not be used, a 5xx, or nothing came at all.
+func unavailableOutcome(u *providerclient.UnavailableError) (domain.AttemptOutcome, int, string) {
+	var netErr net.Error
+	switch {
+	case errors.Is(u.Err, context.DeadlineExceeded) || (errors.As(u.Err, &netErr) && netErr.Timeout()):
+		return domain.AttemptTimeout, u.Status, ""
+	case errors.Is(u.Err, context.Canceled):
+		return domain.AttemptNetwork, u.Status, domain.AttemptCodeCanceled
+	case u.Status != 0 && u.Err != nil:
+		return domain.AttemptUnavailable, u.Status, domain.AttemptCodeBadResponse
+	case u.Status != 0:
+		return domain.AttemptUnavailable, u.Status, ""
+	}
+	return domain.AttemptNetwork, 0, ""
+}
+
+func (r *run) accepted(ctx context.Context, res providerclient.Result, observe func(string), att *domain.Attempt) error {
+	patch := domain.MessagePatch{ProviderMessageID: &res.ID, Attempt: att}
 	if !res.AcceptedAt.IsZero() {
 		at := res.AcceptedAt.UTC()
 		patch.AcceptedAt = &at
@@ -253,7 +319,7 @@ func (r *run) accepted(ctx context.Context, res providerclient.Result, observe f
 // The pause comes first, and a failure to record it is logged rather than
 // fatal: this message is handled either way, and the other jobs of the channel
 // would then find out the hard way, with a 429 of their own.
-func (r *run) rateLimited(ctx context.Context, retryAfter time.Duration) error {
+func (r *run) rateLimited(ctx context.Context, retryAfter time.Duration, att *domain.Attempt) error {
 	ch := string(r.msg.Channel)
 	if err := r.w.pacer.Pause(ctx, r.msg.Channel, max(retryAfter, minSnooze)); err != nil {
 		r.log.WarnContext(ctx, "could not pause the channel after a rate limit", slog.String("error", err.Error()))
@@ -262,7 +328,7 @@ func (r *run) rateLimited(ctx context.Context, retryAfter time.Duration) error {
 	}
 	// A failed write leaves the message sending, which the retry handles the
 	// same way, so it is logged rather than turned into a second failure.
-	if _, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{}); err != nil {
+	if _, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{Attempt: att}); err != nil {
 		r.log.WarnContext(ctx, "could not put a rate-limited message back in the queue", slog.String("error", err.Error()))
 	}
 	snooze := r.snoozeFor(retryAfter)
@@ -283,12 +349,9 @@ func (r *run) snoozeFor(retryAfter time.Duration) time.Duration {
 
 // rejected fails the message for good: the service said the request itself is
 // wrong, so no retry can help.
-func (r *run) rejected(ctx context.Context, rej *providerclient.RejectedError) error {
-	code := rej.Code
-	if code == "" {
-		code = fmt.Sprintf("http_%d", rej.Status)
-	}
-	if err := r.transitionFailed(ctx, code, truncate(rej.Detail, maxDetailBytes)); err != nil {
+func (r *run) rejected(ctx context.Context, rej *providerclient.RejectedError, att *domain.Attempt) error {
+	code := rejectionCode(rej)
+	if err := r.transitionFailed(ctx, code, truncate(rej.Detail, maxDetailBytes), att); err != nil {
 		return err
 	}
 	r.finish(ctx, slog.LevelInfo, outcomeRejected, "the service rejected the message",
@@ -302,9 +365,13 @@ func (r *run) rejected(ctx context.Context, rej *providerclient.RejectedError) e
 // down: the message goes back to the queue and the job errors, so River
 // retries it at NextRetry. On the last attempt the message fails with code
 // instead, and the error still goes up so River discards the job (our
-// dead-letter queue). While the process is shutting down nothing is failed:
-// River runs the job again without using an attempt, so the message can still
-// be sent. A job that merely timed out is not shutdown; it fails.
+// dead-letter queue). att is the provider call that ended this way, written
+// with the message's state change either way; it is nil when nothing was sent
+// (consent or the pacer could not answer), which leaves no attempt row.
+//
+// While the process is shutting down nothing is failed: River runs the job
+// again without using an attempt, so the message can still be sent. A job that
+// merely timed out is not shutdown; it fails.
 //
 // River only treats a job as stopped by a shutdown (interrupted, attempt given
 // back) if its context was cancelled for it and the error returned wraps
@@ -321,7 +388,7 @@ func (r *run) rejected(ctx context.Context, rej *providerclient.RejectedError) e
 // legitimate; only the reported state can be off, and a late delivery report
 // is ignored because terminal states are final. The reconciler (T8) closes
 // this gap.
-func (r *run) retryOrGiveUp(ctx context.Context, code string, err error) error {
+func (r *run) retryOrGiveUp(ctx context.Context, code string, err error, att *domain.Attempt) error {
 	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
 	defer cancel()
 
@@ -330,7 +397,7 @@ func (r *run) retryOrGiveUp(ctx context.Context, code string, err error) error {
 		err = fmt.Errorf("%w (%w)", err, ctx.Err())
 	}
 	if r.lastAttempt() && !shuttingDown {
-		if werr := r.transitionFailed(bctx, code, truncate(err.Error(), maxDetailBytes)); werr != nil {
+		if werr := r.transitionFailed(bctx, code, truncate(err.Error(), maxDetailBytes), att); werr != nil {
 			r.log.ErrorContext(ctx, "could not record the final failure", slog.String("error", werr.Error()))
 		}
 		r.finish(ctx, slog.LevelWarn, outcomeFailedFinal, "giving up on the message after the last attempt",
@@ -340,7 +407,7 @@ func (r *run) retryOrGiveUp(ctx context.Context, code string, err error) error {
 	if r.markedSending {
 		// Show the message waiting rather than in flight. A failed write is
 		// harmless: the retry finds it sending and carries on.
-		_, werr := r.w.store.TransitionMessage(bctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{})
+		_, werr := r.w.store.TransitionMessage(bctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{Attempt: att})
 		if werr != nil {
 			r.log.WarnContext(ctx, "could not put the message back in the queue", slog.String("error", werr.Error()))
 		}
@@ -364,7 +431,7 @@ func (r *run) skip(ctx context.Context) error {
 // job normally, or river.JobCancel to cancel it, which keeps the job visible
 // as a failure in River's own counts.
 func (r *run) failFinally(ctx context.Context, outcome, code, detail string, wrap func(error) error) error {
-	if err := r.transitionFailed(ctx, code, detail); err != nil {
+	if err := r.transitionFailed(ctx, code, detail, nil); err != nil {
 		return err
 	}
 	r.finish(ctx, slog.LevelWarn, outcome, "the message failed", slog.String("error_code", code), slog.String("detail", detail))
@@ -375,10 +442,11 @@ func (r *run) failFinally(ctx context.Context, outcome, code, detail string, wra
 }
 
 // transitionFailed moves the message to failed from queued or sending, the
-// two states a running job can find it in.
-func (r *run) transitionFailed(ctx context.Context, code, detail string) error {
+// two states a running job can find it in. att is the provider call that ended
+// it, nil when the message failed before anything was sent.
+func (r *run) transitionFailed(ctx context.Context, code, detail string, att *domain.Attempt) error {
 	_, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateFailed, domain.ActorWorker,
-		domain.MessagePatch{ErrorCode: &code, ErrorDetail: &detail})
+		domain.MessagePatch{ErrorCode: &code, ErrorDetail: &detail, Attempt: att})
 	if err != nil {
 		return fmt.Errorf("fail message (%s): %w", code, err)
 	}
