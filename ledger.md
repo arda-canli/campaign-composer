@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T10b (compose + web + smoke), T13 (insight endpoints), FE2b (components), T9b (Anthropic client) — git worktrees. Next: FE2c (stream-driven components), FE3 |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T13 (insight endpoints), FE2b (components + Go SMS parts fix), T9b (Anthropic client) — git worktrees. Next: FE2c (stream-driven components), FE3 |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,30 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T10b merged: one `docker compose up`, nginx `web`, smoke test (DL2). FE2b parity tripwire fired.**
+  - **T10b:**
+    - `crm seed --if-empty` as a run-once `crm-seed` service (crm waits on `service_completed_successfully`)
+    - `web` (nginx) is the only published port: `127.0.0.1:${WEB_PORT:-3000}`
+    - api not published; `TRUSTED_PROXIES` = the fixed `public` subnet (`PUBLIC_SUBNET`, default 172.28.0.0/24)
+    - stop grace: api 40 s, worker 20 s
+    - `make up/down/smoke/smoke-clean`; `test/smoke` (tag `smoke`, linted via `.golangci.yml` build-tags)
+  - **Orchestrator re-ran `make smoke` on main:** PASS.
+    - 979 SMS / 877 email accepted, 0 duplicates; random 429s and lost-ack replays absorbed.
+    - Completed 17.9 s after approval; test 22.9 s; 56 s including the build.
+    - The throttle test proves per-client counting through nginx, mutation-checked with `TRUSTED_PROXIES=""`.
+  - **Restart observations:**
+    - `restart api worker` mid-send costs nothing.
+    - SIGKILL mid-send costs about one `RESCUE_STUCK_AFTER` window (60 s), then completes with 0 duplicates. In the README; T12 measures more.
+  - **Spec row 6 ("the api log shows the client IP") was wrong:** the api never logs client addresses by design. It is proven by behaviour instead.
+  - **Compose v2.15.1 quirk:** a repeat `up --build` sometimes recreates services. Harmless.
+  - **README updated:** run section, port table, AI1/AI2/F2/DL2 rows, status, not-done.
+  - **FE2b parity tripwire (Go `AnalyzeSMS` vs the browser `counterGSM`):**
+    - chars, encoding and units agreed on all 83 cases; `parts` differed on 5.
+    - Go used `ceil(units/perPart)`. A handset never splits a GSM escape pair or a surrogate pair, so greedy packing is the true count. Go also gave empty text 1 part.
+    - **Decision (orchestrator, implementation detail):** Go packs greedily like the handset and the approved `motion.js`; empty = 0 parts. C1 is unaffected (chars and units agreed).
+    - The FE2b implementer makes the Go change test-first.
+  - **Lesson:** a cross-language golden file is cheap and caught a real billing-count error that both sides' own tests passed.
 
 - **2026-11-27 — The advisor's review of the T9b spec caught SDK-level defects; T9b dispatched.**
   - **Fable read `anthropic-sdk-go` v1.84.0's source; the orchestrator spot-checked the cited lines.** Real defects in my spec:
