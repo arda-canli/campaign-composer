@@ -133,7 +133,11 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 - **The sign-in screen** is designed and waiting on a design review. Meanwhile, sign in as shown in [Run it](#run-it).
 - **The campaign report screen** (in progress) and **the load, stress and chaos report** (`docs/plan/backend-plan.md` §6, next).
 - **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run.
-- **UAT mode:** real email through Resend to an allowlisted inbox. SMS stays mock.
+- **UAT mode, deferred by decision (D-021):** real email through Resend to an allowlisted inbox, with SMS still mocked. The plan:
+  - a Resend driver behind the same messaging contract (every service already has a `prod` mode slot)
+  - a `compose.uat.yml` override that gives only `email-service` a route out
+  - the allowlist enforced inside the service
+  - Resend's signed webhooks mapped onto our delivery callbacks
 - **One-click unsubscribe** (RFC 8058 `List-Unsubscribe` headers and an opt-out route): Gmail's and Outlook's bulk-sender rules ask for it, and İYS requires an opt-out on the same channel. It is not built.
 - **Stopping a compose run** works only in the api process that runs it. That holds for the single api process in compose, but a multi-process deployment would need the cancel routed to the lease holder.
 - **Known limits, to be documented as they are measured:**

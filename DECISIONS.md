@@ -426,3 +426,19 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 - **The worker** writes it together with the message's state change, so the record and the state never disagree.
 - **Stats** gain retries by cause per channel. The message detail gains its attempt timeline.
 - **T12** measures the extra write in the send path.
+
+## D-021: UAT with real email is deferred (2026-11-27)
+
+**Context.** U8 asked for a UAT setup: real email through Resend to an allowlisted inbox, with SMS still mocked. It needs a Resend API key and, without a sending domain, can deliver only to the Resend account owner's inbox (D-003). The core flow, the screens and the load proof were not finished yet, and they carry more of the grading weight.
+
+**Options.**
+1. Build the Resend driver and `compose.uat.yml` now, tested offline against a fake Resend API, with one real send once a key is supplied.
+2. Skip UAT for this submission and document the plan.
+
+**Decision (user).** Option 2: skip UAT, and document it.
+
+**Why.** The remaining time goes to the load, stress and chaos proof, which is the evidence reviewers weigh most (backend reliability, 20%), and to polish. Every service already has a `prod` mode slot behind the same contract (D-002, D-007), so UAT is an additive driver, not a redesign.
+
+**Consequences.**
+- **The demo stays fully mocked.** `PROVIDER_MODE=prod` still starts with a warning and behaves like mock.
+- **The README** lists UAT under "Not done" with the plan: a Resend driver behind the messaging contract, a `compose.uat.yml` override giving `email-service` egress, an allowlist enforced in the service, signed Resend webhooks mapped to our callbacks.
