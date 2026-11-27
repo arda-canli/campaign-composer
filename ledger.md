@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T12a (load proof) — alone on the machine. Next: T12b scaling, FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | advisor on the S1 fix design (D1/D2 from T12a). Next: T12b scaling, FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,30 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — T12a merged: the load-proof harness found two S1 defects.**
+  - **Built:**
+    - `test/load` (tag `load`), `make load-*`, `compose.load.yml` (a 100k seed)
+    - `docs/load-testing.md` + raw data
+  - **Negative controls all tripped:** a 130/s breach, a hand-posted duplicate, an untagged row, a wrong campaign id.
+  - **R2 ×3 (~110k messages each):** S2, F4 and A2 held. 0 duplicates; every provider row reconciled; one attempt row per message; consent withdrawals of ~610 customers mid-run with 0 violations.
+  - **D1 (S1 breached in 2 of 3 clean runs):**
+    - The busiest window at the provider was 101–102, confirmed by the sender's attempt series.
+    - Mechanism: ~130 ms stalls in both channels at once, after the pacer's late-slot check (likely Postgres WAL checkpoints, logged "too frequently"). A stall `s` adds ≈ 90·s sends to a window.
+    - Headroom 0.20 (one run) gave a margin of 13.
+  - **D2 (small probe):** SIGKILL of the SMS service for 10 s left requests hanging in connect until the 5 s timeout. They were delivered together on return: 141 in one second at the provider. No message failed (the retry budget covers ~30 s).
+  - **Costs:**
+    - D-020's attempt write is +0.107 ms per transition statement (about 1% of a core at 90/s per channel), 179 B per row.
+    - The pacer costs ~1.7 River snoozes per message (for T12b).
+  - **Observation:** `pacer_snoozes_total{reason="paused"}` is mislabelled (`PausedUntil` is clamped to now).
+  - **R6 (small campaign, 990 viewers):** all completed; snapshot latency p95 35 ms; nginx all 2xx.
+  - **Not yet at full size:** R3 and R5. They wait for the fix.
+  - **Next:** the fix design. The advisor is reviewing my candidate:
+    - a re-check after the mark-sending commit
+    - Postgres WAL config
+    - a short dial timeout
+    - a per-channel circuit breaker via the shared pause
+    - then the user's decision, an implementer, and the full matrix re-run.
 
 - **2026-11-27 — The user's answers: UAT skipped (D-021); session exports via `/export`; T12a running.**
   - **UAT:** "Skip UAT, document it". Recorded as D-021; the README "Not done" carries the plan. T11 is dropped.
