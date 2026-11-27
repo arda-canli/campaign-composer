@@ -231,7 +231,11 @@ func TestCheckInvariantsRejectsToolResultProblems(t *testing.T) {
 			mutate: func(c *convo) {
 				c.u1 = llm.Message{Role: llm.RoleSystem, Blocks: []llm.Block{{Type: llm.BlockText, Text: "Today is 2026-11-27"}}}
 			},
-			want: []string{"messages[1]", "user message"},
+			// The tool_use has no user message after it (rule 3), and the
+			// system message that stands there follows an assistant turn
+			// (rule 5): two rules, two true statements.
+			want:  []string{"messages[1]", "user message", "messages[2]", "follow a user message"},
+			count: 2,
 		},
 		{
 			name: "assistant raw that is not content blocks",
@@ -290,6 +294,109 @@ func TestCheckInvariantsNamesEveryViolation(t *testing.T) {
 	for _, f := range []string{"request 1", "system", "request 2", "tools", "missing tool_result"} {
 		if !strings.Contains(joined, f) {
 			t.Errorf("violations do not mention %q:\n%s", f, joined)
+		}
+	}
+}
+
+// systemMessage is a role=system message of one text block.
+func systemMessage(text string) llm.Message {
+	return llm.Message{Role: llm.RoleSystem, Blocks: []llm.Block{{Type: llm.BlockText, Text: text}}}
+}
+
+// placement checks one request made of msgs. A request of its own keeps the
+// other rules out of the way, so a test names exactly the violation of the
+// placement rule.
+func placement(msgs ...llm.Message) error {
+	return llm.CheckInvariants([]llm.TurnRequest{{System: "system prompt v1", Messages: msgs, MaxTokens: 1000, Effort: "medium"}})
+}
+
+func TestCheckInvariantsAcceptsSystemMessagesAfterAUserMessage(t *testing.T) {
+	c := newConvo()
+	tests := []struct {
+		name string
+		msgs []llm.Message
+	}{
+		{"after the brief, followed by the assistant", []llm.Message{c.brief, systemMessage("Today is 2026-11-27."), c.a2, c.u2}},
+		{"the last entry", []llm.Message{c.brief, systemMessage("Today is 2026-11-27.")}},
+		{"after the user message of a later run, as the last entry", []llm.Message{c.brief, c.a2, c.u2, systemMessage("Today is 2026-11-28.")}},
+		{"two runs' dates, each after its own user message", []llm.Message{
+			c.brief, systemMessage("context"), c.a2, c.u2, systemMessage("Today is 2026-11-28."), c.a2, c.u2,
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// The assistant turns repeat across the cases, so the tool_use
+			// IDs they carry are answered only where c.u2 follows them.
+			if err := placement(tc.msgs...); err != nil {
+				t.Errorf("a well placed system message was rejected:\n%v", err)
+			}
+		})
+	}
+}
+
+func TestCheckInvariantsRejectsMisplacedSystemMessages(t *testing.T) {
+	c := newConvo()
+	tests := []struct {
+		name string
+		msgs []llm.Message
+		want []string
+	}{
+		{
+			name: "the first message",
+			msgs: []llm.Message{systemMessage("context"), c.brief},
+			want: []string{"request 0", "messages[0]", "system", "follow a user message"},
+		},
+		{
+			name: "after an assistant turn",
+			msgs: []llm.Message{c.brief, assistant(llm.TextTurn("hi")), systemMessage("Today is 2026-11-28.")},
+			want: []string{"request 0", "messages[2]", "system", "follow a user message"},
+		},
+		{
+			name: "followed by a user message",
+			msgs: []llm.Message{c.brief, systemMessage("context"), userText("more")},
+			want: []string{"request 0", "messages[1]", "system", "followed by a user message"},
+		},
+		{
+			name: "after another system message",
+			msgs: []llm.Message{c.brief, systemMessage("one"), systemMessage("two")},
+			want: []string{"request 0", "messages[2]", "system", "follow a user message"},
+		},
+		{
+			name: "holding a tool_result",
+			msgs: []llm.Message{c.brief, c.a2, {Role: llm.RoleSystem, Blocks: []llm.Block{resultBlock("toolu_3")}}},
+			want: []string{"request 0", "messages[2]", "system", "tool_result"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := placement(tc.msgs...)
+			if err == nil {
+				t.Fatal("a misplaced system message was accepted")
+			}
+			for _, f := range tc.want {
+				if !strings.Contains(err.Error(), f) {
+					t.Errorf("the violations do not mention %q:\n%v", f, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCheckInvariantsNamesAMisplacedSystemMessageOnce(t *testing.T) {
+	c := newConvo()
+	// Both requests carry the misplaced message; the second one only repeats
+	// it. It breaks two rules (it leads, and a user message follows it).
+	reqs := []llm.TurnRequest{
+		{System: "s", Messages: []llm.Message{systemMessage("context"), c.brief}},
+		{System: "s", Messages: []llm.Message{systemMessage("context"), c.brief, assistant(llm.TextTurn("hi")), userText("again")}},
+	}
+	got := violations(llm.CheckInvariants(reqs))
+	if len(got) != 2 {
+		t.Fatalf("got %d violations, want 2 (one per rule broken): %v", len(got), got)
+	}
+	for _, g := range got {
+		if !strings.HasPrefix(g, "request 0:") {
+			t.Errorf("violation %q is not named under the request that first shows it", g)
 		}
 	}
 }

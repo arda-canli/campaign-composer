@@ -26,6 +26,10 @@ import (
 //     order. Text may only follow the results.
 //  4. A tool_result answers a tool_use of the assistant message right before
 //     it.
+//  5. A system message, the append-only way to add context to a
+//     conversation, follows a user message and is the last entry or is
+//     followed by an assistant message. It holds text only: results are
+//     user content.
 func CheckInvariants(reqs []TurnRequest) error {
 	v := &violations{seen: make(map[string]bool)}
 	for i, r := range reqs {
@@ -34,6 +38,7 @@ func CheckInvariants(reqs []TurnRequest) error {
 			v.appendOnly(i, reqs[i-1], r)
 		}
 		v.turnTaking(i, r.Messages)
+		v.systemPlacement(i, r.Messages)
 	}
 	return v.err()
 }
@@ -158,6 +163,29 @@ func (v *violations) turnTaking(i int, msgs []Message) {
 		for _, b := range m.Blocks {
 			if b.Type == BlockToolResult && !slices.Contains(before, b.ToolUseID) {
 				v.addOnce(i, "messages[%d]: tool_result for %s matches no tool_use of the assistant message before it", j, b.ToolUseID)
+			}
+		}
+	}
+}
+
+// systemPlacement is rule 5, over one request's messages.
+func (v *violations) systemPlacement(i int, msgs []Message) {
+	for j, m := range msgs {
+		if m.Role != RoleSystem {
+			continue
+		}
+		switch {
+		case j == 0:
+			v.addOnce(i, "messages[%d]: a system message must follow a user message, but it is the first message", j)
+		case msgs[j-1].Role != RoleUser:
+			v.addOnce(i, "messages[%d]: a system message must follow a user message, but it follows a %s message", j, msgs[j-1].Role)
+		}
+		if j+1 < len(msgs) && msgs[j+1].Role != RoleAssistant {
+			v.addOnce(i, "messages[%d]: a system message must be the last entry or be followed by an assistant message, but it is followed by a %s message", j, msgs[j+1].Role)
+		}
+		for _, b := range m.Blocks {
+			if b.Type != BlockText {
+				v.addOnce(i, "messages[%d]: a system message holds a %s block; only text is allowed", j, b.Type)
 			}
 		}
 	}
