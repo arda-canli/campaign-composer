@@ -1,9 +1,13 @@
 # Demo stack: everything runs in mock mode and nothing leaves the machine.
 #
-#   docker compose up --build
+#   docker compose up --build        then open http://localhost:3000
 #
 # Needs Compose v2.15 or newer. Secrets come from .env (see .env.example); the
 # ${VAR:-default} fallbacks below are public demo values, not secrets.
+#
+# The one published port is `web` (nginx: the app and, behind it, the API).
+# Every other service, the api included, is reachable only from the networks
+# below.
 name: campaign-composer
 
 x-healthcheck: &healthcheck
@@ -72,9 +76,30 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-json}
     depends_on:
       postgres: { condition: service_healthy }
+      # Serve only once the customers are in: the api reads the catalog from
+      # here at startup.
+      crm-seed: { condition: service_completed_successfully }
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "/crm", "healthcheck"]
+
+  # Fills the CRM with the fake customers on the first start and does nothing
+  # on every later one (--if-empty), so `docker compose up` is safe to repeat
+  # and a restart never reseeds. It exits when done, hence no restart policy
+  # and no healthcheck: dependants wait for it to complete, not to be healthy.
+  crm-seed:
+    <<: *service
+    restart: "no"
+    build: { context: ., target: crm }
+    image: campaign-composer/crm:dev
+    command: ["seed", "--if-empty"]
+    environment:
+      # `seed` needs only the database (it migrates it itself), no API token.
+      DATABASE_URL: postgres://crm_app:${CRM_DB_PASSWORD:-crm_demo}@postgres:5432/crm?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      postgres: { condition: service_healthy }
 
   sms-service:
     <<: *service
@@ -159,9 +184,10 @@ services:
       SESSION_SECRET_NEXT: ${SESSION_SECRET_NEXT:-}
       SESSION_TTL: ${SESSION_TTL:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      # Reverse proxies (CIDRs) whose X-Real-IP names the client for the login
-      # throttle; empty trusts none. The web container will set this.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # The login throttle (D-019) must see each browser, not nginx: it trusts
+      # X-Real-IP from this CIDR only, which is the `public` network (web is
+      # the one proxy on it, and it overwrites the header with the real peer).
+      TRUSTED_PROXIES: ${PUBLIC_SUBNET:-172.28.0.0/24}
       # What the UI shows as DEMO or UAT, and which model composes. auto is the
       # mock LLM until the Anthropic client lands; a key in .env is ignored
       # until then (with one warning).
@@ -185,10 +211,12 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "/app", "healthcheck"]
-    # The only service that is reachable from the host; everything else stays
-    # on the internal network.
-    ports:
-      - "8080:8080"
+    # Reachable by `web` (public) and by the services' callbacks (backend);
+    # not published to the host. A shutdown gives in-flight compose runs up to
+    # 10s to save their conversation (runnerGrace in cmd/app), then the HTTP
+    # server up to its own 20s bound for open requests and streams; Docker's
+    # default of 10s would kill it in the middle of that.
+    stop_grace_period: 40s
     networks: [backend, public]
 
   worker:
@@ -243,14 +271,42 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "/app", "healthcheck"]
+    # A shutdown drains running sends for 6s, cancels the stragglers for 2s
+    # (queueDrainTimeout and queueCancelTimeout in cmd/app; River rescues what
+    # was cut off), then closes the batcher and the pool. Docker's default of
+    # 10s leaves no margin for that, so give it room.
+    stop_grace_period: 20s
+
+  # nginx: serves the built app and proxies /v1 (including the two SSE
+  # streams) to the api. The only service published to the host, and bound to
+  # loopback: the demo login is not meant to face a network.
+  web:
+    <<: *service
+    build: ./web
+    image: campaign-composer/web:dev
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      # The image has no curl; busybox wget is there. 127.0.0.1, not localhost:
+      # nginx listens on IPv4 only and wget may try ::1 first.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+    networks: [public]
 
 networks:
   # No route to the outside world: the demo cannot send anything real. A UAT
   # override will give email-service egress to the real provider.
   backend:
     internal: true
-  # Exists only so `api` can publish a port; nothing else joins it.
-  public: {}
+  # web publishes its port from here, and reaches the api over it; only those
+  # two join. The subnet is fixed so TRUSTED_PROXIES can name it. Change it
+  # (PUBLIC_SUBNET) if it collides with a network of yours.
+  public:
+    ipam:
+      config:
+        - subnet: ${PUBLIC_SUBNET:-172.28.0.0/24}
 
 volumes:
   pgdata: {}

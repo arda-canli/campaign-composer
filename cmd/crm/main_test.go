@@ -195,6 +195,104 @@ func TestSeed_SecondRunRefusesUnlessReset(t *testing.T) {
 	}
 }
 
+// --if-empty is how compose seeds: the one-shot service runs on every
+// `docker compose up`, and must be a no-op once the volume holds customers.
+
+func TestSeed_IfEmptySeedsAnEmptyDatabase(t *testing.T) {
+	url, pool := pgtest.New(t)
+	var out bytes.Buffer
+
+	args := []string{"seed", "--if-empty", "--customers", "120", "--now", "2026-11-20"}
+	if err := run(t.Context(), args, seedEnv(url), &out); err != nil {
+		t.Fatalf("seed --if-empty on an empty database: %v\n%s", err, &out)
+	}
+
+	if m := seedLine.FindStringSubmatch(out.String()); m == nil || m[1] != "120" {
+		t.Errorf("no stats line for 120 customers in:\n%s", &out)
+	}
+	if got := countRows(t, pool, "customers"); got != 120 {
+		t.Errorf("customers = %d, want 120", got)
+	}
+}
+
+func TestSeed_IfEmptySkipsASeededDatabaseAndChangesNothing(t *testing.T) {
+	url, pool := pgtest.New(t)
+	first := []string{"seed", "--customers", "100", "--now", "2026-11-20"}
+	if err := run(t.Context(), first, seedEnv(url), io.Discard); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	events, consents := countRows(t, pool, "customer_events"), countRows(t, pool, "consents")
+	var out bytes.Buffer
+
+	// A different size and seed: had the run not been skipped, it would show.
+	again := []string{"seed", "--if-empty", "--customers", "150", "--seed", "9", "--now", "2026-11-20"}
+	err := run(t.Context(), again, seedEnv(url), &out)
+
+	if err != nil {
+		t.Fatalf("seed --if-empty on a seeded database must succeed, got %v\n%s", err, &out)
+	}
+	if !strings.Contains(out.String(), "crm already seeded: 100 customers; skipping") {
+		t.Errorf("no skip line naming the 100 existing customers in:\n%s", &out)
+	}
+	if seedLine.MatchString(out.String()) {
+		t.Errorf("a skipped run printed the seeding stats:\n%s", &out)
+	}
+	if got := countRows(t, pool, "customers"); got != 100 {
+		t.Errorf("customers = %d, want the original 100", got)
+	}
+	if got := countRows(t, pool, "customer_events"); got != events {
+		t.Errorf("events = %d, want the original %d", got, events)
+	}
+	if got := countRows(t, pool, "consents"); got != consents {
+		t.Errorf("consents = %d, want the original %d", got, consents)
+	}
+}
+
+func TestSeed_IfEmptyOnlyOneOfTwoConcurrentRunsSeeds(t *testing.T) {
+	url, pool := pgtest.New(t)
+	args := []string{"seed", "--if-empty", "--customers", "200", "--now", "2026-11-20"}
+	outs := [2]*bytes.Buffer{{}, {}}
+	errs := make(chan error, len(outs))
+
+	for _, out := range outs {
+		go func() { errs <- run(t.Context(), args, seedEnv(url), out) }()
+	}
+	for range outs {
+		if err := <-errs; err != nil {
+			t.Errorf("a concurrent --if-empty run failed: %v", err)
+		}
+	}
+
+	if got := countRows(t, pool, "customers"); got != 200 {
+		t.Errorf("customers = %d, want 200 (seeded exactly once)", got)
+	}
+	seeded := 0
+	for _, out := range outs {
+		if seedLine.MatchString(out.String()) {
+			seeded++
+		}
+	}
+	if seeded != 1 {
+		t.Errorf("%d runs report having seeded, want exactly 1", seeded)
+	}
+}
+
+func TestSeed_IfEmptyCannotBeCombinedWithReset(t *testing.T) {
+	url, pool := pgtest.New(t)
+	if err := run(t.Context(), []string{"seed", "--customers", "50"}, seedEnv(url), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	err := run(t.Context(), []string{"seed", "--if-empty", "--reset"}, seedEnv(url), io.Discard)
+
+	if err == nil || !strings.Contains(err.Error(), "--if-empty") || !strings.Contains(err.Error(), "--reset") {
+		t.Fatalf("err = %v, want a refusal that names both flags", err)
+	}
+	if got := countRows(t, pool, "customers"); got != 50 {
+		t.Errorf("customers = %d, want the original 50: a refused run must not wipe anything", got)
+	}
+}
+
 func TestSeed_RejectsBadArguments(t *testing.T) {
 	url, _ := pgtest.New(t)
 
@@ -228,7 +326,7 @@ func TestSeed_HelpPrintsTheFlags(t *testing.T) {
 		t.Fatalf("seed -h: %v", err)
 	}
 
-	for _, flagName := range []string{"-customers", "-seed", "-reset", "-now"} {
+	for _, flagName := range []string{"-customers", "-seed", "-reset", "-now", "-if-empty"} {
 		if !strings.Contains(out.String(), flagName) {
 			t.Errorf("usage does not mention %s:\n%s", flagName, &out)
 		}
