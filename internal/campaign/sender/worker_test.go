@@ -960,7 +960,7 @@ func TestWork_APacerErrorIsRetried(t *testing.T) {
 }
 
 func TestNoPacer_NeverHoldsAMessage(t *testing.T) {
-	snooze, err := sender.NoPacer{}.Wait(t.Context(), domain.ChannelSMS)
+	_, snooze, err := sender.NoPacer{}.Wait(t.Context(), domain.ChannelSMS)
 
 	if snooze != 0 || err != nil {
 		t.Errorf("Wait = %s, %v; want 0, nil", snooze, err)

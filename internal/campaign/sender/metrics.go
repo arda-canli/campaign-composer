@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 )
 
 // consentMetrics are the consent batcher's metrics.
@@ -43,6 +45,9 @@ const (
 	outcomeFailedFinal    = "failed_final"
 	outcomeTooLong        = "too_long"
 	outcomeSnoozedPacer   = "snoozed_pacer"
+	outcomeSnoozedLate    = "snoozed_late"
+	outcomeSnoozedBreaker = "snoozed_breaker"
+	outcomeNotSent        = "not_sent"
 	outcomeNotFound       = "not_found"
 )
 
@@ -51,6 +56,12 @@ type senderMetrics struct {
 	jobs     *prometheus.CounterVec
 	provider *prometheus.HistogramVec
 	paused   *prometheus.CounterVec
+	// postCommitLate counts the sends whose slot had gone stale by the moment
+	// of the call (the send-time guard fired).
+	postCommitLate *prometheus.CounterVec
+	// notSent counts calls that failed before anything was written to the
+	// connection (the outage breaker's input).
+	notSent *prometheus.CounterVec
 }
 
 func newSenderMetrics(reg prometheus.Registerer) (*senderMetrics, error) {
@@ -70,9 +81,25 @@ func newSenderMetrics(reg prometheus.Registerer) (*senderMetrics, error) {
 			Name: "sender_channel_paused_total",
 			Help: "Times a 429 from the service paused a whole channel, by channel. Pauses the pacer could not record are not counted.",
 		}, []string{"channel"}),
+		postCommitLate: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "sender_post_commit_late_total",
+			Help: "Sends whose slot was more than the pacer's tolerance old when the mark-sending commit returned, by channel. Each took a fresh slot, or was put back in the queue if none was due.",
+		}, []string{"channel"}),
+		notSent: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "sender_not_sent_total",
+			Help: "Calls that failed before any byte reached the service (it was not listening), by channel. Each pauses the channel and puts the message back in the queue without using up a River attempt.",
+		}, []string{"channel"}),
 	}
-	if err := errors.Join(reg.Register(m.jobs), reg.Register(m.provider), reg.Register(m.paused)); err != nil {
+	err := errors.Join(reg.Register(m.jobs), reg.Register(m.provider), reg.Register(m.paused),
+		reg.Register(m.postCommitLate), reg.Register(m.notSent))
+	if err != nil {
 		return nil, fmt.Errorf("register sender metrics: %w", err)
+	}
+	// Series that exist at zero let rate() and alerts work before the first
+	// event; the channels are a closed set.
+	for _, ch := range []domain.Channel{domain.ChannelSMS, domain.ChannelEmail} {
+		m.postCommitLate.WithLabelValues(string(ch))
+		m.notSent.WithLabelValues(string(ch))
 	}
 	return m, nil
 }

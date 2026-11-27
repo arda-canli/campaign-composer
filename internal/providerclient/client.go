@@ -13,8 +13,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/arda-canli/campaign-composer/internal/messaging/contract"
@@ -89,6 +91,17 @@ func New(o Options) (*Client, error) {
 	return c, nil
 }
 
+// dialTimeout bounds how long the client waits to connect. It is short on
+// purpose (D-022): a service that is down does not refuse a connection on the
+// shared network, it lets it hang, and every request waiting in connect arrives
+// together when the service returns. A healthy service on the internal network
+// accepts in about a millisecond.
+const dialTimeout = 300 * time.Millisecond
+
+func newDialer() *net.Dialer {
+	return &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
+}
+
 // defaultHTTPClient is tuned for many small requests to one host. The standard
 // transport keeps only 2 idle connections per host, so at 100 requests a
 // second it would keep opening and closing connections.
@@ -98,7 +111,7 @@ func defaultHTTPClient() *http.Client {
 			// The services are on the internal network: never route calls
 			// through a proxy picked up from the environment.
 			Proxy:                 nil,
-			DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			DialContext:           newDialer().DialContext,
 			MaxIdleConns:          128,
 			MaxIdleConnsPerHost:   128,
 			IdleConnTimeout:       90 * time.Second,
@@ -128,7 +141,9 @@ type Result struct {
 
 // Send posts one message under idempotencyKey. Calling it again with the same
 // key and request is safe and returns the original result with Replayed set.
-// Errors are *RateLimitedError, *RejectedError or *UnavailableError.
+// Errors are *RateLimitedError, *RejectedError, *NotSentError (the service
+// could not be reached; nothing was sent) or *UnavailableError (the outcome is
+// unknown).
 func (c *Client) Send(ctx context.Context, idempotencyKey string, req contract.SendRequest) (Result, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -227,8 +242,19 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, idemp
 		req.Header.Set(requestIDHeader, id)
 	}
 
+	// GotConn fires once a connection is in hand, new or reused. Until then
+	// nothing of the request has been written.
+	var connected atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	})
+	req = req.WithContext(ctx)
+
 	resp, err := c.hc.Do(req)
 	if err != nil {
+		if notSent(ctx, err, connected.Load()) {
+			return response{}, &NotSentError{Err: err}
+		}
 		return response{}, &UnavailableError{Err: err}
 	}
 	// Always read to the end and close, whatever the status: an unread body
@@ -244,6 +270,29 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, idemp
 
 	out := response{status: resp.StatusCode, header: resp.Header, body: raw}
 	return out, c.classify(out)
+}
+
+// notSent says whether err is a failure to connect, in which case not one byte
+// of the request was written and the outcome is known. It needs the request's
+// own context to be alive: a deadline or a cancellation of ours also makes a
+// dial fail, and that says nothing about the service (a shutdown must not
+// pause a channel). Beyond that it takes either a dial error, or a deadline
+// that struck before a connection was in hand. Anything after a connection was
+// made, including a reused one that turns out to be dead, stays an unknown
+// outcome.
+func notSent(ctx context.Context, err error, connected bool) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	var opErr *net.OpError
+	if errors.As(err, &opErr) && opErr.Op == "dial" {
+		return true
+	}
+	if connected {
+		return false
+	}
+	var netErr net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
 }
 
 // classify turns a non-success response into the matching error, or nil.

@@ -3,7 +3,11 @@ package sender_test
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/http"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -76,6 +80,43 @@ type e2eRun struct {
 // It returns once River has completed every job.
 func runAgainstTheMock(t *testing.T, perChannel int) e2eRun {
 	t.Helper()
+	return runAgainstTheMockWith(t, perChannel, e2eOptions{faults: true})
+}
+
+// e2eOptions say what is wrong with the world in an end-to-end run.
+type e2eOptions struct {
+	// faults plays scriptedMockFaults on both mock services.
+	faults bool
+	// smsDialFails makes the n-th connection the sms client tries to open (n
+	// counts from 1) fail as a refused dial, like a service that is down.
+	smsDialFails func(n int) bool
+}
+
+// dialingClient is a client whose connections fail when fails(n) says so.
+func dialingClient(t *testing.T, baseURL string, fails func(n int) bool) *providerclient.Client {
+	t.Helper()
+	var n atomic.Int64
+	dialer := &net.Dialer{}
+	c, err := providerclient.New(providerclient.Options{
+		BaseURL: baseURL, Token: config.Secret(e2eToken),
+		HTTPClient: &http.Client{Transport: &http.Transport{
+			MaxIdleConnsPerHost: 128,
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				if fails(int(n.Add(1))) {
+					return nil, &net.OpError{Op: "dial", Net: network, Err: syscall.ECONNREFUSED}
+				}
+				return dialer.DialContext(ctx, network, addr)
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func runAgainstTheMockWith(t *testing.T, perChannel int, opts e2eOptions) e2eRun {
+	t.Helper()
 	f := newFixture(t)
 	if err := queue.Migrate(t.Context(), f.pool, discardLog()); err != nil {
 		t.Fatalf("river migrations: %v", err)
@@ -88,16 +129,23 @@ func runAgainstTheMock(t *testing.T, perChannel int) e2eRun {
 	}
 	senders := map[domain.Channel]sender.Sender{}
 	for _, ch := range []domain.Channel{domain.ChannelSMS, domain.ChannelEmail} {
-		srv := providertest.Start(t, providertest.Options{
-			Channel: contract.Channel(ch), Token: e2eToken,
-			Mock: &provider.MockOptions{
-				RateLimit: 100000, Faults: &scriptedMockFaults{},
-				Sleep: func(context.Context, time.Duration) error { return nil },
-			},
-		})
-		c, err := providerclient.New(providerclient.Options{BaseURL: srv.URL, Token: config.Secret(e2eToken)})
-		if err != nil {
-			t.Fatal(err)
+		mock := &provider.MockOptions{
+			RateLimit: 100000,
+			Sleep:     func(context.Context, time.Duration) error { return nil },
+		}
+		if opts.faults {
+			mock.Faults = &scriptedMockFaults{}
+		}
+		srv := providertest.Start(t, providertest.Options{Channel: contract.Channel(ch), Token: e2eToken, Mock: mock})
+		var c *providerclient.Client
+		if ch == domain.ChannelSMS && opts.smsDialFails != nil {
+			c = dialingClient(t, srv.URL, opts.smsDialFails)
+		} else {
+			var err error
+			c, err = providerclient.New(providerclient.Options{BaseURL: srv.URL, Token: config.Secret(e2eToken)})
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 		run.servers[ch], run.clients[ch], senders[ch] = srv, c, c
 	}
@@ -321,6 +369,74 @@ func TestAttempts_EndToEndThroughRiverAgainstTheMockWithFaults(t *testing.T) {
 		}
 		if got.Timing.FirstQueued == nil || got.Timing.LastAccepted == nil {
 			t.Errorf("%s: timing = %+v, want the run's start and its last acceptance", ch, got.Timing)
+		}
+	}
+}
+
+// Acceptance #6 (T18): through a real River client, when the sms service cannot
+// be reached for its first connections, every message still ends accepted, the
+// attempt rows still equal messages.attempts, the failed connects are on record
+// as not sent, and none of it used up one of River's attempts.
+func TestAttempts_EndToEndThroughRiverWhileTheServiceCannotBeReached(t *testing.T) {
+	const perChannel = 40
+	run := runAgainstTheMockWith(t, perChannel, e2eOptions{smsDialFails: func(n int) bool { return n <= 3 }})
+
+	byMessage := map[uuid.UUID][]attemptRow{}
+	for _, a := range run.rows(t) {
+		byMessage[a.message] = append(byMessage[a.message], a)
+	}
+	notSent := 0
+	for _, m := range run.msgs {
+		got := run.f.get(m.ID)
+		atts := byMessage[m.ID]
+		if len(atts) != got.Attempts {
+			t.Errorf("message %s: %d attempt rows, messages.attempts = %d", m.ID, len(atts), got.Attempts)
+		}
+		if got.State != domain.StateAccepted {
+			t.Errorf("message %s ended %s, want accepted", m.ID, got.State)
+		}
+		for i, a := range atts {
+			if a.number != i+1 {
+				t.Errorf("message %s: attempt %d is numbered %d", m.ID, i, a.number)
+			}
+			if a.outcome == domain.AttemptNetwork {
+				notSent++
+				if m.Channel != domain.ChannelSMS || i != 0 {
+					t.Errorf("message %s: a network attempt on %s as attempt %d, want only first attempts on sms", m.ID, m.Channel, a.number)
+				}
+			}
+		}
+	}
+	// One per refused connection that a request was still waiting for: the
+	// transport drops a dial error when another connection reached the request
+	// first, so the count may be below the three refusals.
+	if notSent < 1 || notSent > 3 {
+		t.Errorf("%d not-sent attempts, want 1 to 3 (the refused connections)", notSent)
+	}
+	var withCode int
+	err := run.f.pool.QueryRow(t.Context(),
+		`SELECT count(*) FROM message_attempts WHERE campaign_id = $1 AND outcome = 'network' AND error_code = 'not_sent'`,
+		run.f.campaign.ID).Scan(&withCode)
+	if err != nil || withCode != notSent {
+		t.Errorf("attempts coded not_sent = %d (%v), want %d: every network attempt here is a failed connect", withCode, err, notSent)
+	}
+
+	// A snooze is not an attempt of River's: no job has an error on record or a
+	// second attempt, although three of them were put off.
+	var used int
+	err = run.f.pool.QueryRow(t.Context(),
+		`SELECT count(*) FROM river_job WHERE kind = $1 AND (attempt > 1 OR coalesce(cardinality(errors), 0) > 0)`,
+		queue.SendArgs{}.Kind()).Scan(&used)
+	if err != nil || used != 0 {
+		t.Errorf("%d jobs used a River attempt (%v), want 0", used, err)
+	}
+	for _, ch := range []domain.Channel{domain.ChannelSMS, domain.ChannelEmail} {
+		st, err := run.clients[ch].Stats(t.Context(), run.f.campaign.ID.String())
+		if err != nil {
+			t.Fatalf("%s: provider stats: %v", ch, err)
+		}
+		if st.Accepted != perChannel || st.DuplicateRecipients != 0 {
+			t.Errorf("%s: provider accepted %d with %d duplicate recipients, want %d and 0", ch, st.Accepted, st.DuplicateRecipients, perChannel)
 		}
 	}
 }

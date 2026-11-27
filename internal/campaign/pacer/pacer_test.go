@@ -178,7 +178,7 @@ func TestWait_NotGrantedWhenTheHorizonIsFull(t *testing.T) {
 	e.aheadBy(sms, horizon+2*time.Second)
 	next, _, before := e.state(sms)
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 	_, _, after := e.state(sms)
 
 	if err != nil {
@@ -209,7 +209,7 @@ func TestWait_AChannelBookedJustUnderTheHorizonStillGrants(t *testing.T) {
 	e := newEnv(t)
 	e.aheadBy(sms, 300*time.Millisecond)
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
@@ -273,7 +273,7 @@ func TestPause_HoldsTheChannelAndALaterShorterPauseDoesNotShortenIt(t *testing.T
 	}
 	until := e.pausedUntil(sms)
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 	remaining := until.Sub(e.dbNow())
 
 	if err != nil {
@@ -355,7 +355,7 @@ func TestWait_AChannelPausedWhileTheWorkerSleepsIsNotSentTo(t *testing.T) {
 		return e.p.Pause(ctx, sms, 5*time.Second)
 	}
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 	remaining := e.pausedUntil(sms).Sub(e.dbNow())
 
 	if err != nil {
@@ -376,7 +376,7 @@ func TestWait_AGrantedSlotInAnUnpausedChannelSendsAfterItsSleep(t *testing.T) {
 	e := newEnv(t)
 	e.aheadBy(sms, 200*time.Millisecond)
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
@@ -396,7 +396,7 @@ func TestWait_AGrantedSlotInAnUnpausedChannelSendsAfterItsSleep(t *testing.T) {
 func TestWait_ASlotThatIsAlreadyDueDoesNotSleep(t *testing.T) {
 	e := newEnv(t)
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
@@ -413,8 +413,8 @@ func TestChannels_PausingOneDoesNotHoldTheOther(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	emailSnooze, emailErr := e.p.Wait(t.Context(), email)
-	smsSnooze, smsErr := e.p.Wait(t.Context(), sms)
+	_, emailSnooze, emailErr := e.p.Wait(t.Context(), email)
+	_, smsSnooze, smsErr := e.p.Wait(t.Context(), sms)
 
 	if emailErr != nil || emailSnooze != 0 {
 		t.Errorf("email Wait = %s, %v; want 0, nil while sms is paused", emailSnooze, emailErr)
@@ -445,7 +445,7 @@ func TestWait_ACancelledContextDuringTheSleepReturnsItsError(t *testing.T) {
 		return ctx.Err()
 	}
 
-	snooze, err := e.p.Wait(ctx, sms)
+	_, snooze, err := e.p.Wait(ctx, sms)
 
 	if !errors.Is(err, context.Canceled) || snooze != 0 {
 		t.Errorf("Wait = %s, %v; want 0 and context.Canceled", snooze, err)
@@ -457,7 +457,7 @@ func TestWait_ACancelledContextFailsTheDatabaseCallWithItsError(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	snooze, err := e.p.Wait(ctx, sms)
+	_, snooze, err := e.p.Wait(ctx, sms)
 
 	if !errors.Is(err, context.Canceled) || snooze != 0 {
 		t.Errorf("Wait = %s, %v; want 0 and context.Canceled", snooze, err)
@@ -482,7 +482,7 @@ func TestDefaultSleep(t *testing.T) {
 func TestWait_AnUnknownChannelIsAnError(t *testing.T) {
 	e := newEnv(t)
 
-	if _, err := e.p.Wait(t.Context(), domain.Channel("push")); err == nil {
+	if _, _, err := e.p.Wait(t.Context(), domain.Channel("push")); err == nil {
 		t.Error("Wait on an unknown channel succeeded")
 	}
 }
@@ -491,7 +491,7 @@ func TestWait_ADatabaseFailureIsAnError(t *testing.T) {
 	e := newEnv(t)
 	e.pool.Close()
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err == nil || snooze != 0 {
 		t.Errorf("Wait = %s, %v; want an error, so the caller does not send without a slot", snooze, err)
@@ -504,7 +504,7 @@ func TestWait_AMissingThrottleRowIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := e.p.Wait(t.Context(), sms); err == nil {
+	if _, _, err := e.p.Wait(t.Context(), sms); err == nil {
 		t.Error("Wait without a throttle row succeeded")
 	}
 	if err := e.p.Pause(t.Context(), sms, time.Second); err == nil {
@@ -632,5 +632,37 @@ func TestPause_IsLoggedForTheOperator(t *testing.T) {
 
 	if out := buf.String(); !contains(out, `"channel":"sms"`) || !contains(out, "pause") {
 		t.Errorf("log = %q, want a line about the sms pause", out)
+	}
+}
+
+// Acceptance #7 (T18): only a real pause is "paused". The state read that
+// follows a refusal raises both columns to the clock, so a channel that is not
+// paused reports PausedUntil == DBNow; that must not be mistaken for a pause
+// when the booking has meanwhile come back inside the horizon.
+func TestHoldBack_OnlyARealPauseIsCountedAsPaused(t *testing.T) {
+	t0 := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name        string
+		nextSlotIn  time.Duration
+		pausedUntil time.Duration // from t0; 0 = not paused (raised to now)
+		want        string
+	}{
+		{name: "booked beyond the horizon, never paused", nextSlotIn: 700 * time.Millisecond, want: "horizon"},
+		{name: "the horizon freed up before the re-read: nothing is paused", nextSlotIn: 0, want: "horizon"},
+		{name: "booked exactly at the horizon", nextSlotIn: 500 * time.Millisecond, want: "horizon"},
+		{name: "a pause past the horizon", nextSlotIn: 700 * time.Millisecond, pausedUntil: 3 * time.Second, want: "paused"},
+		{name: "a booking longer than the pause", nextSlotIn: 5 * time.Second, pausedUntil: time.Second, want: "horizon"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			a := pacer.Acquisition{DBNow: t0, NextSlot: t0.Add(tc.nextSlotIn), PausedUntil: t0}
+			if tc.pausedUntil != 0 {
+				a.PausedUntil = t0.Add(tc.pausedUntil)
+			}
+			if got := e.p.HoldBackReason(a); got != tc.want {
+				t.Errorf("reason = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

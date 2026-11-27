@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
 	"github.com/arda-canli/campaign-composer/internal/campaign/queue"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/content"
@@ -37,11 +38,13 @@ type Sender interface {
 }
 
 // Pacer is where the channel's rate limit (S1) and pause plug in. Wait either
-// returns once the message may be sent, or says how long the job should
-// snooze first. Pause holds the whole channel for d, which is what a 429 asks
-// for. NoPacer is the no-limit implementation.
+// returns once the message may be sent, with the handle of the slot it was
+// given, or says how long the job should snooze first. The handle tells, right
+// before the call, whether the slot has gone stale in the meantime (the
+// send-time guard, D-022). Pause holds the whole channel for d, which is what a
+// 429 or an outage asks for. NoPacer is the no-limit implementation.
 type Pacer interface {
-	Wait(ctx context.Context, ch domain.Channel) (snooze time.Duration, err error)
+	Wait(ctx context.Context, ch domain.Channel) (slot pacer.Slot, snooze time.Duration, err error)
 	Pause(ctx context.Context, ch domain.Channel, d time.Duration) error
 }
 
@@ -49,7 +52,9 @@ type Pacer interface {
 type NoPacer struct{}
 
 // Wait implements Pacer.
-func (NoPacer) Wait(context.Context, domain.Channel) (time.Duration, error) { return 0, nil }
+func (NoPacer) Wait(context.Context, domain.Channel) (pacer.Slot, time.Duration, error) {
+	return pacer.Slot{}, 0, nil
+}
 
 // Pause implements Pacer.
 func (NoPacer) Pause(context.Context, domain.Channel, time.Duration) error { return nil }
@@ -158,6 +163,7 @@ type Worker struct {
 	senders   map[domain.Channel]Sender
 	consent   *ConsentBatcher
 	pacer     Pacer
+	breakers  map[domain.Channel]*breaker
 	clock     clock.Clock
 	retry     retry.Policy
 	maxTries  int
@@ -185,6 +191,7 @@ func NewWorker(o Options) (*Worker, error) {
 		senders:  o.Senders,
 		consent:  o.Consent,
 		pacer:    o.Pacer,
+		breakers: map[domain.Channel]*breaker{domain.ChannelSMS: {}, domain.ChannelEmail: {}},
 		clock:    o.Clock,
 		retry:    o.Retry,
 		maxTries: o.MaxTries,
@@ -216,9 +223,13 @@ func (w *Worker) NextRetry(job *river.Job[queue.SendArgs]) time.Time {
 //  2. Re-check consent (A2); a message whose recipient revoked it is skipped.
 //  3. Refuse a message that has used up its tries.
 //  4. Render the text from the stored variables and check the limits (C1).
-//  5. Ask the pacer for a slot.
-//  6. Mark the message sending, counting the attempt.
-//  7. Call the service with the message id as the Idempotency-Key, and record
+//  5. Ask the outage breaker; while the service is down only one request
+//     probes it (D-022).
+//  6. Ask the pacer for a slot.
+//  7. Mark the message sending, counting the attempt.
+//  8. Check that the slot is still fresh after that write, and take another
+//     if it is not (the send-time guard, D-022).
+//  9. Call the service with the message id as the Idempotency-Key, and record
 //     the answer.
 //
 // Everything that decides not to send comes before the pacer, so a message

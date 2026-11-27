@@ -55,3 +55,9 @@ func (p *Pacer) FabricateNowAfterSleep(now func(n int, slot time.Time) time.Time
 		return pausedUntil, fake, err
 	}
 }
+
+// HoldBackReason is the reason label Wait counts a refused acquisition under.
+func (p *Pacer) HoldBackReason(a Acquisition) string {
+	_, reason := p.holdBack(a)
+	return reason
+}

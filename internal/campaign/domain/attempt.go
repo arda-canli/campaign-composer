@@ -54,6 +54,9 @@ const (
 	AttemptCodeCanceled = "canceled"
 	// AttemptCodeUnexpected: an error nobody expected.
 	AttemptCodeUnexpected = "unexpected"
+	// AttemptCodeNotSent: the service could not be reached, so nothing was
+	// written to it. The call was tried, and the message was not sent.
+	AttemptCodeNotSent = "not_sent"
 )
 
 // Attempt is one call to the messaging service for one message: what was

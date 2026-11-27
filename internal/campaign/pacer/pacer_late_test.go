@@ -91,7 +91,7 @@ func TestWait_ASendWithinTheToleranceOfItsSlotGoesOutAndIsMeasured(t *testing.T)
 			e := lateEnv(t, always(tc.lateBy))
 			before, _, _ := e.state(sms)
 
-			snooze, err := e.p.Wait(t.Context(), sms)
+			_, snooze, err := e.p.Wait(t.Context(), sms)
 
 			if err != nil || snooze != 0 {
 				t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
@@ -120,7 +120,7 @@ func TestWait_ALateWorkerGivesUpItsSlotAndTakesAFreshOne(t *testing.T) {
 	})
 	before, _, _ := e.state(sms)
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil: the second slot was on time", snooze, err)
@@ -154,7 +154,7 @@ func TestWait_JustOverTheToleranceIsLate(t *testing.T) {
 		return 0
 	})
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
@@ -173,7 +173,7 @@ func TestWait_ASlotThatNeededNoSleepIsJudgedToo(t *testing.T) {
 		return slot
 	})
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
@@ -202,7 +202,7 @@ func TestWait_AWorkerThatIsAlwaysLateSnoozesAfterFourSlots(t *testing.T) {
 			e := lateEnv(t, always(80*time.Millisecond), func(o *pacer.Options) { o.Rand = func() float64 { return tc.rand } })
 			before, _, _ := e.state(sms)
 
-			snooze, err := e.p.Wait(t.Context(), sms)
+			_, snooze, err := e.p.Wait(t.Context(), sms)
 
 			if err != nil {
 				t.Fatal(err)
@@ -236,10 +236,10 @@ func TestWait_LatenessIsCountedPerChannel(t *testing.T) {
 	e := lateEnv(t, always(80*time.Millisecond))
 	emailLabel := map[string]string{"channel": "email"}
 
-	if _, err := e.p.Wait(t.Context(), sms); err != nil {
+	if _, _, err := e.p.Wait(t.Context(), sms); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.p.Wait(t.Context(), email); err != nil {
+	if _, _, err := e.p.Wait(t.Context(), email); err != nil {
 		t.Fatal(err)
 	}
 
@@ -265,7 +265,7 @@ func TestWait_APausedChannelWinsOverLateness(t *testing.T) {
 		return e.p.Pause(ctx, sms, 5*time.Second)
 	}
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func TestWait_ACancelledContextWhileTakingAFreshSlotReturnsItsError(t *testing.T
 		return ctx.Err()
 	}
 
-	snooze, err := e.p.Wait(ctx, sms)
+	_, snooze, err := e.p.Wait(ctx, sms)
 
 	if !errors.Is(err, context.Canceled) || snooze != 0 {
 		t.Errorf("Wait = %s, %v; want 0 and context.Canceled", snooze, err)
@@ -351,7 +351,7 @@ func TestNew_LateTolerance(t *testing.T) {
 func TestWait_UsesTheConfiguredTolerance(t *testing.T) {
 	e := lateEnv(t, always(80*time.Millisecond), func(o *pacer.Options) { o.LateTolerance = 100 * time.Millisecond })
 
-	snooze, err := e.p.Wait(t.Context(), sms)
+	_, snooze, err := e.p.Wait(t.Context(), sms)
 
 	if err != nil || snooze != 0 {
 		t.Fatalf("Wait = %s, %v; want 0, nil: 80ms is within a tolerance of 100ms", snooze, err)
