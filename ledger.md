@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T10b (compose + web + smoke), T13 (insight endpoints), FE2b (components) — git worktrees; advisor on T9b spec. Next: T9b (Anthropic), FE2c (stream-driven components), FE3 |
+| **Running** | T10b (compose + web + smoke), T13 (insight endpoints), FE2b (components), T9b (Anthropic client) — git worktrees. Next: FE2c (stream-driven components), FE3 |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,22 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — The advisor's review of the T9b spec caught SDK-level defects; T9b dispatched.**
+  - **Fable read `anthropic-sdk-go` v1.84.0's source; the orchestrator spot-checked the cited lines.** Real defects in my spec:
+    1. **Mid-stream SSE `error` events carry status 200.** Classify by `err.Type()` first, then status.
+    2. **The SDK re-encodes `param.Override` JSON compact with HTML escaping on** (`EscapeHTMLByDefault = true`). `Raw` is built with stdlib defaults so the re-encode is a no-op and the byte-identical replay holds.
+    3. **`Accumulate` silently rewrites cut tool input to `{}`.** `Raw` and inputs are built from the events by block index, never from the accumulator.
+    4. **`input_transformations` arrive on `message_start`** (plus `message_delta` after a fallback).
+    5. **`NewClient` autoloads `ANTHROPIC_*` env** (incl. base URL and auth token). Use `WithoutEnvironmentDefaults` + an explicit key.
+    6. The SDK's per-attempt timeout vs the caller's ctx.
+    7. 402/408/409 rows.
+    8. Real-time SDK backoff: fixtures send `Retry-After-Ms: 0`.
+    9. **The eval runs with `prefix_mismatch_behavior: error`,** asserts empty transformations and cache reads per turn, and includes a refine reloaded from Postgres.
+  - **Also verified:** `role: "system"` is typed in the SDK (`BetaMessageParamRoleSystem`), so no raw override is needed.
+  - **Kept as approved:** 1h/1h caching. The live eval's numbers decide whether to propose a 5-minute tail, which the advisor estimates is cheaper.
+  - **Recorded for the README:** no server-side refusal fallbacks (a fallback model can't read Opus 5.5 thinking blocks; the fingerprint pins the model).
+  - **Lesson (again):** SDK behaviour matters as much as API rules. Have the advisor read the SDK source a spec relies on, not only the docs.
 
 - **2026-11-27 — FE2a merged (typed motion library); T13, FE2b started; T9b spec under advisor review.**
   - **FE2a:** `web/src/motion/` ports the approved `motion.js` with the same timings, eases, final states, cancellation and reduced motion; an injectable frame clock.
