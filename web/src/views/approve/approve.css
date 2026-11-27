@@ -1,0 +1,55 @@
+/* Approve: the page-local additions of the approved mock (app-approve.html), under an ap- prefix so they
+   cannot meet the other screens' pg-, cp- or rv- classes in the one stylesheet the browser holds.
+   Everything else is system.css. Light only (U10). */
+.ap-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 22px; }
+.ap-head__lead { flex: 1 1 300px; min-width: 0; }
+.ap-head__lead .dp-pagehead__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; }
+.ap-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; }
+.ap-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-family: var(--dp-font-mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dp-ink-3); }
+.ap-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.ap-steps li + li::before { content: ""; width: 12px; height: 1px; margin-right: 6px; background: var(--dp-line-2); }
+.ap-steps [aria-current="step"] { color: var(--dp-ink); background: #FFFFFF; box-shadow: 0 0 0 1px var(--dp-line), var(--dp-shadow-1); }
+.ap-steps .is-done { color: var(--dp-leaf-ink); }
+.ap-steps a { color: inherit; text-decoration: none; }
+.ap-steps a:hover { color: var(--dp-ink); text-decoration: underline; }
+
+.ap-approve { display: grid; gap: 24px; align-items: start; }
+.ap-desk { padding: clamp(14px, 3vw, 34px); }
+.ap-desk .dp-signoff { max-width: 760px; margin: 0 auto; }
+
+/* The signature line doubles as a pad: draw with a pointer, or let the button sign. */
+.ap-pad { cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ap-pad.is-locked { cursor: default; }
+.ap-pad__hint { position: absolute; left: 2px; bottom: 8px; display: inline-flex; align-items: baseline; gap: 8px; font-family: var(--dp-font-voice); font-style: italic; font-size: 22px; color: var(--dp-ink-3); pointer-events: none; }
+.ap-pad__hint b { font-family: var(--dp-font-body); font-style: normal; font-weight: 500; font-size: 15px; color: var(--dp-signal); }
+.ap-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ap-ink path { fill: none; stroke: var(--dp-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ap-signbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 0 18px 20px; }
+.ap-signbar .dp-help { flex: 1 1 240px; min-width: 0; }
+.dp-btn[aria-disabled="true"] { pointer-events: none; }
+.dp-signoff.is-signed .dp-signoff__slot { border-color: transparent; }
+
+.ap-press { display: grid; gap: 16px; min-width: 0; }
+.ap-pressbox { display: grid; gap: 14px; }
+.ap-card-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.ap-card-h .dp-card__aside { margin-left: auto; }
+.ap-lede { font-size: 13.5px; color: var(--dp-ink-2); }
+.ap-pressbox .dp-conveyor { min-height: 0; }
+.ap-press .dp-conveyor[data-idle] .dp-conveyor__gate { background: var(--dp-mute); }
+.ap-go { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--dp-leaf-tint); border: 1px solid var(--dp-leaf-line); }
+.ap-go__t { font-size: 14px; font-weight: 560; color: var(--dp-leaf-ink); }
+.ap-go__t b { font-family: var(--dp-font-mono); }
+.ap-go .dp-row { --dp-gap: 8px; }
+.ap-log:empty { display: none; }
+
+@container dp-main (min-width: 1040px) { .ap-approve { grid-template-columns: minmax(0, 1fr) minmax(340px, 392px); } }
+
+/* --- additions of the working screen --------------------------------------------------------------- */
+.ap-steps { margin: 0; padding: 0; list-style: none; }
+.ap-notice { margin-bottom: 18px; }
+.ap-notice .dp-banner__text { display: block; }
+.ap-notice ul { margin: 6px 0 0; padding-left: 18px; }
+.ap-quiet { margin: 0 0 18px; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+.ap-quiet .dp-btn { margin-left: 8px; }
+.ap-pad:focus-visible { outline: 2px solid var(--dp-signal); outline-offset: 4px; }
+.ap-conveyor-rate { margin: 0; }

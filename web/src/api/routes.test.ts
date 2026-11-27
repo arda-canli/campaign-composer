@@ -45,6 +45,8 @@ const cases: Array<{ name: string; call: () => Promise<unknown>; method: string;
   { name: 'getSample', call: () => api.getSample(CAMPAIGN, 8), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/sample?limit=8` },
   { name: 'getSample without a limit', call: () => api.getSample(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/sample` },
   { name: 'getCampaignStats', call: () => api.getCampaignStats(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/stats` },
+  // Claude's last proposal (T15): what the review's "what changed" and "Reset to Claude's draft" read.
+  { name: 'getProposal', call: () => api.getProposal(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/proposal` },
   // The Stop button of the compose screen (T14). The run itself is started with composeStream; this stops it.
   { name: 'cancelCompose', call: () => api.cancelCompose(CAMPAIGN), method: 'POST', url: `/v1/campaigns/${CAMPAIGN}/compose/cancel` },
 ]

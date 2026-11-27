@@ -11,6 +11,7 @@ import type {
   MessageDetail,
   MessageList,
   MessageQuery,
+  ProposalAnswer,
   ProviderStats,
   RunStats,
   Sample,
@@ -77,3 +78,6 @@ export const getSample = (id: string, limit?: number, signal?: AbortSignal) =>
   request<Sample>(`${campaignPath(id)}/sample`, { query: { limit }, signal })
 
 export const getCampaignStats = (id: string, signal?: AbortSignal) => request<RunStats>(`${campaignPath(id)}/stats`, { signal })
+
+// The draft Claude last proposed, which the marketer's own edits do not change (T15).
+export const getProposal = (id: string, signal?: AbortSignal) => request<ProposalAnswer>(`${campaignPath(id)}/proposal`, { signal })
