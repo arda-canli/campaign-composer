@@ -76,6 +76,9 @@ func TestCompose_BriefRunStreamsPersistsAndFreesTheLease(t *testing.T) {
 		got.Audience.MaxFirstNameLen.SMS != 9 {
 		t.Errorf("audience = %+v, want the fresh count", got.Audience)
 	}
+	if got.Audience == nil || got.Audience.Both == nil || *got.Audience.Both != 1050 {
+		t.Errorf("audience = %+v, want the overlap the CRM counted (1050) saved with it", got.Audience)
+	}
 	ruleJSON, _ := json.Marshal(got.Rule)
 	if !jsonSubset(t, ruleJSON, `{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]}`) {
 		t.Errorf("the saved rule is not the normalised one: %s", ruleJSON)
@@ -115,6 +118,11 @@ func TestCompose_BriefRunStreamsPersistsAndFreesTheLease(t *testing.T) {
 	}
 	if conv.LastProposal == nil || conv.LastProposal.Name != "Sepet hatırlatma %30" || conv.LastProposal.SMSBody != got.SMSBody {
 		t.Errorf("last proposal = %+v", conv.LastProposal)
+	}
+	// The snapshot is the whole proposal, so the review screen can give it back:
+	// the backend's rule and its description, as the proposal event carried them.
+	if conv.LastProposal == nil || !cmp.Equal(conv.LastProposal.Rule, got.Rule) || conv.LastProposal.RuleDescription != got.RuleDescription || got.RuleDescription == "" {
+		t.Errorf("last proposal = %+v, want the saved rule %+v and its description %q", conv.LastProposal, got.Rule, got.RuleDescription)
 	}
 
 	// The run record is the cost record.

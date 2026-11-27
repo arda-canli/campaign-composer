@@ -36,7 +36,8 @@ func TestApprove_MovesTheDraftToApprovingAndQueuesOneMaterialiseJobPerChannel(t 
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	wantAudience := &domain.Audience{Total: 100, SMS: 80, Email: 90, MaxFirstNameLen: domain.ChannelInts{SMS: 10, Email: 12}}
+	both := 75
+	wantAudience := &domain.Audience{Total: 100, SMS: 80, Email: 90, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 10, Email: 12}}
 	want := draft
 	want.Status, want.Version, want.UpdatedAt = domain.StatusApproving, draft.Version+1, approvedAt
 	want.ApprovedBy, want.ApprovedAt, want.Audience = marketer, &approvedAt, wantAudience

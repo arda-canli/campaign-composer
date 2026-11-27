@@ -144,11 +144,14 @@ func (f *fakeCRM) calls() (counts, samples, finds int) {
 
 func standardCount(r segment.Rule) crmclient.Count {
 	return crmclient.Count{
-		Rule:            r,
-		Description:     segment.Describe(r, catalog()),
-		Total:           1284,
-		SMS:             1100,
-		Email:           1200,
+		Rule:        r,
+		Description: segment.Describe(r, catalog()),
+		Total:       1284,
+		SMS:         1100,
+		Email:       1200,
+		// More than the bound sms + email - total (1016): the audience holds
+		// people with no consent, so the true overlap is not the bound.
+		Both:            1050,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
 	}
 }

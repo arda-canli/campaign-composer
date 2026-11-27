@@ -142,7 +142,7 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 			default:
 				ev.rule, ev.description, count = &norm, segment.Describe(norm, cat), &got
 				ev.audience = &domain.Audience{
-					Total: got.Total, SMS: got.SMS, Email: got.Email,
+					Total: got.Total, SMS: got.SMS, Email: got.Email, Both: &got.Both,
 					MaxFirstNameLen: domain.ChannelInts{SMS: got.MaxFirstNameLen.SMS, Email: got.MaxFirstNameLen.Email},
 				}
 			}

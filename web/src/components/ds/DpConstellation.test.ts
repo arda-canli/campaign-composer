@@ -21,7 +21,8 @@ afterEach(() => {
 })
 
 const FRAME = 16
-const GALLERY = { total: 1284, sms: 1102, email: 968, population: 5000, drift: false }
+// 786 on both is the lower bound of 1,102 + 968 - 1,284: nobody in this audience lacks consent, as in the mock.
+const GALLERY = { total: 1284, sms: 1102, email: 968, both: 786, population: 5000, drift: false }
 
 function field(props: Record<string, unknown> = {}) {
   return mountDs(DpConstellation, { props: { ...GALLERY, ...props } })
@@ -58,7 +59,7 @@ describe('DpConstellation markup (FE2c row 4)', () => {
   })
 
   it('the count is the audience, in a split-flap whose padded tiles are not what is read out', () => {
-    const w = field({ total: 590, sms: 500, email: 400 })
+    const w = field({ total: 590, sms: 500, email: 400, both: 310 })
     const flap = w.get('.dp-constellation__hud .dp-flap')
     expect(flap.classes()).toContain('dp-flap--lg')
     expect(flap.attributes('aria-hidden')).toBe('true')
@@ -90,23 +91,23 @@ describe('DpConstellation legend: the real numbers (FE2c row 4)', () => {
     const w = field()
     expect(w.findAll('.dp-legend__key').map((k) => k.classes().filter((c) => c !== 'dp-legend__key')[0])).toEqual(['dp-legend__key--both', 'dp-legend__key--sms', 'dp-legend__key--email', 'dp-legend__key--ground'])
     expect(w.findAll('.dp-legend__item').some((i) => i.text().startsWith('No consent'))).toBe(false)
-    await w.setProps({ total: 100, sms: 30, email: 20 })
+    await w.setProps({ total: 100, sms: 30, email: 20, both: 0 })
     await env.clock.drain(FRAME)
     expect(legend(w, 'No consent')).toBe(50)
   })
 
   it('follows a change to the numbers, exactly, down and up', async () => {
     const w = field()
-    await w.setProps({ total: 590, sms: 506, email: 445 })
+    await w.setProps({ total: 590, sms: 506, email: 445, both: 361 })
     await env.clock.drain(FRAME)
     expect([legend(w, 'Both'), legend(w, 'SMS only'), legend(w, 'Email only'), legend(w, 'Not in audience'), hudCount(w)]).toEqual([361, 145, 84, 4410, 590])
-    await w.setProps({ total: 4650, sms: 3990, email: 3506 })
+    await w.setProps({ total: 4650, sms: 3990, email: 3506, both: 2846 })
     await env.clock.drain(FRAME)
     expect([legend(w, 'Both'), legend(w, 'SMS only'), legend(w, 'Email only'), legend(w, 'Not in audience'), hudCount(w)]).toEqual([2846, 1144, 660, 350, 4650])
   })
 
   it('stays the real numbers when the plane only represents them: 30,000 of 120,000 customers', () => {
-    const w = field({ total: 30_000, sms: 24_000, email: 15_000, population: 120_000 })
+    const w = field({ total: 30_000, sms: 24_000, email: 15_000, both: 9000, population: 120_000 })
     expect(legend(w, 'Both')).toBe(9000)
     expect(legend(w, 'SMS only')).toBe(15_000)
     expect(legend(w, 'Email only')).toBe(6000)
@@ -119,7 +120,7 @@ describe('DpConstellation legend: the real numbers (FE2c row 4)', () => {
 
   it('the numbers are counted by the flap, so a change is seen, not jumped to', async () => {
     const w = field()
-    await w.setProps({ total: 590, sms: 506, email: 445 })
+    await w.setProps({ total: 590, sms: 506, email: 445, both: 361 })
     await env.clock.advance(300, FRAME)
     const mid = Number(w.get('.dp-constellation__hud .dp-flap__cells').text().replace(/,/g, ''))
     expect(mid).toBeGreaterThan(590)
@@ -138,7 +139,7 @@ describe('DpConstellation dots follow the audience (FE2c row 4)', () => {
 
   it('a count that drops dims dots: some fade out first, and when it settles the lit dots are the new ones', async () => {
     const w = field()
-    await w.setProps({ total: 590, sms: 506, email: 445 })
+    await w.setProps({ total: 590, sms: 506, email: 445, both: 361 })
     await env.clock.advance(250, FRAME)
     expect(drawn().length).toBeGreaterThan(590) // still fading: not all gone at once
     expect(drawn().some((c) => c.alpha < 0.6)).toBe(true) // and some of them are dim
@@ -149,9 +150,9 @@ describe('DpConstellation dots follow the audience (FE2c row 4)', () => {
   })
 
   it('a count that rises lights dots: more of them appear, and when it settles the lit dots are the new ones', async () => {
-    const w = field({ total: 590, sms: 506, email: 445 })
+    const w = field({ total: 590, sms: 506, email: 445, both: 361 })
     expect(drawn()).toHaveLength(590)
-    await w.setProps({ total: 4650, sms: 3990, email: 3506 })
+    await w.setProps({ total: 4650, sms: 3990, email: 3506, both: 2846 })
     await env.clock.advance(250, FRAME)
     expect(drawn().length).toBeGreaterThan(590)
     await env.clock.drain(FRAME)
@@ -160,23 +161,23 @@ describe('DpConstellation dots follow the audience (FE2c row 4)', () => {
   })
 
   it('a channel that changes while the audience does not re-colours the dots', async () => {
-    const w = field({ total: 1000, sms: 500, email: 500 })
+    const w = field({ total: 1000, sms: 500, email: 500, both: 0 })
     expect(bySprite()).toEqual([500, 500, 0, 0])
-    await w.setProps({ sms: 900, email: 800 })
+    await w.setProps({ sms: 900, email: 800, both: 700 })
     await env.clock.drain(FRAME)
     expect(drawn()).toHaveLength(1000)
     expect(bySprite()).toEqual([200, 100, 700, 0])
   })
 
   it('people with no consent on either channel are lit, in their own colour', () => {
-    field({ total: 100, sms: 30, email: 20, population: 1000 })
+    field({ total: 100, sms: 30, email: 20, both: 0, population: 1000 })
     expect(bySprite()).toEqual([30, 20, 0, 50])
   })
 
   it('under reduced motion a change is drawn at once', async () => {
     setReduced()
     const w = field()
-    await w.setProps({ total: 590, sms: 506, email: 445 })
+    await w.setProps({ total: 590, sms: 506, email: 445, both: 361 })
     expect(drawn()).toHaveLength(590) // before any frame
     await env.clock.frame(FRAME) // the plane draws once more, and rests
     expect(env.clock.pending).toBe(0)
@@ -184,7 +185,7 @@ describe('DpConstellation dots follow the audience (FE2c row 4)', () => {
   })
 
   it('shows the real audience as a picture of at most 5,000 dots, however big the population', () => {
-    field({ total: 900_000, sms: 700_000, email: 800_000, population: 1_000_000 })
+    field({ total: 900_000, sms: 700_000, email: 800_000, both: 600_000, population: 1_000_000 })
     expect(drawn()).toHaveLength(4500)
   })
 })
@@ -214,9 +215,9 @@ describe('DpConstellation seed (FE2c row 4)', () => {
 describe('DpConstellation remakes the plane when its size changes (FE2c row 4)', () => {
   it('a population of another size is a plane of another size: the same as one opened with it', async () => {
     const w = field()
-    await w.setProps({ population: 1000, total: 200, sms: 150, email: 120 })
+    await w.setProps({ population: 1000, total: 200, sms: 150, email: 120, both: 80 })
     const remade = drawn().map(key)
-    field({ population: 1000, total: 200, sms: 150, email: 120 })
+    field({ population: 1000, total: 200, sms: 150, email: 120, both: 80 })
     expect(remade).toHaveLength(200)
     expect(remade).toEqual(drawn().map(key))
   })
@@ -294,7 +295,7 @@ describe('DpConstellation lifecycle (FE2c row 5)', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const w = field()
-    await w.setProps({ total: 590, sms: 506, email: 445 })
+    await w.setProps({ total: 590, sms: 506, email: 445, both: 361 })
     await env.clock.advance(100, FRAME)
     expect(env.clock.pending).toBeGreaterThan(0)
     const clears = ctx().clears
@@ -334,3 +335,77 @@ describe('DpConstellation lifecycle (FE2c row 5)', () => {
     expect(onHover).not.toHaveBeenCalled()
   })
 })
+
+/** The legend rows as a reader meets them: the words, without the number. */
+const rows = (w: W) => w.findAll('.dp-legend__item').map((i) => i.text().replace(i.get('b').text(), '').trim())
+
+// T15: the legend is exact only with the overlap the CRM counted. sms + email - total is a lower
+// bound (the audience also holds people with no consent), so without the overlap no count is made
+// of it.
+describe('DpConstellation shows the overlap exactly, or not at all (T15 row 4)', () => {
+  // 1,000 people, 800 on SMS, 900 on email, 750 on both: 50 SMS only, 150 email only, 50 neither.
+  // The lower bound would say 700 on both, 100 SMS only and 200 email only, and nobody with neither.
+  const EXACT = { total: 1000, sms: 800, email: 900, both: 750, population: 5000 }
+
+  it('the legend is the four exact groups and who is outside, from the overlap it is given', () => {
+    const w = field(EXACT)
+    expect(rows(w)).toEqual(['Both', 'SMS only', 'Email only', 'No consent', 'Not in audience'])
+    expect([legend(w, 'Both'), legend(w, 'SMS only'), legend(w, 'Email only'), legend(w, 'No consent'), legend(w, 'Not in audience')]).toEqual([750, 50, 150, 50, 4000])
+  })
+
+  it('the dots split in proportion to those exact groups, not to the lower bound', () => {
+    field(EXACT)
+    expect(drawn()).toHaveLength(1000)
+    expect(bySprite()).toEqual([50, 150, 750, 50]) // SMS only, email only, both, no consent
+  })
+
+  it('a change of the overlap alone moves the legend and the dots', async () => {
+    const w = field(EXACT)
+    await w.setProps({ both: 700 }) // the fewest that is possible
+    await env.clock.drain(FRAME)
+    // Nobody is left without consent at the fewest, so that row goes, as it does whenever it would be 0.
+    expect(rows(w)).toEqual(['Both', 'SMS only', 'Email only', 'Not in audience'])
+    expect([legend(w, 'Both'), legend(w, 'SMS only'), legend(w, 'Email only')]).toEqual([700, 100, 200])
+    expect(bySprite()).toEqual([100, 200, 700, 0])
+  })
+
+  it('an overlap of zero is shown as zero', () => {
+    const w = field({ total: 100, sms: 30, email: 20, both: 0, population: 1000 })
+    expect(legend(w, 'Both')).toBe(0)
+    expect(legend(w, 'No consent')).toBe(50)
+  })
+
+  it('without the overlap it says the audience, SMS, email and who is out, and no Both, SMS only, Email only or No consent', () => {
+    const w = field({ both: undefined })
+    expect(rows(w)).toEqual(['SMS', 'Email', 'Not in audience'])
+    expect([legend(w, 'SMS'), legend(w, 'Email'), legend(w, 'Not in audience'), hudCount(w)]).toEqual([1102, 968, 3716, 1284])
+    // 786 is what the numbers alone can say, as a lower bound: it must not be on the screen as a count.
+    expect(w.get('.dp-constellation__legend').text()).not.toContain('786')
+    expect(w.text()).not.toMatch(/\b(316|182)\b/)
+  })
+
+  it('a null overlap, as an audience saved before it was counted has, is the same as none', () => {
+    const w = field({ both: null })
+    expect(rows(w)).toEqual(['SMS', 'Email', 'Not in audience'])
+  })
+
+  it('without the overlap and without a population, the legend is just SMS and email', () => {
+    const w = field({ both: undefined, population: undefined })
+    expect(rows(w)).toEqual(['SMS', 'Email'])
+  })
+
+  it('the keys of the rows without the overlap are the channels\' own, and the ground', () => {
+    const w = field({ both: undefined })
+    expect(w.findAll('.dp-legend__key').map((k) => k.classes().filter((c) => c !== 'dp-legend__key')[0])).toEqual(['dp-legend__key--sms', 'dp-legend__key--email', 'dp-legend__key--ground'])
+  })
+
+  it('the overlap arriving later turns the numbers exact: the legend follows from SMS and email to the four groups', async () => {
+    const w = field({ ...EXACT, both: undefined })
+    expect(rows(w)).toEqual(['SMS', 'Email', 'Not in audience'])
+    await w.setProps({ both: 750 })
+    await env.clock.drain(FRAME)
+    expect(rows(w)).toEqual(['Both', 'SMS only', 'Email only', 'No consent', 'Not in audience'])
+    expect(bySprite()).toEqual([50, 150, 750, 50])
+  })
+})
+

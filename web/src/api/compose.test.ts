@@ -8,7 +8,7 @@ const frame = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.s
 
 const RUN = { run_id: '0d3d2f1c-0000-4000-8000-000000000001' }
 const STEP = { turn: 1, seq: 1, tool: 'count_audience', phase: 'done', ms: 180, summary: 'Counted 1,284 customers' }
-const AUDIENCE = { total: 1284, sms: 1102, email: 1190, description: 'Istanbul, cart in the last 30 days, no purchase' }
+const AUDIENCE = { total: 1284, sms: 1102, email: 1190, both: 1050, description: 'Istanbul, cart in the last 30 days, no purchase' }
 const DRAFT = { field: 'sms_body', text: 'Merhaba {{first_name}}, sepetin seni bekliyor' }
 const VALIDATION = { ok: true, repair: 1, issues: [] }
 const PROPOSAL: Omit<ProposalEvent, 'type'> = {
@@ -21,7 +21,7 @@ const PROPOSAL: Omit<ProposalEvent, 'type'> = {
   sms_body: 'Merhaba {{first_name}}, %30 indirim',
   email_subject: 'Sepetin seni bekliyor',
   email_body: 'Merhaba {{first_name}}',
-  count: { total: 1284, sms: 1102, email: 1190, max_first_name_len: { sms: 14, email: 14 } },
+  count: { total: 1284, sms: 1102, email: 1190, both: 1050, max_first_name_len: { sms: 14, email: 14 } },
   worst_case: { sms_body: 118, email_subject: 22 },
   sms: { encoding: 'UCS-2', units: 118, parts: 2, per_part: 67, non_gsm: ['ş'] },
   warnings: [{ code: 'sms_ucs2', message: 'Turkish letters make this SMS UCS-2' }],

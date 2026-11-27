@@ -89,6 +89,11 @@ type Audience struct {
 	Total int `json:"total"`
 	SMS   int `json:"sms"`
 	Email int `json:"email"`
+	// Both is how many consented to both channels, as the CRM counted it. It
+	// is nil for an audience stored before the overlap was counted: unknown is
+	// not zero, and it cannot be worked out from the other numbers, because
+	// the audience also holds people with no consent at all.
+	Both *int `json:"both"`
 	// MaxFirstNameLen is the longest first name in the audience per channel,
 	// which the worst-case length check (C1) needs.
 	MaxFirstNameLen ChannelInts `json:"max_first_name_len"`

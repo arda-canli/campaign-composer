@@ -57,6 +57,8 @@ export const audience = (total: number, over: Partial<Audience> = {}): Audience 
   total,
   sms: Math.round(total * 0.8),
   email: Math.round(total * 0.7),
+  // Between the fewest (0.5) and the most (0.7) that SMS 0.8 and email 0.7 allow; the CRM counts it.
+  both: Math.round(total * 0.6),
   max_first_name_len: { sms: 9, email: 9 },
   ...over,
 })

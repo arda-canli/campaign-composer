@@ -169,7 +169,7 @@ type staticCRM struct{ catalog segment.Catalog }
 
 func (c staticCRM) Count(_ context.Context, r segment.Rule) (crmclient.Count, error) {
 	return crmclient.Count{
-		Rule: r, Description: segment.Describe(r, c.catalog), Total: 1284, SMS: 1100, Email: 1200,
+		Rule: r, Description: segment.Describe(r, c.catalog), Total: 1284, SMS: 1100, Email: 1200, Both: 1050,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
 	}, nil
 }

@@ -158,6 +158,9 @@ type Options struct {
 	// CampaignStats reads the numbers of a campaign's run (the stats route).
 	// Nil answers the route with 503.
 	CampaignStats CampaignStatsReader
+	// ComposeRecords reads Claude's last proposal and the compose run records
+	// (the proposal and runs routes). Nil answers both routes with 503.
+	ComposeRecords ComposeRecords
 	// Queues and Pacer are the two parts of /v1/system beyond the services:
 	// the depth of the job queues and the state of the send pacer. A nil one
 	// leaves its part null.
@@ -187,6 +190,7 @@ type API struct {
 	funnelTime   time.Duration
 	sampler      Sampler
 	runStats     CampaignStatsReader
+	records      ComposeRecords
 	queues       QueueDepth
 	pacer        PacerState
 	clock        clock.Clock
@@ -262,7 +266,7 @@ func New(o Options) (*API, error) {
 	a := &API{
 		store: o.Store, approver: o.Approver, crm: o.CRM, catalog: o.Catalog,
 		probes: o.Probes, probeTimeout: o.ProbeTimeout, app: o.App, stats: maps.Clone(o.Stats), statsTimeout: o.StatsTimeout,
-		customers: o.CustomerCount, funnelTime: o.FunnelTimeout, sampler: o.Sampler, runStats: o.CampaignStats, queues: o.Queues, pacer: o.Pacer,
+		customers: o.CustomerCount, funnelTime: o.FunnelTimeout, sampler: o.Sampler, runStats: o.CampaignStats, records: o.ComposeRecords, queues: o.Queues, pacer: o.Pacer,
 		clock: o.Clock, log: o.Log, metrics: m,
 		vars: content.DefaultVars(), limits: content.DefaultLimits(),
 	}
@@ -309,6 +313,8 @@ func (a *API) routes() []route {
 		{"GET /v1/campaigns/{id}/funnel", a.funnel},
 		{"GET /v1/campaigns/{id}/sample", a.sample},
 		{"GET /v1/campaigns/{id}/stats", a.campaignStats},
+		{"GET /v1/campaigns/{id}/proposal", a.proposal},
+		{"GET /v1/campaigns/{id}/runs", a.composeRuns},
 	}
 }
 

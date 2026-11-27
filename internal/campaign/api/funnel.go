@@ -22,11 +22,12 @@ const maxFunnelCalls = 4
 // allCustomers is the label of the funnel's first step: nobody is left out yet.
 const allCustomers = "All customers"
 
-// funnelCounts is one point of the funnel. sms and email are nil where the CRM
-// was not asked: it cannot count an empty rule, so "everyone" has a total only.
+// funnelCounts is one point of the funnel. sms, email and both are nil where the
+// CRM was not asked: it cannot count an empty rule, so "everyone" has a total
+// only.
 type funnelCounts struct {
-	total      int
-	sms, email *int
+	total            int
+	sms, email, both *int
 }
 
 // funnelResult holds the counts of a rule: steps[0] is every customer and
@@ -78,7 +79,7 @@ func computeFunnel(ctx context.Context, counter Counter, rule segment.Rule, cust
 				if err != nil {
 					return err
 				}
-				*j.dst = funnelCounts{total: got.Total, sms: &got.SMS, email: &got.Email}
+				*j.dst = funnelCounts{total: got.Total, sms: &got.SMS, email: &got.Email, both: &got.Both}
 				return nil
 			})
 		}
@@ -131,6 +132,10 @@ type stepView struct {
 	Total int    `json:"total"`
 	SMS   *int   `json:"sms"`
 	Email *int   `json:"email"`
+	// Both is how many consented to both channels, null where the CRM was not
+	// asked (everyone). The without entries do not carry it: the screens read
+	// the overlap of the audience, not of its leave-one-outs.
+	Both *int `json:"both"`
 }
 
 type withoutView struct {
@@ -210,7 +215,7 @@ func newFunnelView(version, customers int, rule segment.Rule, res funnelResult) 
 		if i > 0 {
 			label = conditionLabel(rule.Conditions[i-1])
 		}
-		v.Steps[i] = stepView{Label: label, Total: s.total, SMS: s.sms, Email: s.email}
+		v.Steps[i] = stepView{Label: label, Total: s.total, SMS: s.sms, Email: s.email, Both: s.both}
 	}
 	for j, s := range res.without {
 		v.Without[j] = withoutView{Index: j, Label: conditionLabel(rule.Conditions[j]), Total: s.total, SMS: s.sms, Email: s.email}

@@ -35,6 +35,11 @@ export interface ConstellationOptions {
   sms?: number
   /** Initial email-consented count among lit; default 968. */
   email?: number
+  /**
+   * Initial count among lit who have both. Without it the overlap is the lower bound,
+   * sms + email - lit, which is exact only when everyone lit has some consent.
+   */
+  both?: number
   /** Size of the sample list; callbacks get sample = id % samples (default 5). */
   samples?: number
   /** Layout seed: the same seed gives the same picture (default 20261125). */
@@ -51,7 +56,7 @@ export interface ConstellationOptions {
 
 export interface ConstellationController {
   /** Re-filter: count lit, with the channel split. Smooth ripple from the focus; instant under reduced motion. */
-  setLit(count: number, split?: { sms?: number; email?: number }, opts?: { instant?: boolean }): ConstellationController
+  setLit(count: number, split?: { sms?: number; email?: number; both?: number }, opts?: { instant?: boolean }): ConstellationController
   onHover(handler: (point: ConstellationPoint | null) => void): ConstellationController
   onClick(handler: (point: ConstellationPoint) => void): ConstellationController
   /** Ring one customer by id (e.g. when a sample-table row is hovered); null clears. */
@@ -201,14 +206,19 @@ export function constellation(canvas: HTMLCanvasElement, opts: ConstellationOpti
     const v = (tn - tStart) / 1000 - DL[id]!
     return v <= 0 ? 0 : v >= DUR ? 1 : ease.inOut(v / DUR)
   }
-  const assign = (countIn: number, splitIn: { sms?: number; email?: number } | undefined, instant: boolean): void => {
+  const assign = (countIn: number, splitIn: { sms?: number; email?: number; both?: number } | undefined, instant: boolean): void => {
     const count = clamp(Math.round(+countIn || 0), 0, N)
     const split = splitIn || {}
     const ratioS = stats.lit ? stats.sms / stats.lit : 1102 / 1284
     const ratioE = stats.lit ? stats.email / stats.lit : 968 / 1284
     const sms = clamp(Math.round(split.sms != null ? +split.sms : count * ratioS), 0, count)
     const email = clamp(Math.round(split.email != null ? +split.email : count * ratioE), 0, count)
-    const both = Math.max(0, sms + email - count)
+    // The fewest who can have both is sms + email - count and the most is the smaller channel. A
+    // given overlap is held between them, so the four groups always add up to the lit points; none
+    // given, the fewest is what the numbers alone can say.
+    const fewest = Math.max(0, sms + email - count)
+    const given = split.both != null && Number.isFinite(+split.both) ? Math.round(+split.both) : fewest
+    const both = clamp(given, fewest, Math.min(sms, email))
     const smsOnly = sms - both
     const emailOnly = email - both
     stats = { lit: count, sms, email, both, smsOnly, emailOnly, none: count - both - smsOnly - emailOnly, total: N }
@@ -473,7 +483,7 @@ export function constellation(canvas: HTMLCanvasElement, opts: ConstellationOpti
     mq = null
   }
 
-  assign(opts.lit != null ? opts.lit : 1284, { sms: opts.sms != null ? opts.sms : 1102, email: opts.email != null ? opts.email : 968 }, true)
+  assign(opts.lit != null ? opts.lit : 1284, { sms: opts.sms != null ? opts.sms : 1102, email: opts.email != null ? opts.email : 968, ...(opts.both != null && { both: opts.both }) }, true)
   if (resize()) draw(now())
   kick()
 
@@ -540,8 +550,23 @@ export interface AudienceDots {
   /** Of the lit dots, those with SMS and with email consent. */
   sms: number
   email: number
-  /** The real numbers, for the legend. `out` is null when the population is not known. */
-  legend: { both: number; smsOnly: number; emailOnly: number; noConsent: number; out: number | null }
+  /** Of the lit dots, those with both: null when the overlap is not known, and the plane then draws the lower bound. */
+  both: number | null
+  /**
+   * The real numbers, for the legend. `sms` and `email` are those of the audience who consented to
+   * that channel. The four groups (`both`, `smsOnly`, `emailOnly`, `noConsent`) are exact when the
+   * overlap is known and null when it is not: sms + email - total is only a lower bound of the
+   * overlap, so no count is made of it. `out` is null when the population is not known.
+   */
+  legend: {
+    sms: number
+    email: number
+    both: number | null
+    smsOnly: number | null
+    emailOnly: number | null
+    noConsent: number | null
+    out: number | null
+  }
 }
 
 const whole = (n: number): number => Math.max(0, Math.floor(Number(n) || 0))
@@ -553,8 +578,16 @@ const whole = (n: number): number => Math.max(0, Math.floor(Number(n) || 0))
  * a full one and the audience is shown as many dots as it has people, up to the cap. The legend
  * numbers are never scaled: they are the real counts. An audience is never bigger than its
  * population, and a channel never bigger than the audience.
+ *
+ * `both` is how many of the audience consented to both channels, as the CRM counted it. With it the
+ * four groups of the legend are exact and the dots split in proportion to them. Without it (null,
+ * or not given: an audience saved before it was counted) the legend names no group and shows no
+ * count made of the other numbers; the dots are still drawn, from the lower bound, as a picture.
  */
-export function audienceDots(a: { total: number; sms: number; email: number; population?: number | null }, maxDots: number = CONSTELLATION_MAX_DOTS): AudienceDots {
+export function audienceDots(
+  a: { total: number; sms: number; email: number; both?: number | null; population?: number | null },
+  maxDots: number = CONSTELLATION_MAX_DOTS,
+): AudienceDots {
   const total = whole(a.total)
   const sms = Math.min(whole(a.sms), total)
   const email = Math.min(whole(a.email), total)
@@ -564,12 +597,22 @@ export function audienceDots(a: { total: number; sms: number; email: number; pop
   if (total > 0 && lit === 0) lit = 1
   // Each channel keeps its share of the lit dots.
   const share = total > 0 ? lit / total : 0
-  const both = Math.max(0, sms + email - total)
+  const litSms = Math.round(sms * share)
+  const litEmail = Math.round(email * share)
+  const out = population == null ? null : population - total
+  if (a.both == null) {
+    return { dots, lit, sms: litSms, email: litEmail, both: null, legend: { sms, email, both: null, smsOnly: null, emailOnly: null, noConsent: null, out } }
+  }
+  // Between the fewest who can have both (sms + email - total) and the smaller channel: a number
+  // outside that cannot be the overlap of these three, and would make a group negative.
+  const both = Math.min(Math.max(whole(a.both), Math.max(0, sms + email - total)), Math.min(sms, email))
+  const litBoth = Math.min(Math.max(Math.round(both * share), Math.max(0, litSms + litEmail - lit)), Math.min(litSms, litEmail))
   return {
     dots,
     lit,
-    sms: Math.round(sms * share),
-    email: Math.round(email * share),
-    legend: { both, smsOnly: sms - both, emailOnly: email - both, noConsent: Math.max(0, total - sms - email), out: population == null ? null : population - total },
+    sms: litSms,
+    email: litEmail,
+    both: litBoth,
+    legend: { sms, email, both, smsOnly: sms - both, emailOnly: email - both, noConsent: total - sms - email + both, out },
   }
 }

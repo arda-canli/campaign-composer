@@ -72,6 +72,7 @@ func TestCount(t *testing.T) {
 		Total:           4,
 		SMS:             4,
 		Email:           2,
+		Both:            2,
 		MaxFirstNameLen: contract.ChannelInts{SMS: 5, Email: 5},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {

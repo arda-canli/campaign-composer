@@ -79,12 +79,14 @@ func New(pool *pgxpool.Pool, opts ...Option) *Store {
 }
 
 // AudienceCount is the size of an audience, and how much of it has consented
-// to each channel. MaxFirstNameLen is the longest first name, in characters,
-// among the customers consented on that channel: the worst case the content
-// limits (C1) must hold for.
+// to each channel. Both is how many consented to both: the overlap cannot be
+// worked out from the other numbers, because the audience also holds people
+// who consented to neither. MaxFirstNameLen is the longest first name, in
+// characters, among the customers consented on that channel: the worst case
+// the content limits (C1) must hold for.
 type AudienceCount struct {
-	Total, SMS, Email int
-	MaxFirstNameLen   struct{ SMS, Email int }
+	Total, SMS, Email, Both int
+	MaxFirstNameLen         struct{ SMS, Email int }
 }
 
 // SampleCustomer is a customer as Claude may see them: the email and phone
@@ -114,7 +116,7 @@ func (s *Store) Count(ctx context.Context, r segment.Rule, now time.Time) (Audie
 
 	var out AudienceCount
 	err = s.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, q, a...).Scan(&out.Total, &out.SMS, &out.Email, &out.MaxFirstNameLen.SMS, &out.MaxFirstNameLen.Email)
+		return tx.QueryRow(ctx, q, a...).Scan(&out.Total, &out.SMS, &out.Email, &out.Both, &out.MaxFirstNameLen.SMS, &out.MaxFirstNameLen.Email)
 	})
 	if err != nil {
 		return AudienceCount{}, fmt.Errorf("store: count audience: %w", err)
@@ -147,6 +149,7 @@ func countQuery(r segment.Rule, now time.Time) (string, args, error) {
 	        SELECT count(*),
 	               count(*) FILTER (WHERE sms),
 	               count(*) FILTER (WHERE email),
+	               count(*) FILTER (WHERE sms AND email),
 	               COALESCE(max(name_len) FILTER (WHERE sms), 0),
 	               COALESCE(max(name_len) FILTER (WHERE email), 0)
 	        FROM audience`, a, nil

@@ -47,10 +47,11 @@ func istanbul(spelling string) segment.Rule {
 }
 
 // crmAnswer is what the fake CRM says by default: a thousand people, the
-// longest first name 12 characters on SMS and 14 on email.
+// longest first name 12 characters on SMS and 14 on email. Both is 750, not the
+// bound sms + email - total (700): the audience holds people with no consent.
 func crmAnswer(r segment.Rule) crmclient.Count {
 	return crmclient.Count{
-		Rule: r, Description: "the crm's own description", Total: 1000, SMS: 800, Email: 900,
+		Rule: r, Description: "the crm's own description", Total: 1000, SMS: 800, Email: 900, Both: 750,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 12, Email: 14},
 	}
 }
@@ -310,8 +311,11 @@ type fixtureOptions struct {
 	// leaves it out, which the route answers with 503.
 	campaignStats api.CampaignStatsReader
 	noRunStats    bool
-	queues        api.QueueDepth
-	pacer         api.PacerState
+	// noComposeRecords leaves the proposal and runs reader out, which the two
+	// routes answer with 503.
+	noComposeRecords bool
+	queues           api.QueueDepth
+	pacer            api.PacerState
 }
 
 func newFixture(t *testing.T, mods ...func(*fixtureOptions)) *fixture {
@@ -339,10 +343,14 @@ func newFixture(t *testing.T, mods ...func(*fixtureOptions)) *fixture {
 	case fo.campaignStats != nil:
 		runStats = fo.campaignStats
 	}
+	var records api.ComposeRecords = env.Store
+	if fo.noComposeRecords {
+		records = nil
+	}
 	f.api, err = api.New(api.Options{
 		Store: f.spy, Approver: f.approver, CRM: f.crm, Catalog: func() segment.Catalog { return catalog },
 		Probes: fo.probes, ProbeTimeout: fo.probeTimeout, App: fo.app, Stats: fo.stats, StatsTimeout: fo.statsTimeout,
-		CustomerCount: fo.customers, FunnelTimeout: fo.funnelTime, Sampler: fo.sampler, CampaignStats: runStats, Queues: fo.queues, Pacer: fo.pacer, Clock: env.Clock,
+		CustomerCount: fo.customers, FunnelTimeout: fo.funnelTime, Sampler: fo.sampler, CampaignStats: runStats, ComposeRecords: records, Queues: fo.queues, Pacer: fo.pacer, Clock: env.Clock,
 		Log:        slog.New(slog.NewJSONHandler(f.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Registerer: f.reg,
 	})

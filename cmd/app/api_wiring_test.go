@@ -64,6 +64,8 @@ func TestRoutes_EverythingButTheCallbacksAndTheOperationalEndpointsNeedsASession
 		"GET /v1/app", "GET /v1/campaigns/{id}/provider-stats", runner.RoutePattern, runner.CancelRoutePattern, live.RoutePattern,
 		// The insight routes (T13) are walked like all the others.
 		"GET /v1/campaigns/{id}/funnel", "GET /v1/campaigns/{id}/sample", "GET /v1/campaigns/{id}/stats",
+		// Claude's last proposal and the compose run records (T15).
+		"GET /v1/campaigns/{id}/proposal", "GET /v1/campaigns/{id}/runs",
 	} {
 		if !slices.Contains(patterns, want) {
 			t.Errorf("the route list lacks %q: %v", want, patterns)

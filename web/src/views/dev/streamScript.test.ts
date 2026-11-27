@@ -138,8 +138,8 @@ describe('compose view: what the slip, the tapes and the constellation are given
 
   it('an audience event sets the audience; a draft event sets a field to the whole text given; done makes every field final', () => {
     const v = newComposeView()
-    applyComposeEvent(v, { type: 'audience', total: 1284, sms: 1102, email: 968, description: 'x' })
-    expect(v.audience).toEqual({ total: 1284, sms: 1102, email: 968 })
+    applyComposeEvent(v, { type: 'audience', total: 1284, sms: 1102, email: 968, both: 786, description: 'x' })
+    expect(v.audience).toEqual({ total: 1284, sms: 1102, email: 968, both: 786 })
     applyComposeEvent(v, { type: 'draft', field: 'sms_body', text: 'Selam' })
     applyComposeEvent(v, { type: 'draft', field: 'sms_body', text: 'Selam dünya' })
     expect(v.smsBody).toEqual({ text: 'Selam dünya', final: false })
@@ -242,7 +242,7 @@ describe('COMPOSE_SCRIPT: a run the server could send (row 6)', () => {
     expect(COMPOSE_SCRIPT.at(-1)!.event).toMatchObject({ type: 'done', end: 'proposed' })
     expect(v.rows.every((r) => r.state === 'done')).toBe(true)
     expect(v.rows.at(-1)).toMatchObject({ tool: 'propose_campaign', stamp: 'valid' })
-    expect(v.audience).toEqual({ total: 1284, sms: 1102, email: 968 })
+    expect(v.audience).toEqual({ total: 1284, sms: 1102, email: 968, both: 786 })
     expect(v.smsBody.text).toContain('SEPET30')
     expect(v.emailSubject.text).toContain('{{first_name}}')
     expect(v.emailBody.text).toContain('\n\n')

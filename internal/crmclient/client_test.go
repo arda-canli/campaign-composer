@@ -239,11 +239,11 @@ func TestResponsesDecodeIntoTheirTypes(t *testing.T) {
 
 	t.Run("count", func(t *testing.T) {
 		f := newFake(t, respond(http.StatusOK, nil, `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]},
-			"description":"city is İstanbul","total":9,"sms":7,"email":5,"max_first_name_len":{"sms":11,"email":13}}`))
+			"description":"city is İstanbul","total":9,"sms":7,"email":5,"both":4,"max_first_name_len":{"sms":11,"email":13}}`))
 
 		got, err := newClient(t, f.URL).Count(t.Context(), rule)
 
-		want := crmclient.Count{Rule: rule, Description: "city is İstanbul", Total: 9, SMS: 7, Email: 5, MaxFirstNameLen: crmclient.ChannelInts{SMS: 11, Email: 13}}
+		want := crmclient.Count{Rule: rule, Description: "city is İstanbul", Total: 9, SMS: 7, Email: 5, Both: 4, MaxFirstNameLen: crmclient.ChannelInts{SMS: 11, Email: 13}}
 		if err != nil {
 			t.Fatal(err)
 		}

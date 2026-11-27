@@ -91,8 +91,8 @@ func TestCount_CustomerConditionUsesTheServedLimit(t *testing.T) {
 		got := decode[contract.Count](t, expect(t, send(t, srv, http.MethodPost, "/v1/audience/count",
 			rule(strings.ToUpper(id("ayse")), id("bora"), id("cem"))), http.StatusOK))
 
-		if got.Total != 3 || got.SMS != 2 || got.Email != 2 {
-			t.Errorf("count = total %d sms %d email %d, want 3, 2, 2", got.Total, got.SMS, got.Email)
+		if got.Total != 3 || got.SMS != 2 || got.Email != 2 || got.Both != 1 {
+			t.Errorf("count = total %d sms %d email %d both %d, want 3, 2, 2, 1", got.Total, got.SMS, got.Email, got.Both)
 		}
 		if want := "customer is one of 3 specific customers"; got.Description != want {
 			t.Errorf("description = %q, want %q", got.Description, want)

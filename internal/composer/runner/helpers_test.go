@@ -112,7 +112,9 @@ type fakeCRM struct{}
 
 func (fakeCRM) Count(_ context.Context, r segment.Rule) (crmclient.Count, error) {
 	return crmclient.Count{
-		Rule: r, Description: segment.Describe(r, catalog()), Total: 1284, SMS: 1100, Email: 1200,
+		// Both is above the bound sms + email - total (1016): the audience
+		// holds people with no consent, so the overlap is counted, not derived.
+		Rule: r, Description: segment.Describe(r, catalog()), Total: 1284, SMS: 1100, Email: 1200, Both: 1050,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
 	}, nil
 }

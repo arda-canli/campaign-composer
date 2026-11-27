@@ -31,6 +31,7 @@ type funnelJSON struct {
 		Total int    `json:"total"`
 		SMS   *int   `json:"sms"`
 		Email *int   `json:"email"`
+		Both  *int   `json:"both"`
 	} `json:"steps"`
 	Without []struct {
 		Index int    `json:"index"`
@@ -42,7 +43,7 @@ type funnelJSON struct {
 	Narrowest *int `json:"narrowest"`
 }
 
-type counts struct{ total, sms, email int }
+type counts struct{ total, sms, email, both int }
 
 // funnelRule is the spec's rule: İstanbul, cart add, no purchase.
 func funnelRule() segment.Rule {
@@ -74,7 +75,7 @@ func tableCRM(t *testing.T, f *fixture, table map[string]counts) {
 			t.Errorf("the funnel asked the crm to count %q, which the test did not plan", keyOf(r))
 			return crmclient.Count{}, errors.New("unplanned rule")
 		}
-		return crmclient.Count{Rule: r, Total: c.total, SMS: c.sms, Email: c.email}, nil
+		return crmclient.Count{Rule: r, Total: c.total, SMS: c.sms, Email: c.email, Both: c.both}, nil
 	})
 }
 
@@ -102,11 +103,13 @@ func TestFunnel_StepsAndWithoutAreTheCRMsCountsOfPrefixesAndLeaveOneOuts(t *test
 		n = "no purchase in the last 30 days"
 	)
 	tableCRM(t, f, map[string]counts{
-		a:                         {1000, 800, 900},
-		a + " | " + b:             {300, 250, 280},
-		a + " | " + b + " | " + n: {120, 100, 110},
-		b + " | " + n:             {900, 700, 800},
-		a + " | " + n:             {600, 500, 550},
+		// Each both is above the bound sms + email - total: the audience
+		// holds people with no consent, so the overlap is counted, not derived.
+		a:                         {1000, 800, 900, 750},
+		a + " | " + b:             {300, 250, 280, 240},
+		a + " | " + b + " | " + n: {120, 100, 110, 95},
+		b + " | " + n:             {900, 700, 800, 650},
+		a + " | " + n:             {600, 500, 550, 470},
 	})
 
 	rec := f.do(http.MethodGet, funnelPath(c), nil)
@@ -126,12 +129,14 @@ func TestFunnel_StepsAndWithoutAreTheCRMsCountsOfPrefixesAndLeaveOneOuts(t *test
 		Total int    `json:"total"`
 		SMS   *int   `json:"sms"`
 		Email *int   `json:"email"`
+		Both  *int   `json:"both"`
 	}
+	// Step 0 is everyone, and the CRM was not asked: no overlap is known.
 	wantSteps := []step{
-		{"All customers", 5000, nil, nil},
-		{"City is İstanbul", 1000, intp(800), intp(900)},
-		{"Added to cart in the last 30 days", 300, intp(250), intp(280)},
-		{"No purchase in the last 30 days", 120, intp(100), intp(110)},
+		{"All customers", 5000, nil, nil, nil},
+		{"City is İstanbul", 1000, intp(800), intp(900), intp(750)},
+		{"Added to cart in the last 30 days", 300, intp(250), intp(280), intp(240)},
+		{"No purchase in the last 30 days", 120, intp(100), intp(110), intp(95)},
 	}
 	if diff := cmp.Diff(wantSteps, got.Steps); diff != "" {
 		t.Errorf("steps (-want +got):\n%s", diff)
@@ -228,12 +233,12 @@ func deref(p *int) string {
 func TestFunnel_AOneConditionRuleIsOneCountAndWithoutItIsEveryone(t *testing.T) {
 	f := newFixture(t, withCustomers(5000))
 	c := f.seedWithRule(1, segment.Rule{Conditions: funnelRule().Conditions[:1]})
-	tableCRM(t, f, map[string]counts{"city is İstanbul": {1000, 800, 900}})
+	tableCRM(t, f, map[string]counts{"city is İstanbul": {1000, 800, 900, 750}})
 
 	rec := f.do(http.MethodGet, funnelPath(c), nil)
 
 	got := decode[funnelJSON](t, rec)
-	wantSteps := `[{"label":"All customers","total":5000,"sms":null,"email":null},{"label":"City is İstanbul","total":1000,"sms":800,"email":900}]`
+	wantSteps := `[{"label":"All customers","total":5000,"sms":null,"email":null,"both":null},{"label":"City is İstanbul","total":1000,"sms":800,"email":900,"both":750}]`
 	wantWithout := `[{"index":0,"label":"City is İstanbul","total":5000,"sms":null,"email":null}]`
 	if !strings.Contains(rec.Body.String(), `"steps":`+wantSteps) || !strings.Contains(rec.Body.String(), `"without":`+wantWithout) {
 		t.Errorf("body = %s\nwant steps %s and without %s", rec.Body, wantSteps, wantWithout)
@@ -517,10 +522,10 @@ func TestFunnel_ReportsTheVersionOfTheRuleItWasBuiltFor(t *testing.T) {
 	f := newFixture(t, withCustomers(5000))
 	c := f.seedWithRule(1, funnelRule())
 	tableCRM(t, f, map[string]counts{
-		"city is İstanbul": {1000, 800, 900}, "city is İstanbul | added to cart in the last 30 days": {300, 250, 280},
-		"city is İstanbul | added to cart in the last 30 days | no purchase in the last 30 days": {120, 100, 110},
-		"added to cart in the last 30 days | no purchase in the last 30 days":                    {900, 700, 800},
-		"city is İstanbul | no purchase in the last 30 days":                                     {600, 500, 550},
+		"city is İstanbul": {1000, 800, 900, 750}, "city is İstanbul | added to cart in the last 30 days": {300, 250, 280, 240},
+		"city is İstanbul | added to cart in the last 30 days | no purchase in the last 30 days": {120, 100, 110, 95},
+		"added to cart in the last 30 days | no purchase in the last 30 days":                    {900, 700, 800, 650},
+		"city is İstanbul | no purchase in the last 30 days":                                     {600, 500, 550, 470},
 	})
 	f.approveInStore(c.ID) // any status change bumps the version
 

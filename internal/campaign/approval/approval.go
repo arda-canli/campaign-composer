@@ -212,7 +212,7 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 	}
 
 	audience := domain.Audience{
-		Total: count.Total, SMS: count.SMS, Email: count.Email,
+		Total: count.Total, SMS: count.SMS, Email: count.Email, Both: &count.Both,
 		MaxFirstNameLen: domain.ChannelInts{SMS: count.MaxFirstNameLen.SMS, Email: count.MaxFirstNameLen.Email},
 	}
 	var approved domain.Campaign

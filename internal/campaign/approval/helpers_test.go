@@ -124,7 +124,8 @@ type fakeCRM struct {
 func newFakeCRM() *fakeCRM {
 	return &fakeCRM{
 		count: crmclient.Count{
-			Total: 100, SMS: 80, Email: 90,
+			// 75 and not the bound 70: the audience holds people with no consent.
+			Total: 100, SMS: 80, Email: 90, Both: 75,
 			MaxFirstNameLen: crmclient.ChannelInts{SMS: 10, Email: 12},
 		},
 		recipients: map[domain.Channel][]crmclient.Recipient{},
