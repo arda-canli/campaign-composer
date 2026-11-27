@@ -47,6 +47,10 @@ type MessagePatch struct {
 	// message becomes accepted or terminal and these are nil.
 	AcceptedAt *time.Time
 	FinishedAt *time.Time
+	// Attempt is the provider call this transition settles. It is recorded in
+	// the same statement as the transition, and also when the transition is
+	// refused: the call happened either way.
+	Attempt *Attempt
 }
 
 // Counts is the number of messages per channel and state, for the live

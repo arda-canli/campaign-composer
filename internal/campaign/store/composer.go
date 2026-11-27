@@ -18,6 +18,10 @@ import (
 // MaxComposeRuns is the most runs ever started on one campaign.
 const MaxComposeRuns = 30
 
+// endProposed is the end state of a run that proposed (composer_runs.end_state).
+// Only such a run writes the conversation's last_proposed.
+const endProposed = "proposed"
+
 // The reasons a run's lease is refused or lost (LeaseError.Reason).
 const (
 	// LeaseComposing: another run holds the campaign, or a manual edit was
@@ -78,6 +82,9 @@ type ConversationWrite struct {
 	LastDay      time.Time
 	Owed         json.RawMessage
 	LastProposal ProposalSnapshot
+	// PendingQuestion is the question the run ended with and the marketer has
+	// not answered yet; "" when the run proposed.
+	PendingQuestion string
 	// Appended are the messages this run added, stored after the existing
 	// turns.
 	Appended []llm.Message
@@ -244,7 +251,9 @@ func (s *Store) LoadConversation(ctx context.Context, id uuid.UUID) (Conversatio
 //     lease from writing anything: it is a *LeaseError{LeaseLost}, an
 //     ErrConflict, and the rest never happens;
 //  2. the conversation, when f.Conversation is set: replaced or upserted, then
-//     the appended turns after the existing ones;
+//     the appended turns after the existing ones. A run that ended proposed also
+//     keeps its snapshot as the conversation's last proposed draft, and every
+//     run sets or clears the pending question;
 //  3. the run record;
 //  4. a notification that the campaign changed.
 //
@@ -266,7 +275,7 @@ func (s *Store) FinishComposeRun(ctx context.Context, f FinishRun) (int, error) 
 			return err
 		}
 		if f.Conversation != nil {
-			if err := s.writeConversation(ctx, tx, f.CampaignID, *f.Conversation, turns); err != nil {
+			if err := s.writeConversation(ctx, tx, f.CampaignID, *f.Conversation, f.EndState == endProposed, turns); err != nil {
 				return err
 			}
 		}
@@ -331,8 +340,27 @@ func (s *Store) finishCampaign(ctx context.Context, tx pgx.Tx, f FinishRun) (int
 }
 
 // writeConversation is step 2 of FinishComposeRun.
-func (s *Store) writeConversation(ctx context.Context, tx pgx.Tx, id uuid.UUID, w ConversationWrite, turns []turnRow) error {
+func (s *Store) writeConversation(ctx context.Context, tx pgx.Tx, id uuid.UUID, w ConversationWrite, proposed bool, turns []turnRow) error {
+	proposal, err := json.Marshal(w.LastProposal)
+	if err != nil {
+		return fmt.Errorf("encode the last proposal of campaign %s: %w", id, err)
+	}
+	// last_proposed is Claude's own proposal: a run that proposed sets it, any
+	// other leaves it alone, so a question after the marketer's edits cannot
+	// turn their draft into "Claude's draft".
+	var lastProposed []byte
+	if proposed {
+		lastProposed = proposal
+	}
 	if w.Replace {
+		// Replacing the conversation deletes its row, and Claude's earlier
+		// proposal is not part of the conversation being thrown away.
+		if lastProposed == nil {
+			err := tx.QueryRow(ctx, `SELECT last_proposed FROM composer_conversations WHERE campaign_id = $1`, id).Scan(&lastProposed)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("read the last proposed draft of campaign %s: %w", id, err)
+			}
+		}
 		if err := s.ResetConversation(ctx, tx, id); err != nil {
 			return err
 		}
@@ -341,19 +369,17 @@ func (s *Store) writeConversation(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if len(owed) == 0 {
 		owed = []byte("[]")
 	}
-	proposal, err := json.Marshal(w.LastProposal)
-	if err != nil {
-		return fmt.Errorf("encode the last proposal of campaign %s: %w", id, err)
-	}
 	now := s.clock.Now()
 	day := time.Date(w.LastDay.Year(), w.LastDay.Month(), w.LastDay.Day(), 0, 0, 0, 0, time.UTC)
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO composer_conversations (campaign_id, fingerprint, last_day, owed, last_proposal, created_at, updated_at)
-		VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $6)
+		INSERT INTO composer_conversations (campaign_id, fingerprint, last_day, owed, last_proposal, last_proposed, pending_question, created_at, updated_at)
+		VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7, $8, $8)
 		ON CONFLICT (campaign_id) DO UPDATE
 		   SET fingerprint = EXCLUDED.fingerprint, last_day = EXCLUDED.last_day, owed = EXCLUDED.owed,
-		       last_proposal = EXCLUDED.last_proposal, updated_at = EXCLUDED.updated_at`,
-		id, w.Fingerprint, day, owed, proposal, now); err != nil {
+		       last_proposal = EXCLUDED.last_proposal,
+		       last_proposed = COALESCE(EXCLUDED.last_proposed, composer_conversations.last_proposed),
+		       pending_question = EXCLUDED.pending_question, updated_at = EXCLUDED.updated_at`,
+		id, w.Fingerprint, day, owed, proposal, lastProposed, nullable(w.PendingQuestion), now); err != nil {
 		return fmt.Errorf("save the conversation of campaign %s: %w", id, err)
 	}
 	if len(turns) == 0 {
@@ -451,27 +477,36 @@ func decodeMessage(role string, content []byte) (llm.Message, error) {
 	return llm.Message{}, fmt.Errorf("unknown role %q", role)
 }
 
-// LastProposal returns the draft as Claude last saw it, which a marketer's own
-// edits do not move: the review screen's "Claude's draft" and its "what
-// changed". It is nil while Claude has proposed nothing: the campaign has no
-// conversation, or its only runs asked a question about a draft that was still
-// empty (the snapshot of an empty draft has no name, and a proposal always
-// does). An unknown campaign is ErrNotFound.
+// LastProposal returns the draft Claude last proposed, which neither the
+// marketer's own edits nor a later question move: the review screen's "Claude's
+// draft" and its "what changed". It is nil while Claude has proposed nothing:
+// the campaign has no conversation, or its only runs asked questions. An unknown
+// campaign is ErrNotFound.
 //
-// The snapshot is the draft Claude was shown, so after a run that ended in a
-// question it is the draft as the marketer had edited it. It is read without
-// the conversation's turns, which are large and not wanted here.
+// It is the conversation's last_proposed, written only by a run that proposed.
+// A row from before that column existed has none, and falls back to
+// last_proposal (the draft as Claude last saw it) if that is a proposal: it
+// has a name and something Claude wrote, copy or a rule. A name alone is not
+// one, because every draft has a name from its first moment (it is derived from
+// the brief), so the snapshot of a draft Claude has not touched has one too.
+//
+// It is read without the conversation's turns, which are large and not wanted
+// here.
 func (s *Store) LastProposal(ctx context.Context, id uuid.UUID) (*ProposalSnapshot, error) {
-	var raw []byte
+	var proposed, seen []byte
 	err := s.pool.QueryRow(ctx, `
-		SELECT cc.last_proposal
+		SELECT cc.last_proposed, cc.last_proposal
 		  FROM campaigns c LEFT JOIN composer_conversations cc ON cc.campaign_id = c.id
-		 WHERE c.id = $1`, id).Scan(&raw)
+		 WHERE c.id = $1`, id).Scan(&proposed, &seen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("campaign %s: %w", id, ErrNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read the last proposal of campaign %s: %w", id, err)
+	}
+	raw := proposed
+	if raw == nil {
+		raw = seen
 	}
 	if raw == nil {
 		return nil, nil
@@ -480,10 +515,35 @@ func (s *Store) LastProposal(ctx context.Context, id uuid.UUID) (*ProposalSnapsh
 	if err := json.Unmarshal(raw, &snap); err != nil {
 		return nil, fmt.Errorf("read the last proposal of campaign %s: %w", id, err)
 	}
-	if snap.Name == "" {
+	if proposed == nil && !snap.isProposal() {
 		return nil, nil
 	}
 	return &snap, nil
+}
+
+// isProposal says whether a snapshot of the draft holds anything Claude wrote.
+func (p ProposalSnapshot) isProposal() bool {
+	return p.Name != "" && (p.Rule != nil || p.SMSBody != "" || p.EmailSubject != "" || p.EmailBody != "")
+}
+
+// PendingQuestion returns the question Claude asked that the marketer has not
+// answered, "" when there is none. It stands until a run that writes the
+// conversation again (an answer, whatever the run proposes or asks next)
+// replaces it; a run that fails or is cancelled writes nothing, so the question
+// is still owed after one. An unknown campaign is ErrNotFound.
+func (s *Store) PendingQuestion(ctx context.Context, id uuid.UUID) (string, error) {
+	var question *string
+	err := s.pool.QueryRow(ctx, `
+		SELECT cc.pending_question
+		  FROM campaigns c LEFT JOIN composer_conversations cc ON cc.campaign_id = c.id
+		 WHERE c.id = $1`, id).Scan(&question)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("campaign %s: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the pending question of campaign %s: %w", id, err)
+	}
+	return orEmpty(question), nil
 }
 
 // ComposeRun is the record of a finished compose run: how it went and what it
@@ -538,4 +598,14 @@ func (s *Store) ComposeRuns(ctx context.Context, id uuid.UUID, limit int) ([]Com
 		return nil, fmt.Errorf("campaign %s: %w", id, ErrNotFound)
 	}
 	return out, nil
+}
+
+// HasConversation reports whether Claude has drafted from the campaign's brief,
+// that is, whether it has a conversation. An unknown campaign has none.
+func (s *Store) HasConversation(ctx context.Context, id uuid.UUID) (bool, error) {
+	var has bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM composer_conversations WHERE campaign_id = $1)`, id).Scan(&has); err != nil {
+		return false, fmt.Errorf("check the conversation of campaign %s: %w", id, err)
+	}
+	return has, nil
 }

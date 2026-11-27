@@ -138,6 +138,19 @@ func TestSendAgainstTheRealService(t *testing.T) {
 	}
 }
 
+// The worker records the status of every attempt, the accepted ones too.
+func TestSendReportsTheStatusOfTheAnswer(t *testing.T) {
+	for _, status := range []int{http.StatusAccepted, http.StatusOK} {
+		srv := newFake(t, respond(status, nil, `{"id":"sms_1","status":"accepted"}`))
+
+		res, err := newClient(t, srv.URL).Send(t.Context(), "k", smsReq)
+
+		if err != nil || res.HTTPStatus != status {
+			t.Errorf("answer %d: Send = %+v, %v; want HTTPStatus %d", status, res, err, status)
+		}
+	}
+}
+
 func TestSendRejectionsAgainstTheRealService(t *testing.T) {
 	srv := providertest.Start(t, providertest.Options{Token: token})
 	c := newClient(t, srv.URL)

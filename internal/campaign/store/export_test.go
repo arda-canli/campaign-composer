@@ -18,10 +18,12 @@ const StuckAcceptedSQL = stuckAcceptedSQL
 
 // The statements of CampaignStats, which the plan test EXPLAINs.
 const (
-	StatsGroupsSQL  = statsGroupsSQL
-	StatsLatencySQL = statsLatencySQL
-	StatsSeriesSQL  = statsSeriesSQL
-	StatsPeakSQL    = statsPeakSQL
+	StatsGroupsSQL   = statsGroupsSQL
+	StatsLatencySQL  = statsLatencySQL
+	StatsSeriesSQL   = statsSeriesSQL
+	StatsPeakSQL     = statsPeakSQL
+	StatsAttemptsSQL = statsAttemptsSQL
+	StatsReportsSQL  = statsReportsSQL
 )
 
 // ListCampaignsQuery lets the test read the columns of the exact statement

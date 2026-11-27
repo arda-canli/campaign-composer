@@ -96,7 +96,7 @@ type detailJSON struct {
 	IdempotencyKey string `json:"idempotency_key"`
 }
 
-var detailKeys = sorted(append([]string{"provider_message_id", "error_detail", "rendered", "events", "idempotency_key"}, messageRowKeys...)...)
+var detailKeys = sorted(append([]string{"provider_message_id", "error_detail", "rendered", "events", "idempotency_key", "attempt_log"}, messageRowKeys...)...)
 
 func idsOf(rows []messageJSON) []string {
 	out := make([]string, len(rows))

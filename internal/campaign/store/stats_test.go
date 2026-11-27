@@ -37,25 +37,29 @@ func ms(n int) *time.Time {
 	return &t
 }
 
-// insertRows stores rows for campaign c, one customer each.
-func (e env) insertRows(t *testing.T, c domain.Campaign, rows ...row) {
+// insertRows stores rows for campaign c, one customer each, and returns their
+// ids in order.
+func (e env) insertRows(t *testing.T, c domain.Campaign, rows ...row) []uuid.UUID {
 	t.Helper()
+	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		customer := uuid.New() // ids do not matter to the stats; a second batch must not collide with the first
 		queued := r.queued
 		if queued.IsZero() {
 			queued = epoch
 		}
+		ids[i] = domain.MessageID(c.ID, customer, r.channel)
 		_, err := e.pool.Exec(t.Context(), `
 			INSERT INTO messages (id, campaign_id, customer_id, channel, address, vars, state, attempts, error_code,
 				queued_at, accepted_at, finished_at, updated_at)
 			VALUES ($1, $2, $3, $4, '+905550000000', '{}', $5, $6, NULLIF($7, ''), $8, $9, $10, $8)`,
-			domain.MessageID(c.ID, customer, r.channel), c.ID, customer, string(r.channel), string(r.state), r.attempts, r.code,
+			ids[i], c.ID, customer, string(r.channel), string(r.state), r.attempts, r.code,
 			queued, r.accepted, r.finished)
 		if err != nil {
 			t.Fatalf("insert row %d: %v", i, err)
 		}
 	}
+	return ids
 }
 
 // craftedCampaign is a campaign whose every number is known by hand. SMS holds
@@ -147,6 +151,9 @@ func TestCampaignStats_ACraftedCampaignGivesExactNumbers(t *testing.T) {
 					{T: *ms(3000), N: 0}, {T: *ms(4000), N: 0}, {T: *ms(5000), N: 1},
 				},
 			},
+			// Everything was queued at the start; the acceptances run from 100 ms
+			// to 5 s; the last report (the third undelivered) is at 2500 ms.
+			Timing: store.Timing{FirstQueued: ms(0), FirstAccepted: ms(100), LastAccepted: ms(5000), LastFinished: ms(2500)},
 		},
 		domain.ChannelEmail: {
 			Total: 4,
@@ -163,6 +170,7 @@ func TestCampaignStats_ACraftedCampaignGivesExactNumbers(t *testing.T) {
 			QueueToAccept:     store.Latency{N: 3, P50: i64(400), P95: i64(580), Max: i64(600)},
 			AcceptToDelivered: store.Latency{N: 2, P50: i64(200), P95: i64(290), Max: i64(300)},
 			Rate:              store.Rate{BucketSeconds: 1, PeakPerSecond: 3, Series: []store.RatePoint{{T: *ms(0), N: 3}}},
+			Timing:            store.Timing{FirstQueued: ms(0), FirstAccepted: ms(200), LastAccepted: ms(600), LastFinished: ms(1000)},
 		},
 	}}
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -432,15 +440,9 @@ func (a *afterFirstQuery) TraceQueryEnd(_ context.Context, _ *pgx.Conn, data pgx
 	}
 }
 
-// The numbers describe one instant: a message that arrives after the stats
-// have started is in none of them, not in the latencies and the series while
-// missing from the totals.
-func TestCampaignStats_AMessageThatArrivesMidwayIsInNoneOfTheNumbers(t *testing.T) {
-	e := newEnv(t)
-	c := craftedCampaign(t, e)
-	tracer := &afterFirstQuery{hook: func() {
-		e.insertRows(t, c, row{channel: domain.ChannelSMS, state: domain.StateAccepted, attempts: 1, accepted: ms(9000)})
-	}}
+// tracedStore is a store on its own pool, whose statements the tracer sees.
+func tracedStore(t *testing.T, e env, tracer pgx.QueryTracer) *store.Store {
+	t.Helper()
 	cfg, err := pgxpool.ParseConfig(e.url)
 	if err != nil {
 		t.Fatal(err)
@@ -451,8 +453,21 @@ func TestCampaignStats_AMessageThatArrivesMidwayIsInNoneOfTheNumbers(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(traced.Close)
+	return store.New(traced, clock.NewFake(epoch))
+}
 
-	got, err := store.New(traced, clock.NewFake(epoch)).CampaignStats(t.Context(), c.ID)
+// The numbers describe one instant: a message that arrives after the stats
+// have started is in none of them, not in the latencies and the series while
+// missing from the totals.
+func TestCampaignStats_AMessageThatArrivesMidwayIsInNoneOfTheNumbers(t *testing.T) {
+	e := newEnv(t)
+	c := craftedCampaign(t, e)
+	tracer := &afterFirstQuery{hook: func() {
+		e.insertRows(t, c, row{channel: domain.ChannelSMS, state: domain.StateAccepted, attempts: 1, accepted: ms(9000)})
+	}}
+	traced := tracedStore(t, e, tracer)
+
+	got, err := traced.CampaignStats(t.Context(), c.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

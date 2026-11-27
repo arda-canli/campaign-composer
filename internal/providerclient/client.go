@@ -119,7 +119,10 @@ type Result struct {
 	Status string
 	// Replayed is true when the service had already accepted this
 	// Idempotency-Key and answered from its stored response.
-	Replayed   bool
+	Replayed bool
+	// HTTPStatus is the status of the answer (202 by the contract), for the
+	// record of the attempt.
+	HTTPStatus int
 	AcceptedAt time.Time
 }
 
@@ -148,6 +151,7 @@ func (c *Client) Send(ctx context.Context, idempotencyKey string, req contract.S
 		ID:         sr.ID,
 		Status:     sr.Status,
 		Replayed:   resp.header.Get(contract.HeaderReplayed) == "true",
+		HTTPStatus: resp.status,
 		AcceptedAt: sr.AcceptedAt,
 	}, nil
 }

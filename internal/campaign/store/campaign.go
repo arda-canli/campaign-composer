@@ -167,17 +167,23 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 // to and including its deadline), so a proposal never races a manual edit.
 // That refusal is a *LeaseError, an ErrConflict, and it is reported even for
 // a stale version: no version would be accepted anyway.
+//
+// d.Brief, when set, replaces the brief, and only while Claude has not drafted
+// from it: the check is part of the UPDATE, so a run cannot slip in between a
+// caller's look and its write. Otherwise the whole edit is refused with
+// ErrBriefLocked.
 func (s *Store) UpdateDraft(ctx context.Context, id uuid.UUID, version int, d domain.Draft) (domain.Campaign, error) {
 	now := s.clock.Now()
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `
 		UPDATE campaigns
 		   SET name = $3, rule = $4, rule_description = $5, sms_body = $6, email_subject = $7, email_body = $8,
-		       audience = $9, version = version + 1, updated_at = $10
+		       audience = $9, brief = COALESCE($11::text, brief), version = version + 1, updated_at = $10
 		 WHERE id = $1 AND status = 'draft' AND version = $2
 		   AND (compose_lease_until IS NULL OR compose_lease_until < $10)
+		   AND ($11::text IS NULL OR NOT EXISTS (SELECT 1 FROM composer_conversations WHERE campaign_id = $1))
 		RETURNING `+campaignColumns,
 		id, version, d.Name, d.Rule, nullable(d.RuleDescription), nullable(d.SMSBody), nullable(d.EmailSubject),
-		nullable(d.EmailBody), d.Audience, now))
+		nullable(d.EmailBody), d.Audience, now, d.Brief))
 	if errors.Is(err, pgx.ErrNoRows) {
 		var composing bool
 		if err := s.pool.QueryRow(ctx, `
@@ -187,6 +193,20 @@ func (s *Store) UpdateDraft(ctx context.Context, id uuid.UUID, version int, d do
 		}
 		if composing {
 			return domain.Campaign{}, fmt.Errorf("campaign %s is being composed by Claude: %w", id, &LeaseError{Reason: LeaseComposing})
+		}
+		if d.Brief != nil {
+			// A draft at this very version with no run on it can be refused
+			// for one more reason: the brief is locked.
+			var locked bool
+			if err := s.pool.QueryRow(ctx, `
+				SELECT EXISTS (SELECT 1 FROM campaigns WHERE id = $1 AND status = 'draft' AND version = $2)
+				   AND EXISTS (SELECT 1 FROM composer_conversations WHERE campaign_id = $1)`,
+				id, version).Scan(&locked); err != nil {
+				return domain.Campaign{}, fmt.Errorf("update draft %s: %w", id, err)
+			}
+			if locked {
+				return domain.Campaign{}, fmt.Errorf("campaign %s: %w", id, ErrBriefLocked)
+			}
 		}
 		return domain.Campaign{}, s.refusal(ctx, s.pool, id, fmt.Sprintf("not a draft at version %d", version))
 	}

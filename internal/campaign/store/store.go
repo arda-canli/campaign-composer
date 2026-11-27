@@ -30,6 +30,9 @@ var (
 	// an edge of the state machine. It is a programming error, reported
 	// before anything reaches the database.
 	ErrInvalidTransition = errors.New("invalid transition")
+	// ErrBriefLocked means the brief cannot change any more: Claude has
+	// drafted from it. It is a conflict, so an API answers it with a 409.
+	ErrBriefLocked = fmt.Errorf("the brief is locked once Claude has drafted from it: %w", ErrConflict)
 )
 
 // rollbackTimeout bounds the rollback of an abandoned transaction, which must

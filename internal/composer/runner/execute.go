@@ -174,9 +174,10 @@ func (r *Runner) keepLease(ctx context.Context, cancel context.CancelFunc, j *jo
 }
 
 // finishRecord is what the run persists. A run that proposed saves the
-// draft; one that proposed or asked appends to the conversation. A failed or
-// canceled run appends nothing (the engine guarantees it), so it only records
-// itself and frees the lease.
+// draft; one that proposed or asked appends to the conversation, and the store
+// keeps a proposal as Claude's own and a question as the one still pending. A
+// failed or canceled run appends nothing (the engine guarantees it), so it only
+// records itself and frees the lease.
 func (r *Runner) finishRecord(j *job, res composer.Result) (store.FinishRun, error) {
 	f := store.FinishRun{
 		CampaignID: j.campaignID, RunID: j.runID, Kind: j.kind, EndState: string(res.End),
@@ -212,6 +213,12 @@ func (r *Runner) finishRecord(j *job, res composer.Result) (store.FinishRun, err
 	f.Conversation = &store.ConversationWrite{
 		Fingerprint: r.o.Engine.Fingerprint(), LastDay: j.in.Today, Owed: owed, LastProposal: seen,
 		Appended: res.Appended, Replace: j.replace,
+	}
+	if res.End == composer.EndQuestion {
+		// Kept so that a reload still shows what Claude is waiting on. It is
+		// model text for the signed-in marketer, as the stream already is, and
+		// stays out of the run record.
+		f.Conversation.PendingQuestion = res.Question
 	}
 	return f, nil
 }

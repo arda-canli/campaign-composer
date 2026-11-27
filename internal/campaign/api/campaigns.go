@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -36,13 +38,8 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var fe fieldErrors
-	switch n := utf8.RuneCountInString(req.Brief); {
-	case strings.TrimSpace(req.Brief) == "":
-		fe.add("brief", fieldRequired, "write what the campaign should do")
-	case n > maxBriefRunes:
-		fe.add("brief", fieldTooLong, "the brief must be at most %d characters, got %d", maxBriefRunes, n)
-	case hasNUL(req.Brief):
-		fe.add("brief", fieldInvalid, "the brief must not contain NUL characters")
+	if code, message := briefProblem(req.Brief); code != "" {
+		fe.add("brief", code, "%s", message)
 	}
 	if fe.reject(w, r) {
 		return
@@ -68,6 +65,21 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	a.log.InfoContext(r.Context(), "campaign created", slog.String("campaign_id", id.String()))
 	w.Header().Set("Location", "/v1/campaigns/"+id.String())
 	httpx.WriteJSON(w, http.StatusCreated, newCampaignView(c, domain.NewCounts(), a.clock.Now()))
+}
+
+// briefProblem says what is wrong with a brief, as the code and message of a
+// field error, or two empty strings when it is fine. Creating a campaign and
+// editing its brief ask the same of it: 1 to 1,000 characters, not blank.
+func briefProblem(brief string) (code, message string) {
+	switch n := utf8.RuneCountInString(brief); {
+	case strings.TrimSpace(brief) == "":
+		return fieldRequired, "write what the campaign should do"
+	case n > maxBriefRunes:
+		return fieldTooLong, fmt.Sprintf("the brief must be at most %d characters, got %d", maxBriefRunes, n)
+	case hasNUL(brief):
+		return fieldInvalid, "the brief must not contain NUL characters"
+	}
+	return "", ""
 }
 
 // derivedName is the first 60 characters of the brief, with whitespace
@@ -155,5 +167,28 @@ func (a *API) get(w http.ResponseWriter, r *http.Request) {
 		a.storeFailure(w, r, "get", "campaign", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, newCampaignView(c, counts, a.clock.Now()))
+	view := newCampaignView(c, counts, a.clock.Now())
+	if err := a.attachPendingQuestion(r.Context(), &view, c); err != nil {
+		a.storeFailure(w, r, "get", "campaign", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, view)
+}
+
+// attachPendingQuestion adds the question Claude is waiting on to the view of a
+// draft. A run that is working has taken the question as the answer it is
+// writing, so while one holds the campaign there is none to show; if that run
+// fails the question is owed again and shows again. A campaign that is not a
+// draft is past questions. Without a reader for the records the view simply has
+// none: nothing else about the campaign depends on it.
+func (a *API) attachPendingQuestion(ctx context.Context, v *campaignView, c domain.Campaign) error {
+	if a.records == nil || c.Status != domain.StatusDraft || v.Composing {
+		return nil
+	}
+	question, err := a.records.PendingQuestion(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	v.PendingQuestion = textPtr(question)
+	return nil
 }

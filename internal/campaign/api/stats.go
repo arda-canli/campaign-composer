@@ -48,14 +48,43 @@ type rateView struct {
 	Series        []ratePointView `json:"series"`
 }
 
+// retriesByCauseView counts the attempts that did not settle their message
+// because another one followed, by what went wrong, and the replays of lost
+// acknowledgements.
+type retriesByCauseView struct {
+	RateLimited int `json:"rate_limited"`
+	Unavailable int `json:"unavailable"`
+	Timeout     int `json:"timeout"`
+	Network     int `json:"network"`
+	Replays     int `json:"replays"`
+}
+
+type reportsView struct {
+	Applied int `json:"applied"`
+	Stale   int `json:"stale"`
+}
+
+// timingView is when the channel's run started and ended, so the screen can say
+// how long the drain took without guessing. A moment that has not happened is
+// null.
+type timingView struct {
+	FirstQueued   *time.Time `json:"first_queued"`
+	FirstAccepted *time.Time `json:"first_accepted"`
+	LastAccepted  *time.Time `json:"last_accepted"`
+	LastFinished  *time.Time `json:"last_finished"`
+}
+
 type channelRunView struct {
-	Total    int                         `json:"total"`
-	States   map[domain.MessageState]int `json:"states"`
-	Reasons  []reasonView                `json:"reasons"`
-	Attempts []attemptView               `json:"attempts"`
-	Retries  int                         `json:"retries"`
-	Latency  latencyView                 `json:"latency_ms"`
-	Rate     rateView                    `json:"rate"`
+	Total          int                         `json:"total"`
+	States         map[domain.MessageState]int `json:"states"`
+	Reasons        []reasonView                `json:"reasons"`
+	Attempts       []attemptView               `json:"attempts"`
+	Retries        int                         `json:"retries"`
+	RetriesByCause retriesByCauseView          `json:"retries_by_cause"`
+	Reports        reportsView                 `json:"reports"`
+	Timing         timingView                  `json:"timing"`
+	Latency        latencyView                 `json:"latency_ms"`
+	Rate           rateView                    `json:"rate"`
 }
 
 type channelsRunView struct {
@@ -78,6 +107,7 @@ func newChannelRunView(s store.ChannelStats) channelRunView {
 	v := channelRunView{
 		Total: s.Total, States: s.States, Retries: s.Retries,
 		Reasons: make([]reasonView, len(s.Reasons)), Attempts: make([]attemptView, len(s.Attempts)),
+		RetriesByCause: retriesByCauseView(s.RetriesByCause), Reports: reportsView(s.Reports), Timing: timingView(s.Timing),
 		Latency: latencyView{QueueToAccept: newLatencyStatView(s.QueueToAccept), AcceptToDelivered: newLatencyStatView(s.AcceptToDelivered)},
 		Rate:    rateView{BucketSeconds: s.Rate.BucketSeconds, PeakPerSecond: s.Rate.PeakPerSecond, Series: make([]ratePointView, len(s.Rate.Series))},
 	}
