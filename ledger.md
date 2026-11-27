@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T14 (UI contract additions) — git worktree. Next: FE4 compose, FE5 review/approve, FE6 live, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T15 (overlap + proposal/runs routes), FE4 (Compose) — git worktrees. Next: FE5 review/approve, FE6 live, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,22 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T14 merged (UI contract additions + compose cancel); T15 and FE4 started; FE5 spec written.**
+  - **T14:**
+    - the list summary gains `failure_reason`/`channels`/`has_rule`, computed in SQL with no copy text
+    - `step.seq`: a dense per-run ordinal, shared by start and end
+    - snapshot `pacing`: per enabled channel, approving/sending only; a read failure → null + `live_pacing_read_errors_total`
+    - `/v1/app` `customers`
+    - `POST …/compose/cancel`: 202 + `done{end: canceled}`; the draft unchanged; the lease released; 409 when idle or in the persist window
+    - `domain.EnabledChannels` (moved from api)
+  - **Verified on main:** full Go suite (`-race`), lint 0, 1,268 web tests.
+  - **Known limit:** cancel works only in the process that holds the run (one api process in compose). Commented and in the report.
+  - **FE2c's legend bug, found by the orchestrator:** "Both" was `sms + email − total`, a lower bound, because the CRM's total includes people with no consent. T15 has the CRM count the true overlap.
+  - **T15 also adds:** `GET …/proposal` (from `composer_conversations.last_proposal`: Reset to Claude's draft + the diff) and `GET …/runs` (per-run turns, repairs, tokens, failure code; no text).
+  - **FE5 spec:** review/edit with the server's `check` (debounced, latest wins), versioned PATCH, diff/reset, sign-off with a pacing estimate from `/v1/app`, approve and stamp, meters fed by the live stream.
+    - `{{city}}` is left out: only `first_name` is allowed.
+    - B1/B2 are left out.
 
 - **2026-11-27 — FE2c and FE3b merged; the user's answers; T14 started.**
   - **The user:**
