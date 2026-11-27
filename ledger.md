@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | FE5 (review/approve), T16 (attempt log D-020 + compose-record fixes) — git worktrees. Next: FE6 live + inspector, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T16 (attempt log D-020 + compose-record fixes) — git worktree. Next: FE6 live + inspector, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,24 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — FE5 merged (review/edit + approve); T17 spec from FE5's findings.**
+  - **FE5:**
+    - server-check counters (debounced, latest wins, aborts)
+    - preview as sample recipients
+    - rule chips via check + versioned PATCH
+    - a word diff against Claude's proposal; a reset that doesn't save
+    - a Continue gate (ok + saved + no `no_rule`/`no_copy`)
+    - the sign-off sheet from the API; a labelled pacing estimate
+    - stamp and press from the live stream
+    - ~90 mutants; 1,895 web tests; real-stack e2e with screenshots (an over-limit SMS caught by the server, fixed, saved, signed, sent, a 429 pause in the press log)
+  - **FE5 found its own bug:** the stamp landed at the 202, before the signature finished drawing.
+  - **FE5's backend findings → T17:**
+    1. **The worst-case render uses an `x` stand-in.** A GSM template sent to names with ş/ğ/ı/İ is really UCS-2, so parts and segments are under-counted. C1 characters are unaffected. Fix: the CRM counts non-GSM names, and the worst case uses an `ş` stand-in then.
+    2. **The too-long message counted the fallback render** (204) while the counters showed the worst case (206). Report the larger.
+    3. **PATCH/approve answer `conflict` for a live compose lease.** Add the real `composing` code.
+    4. **The sample seed included the version,** so every save reshuffled the preview people. Key it on the rule.
+  - **Not implemented and noted:** the RFC 8058 one-click List-Unsubscribe header and an opt-out route (the 2026-11-22 domain notes said "from day one"; İYS requires a same-channel opt-out). The FE5 sheet no longer claims it. A candidate T18, or the README's Not done.
 
 - **2026-11-27 — Specs FE6, FE7, T12a and T12b written; the advisor reviewed T12 and found defects that would have made the load proof unsound.** Verified by the orchestrator in the code.
   - **The provider stamps `accepted_at` after the mock's latency sleep.** With faults on, its S1 window measures jittered stamps, not arrivals. R3 uses a constant latency, and `message_attempts.started_at` is the arrival-side series.
