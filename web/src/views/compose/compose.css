@@ -1,0 +1,164 @@
+/* Compose: the page-local additions of the approved mock (app-compose.html and the compose frames of
+   app-states.html), under a cp- prefix so they cannot meet the other screens' pg- classes in the one
+   stylesheet the browser holds. Everything else is system.css. Light only (U10). */
+.cp-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 18px; }
+.cp-head__lead { flex: 1 1 300px; min-width: 0; }
+.cp-head__lead .dp-pagehead__title { margin-top: 6px; overflow-wrap: anywhere; }
+.cp-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; }
+.cp-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; font-family: var(--dp-font-mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dp-ink-3); }
+.cp-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.cp-steps li + li::before { content: ""; width: 12px; height: 1px; margin-right: 6px; background: var(--dp-line-2); }
+.cp-steps [aria-current="step"] { color: var(--dp-ink); background: #FFFFFF; box-shadow: 0 0 0 1px var(--dp-line), var(--dp-shadow-1); }
+
+/* The brief: the marketer's voice, with three starters beside it */
+.cp-brief { display: grid; gap: 16px 24px; margin-bottom: 22px; }
+.cp-brief__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
+.cp-count { margin-left: auto; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-3); font-variant-numeric: tabular-nums; }
+.cp-count.is-over { color: var(--dp-alarm-ink); font-weight: 560; }
+.cp-brief__kept { padding: 12px 16px 14px; border-radius: 14px; background: rgba(255, 255, 255, .66); box-shadow: inset 0 0 0 1px var(--dp-line); }
+.cp-brief__kept .dp-voice-text { margin-top: 4px; font-size: 19px; color: var(--dp-ink); overflow-wrap: anywhere; }
+.cp-brief__kept .dp-btn { margin-top: 10px; }
+.cp-starters { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.cp-starter {
+  display: grid; gap: 2px; width: 100%; min-width: 0; padding: 9px 12px 10px; text-align: left; border-radius: 12px; font: inherit; cursor: pointer;
+  border: 1px solid var(--dp-line-ctl); background: rgba(255, 255, 255, .66); color: var(--dp-ink);
+  transition: border-color var(--dp-dur-fast), background-color var(--dp-dur-fast), box-shadow var(--dp-dur-fast);
+}
+.cp-starter:hover { border-color: var(--dp-line-ctl-hover); background: #FFFFFF; }
+.cp-starter[aria-pressed="true"] { border-color: var(--dp-signal-line); background: #FFFFFF; box-shadow: inset 3px 0 0 var(--dp-signal), var(--dp-shadow-1); }
+.cp-starter__k { font-size: 12.5px; font-weight: 600; }
+.cp-starter__t { font-size: 15.5px; line-height: 1.3; color: var(--dp-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The notice: what happened, what was kept, what to do next */
+.cp-notice { margin-bottom: 18px; }
+.cp-notice .dp-banner__text { display: block; }
+.cp-notice__kept { display: block; margin-top: 4px; }
+.cp-notice__status { display: block; margin-top: 6px; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); }
+.cp-ladder { display: grid; gap: 6px; margin-top: 12px; }
+.cp-rung { display: grid; grid-template-columns: 74px minmax(0, 1fr) 78px; align-items: center; gap: 10px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-2); }
+.cp-rung__bar { position: relative; height: 12px; border-radius: 3px; background: rgba(15, 37, 48, .06); }
+.cp-rung__bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px 0 0 3px; background: var(--dp-ink-3); }
+.cp-rung__bar s { position: absolute; top: 0; bottom: 0; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, var(--dp-alarm) 0 2px, rgba(208, 33, 60, .3) 2px 4px); }
+.cp-rung__bar::after { content: ""; position: absolute; left: var(--lim); top: -4px; bottom: -4px; width: 1.5px; background: var(--dp-ink); }
+.cp-rung > span:last-child { text-align: right; color: var(--dp-alarm-ink); }
+.cp-ladder__lim { padding-left: 84px; font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); }
+
+/* Workspace: conversation | proposal */
+.cp-work { display: grid; gap: 24px; align-items: start; }
+.cp-convo { display: grid; gap: 14px; min-width: 0; }
+.cp-convo__h { display: flex; align-items: baseline; gap: 10px; }
+.cp-thread { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.cp-turn { min-width: 0; }
+.cp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; font-size: 12.5px; color: var(--dp-ink-2); }
+.cp-who b { color: var(--dp-ink); font-weight: 600; }
+.cp-who time, .cp-who .cp-meta { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.cp-claude { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 0 1px 1px var(--dp-signal-line); color: var(--dp-signal); }
+.cp-claude--mock { box-shadow: inset 0 0 0 1px var(--dp-cobalt-line); color: var(--dp-cobalt); }
+.cp-say { margin: 0; padding: 11px 14px 12px; border-radius: 16px 16px 16px 5px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--dp-line), var(--dp-shadow-1); font-size: 19px; color: var(--dp-ink); overflow-wrap: anywhere; }
+.cp-reply { margin: 0; padding: 11px 14px; border-radius: 12px; background: var(--dp-panel); border: 1px solid #DDE6E9; font-size: var(--dp-text-md); line-height: 1.5; overflow-wrap: anywhere; }
+.cp-reply--ask { background: var(--dp-cobalt-tint); border-color: var(--dp-cobalt-line); }
+.cp-reply__cap { display: block; margin-top: 6px; font-size: 12px; color: var(--dp-ink-3); }
+.cp-note { margin: 0; padding: 8px 11px; border-radius: 9px; background: var(--dp-panel); font-family: var(--dp-font-mono); font-size: 12px; line-height: 1.5; color: var(--dp-ink-2); overflow-wrap: anywhere; }
+.cp-note--fix { background: rgba(30, 158, 90, .08); box-shadow: inset 2px 0 0 var(--dp-leaf); }
+.cp-slipfoot { margin: 6px 0 0; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.cp-slipfoot--mock { color: var(--dp-cobalt-ink); }
+.cp-slipfoot + .cp-slipfoot { margin-top: 2px; }
+.cp-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px var(--dp-line); }
+.cp-run .dp-btn { margin-left: auto; }
+.cp-run__status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dp-ink-2); }
+.cp-run__err { flex-basis: 100%; font-size: 12.5px; color: var(--dp-alarm-ink); }
+.cp-refine { display: grid; gap: 8px; padding: 14px; border-radius: var(--dp-radius-lg); background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); }
+.cp-refine textarea { font-family: var(--dp-font-voice); font-style: italic; font-size: 18px; line-height: 1.3; min-height: 64px; }
+.cp-refine__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cp-refine__row .dp-help { flex: 1 1 160px; }
+.cp-refine__count { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.cp-refine__count.is-over { color: var(--dp-alarm-ink); }
+
+.cp-proposal { display: grid; gap: 22px; min-width: 0; }
+.cp-card-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 14px; }
+.cp-card-h .dp-card__aside { margin-left: auto; }
+.cp-wait { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.cp-wait__dash { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 76%; font-size: 44px; line-height: 1; letter-spacing: .08em; color: var(--dp-ink-3); }
+.cp-wait__sub { font-size: 13px; color: var(--dp-ink-2); }
+.cp-rule { display: grid; gap: 16px 28px; margin-top: 18px; }
+.cp-rule__h { margin-bottom: 4px; }
+.cp-msg { min-height: 1.5em; margin-top: 10px; font-size: 12.5px; color: var(--dp-ink-2); }
+.cp-msg.is-lock { color: var(--dp-cobalt-ink); }
+.cp-msg.is-without { color: var(--dp-ink); }
+.cp-split { display: grid; gap: 10px; align-content: start; }
+.cp-split .dp-meter__bar > i { transition: width .6s steps(6, end); }
+.cp-repair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 14px; padding: 9px 12px; border-radius: 10px; background: rgba(30, 158, 90, .07); border: 1px dashed var(--dp-leaf-line); font-size: 13px; color: var(--dp-ink-2); }
+.cp-repair b { color: var(--dp-leaf-ink); font-weight: 600; }
+.cp-repair ul { flex-basis: 100%; margin: 0; padding-left: 18px; font-size: 12.5px; }
+.cp-checked { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--dp-line); }
+.cp-checked__line { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--dp-text-sm); color: var(--dp-ink-2); }
+.cp-checked__line .dp-check { margin-top: 1px; flex: none; }
+.cp-words { margin-top: 12px; }
+.cp-code { display: grid; gap: 10px; }
+.cp-code__lab { font-family: var(--dp-font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-ink-3); }
+
+/* The funnel: how the audience narrows, one bar per condition */
+.cp-funnel { display: grid; gap: 6px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--dp-line); }
+.cp-funnel__h { margin: 0 0 2px; }
+.cp-funnel__rows { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.cp-funnel__row { display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(60px, 2fr) 72px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--dp-ink-2); }
+.cp-funnel__bar { position: relative; height: 8px; border-radius: 4px; background: rgba(15, 37, 48, .08); overflow: hidden; }
+.cp-funnel__bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); border-radius: 4px; background: var(--dp-ink-2); }
+.cp-funnel__row.is-narrowest { color: var(--dp-ink); font-weight: 560; }
+.cp-funnel__row.is-narrowest .cp-funnel__bar i { background: var(--dp-signal); }
+.cp-funnel__n { font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.cp-funnel__row--sms .cp-funnel__bar i { background: var(--dp-sms); }
+.cp-funnel__row--email .cp-funnel__bar i { background: var(--dp-email); }
+.cp-funnel__note { margin: 4px 0 0; font-size: 12.5px; color: var(--dp-ink-2); }
+.cp-funnel__note b { color: var(--dp-ink); font-weight: 600; }
+.cp-quiet { margin: 14px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+.cp-quiet .dp-btn { margin-left: 8px; }
+
+/* position: relative keeps the absolutely positioned .dp-sr labels inside the table's own scroller. */
+.cp-sample { position: relative; margin-top: 18px; }
+.cp-c { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; white-space: nowrap; font-size: 12.5px; }
+.cp-c .dp-check { width: 16px; height: 16px; }
+.cp-c.is-off { color: var(--dp-ink-3); text-decoration: line-through; text-decoration-color: rgba(15, 37, 48, .35); }
+
+.cp-tapes { display: flex; flex-wrap: wrap; gap: 28px 40px; align-items: flex-start; }
+.cp-tape { flex: 1 1 270px; display: grid; gap: 14px; justify-items: start; min-width: 0; max-width: 100%; }
+.cp-tape__paper { position: relative; width: 100%; }
+.cp-tape__paper > * { max-width: 100%; }
+.cp-tape__meta { display: grid; gap: 5px; width: 100%; margin: 0; font-size: 13px; }
+.cp-tape__meta > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.cp-tape__meta dt { min-width: 8.6em; font-size: 12.5px; color: var(--dp-ink-3); }
+.cp-tape__meta dd { margin: 0; color: var(--dp-ink); }
+.cp-tape__meta .is-bad { color: var(--dp-alarm-ink); }
+.cp-tape__off { padding: 14px 16px; border-radius: 12px; background: var(--dp-panel); font-size: 13px; color: var(--dp-ink-2); }
+.cp-tape.is-rejected .dp-receipt__paper { opacity: .72; }
+/* The validator's mark is mechanical: it lands in steps, not smoothly. */
+.cp-mark {
+  position: absolute; right: 8px; top: 40%; z-index: 3; padding: 2px 8px; border-radius: 5px; border: 1.5px solid var(--dp-alarm);
+  background: rgba(255, 255, 255, .85); color: var(--dp-alarm-ink); transform: rotate(-8deg); mix-blend-mode: multiply;
+  font-family: var(--dp-font-display); font-weight: 700; font-stretch: 75%; font-size: 15px; letter-spacing: .08em; text-transform: uppercase;
+}
+.cp-stream { margin-top: 16px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+
+.cp-warns { display: grid; gap: 8px; margin-top: 14px; }
+
+.cp-actionbar {
+  position: sticky; bottom: 12px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  margin-top: 26px; padding: 10px 12px 10px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, .88); box-shadow: var(--dp-shadow-lift), 0 0 0 1px var(--dp-line);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+}
+.cp-actionbar .dp-checks { flex: 1 1 420px; padding: 0; border: 0; background: none; }
+.cp-actionbar__go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.cp-hint { font-size: 12.5px; color: var(--dp-ink-2); }
+
+@container dp-main (min-width: 900px) {
+  .cp-brief { grid-template-columns: minmax(0, 1fr) minmax(250px, 296px); align-items: start; }
+  .cp-work { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+  .cp-convo { position: sticky; top: 76px; max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); overflow: auto; overscroll-behavior: contain; padding: 2px 6px 4px 2px; margin: -2px -6px 0 -2px; scrollbar-width: thin; }
+}
+/* In the narrow conversation column the slip's stamp moves onto the tool-name line, clear of the timings. */
+@container (max-width: 420px) { .cp-convo .dp-slip__stamp { right: 74px; top: 6px; } }
+@container (min-width: 620px) { .cp-rule:not(.cp-rule--solo) { grid-template-columns: minmax(0, 1fr) minmax(200px, 250px); align-items: start; } }
+@container dp-main (max-width: 640px) {
+  .cp-actionbar { position: static; }
+}
