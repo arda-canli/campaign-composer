@@ -374,3 +374,30 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 **Consequences.**
 - Some insights need small backend additions, such as an audience funnel and campaign delivery stats. They go through the normal task loop.
 - A genuinely new screen would still go through a mock first.
+
+---
+
+## D-019 — Frontend stack, serving and the landing scene (2026-11-27)
+
+**Context.** Rules §8 fix Vue 3 with the Composition API and put the rest of the frontend stack through Gate B. The approved design is D-014/D-018.
+
+**Decision (user).**
+1. **Stack:**
+   - Vite, TypeScript, Vue Router, Pinia
+   - Vitest + @vue/test-utils for component and store tests
+   - the approved `system.css` as plain CSS, and `motion.js` ported to a typed module
+   - no Tailwind, no GSAP
+2. **Serving:** a separate **nginx `web` container** serves the built SPA and reverse-proxies `/v1` and the SSE streams to `api`.
+3. **Landing:** a **three.js** scene for the scroll story, with the audience as a 3D point cloud, in place of the mock's 2D canvas.
+
+**Why.** Typed API shapes catch contract drift early. nginx is the familiar way to serve a SPA. The landing page should impress, and the user asked for three.js in the first brief.
+
+**Consequences.**
+- **nginx for SSE:** `proxy_buffering off`, HTTP/1.1, long read timeouts.
+- **Ports:** `web` is the one published port, and `api` becomes internal-only.
+- **The login throttle** sees nginx's address for every browser, so `internal/auth` trusts `X-Real-IP` only when the request comes from a configured proxy address (`TRUSTED_PROXIES`).
+- **Testing:** `make test` also runs the frontend's unit tests, in a Node container, so no local Node is needed.
+- **three.js:**
+  - The landing ships it lazily, so the app screens don't load it.
+  - It must honour reduced motion.
+  - It falls back to the 2D canvas when WebGL is unavailable.
