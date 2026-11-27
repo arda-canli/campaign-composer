@@ -27,6 +27,57 @@ type channelStats struct {
 	Accepted            int `json:"accepted"`
 	DuplicateRecipients int `json:"duplicate_recipients"`
 	MaxPerRecipient     int `json:"max_per_recipient"`
+	MaxInAnySecond      int `json:"max_in_any_second"`
+}
+
+// The insight routes of the report screens (T13), read after the run.
+type funnelAnswer struct {
+	RuleVersion int `json:"rule_version"`
+	Customers   int `json:"customers"`
+	Steps       []struct {
+		Label string `json:"label"`
+		Total int    `json:"total"`
+		SMS   *int   `json:"sms"`
+		Email *int   `json:"email"`
+	} `json:"steps"`
+	Without []struct {
+		Index int    `json:"index"`
+		Total int    `json:"total"`
+		SMS   *int   `json:"sms"`
+		Email *int   `json:"email"`
+		Label string `json:"label"`
+	} `json:"without"`
+	Narrowest *int `json:"narrowest"`
+}
+
+type sampleAnswer struct {
+	RuleVersion int `json:"rule_version"`
+	Customers   []struct {
+		FirstName string `json:"first_name"`
+		Email     string `json:"email"`
+		Phone     string `json:"phone"`
+	} `json:"customers"`
+}
+
+type channelRun struct {
+	Total   int            `json:"total"`
+	States  map[string]int `json:"states"`
+	Retries int            `json:"retries"`
+	Latency struct {
+		QueueToAccept     struct{ N int } `json:"queue_to_accept"`
+		AcceptToDelivered struct{ N int } `json:"accept_to_delivered"`
+	} `json:"latency_ms"`
+	Rate struct {
+		PeakPerSecond int `json:"peak_per_second"`
+		Series        []struct{ N int }
+	} `json:"rate"`
+}
+
+type runAnswer struct {
+	Channels struct {
+		SMS   *channelRun `json:"sms"`
+		Email *channelRun `json:"email"`
+	} `json:"channels"`
 }
 
 // Row 2, the walking skeleton proven in-process: a marketer signs in, writes a
@@ -152,6 +203,93 @@ func TestWalkingSkeleton_BriefToDeliveredWithNobodyMessagedTwice(t *testing.T) {
 			t.Errorf("%s stats = %+v, want 3 accepted, 0 duplicate recipients and at most 1 message per recipient", name, *ch)
 		}
 	}
+
+	// T13: the report screens' numbers, read once after the run, agree with the
+	// run itself.
+	t.Run("the insight routes agree with the run", func(t *testing.T) {
+		// The funnel narrows to exactly the audience, and counts each channel's
+		// consented share of it (all three of them consented).
+		fun := getJSON[funnelAnswer](s, "/v1/campaigns/"+created.ID+"/funnel")
+		last := fun.Steps[len(fun.Steps)-1]
+		if fun.RuleVersion != final.Version || len(fun.Steps) != 4 || len(fun.Without) != 3 {
+			t.Fatalf("funnel = %+v, want 4 steps and 3 leave-one-outs for the spec's three conditions", fun)
+		}
+		if last.Total != 3 || last.SMS == nil || *last.SMS != 3 || last.Email == nil || *last.Email != 3 {
+			t.Errorf("the funnel's last step = %+v, want the audience: 3 customers, 3 on each channel", last)
+		}
+		if fun.Steps[0].Label != "All customers" || fun.Steps[0].Total != fun.Customers || fun.Steps[0].SMS != nil {
+			t.Errorf("the funnel's first step = %+v, want everyone with no per-channel count", fun.Steps[0])
+		}
+		if fun.Narrowest == nil || *fun.Narrowest < 0 || *fun.Narrowest > 2 {
+			t.Errorf("narrowest = %v, want the index of one of the three conditions", fun.Narrowest)
+		}
+
+		// The sample is the audience's own people, with their addresses masked.
+		sample := getJSON[sampleAnswer](s, "/v1/campaigns/"+created.ID+"/sample")
+		if len(sample.Customers) != 3 {
+			t.Fatalf("sample = %+v, want the three customers of the audience", sample)
+		}
+		for _, c := range sample.Customers {
+			if !strings.Contains(c.Email, "*") || !strings.Contains(c.Phone, "*") || strings.Contains(c.Email, "ayse@") || strings.Contains(c.Email, "bora@") || strings.Contains(c.Email, "cem@") {
+				t.Errorf("sample customer %+v: want the email and the phone masked", c)
+			}
+		}
+		if first := getJSON[sampleAnswer](s, "/v1/campaigns/"+created.ID+"/sample"); first.Customers[0].FirstName != sample.Customers[0].FirstName {
+			t.Errorf("two reads of the sample began with %q and %q, want the same people", sample.Customers[0].FirstName, first.Customers[0].FirstName)
+		}
+
+		// The stats are our database's own count of the run.
+		run := getJSON[runAnswer](s, "/v1/campaigns/"+created.ID+"/stats")
+		for name, ch := range map[string]*channelRun{"sms": run.Channels.SMS, "email": run.Channels.Email} {
+			if ch == nil {
+				t.Errorf("%s stats are null after a run that sent on it", name)
+				continue
+			}
+			if ch.Total != 3 || ch.States["delivered"] != final.Counts[name]["delivered"] || ch.States["delivered"] != 3 {
+				t.Errorf("%s stats: total %d, delivered %d; want 3 and 3, as the campaign's own counts say", name, ch.Total, ch.States["delivered"])
+			}
+			if ch.Latency.QueueToAccept.N != 3 || ch.Latency.AcceptToDelivered.N != 3 || ch.Retries != 0 {
+				t.Errorf("%s latency counts %d and %d, retries %d; want 3, 3 and 0", name, ch.Latency.QueueToAccept.N, ch.Latency.AcceptToDelivered.N, ch.Retries)
+			}
+			accepted := 0
+			for _, p := range ch.Rate.Series {
+				accepted += p.N
+			}
+			if accepted != 3 || ch.Rate.PeakPerSecond < 1 || ch.Rate.PeakPerSecond > 3 {
+				t.Errorf("%s rate: %d accepted in the series, peak %d a second; want 3 and 1 to 3", name, accepted, ch.Rate.PeakPerSecond)
+			}
+		}
+
+		// S1, measured by the provider: nothing it accepted exceeded the cap, and
+		// it saw at least the one burst there was.
+		for name, ch := range map[string]*channelStats{"sms": stats.SMS, "email": stats.Email} {
+			if ch == nil || ch.MaxInAnySecond < 1 || ch.MaxInAnySecond > 3 || ch.MaxInAnySecond > defaultRatePerSec {
+				t.Errorf("%s max_in_any_second = %+v, want between 1 and 3 and never over the %d a second cap", name, ch, defaultRatePerSec)
+			}
+		}
+
+		// The status screen: every queue is listed, the send queues have drained,
+		// and the pacer is at its target and not paused.
+		sys := getJSON[systemOf](s, "/v1/system")
+		var queues []string
+		for _, q := range sys.Queues {
+			queues = append(queues, q.Name)
+			if (q.Name == "send_sms" || q.Name == "send_email") && q.Available+q.Running+q.Retryable+q.Scheduled != 0 {
+				t.Errorf("queue %+v still holds work after the campaign completed", q)
+			}
+		}
+		if !slices.Equal(queues, []string{"send_sms", "send_email", "default"}) {
+			t.Errorf("queues = %v, want the three of ours in order", queues)
+		}
+		if len(sys.Pacer) != 2 {
+			t.Errorf("pacer = %+v, want both channels", sys.Pacer)
+		}
+		for _, p := range sys.Pacer {
+			if p.TargetPerSec != 90 || p.Paused {
+				t.Errorf("pacer %+v, want the default target of 90 a second and no pause", p)
+			}
+		}
+	})
 
 	// The marketer's words, the copy and the customers' names stay out of the
 	// logs (rules §6).

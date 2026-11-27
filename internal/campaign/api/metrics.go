@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -28,6 +29,7 @@ const (
 type metrics struct {
 	edits     *prometheus.CounterVec
 	approvals *prometheus.CounterVec
+	funnels   *prometheus.HistogramVec
 }
 
 // newMetrics registers the API's metrics on reg (nothing is registered when
@@ -48,6 +50,15 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 			Name: "campaign_api_approvals_total",
 			Help: "Approval requests, by result: approved, not_approvable, conflict, not_found, unavailable or error.",
 		}, []string{"result"}),
+		funnels: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "campaign_api_funnel_duration_seconds",
+			Help: "How long the audience funnel took to count (up to 19 CRM counts, at most 4 at once), by result: ok or unavailable (a count failed or the deadline passed).",
+			// From a warm CRM (tens of milliseconds) to the 3 s deadline.
+			Buckets: []float64{.05, .1, .25, .5, 1, 2, 3},
+		}, []string{"result"}),
+	}
+	for _, result := range []string{resultOK, resultUnavailable} {
+		m.funnels.WithLabelValues(result)
 	}
 	for _, op := range []string{opPatch, opCheck} {
 		for _, result := range []string{resultOK, resultInvalid, resultConflict, resultNotFound, resultUnavailable, resultError} {
@@ -61,7 +72,7 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 		return m, nil
 	}
 	var registered []prometheus.Collector
-	for _, c := range []prometheus.Collector{m.edits, m.approvals} {
+	for _, c := range []prometheus.Collector{m.edits, m.approvals, m.funnels} {
 		if err := reg.Register(c); err != nil {
 			for _, done := range registered {
 				reg.Unregister(done)
@@ -76,3 +87,7 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 func (m *metrics) edit(op, result string) { m.edits.WithLabelValues(op, result).Inc() }
 
 func (m *metrics) approval(result string) { m.approvals.WithLabelValues(result).Inc() }
+
+func (m *metrics) funnelDone(result string, took time.Duration) {
+	m.funnels.WithLabelValues(result).Observe(took.Seconds())
+}

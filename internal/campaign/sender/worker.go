@@ -71,13 +71,13 @@ const (
 // Message failure codes the worker records in messages.error_code. Provider
 // rejections record the provider's own code instead.
 const (
-	codeConsentRevoked     = "consent_revoked"
-	codeConsentUnavailable = "consent_unavailable"
-	codePacerUnavailable   = "pacer_unavailable"
-	codeTooManyTries       = "too_many_tries"
-	codeTooLongAfterRender = "too_long_after_render"
-	codeInvalidTemplate    = "invalid_template"
-	codeProviderUnavail    = "provider_unavailable"
+	CodeConsentRevoked      = "consent_revoked"
+	CodeConsentUnavailable  = "consent_unavailable"
+	CodePacerUnavailable    = "pacer_unavailable"
+	CodeTooManyTries        = "too_many_tries"
+	CodeTooLongAfterRender  = "too_long_after_render"
+	CodeInvalidTemplate     = "invalid_template"
+	CodeProviderUnavailable = "provider_unavailable"
 )
 
 // Options configures NewWorker.

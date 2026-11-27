@@ -395,10 +395,18 @@ func (a *API) check(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// crmUnavailable answers a CRM that could not count the audience. The marketer
-// cannot fix that; they can try again. The cause is logged, never sent: it can
-// name hosts.
+// crmUnavailable answers a CRM that could not count the audience: a 503 the
+// marketer can only retry, or, for a saved rule the CRM refuses, a 409 that
+// asks them to edit it. The cause is logged, never sent: it can name hosts.
 func (a *API) crmUnavailable(w http.ResponseWriter, r *http.Request, op string, err error) {
+	// A saved rule the crm refuses (its catalog changed since) is not an
+	// outage: asking again cannot help, so say what will.
+	var invalid *crmclient.InvalidRuleError
+	if errors.As(err, &invalid) {
+		a.log.LogAttrs(r.Context(), slog.LevelWarn, "the crm refused a saved rule", slog.String("op", op), slog.Any("error", err))
+		problem(w, r, http.StatusConflict, CodeConflict, "the saved audience rule no longer fits the CRM's catalog; edit the rule and try again")
+		return
+	}
 	level := slog.LevelError
 	if errors.Is(err, context.Canceled) {
 		level = slog.LevelDebug // the browser went away; nothing is wrong

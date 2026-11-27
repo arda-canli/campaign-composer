@@ -85,6 +85,11 @@ func TestDescribeConditions(t *testing.T) {
 			if got != tc.want {
 				t.Errorf("Describe = %q, want %q", got, tc.want)
 			}
+			// The funnel labels each step with one condition's wording; it must
+			// be the very text rule_description is made of.
+			if got := segment.DescribeCondition(tc.cond); got != tc.want {
+				t.Errorf("DescribeCondition = %q, want %q", got, tc.want)
+			}
 		})
 	}
 }
@@ -96,6 +101,23 @@ func TestDescribeJoinsWithAnd(t *testing.T) {
 	}}
 	if got, want := segment.Describe(r, testCatalog()), "age at least 25 and language is tr"; got != want {
 		t.Errorf("Describe = %q, want %q", got, want)
+	}
+}
+
+// Describe is DescribeCondition joined with " and ", so a label built from one
+// condition can never drift from the sentence it is a part of.
+func TestDescribeIsTheConditionsJoinedWithAnd(t *testing.T) {
+	c := testCatalog()
+	r, errs := segment.Validate(mustDecode(t, exampleRuleJSON), c)
+	if len(errs) != 0 {
+		t.Fatalf("unexpected errors: %+v", errs)
+	}
+	parts := make([]string, len(r.Conditions))
+	for i, cond := range r.Conditions {
+		parts[i] = segment.DescribeCondition(cond)
+	}
+	if got, want := strings.Join(parts, " and "), segment.Describe(r, c); got != want {
+		t.Errorf("the conditions joined = %q, Describe = %q", got, want)
 	}
 }
 

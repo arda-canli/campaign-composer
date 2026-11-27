@@ -16,12 +16,15 @@ import (
 func Describe(r Rule, _ Catalog) string {
 	parts := make([]string, 0, len(r.Conditions))
 	for _, c := range r.Conditions {
-		parts = append(parts, describeCondition(c))
+		parts = append(parts, DescribeCondition(c))
 	}
 	return strings.Join(parts, " and ")
 }
 
-func describeCondition(c Condition) string {
+// DescribeCondition renders one condition for people, in English: the part of
+// Describe between two "and"s. The audience funnel labels each step with it.
+// Like Describe it never panics on a condition that was not validated.
+func DescribeCondition(c Condition) string {
 	switch c.Type {
 	case TypeAttribute:
 		return describeAttribute(c)
