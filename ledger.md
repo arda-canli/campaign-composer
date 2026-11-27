@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T10a (api wiring), FE2a (motion port) — git worktrees. Next: T10b (compose + web + smoke), FE2 (design system), T13 (insight endpoints), T9b (Anthropic) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T10b (compose + web + smoke), FE2a (motion port) — git worktrees. Next: T10b (compose + web + smoke), FE2 (design system), T13 (insight endpoints), T9b (Anthropic) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,27 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T10a merged (api wiring + in-process walking skeleton); T10b started.**
+  - **T10a:** the api role of `cmd/app` builds everything the product API needs:
+    - the crm client + catalog cache (startup retries within 60 s; 4xx fails at once; a refresh failure keeps the old snapshot)
+    - auth with `TRUSTED_PROXIES` (CIDRs only; a doubled `X-Real-IP` falls back to the peer)
+    - approval, campaign API, composer engine (demo LLM; `LLM_MODE=anthropic` refused until T9b), runner, live hub, signed callbacks
+    - shutdown in dependency order (runner → hub → catalog), goleak-clean
+  - **New API surface:**
+    - `GET /v1/app` (environment, LLM, user, `pacing` with target rates)
+    - `composing` on campaigns; approve and PATCH return 409 while a compose lease is live
+    - `GET /v1/campaigns/{id}/provider-stats` (a failing channel is `null`)
+  - **The walking skeleton test** (`cmd/app/skeleton_test.go`, ~5 s): login → create → compose over SSE → approve → paced sends via the real service handlers → signed callbacks → completed; `duplicate_recipients: 0`.
+    - The mutation check found that callbacks verified with the wrong secret were masked by the reconciler. The test now asserts `callbacks_total{result="applied"}` per channel and no reconcile activity.
+  - **Verified on main:** full Go suite with `-race`, lint 0, `docker compose config -q`.
+  - **Notes:**
+    - The engine's tool schema is built from the catalog at startup; a new city needs a restart (accepted).
+    - `stop_grace_period` on api/worker goes into T10b.
+    - `provider.Stats` and `contract.Stats` are two types with a parity test; alias them later.
+    - `import _ "time/tzdata"` because the distroless image has no zoneinfo.
+  - **T10b dispatched:** `crm seed --if-empty`, the `web` service as the only published port, `make up/down/smoke`, a smoke test through nginx, plus a restart-mid-send observation.
+  - **Host note:** this Docker host also runs another project's containers (`supabase_*`). Implementers are told never to touch them.
 
 - **2026-11-27 — FE1 merged (Vue scaffold); FE2a started.**
   - **FE1:** in `web/`:
