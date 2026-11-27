@@ -392,9 +392,10 @@ func keysOfFirst(t *testing.T, raw []byte, key string) []string {
 	return keys
 }
 
-// audienceKeys is the audience as the UI reads it. Both is always present: null
-// says "not counted", which the screens must tell apart from zero.
-var audienceKeys = sorted("total", "sms", "email", "both", "max_first_name_len")
+// audienceKeys is the audience as the UI reads it. Both and non_gsm_names are
+// always present: null says "not counted", which the screens must tell apart
+// from zero.
+var audienceKeys = sorted("total", "sms", "email", "both", "max_first_name_len", "non_gsm_names")
 
 // An audience stored before the overlap was counted has no "both" in its jsonb.
 // It must come back as an explicit null in the detail and in the list: unknown,
@@ -429,6 +430,33 @@ func TestGet_AnAudienceStoredBeforeTheOverlapWasCountedReadsAsNull(t *testing.T)
 		if !strings.Contains(string(body), `"both":null`) {
 			t.Errorf("%s: the audience has no explicit \"both\":null: %s", name, body)
 		}
+	}
+}
+
+// The same for the names with letters outside GSM-7, which the CRM counts since
+// T17: an older audience reads as unknown (null), not as "no such names", which
+// would let an SMS be sized in GSM-7 when its recipients' names make it UCS-2.
+func TestGet_AnAudienceStoredBeforeTheNamesWereCheckedReadsAsNull(t *testing.T) {
+	f := newFixture(t)
+	c := f.seed(1, nil)
+	_, err := f.env.Pool.Exec(t.Context(), `UPDATE campaigns SET audience = '{"total":10,"sms":6,"email":8,"both":4,"max_first_name_len":{"sms":9,"email":11}}'::jsonb WHERE id = $1`, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	detail := f.do(http.MethodGet, "/v1/campaigns/"+c.ID.String(), nil)
+	list := f.do(http.MethodGet, "/v1/campaigns", nil)
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{"detail": detail, "list": list} {
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d; body: %s", name, rec.Code, rec.Body)
+		}
+		if !strings.Contains(rec.Body.String(), `"non_gsm_names":null`) {
+			t.Errorf("%s: the audience has no explicit \"non_gsm_names\":null: %s", name, rec.Body)
+		}
+	}
+	if got := decode[campaignJSON](t, detail).Audience; got == nil || got.NonGSMNames != nil {
+		t.Errorf("audience = %+v, want NonGSMNames nil (unknown)", got)
 	}
 }
 

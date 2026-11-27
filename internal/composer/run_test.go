@@ -13,6 +13,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/composer"
 	"github.com/arda-canli/campaign-composer/internal/composer/llm"
 	"github.com/arda-canli/campaign-composer/internal/composer/proposal"
+	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
@@ -96,6 +97,11 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 	prop := eventAt[composer.ProposalEvent](t, e.events, composer.EventProposal, 0)
 	if prop.Count.Both != 1050 {
 		t.Errorf("proposal event count = %+v, want the overlap the CRM counted", prop.Count)
+	}
+	// The UI is shown how many names have letters outside GSM-7, as the CRM
+	// counted them, which is what the SMS's parts depend on.
+	if diff := cmp.Diff(&crmclient.ChannelInts{SMS: 120, Email: 340}, prop.Count.NonGSMNames); diff != "" {
+		t.Errorf("proposal event count.NonGSMNames (-want +got):\n%s", diff)
 	}
 	if prop.Count.Total != 1284 || prop.Name != p.Name || prop.SMSBody != p.SMSBody || prop.Description != res.Proposal.Description {
 		t.Errorf("proposal event = %+v", prop)

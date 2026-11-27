@@ -1,17 +1,22 @@
 package api_test
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/composer/proposal"
+	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
@@ -66,7 +71,7 @@ func TestCheck_ValidDraftIsOkAndNothingIsSaved(t *testing.T) {
 		t.Errorf("ok, issues = %v, %v; want true and an empty array", got.OK, got.Issues)
 	}
 	both := 750
-	wantAudience := &domain.Audience{Total: 1000, SMS: 800, Email: 900, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 12, Email: 14}}
+	wantAudience := &domain.Audience{Total: 1000, SMS: 800, Email: 900, Both: &both, MaxFirstNameLen: domain.ChannelInts{SMS: 12, Email: 14}, NonGSMNames: &domain.ChannelInts{}}
 	if diff := cmp.Diff(wantAudience, got.Audience); diff != "" {
 		t.Errorf("audience (-want +got):\n%s", diff)
 	}
@@ -224,6 +229,26 @@ func TestCheck_WorstCaseAgreesWithTheLengthIssue(t *testing.T) {
 	}
 }
 
+// The copy is over the limit even for a recipient with no name, so the issue is
+// the plain too_long, and it states the same number the counters show: the
+// worst case (209), not what the fallback name gives (204).
+func TestCheck_AnOverlongCopyStatesTheWorstCaseNotTheFallbacks(t *testing.T) {
+	f := newFixture(t)
+	id := mustParse(t, f.create("brief").ID)
+
+	got := decode[checkJSON](t, f.check(id, map[string]any{"rule": istanbul("İstanbul"), "sms_body": strings.Repeat("a", 197) + "{{first_name}}"}))
+
+	// 197 + the fallback "Merhaba" (7) = 204; 197 + the longest name (12) = 209.
+	if got.WorstCase["sms_body"] != 209 || !hasIssue(got.Issues, "sms_body", "too_long") {
+		t.Fatalf("worst_case %v, issues %+v; want 209 and a too_long issue", got.WorstCase, got.Issues)
+	}
+	for _, i := range got.Issues {
+		if i.Field == "sms_body" && (!strings.Contains(i.Message, "209") || strings.Contains(i.Message, "204")) {
+			t.Errorf("the issue says %q; it must state the worst_case, 209, and not the fallback's 204", i.Message)
+		}
+	}
+}
+
 func TestCheck_WarningsTellWhatApprovalWillCareAbout(t *testing.T) {
 	tests := []struct {
 		name string
@@ -345,4 +370,199 @@ func TestCheck_RefusesMalformedBodies(t *testing.T) {
 
 	wantProblem(t, f.check(id, `{"status":"sending"}`), http.StatusBadRequest, "invalid_request")
 	wantProblem(t, f.check(id, `{"sms_body":`), http.StatusBadRequest, "invalid_request")
+}
+
+// A GSM-7 text sent to people whose names have ç, ğ, ı, İ or ş is UCS-2 for
+// them: the worst case must show their encoding, units and parts, while the
+// characters (what the limit counts) do not change.
+func TestCheck_NamesWithNonGSMLettersMakeTheWorstCaseUCS2(t *testing.T) {
+	// 138 characters and a 12-letter name: 150 characters, 1 part in GSM-7 and 3 in UCS-2.
+	longSMS := strings.Repeat("a", 138) + "{{first_name}}"
+	tests := []struct {
+		name         string
+		sms          string
+		nonGSM       *crmclient.ChannelInts
+		wantEncoding string
+		wantParts    int
+		wantWarnings []string
+		wantNote     string // what the sms_ucs2 warning says, a substring
+	}{
+		{"none have such a name", longSMS, &crmclient.ChannelInts{SMS: 0, Email: 9}, "GSM-7", 1, nil, ""},
+		{"some have", longSMS, &crmclient.ChannelInts{SMS: 31, Email: 0}, "UCS-2", 3, []string{"sms_multipart", "sms_ucs2"}, "31 of the people reached by SMS"},
+		{"only the email people have", longSMS, &crmclient.ChannelInts{SMS: 0, Email: 44}, "GSM-7", 1, nil, ""},
+		{"unknown is assumed to be the worst", longSMS, nil, "UCS-2", 3, []string{"sms_multipart", "sms_ucs2"}, "assum"},
+		{"names do not matter to a text without them", strings.Repeat("a", 150), &crmclient.ChannelInts{SMS: 31}, "GSM-7", 1, nil, ""},
+		{"a text that is UCS-2 by itself says so", strings.Repeat("ş", 10) + "{{first_name}}", &crmclient.ChannelInts{SMS: 31}, "UCS-2", 1, []string{"sms_ucs2"}, "characters outside the GSM alphabet"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.crm.script(func(r segment.Rule) (crmclient.Count, error) {
+				c := crmAnswer(r)
+				c.NonGSMNames = tt.nonGSM
+				return c, nil
+			})
+			id := mustParse(t, f.create("brief").ID)
+
+			got := decode[checkJSON](t, f.check(id, map[string]any{"rule": istanbul("İstanbul"), "sms_body": tt.sms}))
+
+			if got.SMS == nil {
+				t.Fatal("sms = null")
+			}
+			if got.SMS.Encoding != tt.wantEncoding || got.SMS.Parts != tt.wantParts {
+				t.Errorf("sms = %+v, want %s in %d part(s)", *got.SMS, tt.wantEncoding, tt.wantParts)
+			}
+			// The characters, what C1 limits, are the same whatever the encoding.
+			if want := utf8.RuneCountInString(strings.ReplaceAll(tt.sms, "{{first_name}}", strings.Repeat("x", 12))); got.SMS.Chars != want || got.WorstCase["sms_body"] != want {
+				t.Errorf("chars = %d, worst_case = %d, want %d: the encoding must not change the character count", got.SMS.Chars, got.WorstCase["sms_body"], want)
+			}
+			if diff := cmp.Diff(tt.wantWarnings, filterSMS(got.warningCodes()), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("SMS warnings (-want +got):\n%s", diff)
+			}
+			if tt.wantNote != "" {
+				var msg string
+				for _, w := range got.Warnings {
+					if w.Code == "sms_ucs2" {
+						msg = w.Message
+					}
+				}
+				if !strings.Contains(msg, tt.wantNote) {
+					t.Errorf("the sms_ucs2 warning = %q, want it to say %q", msg, tt.wantNote)
+				}
+			}
+		})
+	}
+}
+
+// The count's non_gsm_names travels with the audience, as the CRM counted it,
+// and an answer without it is stored as unknown (null), not as zeros.
+func TestCheck_TheAudienceCarriesTheNonGSMNames(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		got  *crmclient.ChannelInts
+		want *domain.ChannelInts
+	}{
+		{"counted", &crmclient.ChannelInts{SMS: 31, Email: 4}, &domain.ChannelInts{SMS: 31, Email: 4}},
+		{"none", &crmclient.ChannelInts{}, &domain.ChannelInts{}},
+		{"unknown", nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.crm.script(func(r segment.Rule) (crmclient.Count, error) {
+				c := crmAnswer(r)
+				c.NonGSMNames = tt.got
+				return c, nil
+			})
+			id := mustParse(t, f.create("brief").ID)
+
+			rec := f.check(id, map[string]any{"rule": istanbul("İstanbul"), "sms_body": "Selam"})
+			saved := f.patch(id, map[string]any{"version": 1, "rule": istanbul("İstanbul"), "sms_body": "Selam"})
+
+			if diff := cmp.Diff(tt.want, decode[checkJSON](t, rec).Audience.NonGSMNames); diff != "" {
+				t.Errorf("check audience.non_gsm_names (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.want, decode[campaignJSON](t, saved).Audience.NonGSMNames); diff != "" {
+				t.Errorf("saved audience.non_gsm_names (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.want, f.campaign(id).Audience.NonGSMNames); diff != "" {
+				t.Errorf("stored audience.non_gsm_names (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// The review screen's counters, the composer's proposal and content.WorstSMS
+// must tell the same story about the worst-case SMS: the T9a-1 parity (one
+// validation for the composer and for approval) extended to the encoding. One
+// table, one count, three answers.
+func TestCheck_AgreesWithTheComposerAndContentOnTheWorstCaseSMS(t *testing.T) {
+	names := map[string]*crmclient.ChannelInts{
+		"none":    {SMS: 0, Email: 0},
+		"some":    {SMS: 17, Email: 3},
+		"unknown": nil,
+	}
+	templates := map[string]string{
+		"gsm":        "Selam {{first_name}}!",
+		"long gsm":   strings.Repeat("a", 138) + "{{first_name}}",
+		"ucs2":       "Selam {{first_name}}, ışık ve şeker",
+		"extensions": strings.Repeat("€", 60) + "{{first_name}}",
+		"no name":    "Sepetin seni bekliyor",
+	}
+	for tname, tpl := range templates {
+		for nname, nonGSM := range names {
+			t.Run(tname+", "+nname, func(t *testing.T) {
+				count := crmAnswer(segment.Rule{})
+				count.NonGSMNames = nonGSM
+				f := newFixture(t)
+				f.crm.script(func(r segment.Rule) (crmclient.Count, error) {
+					c := count
+					c.Rule = r
+					return c, nil
+				})
+				id := mustParse(t, f.create("brief").ID)
+
+				got := decode[checkJSON](t, f.check(id, map[string]any{"rule": istanbul("İstanbul"), "sms_body": tpl}))
+
+				parsed, issues := content.Parse(tpl, content.DefaultVars())
+				if len(issues) != 0 {
+					t.Fatal(issues)
+				}
+				var smsNonGSM *int
+				if nonGSM != nil {
+					smsNonGSM = &nonGSM.SMS
+				}
+				want := parsed.WorstSMS(content.FirstNames{MaxLen: count.MaxFirstNameLen.SMS, NonGSM: smsNonGSM})
+				raw, err := json.Marshal(map[string]any{
+					"name": "Cart reminder", "rule": istanbul("İstanbul"), "audience_summary": "Istanbul customers",
+					"channels": []string{"sms"}, "language": "tr", "sms_body": tpl, "email_subject": "", "email_body": "",
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				p, pissues, perr := proposal.Validate(t.Context(), raw, catalog, composerCounter{count}, "")
+				if perr != nil || len(pissues) != 0 {
+					t.Fatalf("proposal.Validate: %v, %+v", perr, pissues)
+				}
+
+				if got.SMS == nil || p.SMS == nil {
+					t.Fatalf("check's sms = %+v, composer's = %+v; want both", got.SMS, p.SMS)
+				}
+				if got.SMS.Encoding != string(want.Info.Encoding) || got.SMS.Parts != want.Info.Parts || got.SMS.Chars != want.Chars {
+					t.Errorf("check says %+v; content.WorstSMS says %s, %d part(s), %d characters", *got.SMS, want.Info.Encoding, want.Info.Parts, want.Chars)
+				}
+				if string(p.SMS.Encoding) != got.SMS.Encoding || p.SMS.Parts != got.SMS.Parts || p.WorstCase["sms_body"] != got.SMS.Chars {
+					t.Errorf("composer says %s, %d part(s), %d characters; check says %+v", p.SMS.Encoding, p.SMS.Parts, p.WorstCase["sms_body"], *got.SMS)
+				}
+				// The same warning in both, where there is one.
+				if hasCode(got.warningCodes(), "sms_ucs2") != slices.ContainsFunc(p.Warnings, func(w proposal.Warning) bool { return w.Code == proposal.WarnSMSUCS2 }) {
+					t.Errorf("check warns %v, composer warns %+v", got.warningCodes(), p.Warnings)
+				}
+			})
+		}
+	}
+}
+
+// composerCounter answers the composer's Count with one canned answer.
+type composerCounter struct{ c crmclient.Count }
+
+func (c composerCounter) Count(context.Context, segment.Rule) (crmclient.Count, error) {
+	return c.c, nil
+}
+
+func hasCode(codes []string, code string) bool { return slices.Contains(codes, code) }
+
+// With no rule there is no audience and so no names: a GSM-7 draft is not
+// reported UCS-2 for want of knowing who it goes to.
+func TestCheck_NoAudienceYetAssumesNothingAboutNames(t *testing.T) {
+	f := newFixture(t)
+	id := mustParse(t, f.create("brief").ID)
+
+	got := decode[checkJSON](t, f.check(id, map[string]any{"sms_body": "Selam {{first_name}}!"}))
+
+	if got.SMS == nil || got.SMS.Encoding != "GSM-7" {
+		t.Errorf("sms = %+v, want GSM-7: there is nobody whose name could change it", got.SMS)
+	}
+	if codes := filterSMS(got.warningCodes()); len(codes) != 0 {
+		t.Errorf("SMS warnings = %v, want none", codes)
+	}
 }

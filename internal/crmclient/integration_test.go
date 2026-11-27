@@ -57,7 +57,12 @@ func TestAgainstTheRealCRM_Audience(t *testing.T) {
 		if got.Rule.Conditions[0].Values[0] != "İstanbul" {
 			t.Errorf("the rule came back as %v, want it normalised to İstanbul", got.Rule.Conditions[0].Values)
 		}
-		want := crmclient.Count{Rule: got.Rule, Description: got.Description, Total: 4, SMS: 4, Email: 2, Both: 2, MaxFirstNameLen: crmclient.ChannelInts{SMS: 5, Email: 5}}
+		want := crmclient.Count{
+			Rule: got.Rule, Description: got.Description, Total: 4, SMS: 4, Email: 2, Both: 2,
+			MaxFirstNameLen: crmclient.ChannelInts{SMS: 5, Email: 5},
+			// Ayşe and İlker, on both channels.
+			NonGSMNames: &crmclient.ChannelInts{SMS: 2, Email: 2},
+		}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("(-want +got):\n%s", diff)
 		}

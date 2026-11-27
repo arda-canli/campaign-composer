@@ -88,7 +88,9 @@ type MaxLens map[string]int
 // checked ("too_long"), and then, if worst is non-nil, the length with every
 // variable at its longest known value ("too_long_worst_case"). A variable
 // missing from a non-nil worst is sized by the catalog's MaxLen. A nil worst
-// skips the worst-case check.
+// skips the worst-case check. An issue reports one number, the larger of the
+// two: a field over the limit even with the fallbacks is "too_long" and, when
+// the longest values make it longer still, says how long.
 func Validate(d Draft, vars map[string]Var, lim Limits, worst MaxLens) []Issue {
 	var issues []Issue
 	issues = append(issues, checkField(FieldSMSBody, d.SMSBody, lim.SMSBody, vars, worst)...)
@@ -134,25 +136,29 @@ func checkField(field, text string, limit int, vars map[string]Var, worst MaxLen
 		return issues
 	}
 
-	if n := tpl.RenderedLen(nil); n > limit {
-		return []Issue{{
-			Field:   field,
-			Code:    CodeTooLong,
-			Message: fmt.Sprintf("%s is %d characters, over the limit of %d", label, n, limit),
-			Limit:   limit,
-			Actual:  n,
-		}}
-	}
+	// One measure. Rendering with fallbacks is never longer than the worst case,
+	// so when either is over the limit the worst case is the number to report:
+	// the counters show it, and a repair sized to the smaller one would fail
+	// again. The plain wording stays for a field that is as long for everyone.
+	fallbackN := tpl.RenderedLen(nil)
+	n, worstCase := fallbackN, false
 	if worst != nil {
-		if n := tpl.maxLenWith(worst); n > limit {
-			return []Issue{{
-				Field:   field,
-				Code:    CodeTooLongWorstCase,
-				Message: fmt.Sprintf("%s could reach %d characters for the recipients with the longest values, over the limit of %d", label, n, limit),
-				Limit:   limit,
-				Actual:  n,
-			}}
+		if w := tpl.maxLenWith(worst); w > n {
+			n, worstCase = w, true
 		}
 	}
-	return nil
+	if n <= limit {
+		return nil
+	}
+	// The code says how bad it is, not which number is reported: with the
+	// fallback name already over the limit it is the plain too_long.
+	code := CodeTooLongWorstCase
+	if fallbackN > limit {
+		code = CodeTooLong
+	}
+	message := fmt.Sprintf("%s is %d characters, over the limit of %d", label, n, limit)
+	if worstCase {
+		message = fmt.Sprintf("%s could reach %d characters for the recipients with the longest values, over the limit of %d", label, n, limit)
+	}
+	return []Issue{{Field: field, Code: code, Message: message, Limit: limit, Actual: n}}
 }

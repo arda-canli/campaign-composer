@@ -107,6 +107,9 @@ type evaluation struct {
 	warnings    []warningView
 	worstCase   worstCaseView
 	sms         *smsView
+	// smsNames says whether the audience's names, not the text, decided the
+	// SMS's encoding.
+	smsNames content.NamesEffect
 }
 
 // worstCaseView holds the length of each limited field for the recipient with
@@ -161,6 +164,7 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 				ev.audience = &domain.Audience{
 					Total: got.Total, SMS: got.SMS, Email: got.Email, Both: &got.Both,
 					MaxFirstNameLen: domain.ChannelInts{SMS: got.MaxFirstNameLen.SMS, Email: got.MaxFirstNameLen.Email},
+					NonGSMNames:     nonGSMNames(got.NonGSMNames),
 				}
 			}
 		}
@@ -171,9 +175,12 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 
 	smsOn := strings.TrimSpace(d.sms) != ""
 	emailOn := strings.TrimSpace(d.subject) != "" || strings.TrimSpace(d.email) != ""
-	smsMax, emailMax := 0, 0
+	// Without a rule there is no audience, so no names to size the copy for: the
+	// fallback sizes it, and no name is assumed to have letters outside GSM-7.
+	smsNames, emailNames := content.FirstNames{NonGSM: new(0)}, content.FirstNames{}
 	if count != nil {
-		smsMax, emailMax = count.MaxFirstNameLen.SMS, count.MaxFirstNameLen.Email
+		smsNames = content.FirstNames{MaxLen: count.MaxFirstNameLen.SMS, NonGSM: smsNonGSM(count.NonGSMNames)}
+		emailNames = content.FirstNames{MaxLen: count.MaxFirstNameLen.Email}
 	}
 	for _, f := range []struct{ field, text string }{
 		{content.FieldSMSBody, valueOf(req.SMSBody)}, {content.FieldEmailSubject, valueOf(req.EmailSubject)}, {content.FieldEmailBody, valueOf(req.EmailBody)},
@@ -183,11 +190,11 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 		}
 	}
 	draft := content.Draft{SMSBody: d.sms, EmailSubject: d.subject, EmailBody: d.email}
-	for _, i := range content.ValidateChannels(draft, a.vars, a.limits, smsOn, emailOn, smsMax, emailMax) {
+	for _, i := range content.ValidateChannels(draft, a.vars, a.limits, smsOn, emailOn, smsNames.MaxLen, emailNames.MaxLen) {
 		ev.issues = append(ev.issues, issueView{Field: i.Field, Code: i.Code, Message: i.Message})
 	}
 
-	a.size(&ev, smsOn, emailOn, smsMax, emailMax)
+	a.size(&ev, smsOn, emailOn, smsNames, emailNames)
 	ev.warnings = append(ev.warnings, warnings(ev, smsOn, emailOn, count)...)
 	return ev, nil
 }
@@ -212,46 +219,44 @@ func nameIssues(name string) []issueView {
 }
 
 // size fills in the worst-case lengths and the SMS encoding. A field whose
-// template does not parse has no length to speak of (its issues say why).
-func (a *API) size(ev *evaluation, smsOn, emailOn bool, smsMax, emailMax int) {
+// template does not parse has no length to speak of (its issues say why). The
+// SMS is sized by content.WorstSMS, which also decides its encoding for the
+// audience's names, and the subject by the same sizing without an encoding: the
+// number shown is the number ValidateChannels enforces.
+func (a *API) size(ev *evaluation, smsOn, emailOn bool, sms, email content.FirstNames) {
 	d := ev.fields
 	if smsOn {
-		if text, ok := a.worstRender(d.sms, smsMax); ok {
-			chars := utf8.RuneCountInString(text)
-			info := content.AnalyzeSMS(text)
-			ev.worstCase.SMSBody = &chars
-			ev.sms = &smsView{Encoding: info.Encoding, Parts: info.Parts, Chars: chars}
+		if tpl, issues := content.Parse(d.sms, a.vars); len(issues) == 0 {
+			w := tpl.WorstSMS(sms)
+			ev.worstCase.SMSBody = &w.Chars
+			ev.sms = &smsView{Encoding: w.Info.Encoding, Parts: w.Info.Parts, Chars: w.Chars}
+			ev.smsNames = w.Effect
 		}
 	}
 	if emailOn && strings.TrimSpace(d.subject) != "" {
-		if text, ok := a.worstRender(d.subject, emailMax); ok {
-			chars := utf8.RuneCountInString(text)
+		if tpl, issues := content.Parse(d.subject, a.vars); len(issues) == 0 {
+			chars := utf8.RuneCountInString(tpl.WorstRender(email.MaxLen))
 			ev.worstCase.EmailSubject = &chars
 		}
 	}
 }
 
-// worstRender renders src for the recipient it is longest for: every variable
-// takes its longest known value (the audience's longest first name, the
-// catalog's bound for the others), and never less than its fallback, which is
-// what a recipient with no value gets. It is the same sizing ValidateChannels
-// checks the limits with, so the number shown is the number enforced. The
-// stand-in letter is one that never composes with its neighbours.
-func (a *API) worstRender(src string, firstNameMax int) (string, bool) {
-	tpl, issues := content.Parse(src, a.vars)
-	if len(issues) > 0 {
-		return "", false
+// nonGSMNames is the count's non_gsm_names as the draft stores it: nil stays
+// nil, because unknown is not zero.
+func nonGSMNames(c *crmclient.ChannelInts) *domain.ChannelInts {
+	if c == nil {
+		return nil
 	}
-	values := make(map[string]string)
-	for _, name := range tpl.Vars() {
-		v := a.vars[name]
-		n := max(v.MaxLen, utf8.RuneCountInString(v.Fallback))
-		if name == content.VarFirstName {
-			n = max(firstNameMax, utf8.RuneCountInString(v.Fallback))
-		}
-		values[name] = strings.Repeat("x", n)
+	return &domain.ChannelInts{SMS: c.SMS, Email: c.Email}
+}
+
+// smsNonGSM is the SMS number of the count's non_gsm_names, nil where the CRM
+// did not report it. Only an SMS has an encoding for a name to change.
+func smsNonGSM(c *crmclient.ChannelInts) *int {
+	if c == nil {
+		return nil
 	}
-	return tpl.Render(values), true
+	return &c.SMS
 }
 
 // warnings are the things approval or the marketer will care about that do not
@@ -273,7 +278,14 @@ func warnings(ev evaluation, smsOn, emailOn bool, count *crmclient.Count) []warn
 		add(warnNoEmailAudience, "Nobody in this audience has consented to email, so the email would reach no one.")
 	}
 	if ev.sms != nil && ev.sms.Encoding == content.EncodingUCS2 {
-		add(warnSMSUCS2, "This SMS has characters outside the GSM alphabet (such as ç, ğ, ı, İ, ş), so it is sent as UCS-2: at most 70 characters per part.")
+		switch ev.smsNames {
+		case content.NamesNonGSM:
+			add(warnSMSUCS2, fmt.Sprintf("%d of the people reached by SMS have a first name with characters outside the GSM alphabet (such as ç, ğ, ı, İ, ş): their SMS is sent as UCS-2, at most 70 characters per part.", count.NonGSMNames.SMS))
+		case content.NamesUnknown:
+			add(warnSMSUCS2, "This audience was counted before its first names were checked for characters outside the GSM alphabet (such as ç, ğ, ı, İ, ş), so UCS-2 is assumed for the worst case: at most 70 characters per part.")
+		default:
+			add(warnSMSUCS2, "This SMS has characters outside the GSM alphabet (such as ç, ğ, ı, İ, ş), so it is sent as UCS-2: at most 70 characters per part.")
+		}
 	}
 	if ev.sms != nil && ev.sms.Parts > 1 {
 		add(warnSMSMultipart, fmt.Sprintf("This SMS needs %d parts for the recipients with the longest names, and each part is billed.", ev.sms.Parts))

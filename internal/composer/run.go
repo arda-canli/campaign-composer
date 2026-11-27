@@ -482,7 +482,10 @@ func proposalView(p *proposal.Proposal) ProposalEvent {
 		Name: p.Name, Rule: p.Rule, Description: p.Description, AudienceSummary: p.AudienceSummary,
 		Channels: slices.Clone(p.Channels), Language: p.Language,
 		SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody,
-		Count:     CountView{Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email, Both: p.Count.Both, MaxFirstNameLen: p.Count.MaxFirstNameLen},
+		Count: CountView{
+			Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email, Both: p.Count.Both,
+			MaxFirstNameLen: p.Count.MaxFirstNameLen, NonGSMNames: p.Count.NonGSMNames,
+		},
 		WorstCase: p.WorstCase, SMS: p.SMS, Warnings: warnings,
 	}
 }

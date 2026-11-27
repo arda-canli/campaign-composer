@@ -170,31 +170,78 @@ func TestSample_NoUnmaskedAddressAppearsInTheAnswer(t *testing.T) {
 	}
 }
 
-// The preview people must not change on every reload (the screen would flicker
-// between different customers) and must change when the rule does.
-func TestSample_TheSeedIsTheCampaignIdAndItsVersion(t *testing.T) {
+// The preview people must not change on every reload or on every save of the
+// copy (the screen would flicker between different customers while the
+// marketer types) and must change when the audience does.
+func TestSample_TheSeedFollowsTheRuleNotTheVersion(t *testing.T) {
 	s := samplerOf(maskedCustomers()...)
 	f := newFixture(t, withSampler(s))
 	c := f.seedWithRule(1, funnelRule())
+	rule := funnelRule()
 
 	f.do(http.MethodGet, samplePath(c, ""), nil)
 	f.do(http.MethodGet, samplePath(c, ""), nil)
-	f.approveInStore(c.ID) // any change of the campaign moves its version
+	// Copy-only saves: the version moves, the audience does not.
+	f.patch(c.ID, map[string]any{"version": 1, "name": "yeni ad", "sms_body": goodSMS})
+	f.patch(c.ID, map[string]any{"version": 2, "sms_body": goodSMS + " Bugün!"})
+	f.do(http.MethodGet, samplePath(c, ""), nil)
+	// A rule that differs: another audience.
+	rule.Conditions[0].Values = []string{"Ankara"}
+	f.patch(c.ID, map[string]any{"version": 3, "rule": rule})
 	f.do(http.MethodGet, samplePath(c, ""), nil)
 
 	calls := s.asked()
-	if len(calls) != 3 {
-		t.Fatalf("%d calls, want 3", len(calls))
+	if len(calls) != 4 {
+		t.Fatalf("%d calls, want 4", len(calls))
 	}
-	now := f.campaign(c.ID)
-	if want := c.ID.String() + ":1"; calls[0].seed != want || calls[1].seed != want {
-		t.Errorf("seeds = %q and %q, want %q both times", calls[0].seed, calls[1].seed, want)
+	if now := f.campaign(c.ID); now.Version != 4 {
+		t.Fatalf("campaign version = %d, want 4: the saves did not all land", now.Version)
 	}
-	if want := c.ID.String() + ":2"; now.Version != 2 || calls[2].seed != want {
-		t.Errorf("after the version moved to %d the seed = %q, want %q", now.Version, calls[2].seed, want)
+	if calls[0].seed != calls[1].seed || calls[1].seed != calls[2].seed {
+		t.Errorf("seeds = %q, %q, %q: a reload or a copy-only save changed the preview people", calls[0].seed, calls[1].seed, calls[2].seed)
+	}
+	if calls[3].seed == calls[0].seed {
+		t.Errorf("the seed %q did not change with the rule", calls[3].seed)
 	}
 	if diff := cmp.Diff(funnelRule(), calls[0].rule); diff != "" {
 		t.Errorf("the crm was asked about a different rule than the stored one (-want +got):\n%s", diff)
+	}
+	for i, call := range calls {
+		if !strings.HasPrefix(call.seed, c.ID.String()+":") || len(call.seed) > 200 {
+			t.Errorf("seed %d = %q, want the campaign id, a colon and a short hash (the crm takes at most 200 bytes)", i, call.seed)
+		}
+	}
+}
+
+// The id keeps two campaigns with the same rule from showing the same people;
+// the hash part is the audience's, so it is the same for the same audience
+// however the rule is spelt.
+func TestSample_TheSeedIsPerCampaignAndPerAudience(t *testing.T) {
+	s := samplerOf(maskedCustomers()...)
+	f := newFixture(t, withSampler(s))
+	spelt := funnelRule() // "city is İstanbul" in the catalog's spelling, min_count not yet filled in
+	spelt.Conditions[0].Values = []string{"istanbul"}
+	normalised := funnelRule()
+	normalised.Conditions[1].MinCount = intp(1)
+	a, b, c := f.seedWithRule(1, funnelRule()), f.seedWithRule(2, funnelRule()), f.seedWithRule(3, spelt)
+	d := f.seedWithRule(4, normalised)
+
+	for _, id := range []domain.Campaign{a, b, c, d} {
+		f.do(http.MethodGet, samplePath(id, ""), nil)
+	}
+
+	calls := s.asked()
+	if len(calls) != 4 {
+		t.Fatalf("%d calls, want 4", len(calls))
+	}
+	if calls[0].seed == calls[1].seed {
+		t.Errorf("two campaigns with one rule got the one seed %q", calls[0].seed)
+	}
+	hashOf := func(seed string) string { return seed[strings.Index(seed, ":")+1:] }
+	for i, call := range calls[1:] {
+		if hashOf(call.seed) != hashOf(calls[0].seed) {
+			t.Errorf("campaign %d's hash %q differs from %q for the same audience", i+2, hashOf(call.seed), hashOf(calls[0].seed))
+		}
 	}
 }
 

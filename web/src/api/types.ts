@@ -81,6 +81,13 @@ export interface Audience {
   both: number | null
   /** The longest first name per channel: what the worst-case length check uses. */
   max_first_name_len: ChannelInts
+  /**
+   * How many consented people per channel have a first name with a character outside GSM-7 (ç, ğ,
+   * ı, İ, ş...): an SMS to them is UCS-2, at 70 characters per part, whatever the template says.
+   * Null for an audience saved before the CRM counted them: unknown, not zero. The worst case then
+   * assumes UCS-2.
+   */
+  non_gsm_names: ChannelInts | null
 }
 
 // --- Campaigns ---------------------------------------------------------------

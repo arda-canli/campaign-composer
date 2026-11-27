@@ -74,9 +74,29 @@ func TestCount(t *testing.T) {
 		Email:           2,
 		Both:            2,
 		MaxFirstNameLen: contract.ChannelInts{SMS: 5, Email: 5},
+		// Ayşe and İlker have letters outside GSM-7, and they are on both channels.
+		NonGSMNames: &contract.ChannelInts{SMS: 2, Email: 2},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("count (-want +got):\n%s", diff)
+	}
+}
+
+// The answer always carries the field, even when nobody has such a name: a
+// zero is a fact, and an absent key means "an old CRM, unknown". Bursa's one
+// customer declined both channels, so nobody counts.
+func TestCount_NonGSMNamesIsAlwaysOnTheWire(t *testing.T) {
+	srv := standard(t)
+	nobody := `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["Bursa"]}]}}`
+
+	raw := expect(t, send(t, srv, http.MethodPost, "/v1/audience/count", nobody), http.StatusOK)
+
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(raw.Body, &keys); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(keys["non_gsm_names"]); got != `{"sms":0,"email":0}` {
+		t.Errorf("non_gsm_names = %s, want {\"sms\":0,\"email\":0}", got)
 	}
 }
 

@@ -262,8 +262,16 @@ func (s *Store) TransitionCampaign(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 // row locked until tx ends, or ErrNotFound. Whoever needs "read, decide, then
 // write" on a campaign takes this lock first, so two concurrent deciders take
 // turns and the second reads what the first wrote.
+//
+// The lock is FOR NO KEY UPDATE, not FOR UPDATE. Every message_attempts insert
+// takes a key-share lock on its campaign row through the foreign key, and FOR
+// UPDATE conflicts with it: the send path's bookkeeping would queue behind a
+// materialise page for as long as that transaction runs. Nobody who takes this
+// lock changes the campaign's key (the id), so the weaker lock loses nothing:
+// it still conflicts with itself and with every UPDATE of the row, which is
+// what the deciders need, and it lets the key-share lockers through.
 func (s *Store) GetCampaignForUpdate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (domain.Campaign, error) {
-	c, err := scanCampaign(tx.QueryRow(ctx, `SELECT `+campaignColumns+` FROM campaigns WHERE id = $1 FOR UPDATE`, id))
+	c, err := scanCampaign(tx.QueryRow(ctx, `SELECT `+campaignColumns+` FROM campaigns WHERE id = $1 FOR NO KEY UPDATE`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Campaign{}, fmt.Errorf("campaign %s: %w", id, ErrNotFound)
 	}

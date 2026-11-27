@@ -116,6 +116,7 @@ func (fakeCRM) Count(_ context.Context, r segment.Rule) (crmclient.Count, error)
 		// holds people with no consent, so the overlap is counted, not derived.
 		Rule: r, Description: segment.Describe(r, catalog()), Total: 1284, SMS: 1100, Email: 1200, Both: 1050,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
+		NonGSMNames:     &crmclient.ChannelInts{SMS: 120, Email: 340},
 	}, nil
 }
 

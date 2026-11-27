@@ -239,16 +239,36 @@ func TestResponsesDecodeIntoTheirTypes(t *testing.T) {
 
 	t.Run("count", func(t *testing.T) {
 		f := newFake(t, respond(http.StatusOK, nil, `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]},
-			"description":"city is İstanbul","total":9,"sms":7,"email":5,"both":4,"max_first_name_len":{"sms":11,"email":13}}`))
+			"description":"city is İstanbul","total":9,"sms":7,"email":5,"both":4,"max_first_name_len":{"sms":11,"email":13},
+			"non_gsm_names":{"sms":3,"email":0}}`))
 
 		got, err := newClient(t, f.URL).Count(t.Context(), rule)
 
-		want := crmclient.Count{Rule: rule, Description: "city is İstanbul", Total: 9, SMS: 7, Email: 5, Both: 4, MaxFirstNameLen: crmclient.ChannelInts{SMS: 11, Email: 13}}
+		want := crmclient.Count{
+			Rule: rule, Description: "city is İstanbul", Total: 9, SMS: 7, Email: 5, Both: 4,
+			MaxFirstNameLen: crmclient.ChannelInts{SMS: 11, Email: 13},
+			NonGSMNames:     &crmclient.ChannelInts{SMS: 3, Email: 0},
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("(-want +got):\n%s", diff)
+		}
+	})
+	// A CRM that predates the field leaves it out: unknown, which is not the
+	// zero that "nobody has such a name" would be.
+	t.Run("count without non_gsm_names is unknown, not zero", func(t *testing.T) {
+		f := newFake(t, respond(http.StatusOK, nil, `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]},
+			"description":"city is İstanbul","total":9,"sms":7,"email":5,"both":4,"max_first_name_len":{"sms":11,"email":13}}`))
+
+		got, err := newClient(t, f.URL).Count(t.Context(), rule)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.NonGSMNames != nil {
+			t.Errorf("NonGSMNames = %+v, want nil (unknown) for an answer without the field", got.NonGSMNames)
 		}
 	})
 	t.Run("export", func(t *testing.T) {

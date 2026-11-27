@@ -94,6 +94,13 @@ type Count struct {
 	// customers consented on each channel: the worst case the content limits
 	// must hold for.
 	MaxFirstNameLen ChannelInts `json:"max_first_name_len"`
+	// NonGSMNames is how many of the customers consented on each channel have
+	// a first name with a character outside the GSM-7 alphabet (ç, ğ, ı, İ,
+	// ş...): an SMS to them is UCS-2, at 70 characters per part, whatever the
+	// template says. The CRM always sends it. A pointer, so that an answer
+	// without it (a CRM that predates the field) is told from "none": nil is
+	// unknown, and a reader assumes the safer UCS-2.
+	NonGSMNames *ChannelInts `json:"non_gsm_names"`
 }
 
 // SampleRequest is the body of POST /v1/audience/sample. Limit is 1 to

@@ -1,11 +1,15 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
-	"strconv"
 
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/platform/httpx"
+	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
 const (
@@ -29,8 +33,9 @@ type sampleCustomerView struct {
 }
 
 type sampleView struct {
-	// RuleVersion is the campaign version the sample was drawn for, which is
-	// also what its seed is made of.
+	// RuleVersion is the campaign version the sample was drawn for. The people
+	// do not depend on it (see API.sampleSeed); the screen compares it with the
+	// campaign's version to tell a fresh sample from a stale one.
 	RuleVersion int                  `json:"rule_version"`
 	Customers   []sampleCustomerView `json:"customers"`
 }
@@ -45,8 +50,8 @@ func newSampleCustomerView(c crmclient.Customer) sampleCustomerView {
 // sample shows a few of the people the campaign's stored rule reaches, so the
 // review screen can preview the copy with real names. The CRM draws them and
 // masks their addresses; this only forwards. The seed is the campaign's id and
-// version: the same people on every reload, and different ones once the rule
-// changes.
+// its rule: the same people on every reload and every copy-only save, and
+// different ones once the audience changes.
 func (a *API) sample(w http.ResponseWriter, r *http.Request) {
 	id, ok := parseID(r.PathValue("id"))
 	if !ok {
@@ -72,7 +77,7 @@ func (a *API) sample(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	got, err := a.sampler.Sample(r.Context(), *c.Rule, limit, c.ID.String()+":"+strconv.Itoa(c.Version))
+	got, err := a.sampler.Sample(r.Context(), *c.Rule, limit, a.sampleSeed(c))
 	if err != nil {
 		a.crmUnavailable(w, r, "sample", err)
 		return
@@ -82,4 +87,23 @@ func (a *API) sample(w http.ResponseWriter, r *http.Request) {
 		view.Customers[i] = newSampleCustomerView(cust)
 	}
 	httpx.WriteJSON(w, http.StatusOK, view)
+}
+
+// sampleSeed is the CRM's seed for a campaign's preview people: the campaign's
+// id and a hash of its normalised rule. The version is left out on purpose:
+// every save bumps it, and a marketer typing the copy would watch the people
+// change under the preview with each save. Two spellings of one audience
+// ("istanbul" and "İstanbul") normalise to the same rule and so hash the same.
+// A stored rule the catalog no longer accepts is hashed as it is, so the seed
+// still holds still while the marketer fixes it.
+func (a *API) sampleSeed(c domain.Campaign) string {
+	r := *c.Rule
+	if norm, errs := segment.Validate(r, a.catalog()); len(errs) == 0 {
+		r = norm
+	}
+	encoded, _ := json.Marshal(r) // a Rule is plain strings and numbers: it always encodes
+	sum := sha256.Sum256(encoded)
+	// Eight bytes are plenty to tell two audiences apart, and keep the seed
+	// well inside the CRM's 200 bytes.
+	return c.ID.String() + ":" + hex.EncodeToString(sum[:8])
 }

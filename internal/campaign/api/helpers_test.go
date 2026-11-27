@@ -49,10 +49,12 @@ func istanbul(spelling string) segment.Rule {
 // crmAnswer is what the fake CRM says by default: a thousand people, the
 // longest first name 12 characters on SMS and 14 on email. Both is 750, not the
 // bound sms + email - total (700): the audience holds people with no consent.
+// None of the names has a letter outside GSM-7, so an SMS keeps its encoding.
 func crmAnswer(r segment.Rule) crmclient.Count {
 	return crmclient.Count{
 		Rule: r, Description: "the crm's own description", Total: 1000, SMS: 800, Email: 900, Both: 750,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 12, Email: 14},
+		NonGSMNames:     &crmclient.ChannelInts{},
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/campaigntest"
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/composer/llm"
 )
 
@@ -78,6 +79,12 @@ func TestCompose_BriefRunStreamsPersistsAndFreesTheLease(t *testing.T) {
 	}
 	if got.Audience == nil || got.Audience.Both == nil || *got.Audience.Both != 1050 {
 		t.Errorf("audience = %+v, want the overlap the CRM counted (1050) saved with it", got.Audience)
+	}
+	if got.Audience == nil || got.Audience.NonGSMNames == nil || *got.Audience.NonGSMNames != (domain.ChannelInts{SMS: 120, Email: 340}) {
+		t.Errorf("audience = %+v, want the names with letters outside GSM-7 the CRM counted saved with it", got.Audience)
+	}
+	if nonGSM, ok := prop["count"].(map[string]any)["non_gsm_names"].(map[string]any); !ok || nonGSM["sms"] != 120.0 || nonGSM["email"] != 340.0 {
+		t.Errorf("the proposal event's count = %v, want non_gsm_names {sms: 120, email: 340}", prop["count"])
 	}
 	ruleJSON, _ := json.Marshal(got.Rule)
 	if !jsonSubset(t, ruleJSON, `{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]}`) {

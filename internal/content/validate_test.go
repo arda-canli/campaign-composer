@@ -191,6 +191,62 @@ func TestValidateWorstCase(t *testing.T) {
 	})
 }
 
+// One measure: a field that is over the limit says how long it is for the
+// recipient it is longest for, the number the counters on the screen show, not
+// the shorter number it happens to have with the fallback name.
+func TestValidateReportsTheLargerLengthWhenBothAreOver(t *testing.T) {
+	d := okDraft()
+	d.SMSBody = strings.Repeat("a", 197) + "{{first_name}}" // 204 with the fallback "Merhaba", 206 for a 9-letter name
+
+	issues := validate(d, content.MaxLens{"first_name": 9})
+
+	if len(issues) != 1 {
+		t.Fatalf("issues = %+v, want one", issues)
+	}
+	got := issues[0]
+	if got.Actual != 206 || got.Limit != 160 {
+		t.Errorf("actual, limit = %d, %d; want 206, 160: the worst case, not the fallback's 204", got.Actual, got.Limit)
+	}
+	// Over the limit even with no name, so it is still the plain too_long.
+	if got.Code != "too_long" {
+		t.Errorf("code = %q, want too_long", got.Code)
+	}
+	if !strings.Contains(got.Message, "could reach 206 characters") || strings.Contains(got.Message, "204") {
+		t.Errorf("message = %q, want the worst-case wording with 206 and no 204", got.Message)
+	}
+}
+
+// With no worst case to consult, the fallback's length is the only one there is.
+func TestValidateReportsTheFallbackLengthWhenThereIsNoWorstCase(t *testing.T) {
+	d := okDraft()
+	d.SMSBody = strings.Repeat("a", 197) + "{{first_name}}"
+
+	issues := validate(d, nil)
+
+	if len(issues) != 1 || issues[0].Code != "too_long" || issues[0].Actual != 204 {
+		t.Fatalf("issues = %+v, want one too_long with actual 204", issues)
+	}
+	if want := "sms body is 204 characters, over the limit of 160"; issues[0].Message != want {
+		t.Errorf("message = %q, want %q", issues[0].Message, want)
+	}
+}
+
+// A template with no variable is as long for everyone: the plain wording, not
+// "could reach".
+func TestValidateUsesThePlainWordingWhenTheWorstCaseIsNotLonger(t *testing.T) {
+	d := okDraft()
+	d.SMSBody = strings.Repeat("a", 161)
+
+	issues := validate(d, content.MaxLens{"first_name": 12})
+
+	if len(issues) != 1 || issues[0].Code != "too_long" || issues[0].Actual != 161 {
+		t.Fatalf("issues = %+v, want one too_long with actual 161", issues)
+	}
+	if want := "sms body is 161 characters, over the limit of 160"; issues[0].Message != want {
+		t.Errorf("message = %q, want %q", issues[0].Message, want)
+	}
+}
+
 func TestValidateTemplateIssuesCarryTheField(t *testing.T) {
 	d := okDraft()
 	d.EmailSubject = "Hey {{last_name}}"

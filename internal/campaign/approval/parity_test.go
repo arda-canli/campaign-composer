@@ -164,6 +164,88 @@ func TestComposerAndApprovalAgreeOnContent(t *testing.T) {
 	}
 }
 
+// What the marketer is shown for the SMS must be what the composer proposed and
+// what approval carried: the encoding, units and parts of the worst-case
+// recipient, which depend on whether the audience's names have letters outside
+// GSM-7. The composer, approval and content.WorstSMS (which the review screen's
+// check uses too) are fed the same copy and the same count; they must give the
+// same numbers, and a draft that is valid for one is valid for all.
+func TestComposerApprovalAndContentAgreeOnTheWorstCaseSMS(t *testing.T) {
+	names := map[string]*crmclient.ChannelInts{
+		"none have letters outside GSM-7": {SMS: 0, Email: 0},
+		"some have":                       {SMS: 17, Email: 3},
+		"unknown":                         nil,
+	}
+	templates := map[string]string{
+		"one part in GSM-7":    smsTemplate,
+		"three parts in UCS-2": strings.Repeat("a", 138) + "{{first_name}}", // 150 characters with 12 letters
+		"UCS-2 by its text":    "Selam {{first_name}}, ışık ve şeker",
+		"extension characters": strings.Repeat("€", 60) + "{{first_name}}",
+	}
+	for tname, tpl := range templates {
+		for nname, nonGSM := range names {
+			t.Run(tname+", "+nname, func(t *testing.T) {
+				count := crmclient.Count{
+					Total: 1000, SMS: 500, Email: 500,
+					MaxFirstNameLen: crmclient.ChannelInts{SMS: 12, Email: 12}, NonGSMNames: nonGSM,
+				}
+				parsed, issues := content.Parse(tpl, content.DefaultVars())
+				if len(issues) != 0 {
+					t.Fatal(issues)
+				}
+				want := parsed.WorstSMS(content.FirstNames{MaxLen: 12, NonGSM: smsNonGSM(nonGSM)})
+
+				// The composer.
+				raw, err := json.Marshal(map[string]any{
+					"name": "Cart reminder", "rule": rule(), "audience_summary": "Istanbul customers who added to cart",
+					"channels": []string{"sms"}, "language": "tr", "sms_body": tpl, "email_subject": "", "email_body": "",
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				p, composerIssues, perr := proposal.Validate(t.Context(), raw, segment.DefaultCatalog([]string{"İstanbul"}), staticCounter{count}, "")
+				if perr != nil {
+					t.Fatalf("proposal.Validate: %v", perr)
+				}
+
+				// Approval, which stores the audience it counted.
+				f := newFixture(t)
+				f.crm.count = count
+				svc := f.service(t)
+				draft := f.draft(t, 1, draftSpec{smsBody: ptr(tpl), emailSubject: ptr(""), emailBody: ptr("")})
+				approved, aerr := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+
+				if len(composerIssues) != 0 || aerr != nil {
+					t.Fatalf("composer issues %+v, approval error %v; want both to accept: the copy fits", composerIssues, aerr)
+				}
+				if p.SMS == nil {
+					t.Fatal("the composer gave no SMS analysis")
+				}
+				if diff := cmp.Diff(want.Info, *p.SMS); diff != "" {
+					t.Errorf("composer's SMS differs from content.WorstSMS's (-want +got):\n%s", diff)
+				}
+				if p.WorstCase["sms_body"] != want.Chars {
+					t.Errorf("composer's worst case = %d characters, want %d", p.WorstCase["sms_body"], want.Chars)
+				}
+				switch stored := approved.Audience.NonGSMNames; {
+				case nonGSM == nil && stored != nil:
+					t.Errorf("approval stored %+v for an unknown count, want nil", stored)
+				case nonGSM != nil && (stored == nil || stored.SMS != nonGSM.SMS || stored.Email != nonGSM.Email):
+					t.Errorf("approval stored %+v, want the count's %+v", stored, nonGSM)
+				}
+			})
+		}
+	}
+}
+
+// smsNonGSM is the SMS number of a count's non_gsm_names, nil when unknown.
+func smsNonGSM(c *crmclient.ChannelInts) *int {
+	if c == nil {
+		return nil
+	}
+	return &c.SMS
+}
+
 func approvalKeys(issues []content.Issue) []string {
 	var out []string
 	for _, is := range issues {

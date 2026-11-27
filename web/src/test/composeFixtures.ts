@@ -75,7 +75,7 @@ export const ev = {
     sms_body: SMS,
     email_subject: SUBJECT,
     email_body: BODY,
-    count: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 } },
+    count: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 } },
     worst_case: { sms_body: 121, email_subject: 53 },
     sms: { encoding: 'UCS-2', units: 121, parts: 2, per_part: 70, non_gsm: ['ü', 'ı'] },
     warnings: [],
@@ -159,7 +159,7 @@ export function savedCampaign(over: Partial<Campaign> = {}): Campaign {
     email_subject: SUBJECT,
     email_body: BODY,
     channels: ['sms', 'email'],
-    audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 } },
+    audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 } },
     ...over,
   })
 }
@@ -169,7 +169,7 @@ export function checkOf(over: Partial<Check> = {}): Check {
     ok: true,
     issues: [],
     warnings: [],
-    audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 } },
+    audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 } },
     rule_description: CART_DESCRIPTION,
     worst_case: { sms_body: 121, email_subject: 53 },
     sms: { encoding: 'UCS-2', parts: 2, chars: 121 },

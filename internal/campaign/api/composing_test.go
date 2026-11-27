@@ -3,6 +3,7 @@ package api_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -75,7 +76,10 @@ func TestComposing_TheListSaysWhichCampaignsAreBeingComposed(t *testing.T) {
 	}
 }
 
-func TestComposing_APatchOrAnApproveDuringARunIs409(t *testing.T) {
+// The editor and the approve button are disabled while Claude writes, so a
+// refusal during a run is "wait", not "reload": it has its own code, the one
+// the compose route answers with, and the detail says why.
+func TestComposing_APatchOrAnApproveDuringARunIs409Composing(t *testing.T) {
 	f := newFixture(t)
 	c := f.seed(1, nil)
 	f.startRun(c.ID)
@@ -87,9 +91,56 @@ func TestComposing_APatchOrAnApproveDuringARunIs409(t *testing.T) {
 	approve := f.do(http.MethodPost, "/v1/campaigns/"+c.ID.String()+"/approve", map[string]any{"version": c.Version})
 	patch := f.do(http.MethodPatch, "/v1/campaigns/"+c.ID.String(), map[string]any{"version": c.Version, "name": "renamed"})
 
-	wantProblem(t, approve, http.StatusConflict, "conflict")
-	wantProblem(t, patch, http.StatusConflict, "conflict")
+	for name, rec := range map[string]*httptest.ResponseRecorder{"approve": approve, "patch": patch} {
+		p := wantProblem(t, rec, http.StatusConflict, "composing")
+		if want := "Claude is drafting this campaign right now"; p.Detail != want {
+			t.Errorf("%s detail = %q, want %q", name, p.Detail, want)
+		}
+	}
 	if got := f.campaign(c.ID); got.Name != c.Name || got.Version != c.Version {
 		t.Errorf("a refused edit changed the campaign: %+v", got)
 	}
+}
+
+// Only a live lease is "composing". The other refusals keep the code that tells
+// the marketer to reload: a stale version, a campaign that is no longer a draft
+// and the other reasons a lease can be refused.
+func TestComposing_OtherConflictsKeepTheConflictCode(t *testing.T) {
+	for _, reason := range []string{store.LeaseNotDraft, store.LeaseRunLimit, store.LeaseLost} {
+		t.Run("approve, lease reason "+reason, func(t *testing.T) {
+			f := newFixture(t)
+			c := f.seed(1, nil)
+			f.approver.script(func(approveCall) (domain.Campaign, error) {
+				return domain.Campaign{}, fmt.Errorf("approve: %w", &store.LeaseError{Reason: reason})
+			})
+
+			rec := f.do(http.MethodPost, "/v1/campaigns/"+c.ID.String()+"/approve", map[string]any{"version": c.Version})
+
+			wantProblem(t, rec, http.StatusConflict, "conflict")
+		})
+	}
+
+	t.Run("patch with a stale version while a run holds the draft", func(t *testing.T) {
+		f := newFixture(t)
+		c := f.seed(1, nil)
+		f.startRun(c.ID)
+
+		rec := f.do(http.MethodPatch, "/v1/campaigns/"+c.ID.String(), map[string]any{"version": c.Version + 1, "name": "renamed"})
+
+		wantProblem(t, rec, http.StatusConflict, "conflict")
+	})
+
+	t.Run("patch once the lease has lapsed", func(t *testing.T) {
+		f := newFixture(t)
+		c := f.seed(1, nil)
+		until := f.startRun(c.ID)
+		// A millisecond, not a nanosecond: the database compares at microseconds.
+		f.env.Clock.Set(until.Add(time.Millisecond))
+
+		rec := f.do(http.MethodPatch, "/v1/campaigns/"+c.ID.String(), map[string]any{"version": c.Version, "name": "renamed"})
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PATCH after the lease lapsed = %d: %s", rec.Code, rec.Body)
+		}
+	})
 }

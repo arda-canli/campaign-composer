@@ -22,7 +22,7 @@ const cityAttribute = "city"
 // valid and are for the marketer, who reviews every proposal; Claude never
 // sees them. Together with the rule's plain-language description they make a
 // "valid but wrong" proposal easy to catch.
-func warnings(brief string, cat segment.Catalog, rule segment.Rule, sel channels, c crmclient.Count, sms *content.SMSInfo) []Warning {
+func warnings(brief string, cat segment.Catalog, rule segment.Rule, sel channels, c crmclient.Count, sms *content.SMSInfo, names content.NamesEffect) []Warning {
 	var out []Warning
 
 	if cities := citiesMissingFromRule(brief, cat, rule); len(cities) > 0 {
@@ -47,13 +47,24 @@ func warnings(brief string, cat segment.Catalog, rule segment.Rule, sel channels
 	}
 
 	if sms != nil && sms.Encoding == content.EncodingUCS2 {
-		out = append(out, Warning{
-			Code: WarnSMSUCS2,
-			Message: fmt.Sprintf("The SMS has characters outside GSM-7 (%s), so it is sent as UCS-2: %d characters per part instead of 160, and it takes %d part(s).",
-				strings.Join(sms.NonGSM, " "), sms.PerPart, sms.Parts),
-		})
+		out = append(out, Warning{Code: WarnSMSUCS2, Message: ucs2Message(sms, names, c)})
 	}
 	return out
+}
+
+// ucs2Message says why the SMS goes out as UCS-2: a character of the text, or
+// the audience's names, known or only assumed.
+func ucs2Message(sms *content.SMSInfo, names content.NamesEffect, c crmclient.Count) string {
+	const cost = "%d characters per part instead of 160, and it takes %d part(s)."
+	switch names {
+	case content.NamesNonGSM:
+		return fmt.Sprintf("%d of the people reached by SMS have a first name with characters outside GSM-7, so their SMS is sent as UCS-2: "+cost,
+			c.NonGSMNames.SMS, sms.PerPart, sms.Parts)
+	case content.NamesUnknown:
+		return fmt.Sprintf("This audience's first names were not checked for characters outside GSM-7, so the SMS is assumed to go out as UCS-2: "+cost,
+			sms.PerPart, sms.Parts)
+	}
+	return fmt.Sprintf("The SMS has characters outside GSM-7 (%s), so it is sent as UCS-2: "+cost, strings.Join(sms.NonGSM, " "), sms.PerPart, sms.Parts)
 }
 
 // citiesMissingFromRule lists the catalog's cities that the brief names while

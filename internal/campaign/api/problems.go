@@ -20,6 +20,7 @@ const (
 	CodeNotApprovable  = "not_approvable"
 	CodeNotFound       = "not_found"
 	CodeConflict       = "conflict"
+	CodeComposing      = "composing" // a 409 the marketer waits out; the compose route answers with it too
 	CodeUnavailable    = "unavailable"
 	CodeInternal       = "internal"
 	CodeUnauthorized   = "unauthenticated"
@@ -123,6 +124,11 @@ func (a *API) storeFailure(w http.ResponseWriter, r *http.Request, op, what stri
 		// Before ErrConflict, which it is one of: "reload it" would not help.
 		problem(w, r, http.StatusConflict, CodeConflict, "the brief can't change once Claude has drafted from it; start a new campaign")
 		return resultConflict
+	case isComposing(err):
+		// Before ErrConflict, which a lease refusal is one of: reloading would
+		// not help, waiting will.
+		problem(w, r, http.StatusConflict, CodeComposing, "Claude is drafting this campaign right now")
+		return resultConflict
 	case errors.Is(err, store.ErrConflict):
 		problem(w, r, http.StatusConflict, CodeConflict, "the campaign changed or is no longer a draft; reload it and try again")
 		return resultConflict
@@ -131,4 +137,12 @@ func (a *API) storeFailure(w http.ResponseWriter, r *http.Request, op, what stri
 		problem(w, r, http.StatusInternalServerError, CodeInternal, "something went wrong on our side; try again")
 		return resultError
 	}
+}
+
+// isComposing reports whether err is the refusal of a campaign a compose run
+// holds. The other lease refusals (not a draft, the run limit, a lost lease)
+// are not a reason to wait.
+func isComposing(err error) bool {
+	var le *store.LeaseError
+	return errors.As(err, &le) && le.Reason == store.LeaseComposing
 }
