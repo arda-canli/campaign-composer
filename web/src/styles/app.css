@@ -1,0 +1,32 @@
+/* App-level additions on top of system.css (the approved design system, which
+   stays untouched). Everything here is prefixed app-. Light only (U10). */
+
+/* system.css resets only lists that carry a class (ul[class], ol[class]), and the
+   mock's breadcrumb <ol> has none, so the browser's 40px list indent pushed the
+   trail off the page's left edge. Reset it here and leave system.css untouched. */
+.dp-crumbs ol { margin: 0; padding: 0; list-style: none; }
+
+/* Banners sit above the routed screen and need air before it. */
+.app-banner { margin-bottom: 18px; }
+
+/* The avatar doubles as the account menu button; reset what a <button> brings. */
+.app-account { position: relative; }
+.app-avatar-btn { appearance: none; border: 0; cursor: pointer; font-family: inherit; }
+.app-avatar-btn:hover { background: #D3E0E4; }
+.app-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: var(--dp-z-tip); min-width: 200px;
+  padding: 6px; border-radius: 12px; background: #FFFFFF;
+  box-shadow: var(--dp-shadow-2), 0 0 0 1px var(--dp-line);
+}
+.app-menu__who { display: block; padding: 8px 10px 6px; font-size: var(--dp-text-sm); color: var(--dp-ink-2); }
+.app-menu__who b { display: block; color: var(--dp-ink); font-weight: 600; }
+.app-menu__item {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--dp-ink); font: inherit; font-size: var(--dp-text-md); text-align: left; cursor: pointer;
+}
+.app-menu__item:hover, .app-menu__item:focus-visible { background: rgba(15, 37, 48, .06); }
+
+/* Placeholder views: they say which task builds them. */
+.app-placeholder { max-width: 62ch; }
+.app-placeholder__task { font-family: var(--dp-font-mono); font-size: var(--dp-text-sm); color: var(--dp-ink-2); }
+.app-center { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px; }
