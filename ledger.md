@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | FE7 (report), FE8 (landing) — git worktrees. Next: FE3a sign-in (after approval), T12a/T12b load proof, T11 UAT (needs a Resend key), README + ai-sessions |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | FE7 (report) — git worktree. Next: FE3a sign-in (after approval), T12a/T12b load proof, T11 UAT (needs a Resend key), README + ai-sessions |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,16 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — FE8 merged (the landing with a lazy three.js audience).**
+  - **The story:** the approved scroll story with example data (asserted consistent). The 5,000 customers are a three.js point cloud lit by channel, plus ring/flash at sign-off and leave-on-send.
+  - **three 0.187.0** is exact-pinned and only in the lazy `sceneKit` chunk (129.6 KB gzip). `check-lazy-three` in the build enforces it.
+  - **Fallbacks:** reduced motion, no WebGL, an import failure and phones all fall back to the 2D constellation.
+  - **Measured:** 60 fps on a scripted 8 s scroll (p95 16.7 ms).
+  - **Landing initial JS** is 83.7 KB gzip (entry 43.1 + landing and shared design-system chunks 40.5). That is ~10 KB over my "shell + 30 KB" budget; the overage is shared design-system code the app screens reuse. **Accepted.**
+  - **FE8's `make up` hit a container-name conflict** with FE7's stack (the shared Compose project again). FE8 verified against its own nginx container on port 3100 instead.
+  - **Orchestrator copy fix:** the landing said "100 messages a second per channel". It now says "at most 100", with the pacer aiming below the cap.
+  - **Gates on main (exit codes):** web-test 0, web-lint 0, web-build 0 (both bundle checks ok).
 
 - **2026-11-27 — T17 and FE6 merged; a red `make test` on main found and fixed; FE7 started.**
   - **Process defect (mine):** `make web-test` had exited non-zero on main since FE5. Every test passed, but vitest counted 7 unhandled rejections: `AppShell.test.ts` answered `/v1/campaigns/{id}` with the list shape, so the real Review/Approve views threw.
