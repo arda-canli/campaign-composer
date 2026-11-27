@@ -54,6 +54,10 @@
 - A count that drops (a chip removed) dims dots; one that rises lights them.
 - The dot count is capped as in the mock (it represents, not enumerates); the legend shows the real numbers via `DpFlap`.
 
+### Small fix carried from FE2b
+
+`DpSmsCounter` keeps the gallery's zero-padded look ("013"), but its screen-reader text must be the plain number ("13 characters"), not the padded digits. Test it.
+
 ### Acceptance
 
 Injected frame clock; no real timers. **Assertion-level red per row.**
