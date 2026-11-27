@@ -3,8 +3,9 @@
 A marketer writes one sentence. Claude proposes the audience and the SMS and email copy, the marketer reviews and approves, and the messages go out through a paced, idempotent queue to our own SMS and email services, with live delivery status.
 
 > **Status (2026-11-27): work in progress.**
-> - **Built:** the sending backend. That covers the CRM, the queue, approval and materialisation, the paced send worker, the mock providers, delivery callbacks, the completion sweep, the lost-callback reconciler and the live-status feed. All of it is tested.
-> - **Not yet built:** the composer (Claude's tool loop), the campaign HTTP API, the Vue frontend, the UAT setup and the load tests.
+> - **Built:** the whole backend flow, brief to delivered, with the demo LLM. That covers the CRM, the composer (Claude's tool loop with validation and repair), the campaign API, approval, the paced idempotent send worker, the mock providers, delivery callbacks, the reconciler and the live-status feed. `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
+> - **In progress:** the real Claude client (the composer runs on a scripted demo LLM until it lands) and the Vue app (the scaffold, the app shell and the design system are in; the screens are next).
+> - **Not yet built:** the UI screens, the UAT setup and the load tests.
 >
 > See [Not done yet](#not-done-yet). This file is updated as each part lands.
 
@@ -13,28 +14,43 @@ A marketer writes one sentence. Claude proposes the audience and the SMS and ema
 ## Run it
 
 ```sh
-cp .env.example .env      # optional: every value has a demo default
-docker compose up --build
+docker compose up --build      # then open http://localhost:3000
 ```
 
-- **Nothing reaches a real person.** Every service runs in mock mode, recipients are generated fake customers, and emails use the reserved `example.com` domain (F6).
-- **No API key is needed.** Without `ANTHROPIC_API_KEY`, the composer will use a scripted mock LLM, shown with a banner in the UI (D-010).
+This builds and starts everything:
+- Postgres
+- the CRM, seeded once with 5,000 fake customers and left alone on later starts
+- the SMS and email mock services
+- the campaign API and the worker
+- the web app behind nginx
 
-| Service | Port | What it is |
+Nothing else is needed. `cp .env.example .env` is optional, since every value has a demo default. If port 3000 is taken, set `WEB_PORT` in `.env`.
+
+- **Nothing reaches a real person.** Every service runs in mock mode, the recipients are generated fake customers, and emails use the reserved `example.com` domain (F6).
+- **No API key is needed.** Without `ANTHROPIC_API_KEY`, the composer uses a scripted demo LLM, and the UI says so with a banner (D-010).
+- **The UI is being built.** Today it serves the app shell. The flow behind it runs end to end: `make smoke` drives it through the same front door.
+
+```sh
+make smoke        # starts the stack and runs one campaign from brief to delivered through nginx; leaves the stack running
+make down         # stops it (make smoke-clean also deletes its data)
+```
+
+`make smoke` checks every step: the stream, the counts, masking, health and per-client login throttling. It ends by checking that the mock providers saw **no recipient twice**. A run takes about 25 s on a laptop: compose ≈ 4 s, then about 1,150 recipients on two channels at 90/s.
+
+| What | Where | Credentials |
 |---|---|---|
-| `api` | 8080 (published) | Campaign API, delivery-callback intake, live status |
-| `worker` | 8081 (internal) | Materialise, send, completion jobs (River) |
-| `crm` | 8070 (internal) | Our CRM: 5,000 seeded fake customers, audience queries |
-| `sms-service` / `email-service` | 8090 (internal) | Our messaging services, in mock mode |
-| `postgres` | internal | One server, one database per owner |
+| The app (nginx, the only published port, loopback only) | http://localhost:3000 | user `elif`, password `demo-password` (`DEMO_USERNAME`, `DEMO_PASSWORD`) |
+| The API | through the app, at `/v1/...` | the session cookie from sign-in |
+| `api` :8080, `worker` :8081, `crm` :8070, `sms-service` / `email-service` :8090, Postgres | internal networks only | demo tokens from `.env.example` (demo only) |
+| The test database for `make test` | localhost:55432 | `postgres` / `postgres` |
 
-Every service has `/healthz`, `/readyz` and `/metrics`.
+Every service has `/healthz`, `/readyz` and `/metrics` on its internal port. nginx proxies only `/v1/`, and never the `/internal/` delivery callbacks.
 
 ## Test it
 
 ```sh
-make test   # starts a test Postgres in Docker, runs every Go test with the race detector
-make lint   # golangci-lint
+make test   # starts a test Postgres in Docker, runs every Go test with the race detector, and the web app's tests
+make lint   # golangci-lint, eslint and the TypeScript type check
 ```
 
 `make test` needs no API keys and makes no network calls beyond localhost. Tests use real Postgres, real River, `httptest` servers, injected clocks and seeded randomness. No test sleeps; the one exception, an SSE write-deadline test, is documented in it.
@@ -70,6 +86,10 @@ make lint   # golangci-lint
 | **S2** — never twice | **Message ID** = uuid5(campaign, customer, channel), which is also the `Idempotency-Key`. The provider stores sends by key and answers a repeat with the original response. **Retries:** backoff with jitter. 4xx is final, 429 snoozes, and a lost ack is replayed safely. **Callbacks:** applied exactly once. | `sender` (lost-ack, crash-recovery tests), `provider` (replays), `callbacks` (50 concurrent copies of one event, applied once). The mock counts what each *recipient* actually received. |
 | **T1** — status, metrics, health | Delivery callbacks are signed (HMAC) and applied forward-only. A Postgres NOTIFY feeds an SSE stream, debounced to 4/s per campaign. A leader-only reconciler asks the provider about messages whose callback never came; a message still unaccounted for after 24 h ends `undelivered` / `status_unknown`, so its campaign can complete. Every service exposes Prometheus metrics and health/readiness. | `internal/campaign/callbacks`, `internal/campaign/live`, `internal/campaign/reconciler` |
 | **RS3** — a realistic mock | Its own rate limit (120/s), seeded latency, 5xx errors, random 429s, "accepted but the ack was lost", magic recipients (`+90500…0000` refused, `+90500…0001` undelivered, `invalid@` / `bounce@`), and per-recipient delivery counters (`GET /v1/stats`). | `internal/provider` |
+| **AI1** — structured, validated output | Claude proposes only through a strict `propose_campaign` tool. Go decodes its input strictly and validates the rule against the catalog, then re-counts the audience fresh. It checks each channel's copy against that channel's longest real first name, after rendering. Invalid proposals go back to Claude with every issue listed, at most 2 repairs, and invalid JSON has its own budget of 1. Every stop reason (`max_tokens`, `refusal`, …) and every budget (turns, time, tokens) ends the run with a clear reason. | `internal/composer/proposal`, `internal/composer` (engine tests: repair, refusal, cut-off input, budgets) |
+| **AI2** — tests without a key | The loop talks to one small `llm.LLM` interface. A scripted mock replays canned turns and records every request, and the tests check the rules the real API enforces: every tool call answered in order, the system prompt and tools frozen, history append-only and replayed byte for byte, system-message placement. A stateless demo LLM lets `docker compose up` compose with no key. | `internal/composer/llm` (`CheckInvariants`), `internal/composer/llm/demo` |
+| **F2** — streamed copy | The compose endpoint is SSE. The proposal's string fields stream as Claude writes the tool input, read by an incremental JSON scanner. Validation runs on the final, complete input. | `internal/composer/jsonscan` (fuzzed), `internal/composer/runner`, `test/smoke` |
+| **DL2** — one command | `docker compose up --build`: a run-once seed, healthchecks and dependency order, nginx as the only published port. | `test/smoke` (brief → delivered through nginx, run with `make smoke`) |
 
 The full list, with each requirement's ID, is in `rules.md` §1. The decisions and their reasons are in [`DECISIONS.md`](DECISIONS.md).
 
@@ -91,13 +111,11 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 
 The core flow is being built in this order. Each item moves up into the sections above when it lands.
 
-- **The composer:** Claude's tool loop, structured proposals, validation and repair, and streaming of the drafts. The design is in `docs/plan/composer-design.md` and awaits approval.
-- **The campaign HTTP API:** create, edit, approve, compose and live, plus mounting the callback and live routes.
-- **The Vue frontend.** The approved design is "Daylight Press", mocked in `docs/design/final/`.
-- **The walking skeleton:** one `docker compose up` that runs brief → delivered with the mock LLM.
+- **The real Claude client** (in progress). The composer, its validation and repair loop, and its streaming are built and tested against a scripted mock and a demo LLM. The Anthropic client behind the same interface is being built, and a live mini-eval will measure it.
+- **The Vue screens.** The approved design is "Daylight Press", mocked in `docs/design/final/`. The scaffold, the typed API client, the stream readers, the app shell and the motion library are in.
 - **UAT mode:** real email through Resend to an allowlisted inbox. SMS stays mock.
 - **Load, stress and chaos tests and their report** (`docs/plan/backend-plan.md` §6).
 - **Known limits, to be documented as they are measured:**
   - **Rare state mismatch.** A lost ack followed by a consent revocation before the retry records the message as skipped, though the provider may already have delivered it. Nobody is messaged twice.
-  - **The callback route** shares the published api port (protected by HMAC). Moving it to an internal port is planned.
+  - **A hard crash of the worker costs about one rescue window.** With `docker compose kill -s SIGKILL api worker` in the middle of a send, the campaign stalled for about 60 s (`RESCUE_STUCK_AFTER`), then completed with no duplicates. A graceful restart costs nothing: the campaign carried straight on.
   - **`delivery_events` has no retention job.**
