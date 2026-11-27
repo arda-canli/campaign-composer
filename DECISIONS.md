@@ -401,3 +401,28 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
   - The landing ships it lazily, so the app screens don't load it.
   - It must honour reduced motion.
   - It falls back to the 2D canvas when WebGL is unavailable.
+
+## D-020: A record of every send attempt (2026-11-27)
+
+**Context.**
+- The approved live, inspector and report mocks show each send attempt ("503 → retry in 0.8 s → 202 with the same key", "ack lost, replayed") and retries by cause per campaign.
+- The backend kept only an attempt **count** per message, plus the provider's own counters, which are process-wide and not per campaign.
+- So the S2 story (retries, idempotency) could not be shown per message or per campaign.
+
+**Options.**
+1. A `message_attempts` table: one row per attempt, written by the worker.
+2. No new table: show a summary only (attempts used, final outcome) and the provider's process-wide counters.
+
+**Decision (user).** Option 1: add a `message_attempts` table.
+
+**Why.**
+- It makes the reliability work visible and checkable: every retry, its cause, the key it reused, and replays after a lost acknowledgement.
+- The cost is one small insert per attempt, in the same transaction as the attempt's state change.
+
+**Consequences.**
+- **The row:** `(campaign_id, message_id, channel, attempt, outcome, http_status, replayed, error_code, started_at, duration_ms)`.
+  - `outcome` is a closed set: accepted, replayed, rate_limited, unavailable, timeout, rejected, network.
+  - Cascade-deleted with the campaign.
+- **The worker** writes it together with the message's state change, so the record and the state never disagree.
+- **Stats** gain retries by cause per channel. The message detail gains its attempt timeline.
+- **T12** measures the extra write in the send path.
