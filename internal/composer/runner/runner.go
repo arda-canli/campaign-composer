@@ -33,6 +33,10 @@ import (
 // pattern, behind auth.Require.
 const RoutePattern = "POST /v1/campaigns/{id}/compose"
 
+// CancelRoutePattern is the route CancelHandler serves, mounted like
+// RoutePattern.
+const CancelRoutePattern = "POST /v1/campaigns/{id}/compose/cancel"
+
 const (
 	defaultMaxRuns    = 8
 	defaultLease      = 45 * time.Second
@@ -133,7 +137,22 @@ type Runner struct {
 	closed bool
 	wg     sync.WaitGroup // the runs in flight
 
+	// running is the engine run in flight for each campaign in this process,
+	// which is what a cancel request can stop. It is this process's view only:
+	// the lease that keeps a campaign to one run lives in the database and
+	// spans processes, but the context to cancel does not. With several api
+	// processes, a cancel must reach the one that holds the lease; nothing
+	// routes it there yet (one api process runs under compose).
+	runMu   sync.Mutex
+	running map[uuid.UUID]activeRun
+
 	count countCache
+}
+
+// activeRun is the way to stop one run.
+type activeRun struct {
+	runID  uuid.UUID
+	cancel context.CancelFunc
 }
 
 // New validates o, filling its defaults, and returns a Runner.
@@ -195,7 +214,10 @@ func New(o Options) (*Runner, error) {
 		return nil, fmt.Errorf("runner: register metrics: %w", err)
 	}
 	base, cancel := context.WithCancel(context.Background())
-	return &Runner{o: o, metrics: m, sem: make(chan struct{}, o.MaxRuns), base: base, cancel: cancel}, nil
+	return &Runner{
+		o: o, metrics: m, sem: make(chan struct{}, o.MaxRuns), base: base, cancel: cancel,
+		running: make(map[uuid.UUID]activeRun),
+	}, nil
 }
 
 func newV7() uuid.UUID {
@@ -214,6 +236,9 @@ func realTicker(d time.Duration) (<-chan time.Time, func()) {
 
 // Handler serves RoutePattern.
 func (r *Runner) Handler() http.Handler { return http.HandlerFunc(r.serve) }
+
+// CancelHandler serves CancelRoutePattern.
+func (r *Runner) CancelHandler() http.Handler { return http.HandlerFunc(r.serveCancel) }
 
 // Close stops accepting runs and waits for those in flight. They get until
 // ctx ends to finish; after that they are canceled, which still persists them
@@ -236,6 +261,37 @@ func (r *Runner) Close(ctx context.Context) error {
 		<-done
 	}
 	return nil
+}
+
+// track makes a run cancellable. It happens before the run's goroutine starts,
+// so that a client that has just been told the run's id can already stop it.
+func (r *Runner) track(campaignID, runID uuid.UUID, cancel context.CancelFunc) {
+	r.runMu.Lock()
+	defer r.runMu.Unlock()
+	r.running[campaignID] = activeRun{runID: runID, cancel: cancel}
+}
+
+// untrack forgets a run, but only if it is still the one tracked for its
+// campaign: a run whose lease was taken over must not drop its successor.
+func (r *Runner) untrack(campaignID, runID uuid.UUID) {
+	r.runMu.Lock()
+	defer r.runMu.Unlock()
+	if cur, ok := r.running[campaignID]; ok && cur.runID == runID {
+		delete(r.running, campaignID)
+	}
+}
+
+// cancelRun stops the campaign's engine run, if this process has one, and
+// returns its id. The run then ends the way a shutdown cancel does.
+func (r *Runner) cancelRun(campaignID uuid.UUID) (runID uuid.UUID, ok bool) {
+	r.runMu.Lock()
+	cur, ok := r.running[campaignID]
+	r.runMu.Unlock()
+	if !ok {
+		return uuid.UUID{}, false
+	}
+	cur.cancel()
+	return cur.runID, true
 }
 
 // admit takes a run slot, or says why not. A slot is held until release.

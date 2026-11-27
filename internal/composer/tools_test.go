@@ -2,6 +2,7 @@ package composer_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -521,14 +522,14 @@ func TestRun_StepSummariesAreOursAndTimed(t *testing.T) {
 
 	const describe = "city is İstanbul and added to cart in the last 30 days and no purchase in the last 30 days"
 	want := []composer.StepEvent{
-		{Turn: 1, Tool: "count_audience", Phase: composer.PhaseStart, MS: 0, Summary: describe},
-		{Turn: 1, Tool: "count_audience", Phase: composer.PhaseDone, MS: 42, Summary: describe},
-		{Turn: 1, Tool: "sample_audience", Phase: composer.PhaseStart, Summary: describe},
-		{Turn: 1, Tool: "sample_audience", Phase: composer.PhaseDone, Summary: describe},
-		{Turn: 1, Tool: "find_customer", Phase: composer.PhaseStart, Summary: "Look up a customer"},
-		{Turn: 1, Tool: "find_customer", Phase: composer.PhaseDone, Summary: "Look up a customer"},
-		{Turn: 1, Tool: "ask_marketer", Phase: composer.PhaseStart, Summary: "Ask the marketer"},
-		{Turn: 1, Tool: "ask_marketer", Phase: composer.PhaseDone, Summary: "Ask the marketer"},
+		{Turn: 1, Seq: 1, Tool: "count_audience", Phase: composer.PhaseStart, MS: 0, Summary: describe},
+		{Turn: 1, Seq: 1, Tool: "count_audience", Phase: composer.PhaseDone, MS: 42, Summary: describe},
+		{Turn: 1, Seq: 2, Tool: "sample_audience", Phase: composer.PhaseStart, Summary: describe},
+		{Turn: 1, Seq: 2, Tool: "sample_audience", Phase: composer.PhaseDone, Summary: describe},
+		{Turn: 1, Seq: 3, Tool: "find_customer", Phase: composer.PhaseStart, Summary: "Look up a customer"},
+		{Turn: 1, Seq: 3, Tool: "find_customer", Phase: composer.PhaseDone, Summary: "Look up a customer"},
+		{Turn: 1, Seq: 4, Tool: "ask_marketer", Phase: composer.PhaseStart, Summary: "Ask the marketer"},
+		{Turn: 1, Seq: 4, Tool: "ask_marketer", Phase: composer.PhaseDone, Summary: "Ask the marketer"},
 	}
 	got := eventsAs[composer.StepEvent](t, e.events, composer.EventStep)
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -541,5 +542,76 @@ func TestRun_StepSummariesAreOursAndTimed(t *testing.T) {
 	e.run(briefInput(caseBrief))
 	if s := eventAt[composer.StepEvent](t, e.events, composer.EventStep, 0); s.Tool != "propose_campaign" || s.Summary != "Propose campaign" || s.Turn != 1 {
 		t.Errorf("propose step = %+v", s)
+	}
+}
+
+// T14 row 2: the routing slip keys its rows on seq, because turn and tool name
+// collide when a turn calls one tool twice.
+func TestRun_StepSeqNumbersTheCallsOfARunSoParallelCallsOfOneToolDiffer(t *testing.T) {
+	script := llm.NewScript(
+		llm.Reply(tools(countCall("toolu_1"), countCall("toolu_2"), sampleCall("toolu_3", 2))),
+		llm.Reply(tools(proposeCall("toolu_4", tooLongSMS))),
+		llm.Reply(tools(proposeCall("toolu_5"))),
+	)
+	e := newEnv(t, script)
+
+	res := e.run(briefInput(caseBrief))
+
+	if res.End != composer.EndProposed {
+		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
+	}
+	type row struct {
+		Turn, Seq int
+		Tool      string
+		Phase     string
+	}
+	var got []row
+	for _, s := range eventsAs[composer.StepEvent](t, e.events, composer.EventStep) {
+		got = append(got, row{s.Turn, s.Seq, s.Tool, s.Phase})
+	}
+	want := []row{
+		// Two calls of one tool in one turn: different seqs, each shared by its start and its end.
+		{1, 1, "count_audience", composer.PhaseStart}, {1, 1, "count_audience", composer.PhaseDone},
+		{1, 2, "count_audience", composer.PhaseStart}, {1, 2, "count_audience", composer.PhaseDone},
+		{1, 3, "sample_audience", composer.PhaseStart}, {1, 3, "sample_audience", composer.PhaseDone},
+		// Monotonic across turns; a call that fails ends with an error event under the same seq.
+		{2, 4, "propose_campaign", composer.PhaseStart}, {2, 4, "propose_campaign", composer.PhaseError},
+		{3, 5, "propose_campaign", composer.PhaseStart}, {3, 5, "propose_campaign", composer.PhaseDone},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("steps (-want +got):\n%s", diff)
+	}
+
+	// The wire carries it.
+	raw, err := json.Marshal(eventAt[composer.StepEvent](t, e.events, composer.EventStep, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"seq":1`) {
+		t.Errorf("step event JSON = %s, want a seq", raw)
+	}
+}
+
+// Seq belongs to a run: the next run of the conversation starts again at 1.
+func TestRun_StepSeqStartsAgainAtOneInTheNextRun(t *testing.T) {
+	script := llm.NewScript(
+		llm.Reply(tools(countCall("toolu_1"), askCall("toolu_2", "Hangi yaka?"))),
+		llm.Reply(tools(countCall("toolu_3"))),
+		llm.Reply(tools(proposeCall("toolu_4"))),
+	)
+	e := newEnv(t, script)
+	first := e.run(briefInput(caseBrief))
+	if first.End != composer.EndQuestion {
+		t.Fatalf("End = %q (%+v), want question", first.End, first.Failure)
+	}
+
+	second := e.run(follow(first, nil, composer.KindAnswer, "Avrupa yakası"))
+
+	if second.End != composer.EndProposed {
+		t.Fatalf("End = %q (%+v)", second.End, second.Failure)
+	}
+	steps := eventsAs[composer.StepEvent](t, e.events, composer.EventStep)
+	if len(steps) == 0 || steps[0].Seq != 1 {
+		t.Errorf("the first step of the second run = %+v, want seq 1", steps)
 	}
 }

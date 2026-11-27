@@ -58,11 +58,14 @@ func heldBack(ev composer.Event) bool {
 // the events that wait for it. It owns the run slot and closes out when it is
 // done. gone closes when the client stopped listening: from then on the
 // events are dropped, and the run carries on.
-func (r *Runner) execute(ctx context.Context, j *job, out chan<- composer.Event, gone <-chan struct{}) {
+//
+// runCtx and cancel are the run's context and its cancel function. serve makes
+// them, so that the run can be cancelled from the moment the client is told its
+// id, before this goroutine has been scheduled.
+func (r *Runner) execute(runCtx context.Context, cancel context.CancelFunc, j *job, out chan<- composer.Event, gone <-chan struct{}) {
 	defer r.release()
 	defer close(out)
 
-	runCtx, cancel := context.WithTimeout(ctx, r.o.WallClock+runMargin)
 	defer cancel()
 	// Shutdown cancels every run after the grace period.
 	defer context.AfterFunc(r.base, cancel)()
@@ -86,6 +89,11 @@ func (r *Runner) execute(ctx context.Context, j *job, out chan<- composer.Event,
 		send(ev)
 	}
 	res := r.runEngine(runCtx, j, emit)
+	// From here a cancel could change nothing: persisting the outcome does not
+	// look at the run's context. The run is forgotten before its lease is
+	// released below, so the campaign's next run is tracked after it and not
+	// alongside it.
+	r.untrack(j.campaignID, j.runID)
 
 	fin, err := r.finishRecord(j, res)
 	version := 0
@@ -102,7 +110,7 @@ func (r *Runner) execute(ctx context.Context, j *job, out chan<- composer.Event,
 	for _, ev := range held {
 		send(ev)
 	}
-	r.logEnd(ctx, j, res, err)
+	r.logEnd(context.WithoutCancel(runCtx), j, res, err)
 }
 
 // runEngine runs the engine, and turns a panic in it into a failed run: a run

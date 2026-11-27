@@ -43,7 +43,7 @@ func allRoutes(t *testing.T) []string {
 	if err != nil {
 		t.Fatalf("api.New: %v", err)
 	}
-	return append(a.Patterns(), runner.RoutePattern, live.RoutePattern)
+	return append(a.Patterns(), runner.RoutePattern, runner.CancelRoutePattern, live.RoutePattern)
 }
 
 // concrete turns a pattern into a method and a path with ids filled in.
@@ -61,7 +61,7 @@ func TestRoutes_EverythingButTheCallbacksAndTheOperationalEndpointsNeedsASession
 		t.Fatalf("only %d patterns: %v", len(patterns), patterns)
 	}
 	for _, want := range []string{
-		"GET /v1/app", "GET /v1/campaigns/{id}/provider-stats", runner.RoutePattern, live.RoutePattern,
+		"GET /v1/app", "GET /v1/campaigns/{id}/provider-stats", runner.RoutePattern, runner.CancelRoutePattern, live.RoutePattern,
 		// The insight routes (T13) are walked like all the others.
 		"GET /v1/campaigns/{id}/funnel", "GET /v1/campaigns/{id}/sample", "GET /v1/campaigns/{id}/stats",
 	} {

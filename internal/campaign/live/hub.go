@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
 	"github.com/arda-canli/campaign-composer/internal/campaign/store"
 	"github.com/arda-canli/campaign-composer/internal/platform/clock"
 	"github.com/arda-canli/campaign-composer/internal/platform/retry"
@@ -73,6 +75,12 @@ type Store interface {
 	CountsByState(ctx context.Context, id uuid.UUID) (domain.Counts, error)
 }
 
+// PacerState reads the throttle of each channel. *pacer.StateReader
+// implements it.
+type PacerState interface {
+	States(ctx context.Context) ([]pacer.State, error)
+}
+
 // Options configures NewHub.
 type Options struct {
 	// Pool is the campaign database. The hub takes one connection from it for
@@ -80,6 +88,9 @@ type Options struct {
 	Pool *pgxpool.Pool
 	// Store reads the campaigns. Required.
 	Store Store
+	// Pacer is where a snapshot reads whether a channel is paused by the
+	// provider's 429s. Nil leaves Snapshot.Pacing null.
+	Pacer PacerState
 	// Clock stamps Snapshot.At; nil means the system clock.
 	Clock clock.Clock
 	// Debounce is the tick at which dirty campaigns are read and pushed; zero
@@ -123,8 +134,22 @@ type Snapshot struct {
 	MaterializedAt *time.Time     `json:"materialized_at"`
 	CompletedAt    *time.Time     `json:"completed_at"`
 	FailureReason  string         `json:"failure_reason,omitempty"`
+	// Pacing is each enabled channel's throttle, so the dashboard can show a
+	// jam ("paused, retry after ...") that the counts alone cannot explain. It
+	// is read with the counts, only for a campaign that is approving or
+	// sending, and null for any other, and when the throttle could not be read:
+	// the counts are worth sending without it.
+	Pacing map[domain.Channel]ChannelPacing `json:"pacing"`
 	// At is when this snapshot was read.
 	At time.Time `json:"at"`
+}
+
+// ChannelPacing is one channel's throttle at the time of a snapshot. A pause
+// that has already ended is not a pause.
+type ChannelPacing struct {
+	Paused bool `json:"paused"`
+	// PausedUntil is when the pause ends; null unless Paused.
+	PausedUntil *time.Time `json:"paused_until"`
 }
 
 // Hub fans campaign snapshots out to subscribers. Run it once; Subscribe and
@@ -132,6 +157,7 @@ type Snapshot struct {
 type Hub struct {
 	pool      *pgxpool.Pool
 	store     Store
+	pacer     PacerState
 	clock     clock.Clock
 	debounce  time.Duration
 	heartbeat time.Duration
@@ -167,7 +193,7 @@ func NewHub(o Options) (*Hub, error) {
 		return nil, fmt.Errorf("live: the subscriber limit must not be negative (got %d)", o.MaxSubscribers)
 	}
 	h := &Hub{
-		pool: o.Pool, store: o.Store, clock: o.Clock,
+		pool: o.Pool, store: o.Store, pacer: o.Pacer, clock: o.Clock,
 		debounce: o.Debounce, heartbeat: o.Heartbeat, keepAlive: o.KeepAlive, maxSubs: o.MaxSubscribers,
 		ticker: o.Ticker, sleep: o.Sleep, log: o.Log,
 		// 100 ms doubling to 5 s: quick enough that a blip costs the dashboard
@@ -427,8 +453,38 @@ func (h *Hub) snapshot(ctx context.Context, id uuid.UUID) (Snapshot, error) {
 	}
 	return Snapshot{
 		CampaignID: id, Status: c.Status, Version: c.Version, Counts: counts, Totals: totals,
-		MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt, FailureReason: c.FailureReason, At: at,
+		MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt, FailureReason: c.FailureReason,
+		Pacing: h.pacing(ctx, c), At: at,
 	}, nil
+}
+
+// pacing reads the throttle of the channels c sends on, while it is approving
+// or sending: any other campaign has nothing to throttle, and the answer is nil.
+// A throttle that cannot be read is nil too, counted but not logged here: a
+// database that is down would write a line per campaign per tick, and the
+// campaign and counts reads fail loudly enough on their own.
+func (h *Hub) pacing(ctx context.Context, c domain.Campaign) map[domain.Channel]ChannelPacing {
+	if h.pacer == nil || (c.Status != domain.StatusApproving && c.Status != domain.StatusSending) {
+		return nil
+	}
+	states, err := h.pacer.States(ctx)
+	if err != nil {
+		h.m.pacingReadErrors.Inc()
+		return nil
+	}
+	enabled := domain.EnabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody)
+	out := make(map[domain.Channel]ChannelPacing, len(enabled))
+	for _, st := range states {
+		if !slices.Contains(enabled, st.Channel) {
+			continue
+		}
+		cp := ChannelPacing{Paused: st.Paused}
+		if st.Paused {
+			cp.PausedUntil = st.PausedUntil
+		}
+		out[st.Channel] = cp
+	}
+	return out
 }
 
 // readFailed counts a failed read, except an unknown campaign: that is a

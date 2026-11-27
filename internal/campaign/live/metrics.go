@@ -13,14 +13,17 @@ const (
 )
 
 type metrics struct {
-	subscribers   prometheus.Gauge
-	watched       prometheus.Gauge
-	listening     prometheus.Gauge
-	reads         prometheus.Counter
-	readErrors    prometheus.Counter
-	pushes        prometheus.Counter
-	reconnects    prometheus.Counter
-	notifications *prometheus.CounterVec
+	subscribers prometheus.Gauge
+	watched     prometheus.Gauge
+	listening   prometheus.Gauge
+	reads       prometheus.Counter
+	readErrors  prometheus.Counter
+	// pacingReadErrors counts the throttle reads that failed. The snapshot
+	// goes out without its pacing, so this is where that shows.
+	pacingReadErrors prometheus.Counter
+	pushes           prometheus.Counter
+	reconnects       prometheus.Counter
+	notifications    *prometheus.CounterVec
 }
 
 // newMetrics registers the hub's metrics on reg (nothing is registered when
@@ -52,6 +55,10 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 			Name: "live_read_errors_total",
 			Help: "Snapshot reads that failed. A failed tick read is retried on the next tick.",
 		}),
+		pacingReadErrors: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "live_pacing_read_errors_total",
+			Help: "Throttle reads that failed while building a snapshot. The snapshot is still sent, with its pacing null.",
+		}),
 		pushes: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "live_pushes_total",
 			Help: "Snapshots handed to subscribers, one per subscriber per push.",
@@ -72,7 +79,7 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 	}
 	var registered []prometheus.Collector
 	for _, c := range []prometheus.Collector{
-		m.subscribers, m.watched, m.listening, m.reads, m.readErrors, m.pushes, m.reconnects, m.notifications,
+		m.subscribers, m.watched, m.listening, m.reads, m.readErrors, m.pacingReadErrors, m.pushes, m.reconnects, m.notifications,
 	} {
 		if err := reg.Register(c); err != nil {
 			for _, done := range registered {

@@ -398,6 +398,7 @@ func newEnv(t *testing.T, steps []llm.Step, mods ...func(*envOptions)) *env {
 	mux := http.NewServeMux()
 	if eo.withoutAuth {
 		mux.Handle(runner.RoutePattern, r.Handler())
+		mux.Handle(runner.CancelRoutePattern, r.CancelHandler())
 	} else {
 		a, err := auth.New(auth.Options{
 			Username: username, Password: config.Secret(password), DisplayName: displayName, Secret: config.Secret(secret),
@@ -407,6 +408,7 @@ func newEnv(t *testing.T, steps []llm.Step, mods ...func(*envOptions)) *env {
 		}
 		a.Routes(mux)
 		mux.Handle(runner.RoutePattern, a.Require(r.Handler()))
+		mux.Handle(runner.CancelRoutePattern, a.Require(r.CancelHandler()))
 	}
 	e.Srv = httptest.NewUnstartedServer(mux)
 	if eo.serverTimeout > 0 {

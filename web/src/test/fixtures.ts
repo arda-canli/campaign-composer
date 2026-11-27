@@ -26,6 +26,7 @@ export const appInfo = (over: Partial<AppInfo> = {}): AppInfo => ({
   user: { username: 'elif', display_name: 'Elif K.' },
   version: 'dev',
   pacing: PACING,
+  customers: 5000,
   ...over,
 })
 
@@ -64,6 +65,8 @@ let seq = 0
 
 export function summary(over: Partial<CampaignSummary> & { status?: CampaignStatus } = {}): CampaignSummary {
   const n = ++seq
+  // A campaign that has been counted has a rule and, in these builders, copy for both channels.
+  const counted = over.audience != null
   return {
     id: `0190e000-0000-7000-8000-${String(n).padStart(12, '0')}`,
     name: `Campaign ${n}`,
@@ -73,12 +76,18 @@ export function summary(over: Partial<CampaignSummary> & { status?: CampaignStat
     created_at: '2026-11-27T09:00:00Z',
     updated_at: '2026-11-27T09:00:00Z',
     totals: stateCounts(),
+    failure_reason: null,
+    channels: counted ? ['sms', 'email'] : [],
+    has_rule: counted,
     ...over,
   }
 }
 
 export function snapshot(id: string, over: Partial<Snapshot> = {}): Snapshot {
   const counts = over.counts ?? channelCounts()
+  // The throttle is read only while the campaign is approving or sending.
+  const status = over.status ?? 'sending'
+  const throttled = status === 'approving' || status === 'sending'
   return {
     campaign_id: id,
     status: 'sending',
@@ -87,6 +96,7 @@ export function snapshot(id: string, over: Partial<Snapshot> = {}): Snapshot {
     totals: sumCounts(counts),
     materialized_at: '2026-11-27T09:00:05Z',
     completed_at: null,
+    pacing: throttled ? { sms: { paused: false, paused_until: null }, email: { paused: false, paused_until: null } } : null,
     at: '2026-11-27T09:00:13Z',
     ...over,
   }

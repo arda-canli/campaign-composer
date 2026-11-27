@@ -48,6 +48,7 @@ type run struct {
 	usage               llm.Usage
 	inTokens, outTokens int
 	turns               int
+	seq                 int // the last step number handed out, see StepEvent.Seq
 	repairs, nudges     int
 	invalidJSON         int
 	dropped             []llm.Transformation
@@ -400,7 +401,10 @@ func (st *turnState) admit(i int, c llm.Block, maxCalls int) string {
 // call failed the run.
 func (r *run) call(c llm.Block) (outcome, *Result) {
 	p := r.plan(c)
-	r.step(c.ToolName, PhaseStart, 0, p.summary)
+	// Only a call that runs has step events, so the numbers have no gaps.
+	r.seq++
+	seq := r.seq
+	r.step(seq, c.ToolName, PhaseStart, 0, p.summary)
 
 	ctx, cancel := context.WithTimeout(r.ctx, r.e.budgets.ToolTimeout)
 	start := r.e.opts.Clock.Now()
@@ -416,7 +420,7 @@ func (r *run) call(c llm.Block) (outcome, *Result) {
 	if failed {
 		phase = PhaseError
 	}
-	r.step(c.ToolName, phase, took, p.summary)
+	r.step(seq, c.ToolName, phase, took, p.summary)
 	r.e.metrics.toolCall(c.ToolName, !failed)
 
 	if out.fail != nil {
@@ -429,8 +433,8 @@ func (r *run) call(c llm.Block) (outcome, *Result) {
 	return out, nil
 }
 
-func (r *run) step(tool, phase string, took time.Duration, summary string) {
-	r.emit(EventStep, StepEvent{Turn: r.turns, Tool: tool, Phase: phase, MS: took.Milliseconds(), Summary: summary})
+func (r *run) step(seq int, tool, phase string, took time.Duration, summary string) {
+	r.emit(EventStep, StepEvent{Turn: r.turns, Seq: seq, Tool: tool, Phase: phase, MS: took.Milliseconds(), Summary: summary})
 }
 
 // result fills what every end has in common. Appended and Owed are the

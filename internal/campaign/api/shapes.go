@@ -1,7 +1,6 @@
 package api
 
 import (
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,7 +53,7 @@ func newCampaignView(c domain.Campaign, counts domain.Counts, now time.Time) cam
 		ID: c.ID, Name: c.Name, Brief: c.Brief, Status: c.Status, Version: c.Version,
 		Rule: c.Rule, RuleDescription: c.RuleDescription,
 		SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
-		Channels:   enabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody),
+		Channels:   domain.EnabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody),
 		Audience:   c.Audience,
 		ApprovedBy: textPtr(c.ApprovedBy), ApprovedAt: c.ApprovedAt, MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt,
 		FailureReason: textPtr(c.FailureReason),
@@ -70,22 +69,6 @@ func textPtr(s string) *string {
 	return &s
 }
 
-// enabledChannels lists the channels that have copy, SMS first. A channel is on
-// as soon as any of its fields has text, which is how approval decides too, so
-// a half-written email is an unfinished email that approval reports and not a
-// campaign quietly sent on SMS alone. The list is never nil: JSON null would
-// force every consumer to guard it.
-func enabledChannels(smsBody, emailSubject, emailBody string) []domain.Channel {
-	out := []domain.Channel{}
-	if strings.TrimSpace(smsBody) != "" {
-		out = append(out, domain.ChannelSMS)
-	}
-	if strings.TrimSpace(emailSubject) != "" || strings.TrimSpace(emailBody) != "" {
-		out = append(out, domain.ChannelEmail)
-	}
-	return out
-}
-
 // summaryView is a campaign in the list.
 type summaryView struct {
 	ID        uuid.UUID             `json:"id"`
@@ -98,6 +81,12 @@ type summaryView struct {
 	Totals map[domain.MessageState]int `json:"totals"`
 	// Composing is as on campaignView.
 	Composing bool `json:"composing"`
+	// FailureReason, Channels and HasRule are what the list used to leave the
+	// screens to guess. The store works them out without reading the copy, so
+	// the list stays light. Channels follows the rule of campaignView.channels.
+	FailureReason *string          `json:"failure_reason"`
+	Channels      []domain.Channel `json:"channels"`
+	HasRule       bool             `json:"has_rule"`
 }
 
 func newSummaryView(s domain.CampaignSummary, counts domain.Counts, now time.Time) summaryView {
@@ -107,7 +96,11 @@ func newSummaryView(s domain.CampaignSummary, counts domain.Counts, now time.Tim
 			totals[state] += perChannel[state]
 		}
 	}
-	return summaryView{ID: s.ID, Name: s.Name, Status: s.Status, Audience: s.Audience, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, Totals: totals, Composing: s.Composing(now)}
+	return summaryView{
+		ID: s.ID, Name: s.Name, Status: s.Status, Audience: s.Audience, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		Totals: totals, Composing: s.Composing(now),
+		FailureReason: textPtr(s.FailureReason), Channels: s.Channels, HasRule: s.HasRule,
+	}
 }
 
 // campaignList is the answer to GET /v1/campaigns.

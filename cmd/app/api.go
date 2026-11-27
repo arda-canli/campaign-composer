@@ -287,7 +287,7 @@ func (c appConfig) buildAPI(ctx context.Context, rt *service.Runtime, insert app
 		return nil, err
 	}
 
-	role.hub, err = live.NewHub(live.Options{Pool: rt.Pool, Store: st, Log: rt.Log, Registerer: rt.Registry})
+	role.hub, err = live.NewHub(live.Options{Pool: rt.Pool, Store: st, Pacer: pacer.NewStateReader(rt.Pool), Log: rt.Log, Registerer: rt.Registry})
 	if err != nil {
 		return nil, err
 	}
@@ -354,6 +354,7 @@ func (r *apiRole) mountRoutes(mux *http.ServeMux) {
 	r.auth.Routes(mux)
 	r.api.Routes(mux, r.auth.Require)
 	mux.Handle(runner.RoutePattern, r.auth.Require(r.runner.Handler()))
+	mux.Handle(runner.CancelRoutePattern, r.auth.Require(r.runner.CancelHandler()))
 	mux.Handle(live.RoutePattern, r.auth.Require(r.hub.Handler()))
 	r.hooks.Routes(mux)
 }

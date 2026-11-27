@@ -293,3 +293,30 @@ func TestCampaign_ComposingIsTrueUpToAndIncludingTheLeaseDeadline(t *testing.T) 
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+// The rule is the one the detail view always had (T14 moved it here so the
+// live snapshot can use it too): a channel is on as soon as any of its fields
+// has text, so a half-written email is an email, and the list is never nil.
+func TestEnabledChannels(t *testing.T) {
+	tests := []struct {
+		name               string
+		sms, subject, body string
+		want               []domain.Channel
+	}{
+		{"nothing", "", "", "", []domain.Channel{}},
+		{"sms only", "Hi", "", "", []domain.Channel{domain.ChannelSMS}},
+		{"email subject only", "", "Subject", "", []domain.Channel{domain.ChannelEmail}},
+		{"email body only", "", "", "Body", []domain.Channel{domain.ChannelEmail}},
+		{"both, sms first", "Hi", "Subject", "Body", []domain.Channel{domain.ChannelSMS, domain.ChannelEmail}},
+		{"whitespace is no text", " \t\n", " ", "　", []domain.Channel{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := domain.EnabledChannels(tc.sms, tc.subject, tc.body)
+
+			if got == nil || !slices.Equal(got, tc.want) {
+				t.Errorf("EnabledChannels = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}

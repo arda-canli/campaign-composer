@@ -64,6 +64,26 @@ func (e env) createDraft(t *testing.T, n int) domain.Campaign {
 	return got
 }
 
+// transition moves draft campaign id through the given statuses in order, each
+// in a transaction of its own; patch applies to the last move only.
+func (e env) transition(t *testing.T, id uuid.UUID, patch domain.CampaignPatch, steps ...domain.CampaignStatus) {
+	t.Helper()
+	from := domain.StatusDraft
+	for i, to := range steps {
+		p := domain.CampaignPatch{}
+		if i == len(steps)-1 {
+			p = patch
+		}
+		err := e.store.InTx(t.Context(), func(tx pgx.Tx) error {
+			return e.store.TransitionCampaign(t.Context(), tx, id, from, to, p)
+		})
+		if err != nil {
+			t.Fatalf("transition campaign %s %s -> %s: %v", id, from, to, err)
+		}
+		from = to
+	}
+}
+
 // message builds the message for customer n on ch, in the queued state.
 func message(campaignID uuid.UUID, n int, ch domain.Channel) domain.Message {
 	customer := seqID(1_000_000 + n)

@@ -38,7 +38,12 @@ const (
 // StepEvent is one line of the routing slip. Summary is ours, built from the
 // tool's input and never from model text.
 type StepEvent struct {
-	Turn    int    `json:"turn"`
+	Turn int `json:"turn"`
+	// Seq numbers the tool calls of the run from 1, across turns. The start
+	// event of a call and its done or error event carry the same Seq, so a UI
+	// can key a row on it: turn and tool name alone collide when one turn calls
+	// a tool twice.
+	Seq     int    `json:"seq"`
 	Tool    string `json:"tool"`
 	Phase   string `json:"phase"`
 	MS      int64  `json:"ms"`

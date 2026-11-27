@@ -14,6 +14,7 @@ const SNAPSHOT: Snapshot = {
   totals: { queued: 10, sending: 1, accepted: 20, delivered: 100, undelivered: 2, failed: 1, skipped: 3 },
   materialized_at: '2026-11-27T10:00:00Z',
   completed_at: null,
+  pacing: { sms: { paused: false, paused_until: null }, email: { paused: false, paused_until: null } },
   at: '2026-11-27T10:01:00Z',
 }
 
@@ -43,6 +44,16 @@ describe('liveStream (row 3)', () => {
     source.emit('status', JSON.stringify({ ...SNAPSHOT, status: 'completed', completed_at: '2026-11-27T10:02:00Z' }))
     expect(snapshots).toEqual([SNAPSHOT, { ...SNAPSHOT, status: 'completed', completed_at: '2026-11-27T10:02:00Z' }])
     expect(states).toEqual(['connecting', 'open'])
+  })
+
+  it('delivers the pacing as sent: a jam with its end, and null when there is nothing to throttle', () => {
+    const { source, snapshots } = setup()
+    source.open()
+    const jam: Snapshot = { ...SNAPSHOT, pacing: { sms: { paused: true, paused_until: '2026-11-27T10:01:30Z' }, email: { paused: false, paused_until: null } } }
+    const idle: Snapshot = { ...SNAPSHOT, status: 'completed', pacing: null }
+    source.emit('status', JSON.stringify(jam))
+    source.emit('status', JSON.stringify(idle))
+    expect(snapshots).toEqual([jam, idle])
   })
 
   it('does not take other event names for snapshots', () => {

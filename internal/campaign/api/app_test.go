@@ -1,7 +1,9 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -30,6 +32,7 @@ type appJSON struct {
 		TargetSMSPerSec   float64 `json:"target_sms_per_sec"`
 		TargetEmailPerSec float64 `json:"target_email_per_sec"`
 	} `json:"pacing"`
+	Customers *int `json:"customers"`
 }
 
 func withApp(a api.AppInfo) func(*fixtureOptions) { return func(o *fixtureOptions) { o.app = a } }
@@ -44,7 +47,7 @@ func TestApp_ReportsTheEnvironmentTheLLMTheUserAndTheVersion(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; body: %s", rec.Code, rec.Body)
 	}
-	if diff := cmp.Diff(sorted("environment", "llm", "user", "version", "pacing"), keysOf(t, rec.Body.Bytes())); diff != "" {
+	if diff := cmp.Diff(sorted("environment", "llm", "user", "version", "pacing", "customers"), keysOf(t, rec.Body.Bytes())); diff != "" {
 		t.Errorf("keys (-want +got):\n%s", diff)
 	}
 	got := decode[appJSON](t, rec)
@@ -94,6 +97,55 @@ func TestApp_PacingTargetsAreRoundedSoFloatingPointNoiseNeverShows(t *testing.T)
 
 	if got.TargetSMSPerSec != 4.55 || got.TargetEmailPerSec != 1.95 {
 		t.Errorf("targets = %v and %v, want 4.55 and 1.95", got.TargetSMSPerSec, got.TargetEmailPerSec)
+	}
+}
+
+// T14 row 4: the compose screen's constellation needs the population before
+// any rule is saved, and the funnel exists only after one.
+func TestApp_ReportsTheCustomerCountFromTheCatalogCache(t *testing.T) {
+	f := newFixture(t, withCustomers(5000))
+
+	rec := f.do(http.MethodGet, "/v1/app", nil)
+
+	got := decode[appJSON](t, rec)
+	if got.Customers == nil || *got.Customers != 5000 {
+		t.Errorf("customers = %v, want 5000: %s", got.Customers, rec.Body)
+	}
+}
+
+// Before the catalog cache has read the CRM there is no figure: null, never a
+// zero that would draw an empty constellation, and never an error.
+func TestApp_CustomersIsNullUntilTheCatalogIsLoadedOrWhenThereIsNoSource(t *testing.T) {
+	notLoaded := func(o *fixtureOptions) {
+		o.customers = func(context.Context) (int, error) { return 0, errors.New("the crm's catalog has not been read yet") }
+	}
+	for name, mod := range map[string]func(*fixtureOptions){
+		"before the first load":  notLoaded,
+		"without a count source": func(*fixtureOptions) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, mod)
+
+			rec := f.do(http.MethodGet, "/v1/app", nil)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
+			}
+			if !strings.Contains(rec.Body.String(), `"customers":null`) {
+				t.Errorf("body = %s, want customers null", rec.Body)
+			}
+		})
+	}
+}
+
+// A loaded catalog with no customers is a real zero, not a missing figure.
+func TestApp_AnEmptyCrmIsAZeroNotNull(t *testing.T) {
+	f := newFixture(t, withCustomers(0))
+
+	got := decode[appJSON](t, f.do(http.MethodGet, "/v1/app", nil))
+
+	if got.Customers == nil || *got.Customers != 0 {
+		t.Errorf("customers = %v, want 0", got.Customers)
 	}
 }
 
