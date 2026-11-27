@@ -140,3 +140,24 @@ The orchestrator verified the code facts below.
     - Dropping §6's rate floor is a deviation; list it.
     - Log in once and share the cookie (the login throttle is per client).
     - The `at` → receipt latency crosses the host/VM clocks: run the viewers in a container on the network, or measure and subtract the offset.
+
+### Re-run after the fix (T12a-2, 2026-11-28): the full matrix on D-022's code
+
+The first runs found D1 and D2. T18 (D-022) fixed them. Now run **the full matrix**: the negative controls, R2 ×3, R3 ×2, R5 with each target (worker, sms-service, api) at full size, R6 ×1. **Keep the first runs' D1/D2 evidence in the doc as a "before" section.** That history is the story: found, fixed, proven.
+
+New assertions in the harness:
+1. **The sender-side bound:** the busiest sliding window of `message_attempts.started_at` per channel ≤ `pacer.MaxStartsPerWindow(rate, headroom, DefaultLateTolerance, rtt)`.
+   - Measure rtt: the p99 of the pacer's re-read, from its metrics or a small probe, and report it.
+   - The provider's window stays ≤ 100.
+2. **The guard did the work:** report `sender_post_commit_late_total` and `pacer_late_slots_total` per run. If stalls happened (any late slot), the counters must be > 0. If none happened, say so: the run then proves the bound, but not the guard.
+3. **Postgres:** record whether the server log shows "checkpoints are occurring too frequently". Add `max_wal_size` and `checkpoint_timeout` to the recorded settings in `test/load/env.go`.
+4. **R5 sms-service kill (10 s), at full size:**
+   - the provider's window ≤ 100
+   - `sender_not_sent_total` > 0 and `sender_channel_paused_total` > 0 for SMS
+   - 0 failed messages
+   - no River job above 2 attempts on SMS
+   - the email channel's throughput unaffected (fairness: report its rate during the outage)
+   - recovery time from the service's return to ≥ 80% of the pre-kill median
+5. **The S1 claim in the doc** uses D-022's honest wording, filled with the measured numbers.
+
+Gates afterwards: `make test`, `make lint` exit 0. The stack down; other projects untouched. Report as before, plus a before/after table for S1.
