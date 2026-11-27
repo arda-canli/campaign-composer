@@ -1,0 +1,68 @@
+/* Campaigns: the page-local additions of the approved mock (app-campaigns.html), kept under its pg- prefix.
+   Everything else is system.css. Light only (U10). */
+.pg-tally { margin-bottom: 18px; }
+.pg-tally .dp-tally { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.pg-tally .dp-tally__value { font-size: 30px; }
+.pg-services { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 24px; font-size: 13px; }
+.pg-services .dp-eyebrow { margin-right: 4px; }
+.pg-services a { margin-left: 4px; }
+
+.pg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.pg-search { position: relative; flex: 0 1 260px; min-width: 180px; margin-left: auto; }
+.pg-search .dp-input { padding-left: 32px; }
+.pg-search::before {
+  content: ""; position: absolute; left: 11px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--dp-ink-3); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.6'/%3E%3Cpath d='M10.4 10.4L14 14'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.6'/%3E%3Cpath d='M10.4 10.4L14 14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pg-filter button b { margin-left: 5px; font-weight: 600; }
+
+/* position: relative keeps any absolutely positioned label inside the table's own scroller. */
+.pg-wrap { position: relative; }
+.pg-camps td { vertical-align: top; }
+.pg-camps tbody tr[data-id] { cursor: pointer; }
+.pg-camps .dp-table__link { white-space: normal; }
+.pg-sub { display: block; margin-top: 3px; font-size: 12.5px; color: var(--dp-ink-2); }
+.pg-sub--bad { color: var(--dp-alarm-ink); }
+.pg-prog { display: grid; gap: 5px; min-width: 150px; }
+.pg-prog__row { display: grid; grid-template-columns: 38px 72px auto; align-items: center; gap: 8px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-2); white-space: nowrap; }
+.pg-prog__row .dp-progress { width: 72px; }
+.pg-note { font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); }
+.pg-of { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.pg-num { display: inline-flex; flex-wrap: nowrap; justify-content: flex-end; align-items: baseline; gap: 5px; white-space: nowrap; }
+.pg-live { display: inline-flex; align-items: center; gap: 7px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-signal-ink); white-space: nowrap; }
+.pg-live > i { width: 7px; height: 7px; border-radius: 50%; background: var(--dp-signal); animation: dp-live 1.6s ease-out infinite; }
+.pg-camps tr.is-live > * { background: rgba(242, 90, 29, .045); }
+.pg-camps tr.is-live > :first-child { box-shadow: inset 2px 0 0 var(--dp-signal); }
+.pg-camps tr.is-live:hover > * { background: rgba(242, 90, 29, .07); }
+.pg-none td { padding: 22px 14px; color: var(--dp-ink-2); text-align: center; }
+
+/* "Show more" and what went wrong with it. */
+.pg-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin-top: 14px; }
+.pg-more__err { font-size: 13px; color: var(--dp-alarm-ink); }
+
+/* The first-run empty state: the mock's secondary frame, here in the page itself. */
+.pg-empty { margin-top: 8px; }
+.pg-empty .dp-empty { max-width: 560px; }
+.pg-starts { display: grid; gap: 6px; width: 100%; }
+.pg-starts a { display: block; padding: 7px 11px; border-radius: 10px; background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px var(--dp-line); color: var(--dp-ink); text-decoration: none; font-size: 16px; line-height: 1.3; }
+.pg-starts a:hover { background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--dp-signal-line); }
+
+.pg-loading { padding: 28px 0; color: var(--dp-ink-2); }
+
+/* Narrow: each campaign becomes a card; labels come from data-label. */
+@container dp-main (max-width: 760px) {
+  .pg-camps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pg-camps, .pg-camps tbody, .pg-camps tr, .pg-camps td { display: block; }
+  .pg-camps tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 14px; border-bottom: 1px solid var(--dp-line); }
+  .pg-camps tbody tr:last-child { border-bottom: 0; }
+  .pg-camps td { padding: 0; border: 0; text-align: left; }
+  .pg-camps td:first-child, .pg-camps td.pg-c-prog { grid-column: 1 / -1; }
+  .pg-camps td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-family: var(--dp-font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dp-ink-3); }
+  .pg-camps .is-num { text-align: left; }
+  .pg-num { justify-content: flex-start; }
+  .pg-camps tr.pg-none { display: block; }
+  .pg-camps tbody tr:hover > *, .pg-camps tr.is-live > *, .pg-camps tr.is-live > :first-child, .pg-camps tr.is-live:hover > * { background: transparent; box-shadow: none; }
+  .pg-camps tr.is-live { background: rgba(242, 90, 29, .05); box-shadow: inset 3px 0 0 var(--dp-signal); }
+  .pg-search { margin-left: 0; flex: 1 1 100%; }
+}

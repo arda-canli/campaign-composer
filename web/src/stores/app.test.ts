@@ -9,6 +9,7 @@ const INFO: AppInfo = {
   llm: { mode: 'anthropic', model: 'claude-opus-5-5' },
   user: { username: 'elif', display_name: 'Elif K.' },
   version: '1.2.3',
+  pacing: { sms_per_sec: 100, email_per_sec: 100, headroom: 0.1, target_sms_per_sec: 90, target_email_per_sec: 90 },
 }
 
 beforeEach(() => setActivePinia(createPinia()))

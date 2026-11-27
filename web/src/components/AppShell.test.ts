@@ -6,6 +6,7 @@ import App from '@/App.vue'
 import { useToast } from '@/components/ds'
 import { createAppRouter } from '@/router'
 import { useSessionStore } from '@/stores/session'
+import { system } from '@/test/fixtures'
 import { callsTo, jsonResponse, stubFetch } from '@/test/helpers'
 import type { AppInfo } from '@/api'
 
@@ -14,6 +15,7 @@ const demoApp = (over: Partial<AppInfo> = {}): AppInfo => ({
   llm: { mode: 'demo', model: 'claude-opus-5-5' },
   user: { username: 'elif', display_name: 'Elif K.' },
   version: 'dev',
+  pacing: { sms_per_sec: 100, email_per_sec: 100, headroom: 0.1, target_sms_per_sec: 90, target_email_per_sec: 90 },
   ...over,
 })
 
@@ -25,7 +27,14 @@ async function mountApp(opts: { path?: string; app?: AppInfo | Response; display
   session.status = 'in'
 
   const appAnswer = opts.app instanceof Response ? opts.app : jsonResponse(opts.app ?? demoApp())
-  const fetchMock = stubFetch((url) => (String(url) === '/v1/app' ? appAnswer.clone() : new Response(null, { status: 204 })))
+  // The routed screen (Campaigns, at /app) loads its own data inside the shell, so it gets plausible answers too.
+  const fetchMock = stubFetch((url) => {
+    const path = String(url)
+    if (path === '/v1/app') return appAnswer.clone()
+    if (path.startsWith('/v1/campaigns')) return jsonResponse({ campaigns: [], next: null })
+    if (path === '/v1/system') return jsonResponse(system())
+    return new Response(null, { status: 204 })
+  })
 
   const router = createAppRouter({ history: createMemoryHistory(), pinia })
   await router.push(opts.path ?? '/app')
