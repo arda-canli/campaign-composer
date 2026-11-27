@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T10b (compose + web + smoke), FE2a (motion port) — git worktrees. Next: T13 (insight endpoints), FE2b (components), T9b (Anthropic) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T10b (compose + web + smoke), T13 (insight endpoints), FE2b (components) — git worktrees; advisor on T9b spec. Next: T9b (Anthropic), FE2c (stream-driven components), FE3 |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,29 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — FE2a merged (typed motion library); T13, FE2b started; T9b spec under advisor review.**
+  - **FE2a:** `web/src/motion/` ports the approved `motion.js` with the same timings, eases, final states, cancellation and reduced motion; an injectable frame clock.
+    - Differential tests run the original source beside the port on the same fake clock and compare the DOM on every frame.
+    - counterGSM is compared on boundaries, every code point below 1,280 and 600 seeded texts.
+    - 346 tests; ~59 hand mutations all killed.
+  - **Verified on main:** `make web-test` (462), `make web-lint`.
+  - **Accepted deviations:**
+    - a second piece of module state (the frame-clock seam)
+    - `upgrade()` no longer auto-runs
+    - Symbol-keyed element state instead of expandos
+    - a no-context constellation doesn't throw
+    - a 73 KB byte-identical source fixture with a guard test (the web container mounts only `web/`)
+  - **Into FE2b:** `SlipStep.ms` optional; the conveyor ignores `finish()`/`run()` after `destroy()`.
+  - **FE2b:** the Vue component set (markup = the gallery's), a dev-only gallery route, and a **Go ↔ browser SMS counter parity** golden file (Go writes it, TS checks it; a mismatch stops the task).
+  - **FE2c (next):** stream-driven modes, so live screens never simulate progress:
+    - the conveyor follows real snapshot counts
+    - the routing slip follows compose `step` events
+    - the tape prints streamed copy as it arrives
+    - the constellation lights from counts
+  - **T13 running:** funnel (prefix + leave-one-out), sample, stats (reasons with labels, attempts, latency percentiles, a per-second series), the provider-measured `max_in_any_second` (sliding window), and the system extension (postgres and worker probes, River queue depth, pacer state).
+  - **T9b spec written** (Anthropic client behind `llm.LLM`; recorder and live eval built but not run without the user's key). The Fable advisor is reviewing it before dispatch.
+  - **No `.env` exists yet,** so there is no key. The cassette and the live eval need the user's key and OK.
 
 - **2026-11-27 — T10a merged (api wiring + in-process walking skeleton); T10b started.**
   - **T10a:** the api role of `cmd/app` builds everything the product API needs:
