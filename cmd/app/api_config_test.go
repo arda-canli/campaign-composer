@@ -120,20 +120,24 @@ func TestLoadConfig_APIValuesOutsideTheirBounds(t *testing.T) {
 	}
 }
 
-// The Anthropic client does not exist yet (T9b), so asking for it is a
-// configuration error at startup, with the others, instead of a demo that
-// quietly calls itself Claude.
-func TestLoadConfig_LLMModeAnthropicIsNotBuiltYet(t *testing.T) {
-	_, err := loadConfig(envOf(apiEnv(map[string]string{"LLM_MODE": "anthropic", "ANTHROPIC_API_KEY": "sk-ant-secret-0123456789"})))
+// LLM_MODE=anthropic is a real mode now: with a key it loads, without one it
+// is a startup failure that names both settings, and the key is never in the
+// error.
+func TestLoadConfig_LLMModeAnthropicNeedsItsKey(t *testing.T) {
+	if _, err := loadConfig(envOf(apiEnv(map[string]string{"LLM_MODE": "anthropic", "ANTHROPIC_API_KEY": "sk-ant-secret-0123456789"}))); err != nil {
+		t.Fatalf("LLM_MODE=anthropic with a key: %v", err)
+	}
 
-	if err == nil {
-		t.Fatal("loadConfig accepted LLM_MODE=anthropic")
+	_, err := loadConfig(envOf(apiEnv(map[string]string{"LLM_MODE": "anthropic", "SESSION_SECRET": "short-and-secret"})))
+
+	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") || !strings.Contains(err.Error(), "LLM_MODE=anthropic") {
+		t.Fatalf("err = %v, want the missing key named with the mode", err)
 	}
-	if !strings.Contains(err.Error(), "LLM_MODE") || !strings.Contains(err.Error(), "the Anthropic client is not built yet (T9b)") {
-		t.Errorf("err = %v, want LLM_MODE named with the reason", err)
+	if !strings.Contains(err.Error(), "SESSION_SECRET") {
+		t.Errorf("err = %v, want the LLM problem listed together with the others", err)
 	}
-	if strings.Contains(err.Error(), "sk-ant-secret") {
-		t.Errorf("the API key reached the error:\n%v", err)
+	if strings.Contains(err.Error(), "short-and-secret") {
+		t.Errorf("a secret reached the error:\n%v", err)
 	}
 }
 

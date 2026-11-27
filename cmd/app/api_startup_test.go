@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,23 +19,24 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/platform/service/servicetest"
 )
 
-// Row 1: LLM_MODE auto is the demo until the Anthropic client exists, and a key
-// that is set is said to be ignored, once, without ever being written. Nothing
-// else secret reaches the logs either, at debug level.
-func TestRun_TheAnthropicKeyIsIgnoredWithOneWarningAndNeverLogged(t *testing.T) {
+// Row 8: the api role says once which LLM it runs and why, whatever the mode,
+// and never writes the key. Nothing else secret reaches the logs either, at
+// debug level. Starting the role with a key builds the Anthropic client and
+// makes no request.
+func TestRun_TheLLMSelectionIsLoggedOnceAndNoSecretIsEverLogged(t *testing.T) {
 	const key = "sk-ant-test-key-0123456789-abcdef"
 	secrets := []string{
 		key, "demo-password-1", "session-secret-0123456789-0123456789", "sms-callback-secret-0123456789-abcd",
 		"email-callback-secret-0123456789-abc", "crm-token-0123456789", "sms-token-0123456789", "email-token-0123456789",
 	}
 	tests := []struct {
-		name     string
-		env      map[string]string
-		wantWarn int
+		name    string
+		env     map[string]string
+		wantLLM string
 	}{
-		{"auto with a key", map[string]string{"ANTHROPIC_API_KEY": key}, 1},
-		{"demo with a key", map[string]string{"ANTHROPIC_API_KEY": key, "LLM_MODE": "demo"}, 1},
-		{"auto without a key", nil, 0},
+		{"auto with a key", map[string]string{"ANTHROPIC_API_KEY": key}, "anthropic"},
+		{"demo with a key", map[string]string{"ANTHROPIC_API_KEY": key, "LLM_MODE": "demo"}, "demo"},
+		{"auto without a key", nil, "demo"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,17 +47,20 @@ func TestRun_TheAnthropicKeyIsIgnoredWithOneWarningAndNeverLogged(t *testing.T) 
 				t.Fatal(err)
 			}
 
-			warnings := 0
+			selected := 0
 			for _, rec := range logs.Records(t) {
-				if msg, _ := rec["msg"].(string); strings.Contains(msg, "ANTHROPIC_API_KEY") {
-					warnings++
-					if rec["level"] != "WARN" || !strings.Contains(msg, "ignored") || !strings.Contains(msg, "T9b") {
-						t.Errorf("the key warning = %v, want a WARN that says it is ignored until T9b", rec)
+				if msg, _ := rec["msg"].(string); strings.Contains(msg, "LLM selected") {
+					selected++
+					if rec["level"] != "INFO" || rec["llm"] != tc.wantLLM {
+						t.Errorf("the selection line = %v, want an INFO naming the %s LLM", rec, tc.wantLLM)
 					}
 				}
+				if rec["level"] == "WARN" && strings.Contains(fmt.Sprint(rec["msg"]), "ANTHROPIC_API_KEY") {
+					t.Errorf("a warning about the key: %v", rec)
+				}
 			}
-			if warnings != tc.wantWarn {
-				t.Errorf("%d warnings about ANTHROPIC_API_KEY, want %d\n%s", warnings, tc.wantWarn, logs)
+			if selected != 1 {
+				t.Errorf("%d selection lines, want 1\n%s", selected, logs)
 			}
 			for _, secret := range secrets {
 				if strings.Contains(logs.String(), secret) {
