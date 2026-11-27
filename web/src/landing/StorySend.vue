@@ -81,7 +81,7 @@ const runSeconds = Math.round(SEND_SECONDS)
     <div class="lp-cap lp-s5__cap">
       <p class="dp-eyebrow"><span class="lp-no">05</span>Send</p>
       <h2 id="h-s5" class="lp-h2">Then it leaves at a steady pulse.</h2>
-      <p class="lp-lede lp-lede--opt">{{ EXAMPLE.rate }} messages a second per channel. When the SMS provider answers 429, the whole channel waits out Retry-After, then carries on where it stopped.</p>
+      <p class="lp-lede lp-lede--opt">At most {{ EXAMPLE.rate }} messages a second per channel: the pacer aims a little below the cap, so a send that wakes late never pushes a second over it. When the SMS provider answers 429, the whole channel waits out Retry-After, then carries on where it stopped.</p>
     </div>
     <div class="lp-s5__meter">
       <p class="lp-clock">

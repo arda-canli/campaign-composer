@@ -271,7 +271,7 @@ const sceneNames = ['Brief', 'Audience', 'Copy', 'Approve', 'Send']
       <li>Audience: Claude turns it into a rule that Go checks. It reaches {{ n(a.people) }} of {{ n(EXAMPLE.population) }} customers: {{ n(a.both) }} by SMS and email, {{ n(a.smsOnly) }} by SMS only, {{ n(a.emailOnly) }} by email only.</li>
       <li>Copy: an SMS of {{ EXAMPLE.copy.smsChars }} characters (at most {{ EXAMPLE.copy.smsWorst }} for the longest name) and an email subject of {{ EXAMPLE.copy.subjectChars }}, counted after personalisation.</li>
       <li>Approve: a person signs the proof; nothing is queued before that. {{ n(EXAMPLE.messages) }} messages are queued.</li>
-      <li>Send: {{ EXAMPLE.rate }} messages a second per channel. The SMS provider answers 429 once and the channel waits it out. {{ EXAMPLE.tally.duplicates }} duplicates.</li>
+      <li>Send: at most {{ EXAMPLE.rate }} messages a second per channel. The SMS provider answers 429 once and the channel waits it out. {{ EXAMPLE.tally.duplicates }} duplicates.</li>
     </ol>
   </section>
 </template>
