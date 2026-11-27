@@ -1,0 +1,739 @@
+[
+  {
+    "Name": "count_audience",
+    "Description": "Count who a rule reaches. Call it before proposing and again after changing the rule. It returns the normalised rule, a plain-language description, the reach per channel (only customers who consented to that channel count) and the longest first name the copy must fit.",
+    "Schema": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "additionalProperties": false,
+          "description": "Audience rule: every condition must hold (AND). There is no OR; to match any of several values, use one attribute condition with op in and several values.",
+          "properties": {
+            "conditions": {
+              "description": "1 to 10 conditions, all of which must hold.",
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "Match a text attribute: the customer's value is one of the listed values (op in) or none of them (op not_in).",
+                    "properties": {
+                      "field": {
+                        "description": "Attribute to match. city (City of residence; known values: Ankara, Antalya, Bursa, İstanbul, İzmir; up to 10 values of at most 40 characters); language (Preferred language code; known values: tr, en; up to 2 values of at most 5 characters).",
+                        "enum": [
+                          "city",
+                          "language"
+                        ],
+                        "type": "string"
+                      },
+                      "op": {
+                        "description": "in: the value is one of values. not_in: the value is none of values.",
+                        "enum": [
+                          "in",
+                          "not_in"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "attribute",
+                        "type": "string"
+                      },
+                      "values": {
+                        "description": "At least 1 value. Where the field has known values, copy them exactly as listed.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "field",
+                      "op",
+                      "values"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Compare a whole-number attribute with a bound.",
+                    "properties": {
+                      "field": {
+                        "description": "Number to compare. age (Age of the customer, 13 to 120 years).",
+                        "enum": [
+                          "age"
+                        ],
+                        "type": "string"
+                      },
+                      "op": {
+                        "description": "gte: at least value. lte: at most value.",
+                        "enum": [
+                          "gte",
+                          "lte"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "number",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "Whole number inside the field's range.",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "field",
+                      "op",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Match customers by what they did, or did not do, in the last N days.",
+                    "properties": {
+                      "days": {
+                        "description": "Window length in whole days, 1 to 365, counted back from now.",
+                        "type": "integer"
+                      },
+                      "event": {
+                        "description": "Event to look for. cart_add (The customer added a product to their cart); purchase (The customer completed a purchase); product_view (The customer viewed a product page).",
+                        "enum": [
+                          "cart_add",
+                          "purchase",
+                          "product_view"
+                        ],
+                        "type": "string"
+                      },
+                      "min_count": {
+                        "description": "Whole number, 1 to 1000: how many times the event must have happened. Only counts with occurred_within_days; with not_occurred_within_days send 1.",
+                        "type": "integer"
+                      },
+                      "op": {
+                        "description": "occurred_within_days: it happened at least min_count times in the window. not_occurred_within_days: it did not happen at all in the window.",
+                        "enum": [
+                          "occurred_within_days",
+                          "not_occurred_within_days"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "event",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "event",
+                      "op",
+                      "days",
+                      "min_count"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Compare the customer's spend with a bound: total purchase amount in TRY within the last N days.",
+                    "properties": {
+                      "amount": {
+                        "description": "Amount in TRY, 0 to 10,000,000.",
+                        "type": "number"
+                      },
+                      "days": {
+                        "description": "Window length in whole days, 1 to 365, counted back from now.",
+                        "type": "integer"
+                      },
+                      "op": {
+                        "description": "gte: spent at least amount. lte: spent at most amount.",
+                        "enum": [
+                          "gte",
+                          "lte"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "spend",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "op",
+                      "amount",
+                      "days"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Target specific customers by ID, for example one person the marketer named. Only IDs that the find_customer tool returned may be used; never invent or guess an ID.",
+                    "properties": {
+                      "ids": {
+                        "description": "1 to 10 customer IDs (UUIDs), copied exactly from find_customer results.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "op": {
+                        "description": "in: the customer is one of ids.",
+                        "enum": [
+                          "in"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "customer",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "op",
+                      "ids"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "conditions"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "rule"
+      ],
+      "type": "object"
+    },
+    "Strict": true,
+    "EagerInputStreaming": false
+  },
+  {
+    "Name": "sample_audience",
+    "Description": "Show up to 5 customers the rule reaches, masked: first name, last initial, district, consents, last cart add and last purchase. Call it when you are unsure the rule matches what the marketer meant.",
+    "Schema": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "additionalProperties": false,
+          "description": "Audience rule: every condition must hold (AND). There is no OR; to match any of several values, use one attribute condition with op in and several values.",
+          "properties": {
+            "conditions": {
+              "description": "1 to 10 conditions, all of which must hold.",
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "Match a text attribute: the customer's value is one of the listed values (op in) or none of them (op not_in).",
+                    "properties": {
+                      "field": {
+                        "description": "Attribute to match. city (City of residence; known values: Ankara, Antalya, Bursa, İstanbul, İzmir; up to 10 values of at most 40 characters); language (Preferred language code; known values: tr, en; up to 2 values of at most 5 characters).",
+                        "enum": [
+                          "city",
+                          "language"
+                        ],
+                        "type": "string"
+                      },
+                      "op": {
+                        "description": "in: the value is one of values. not_in: the value is none of values.",
+                        "enum": [
+                          "in",
+                          "not_in"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "attribute",
+                        "type": "string"
+                      },
+                      "values": {
+                        "description": "At least 1 value. Where the field has known values, copy them exactly as listed.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "field",
+                      "op",
+                      "values"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Compare a whole-number attribute with a bound.",
+                    "properties": {
+                      "field": {
+                        "description": "Number to compare. age (Age of the customer, 13 to 120 years).",
+                        "enum": [
+                          "age"
+                        ],
+                        "type": "string"
+                      },
+                      "op": {
+                        "description": "gte: at least value. lte: at most value.",
+                        "enum": [
+                          "gte",
+                          "lte"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "number",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "Whole number inside the field's range.",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "field",
+                      "op",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Match customers by what they did, or did not do, in the last N days.",
+                    "properties": {
+                      "days": {
+                        "description": "Window length in whole days, 1 to 365, counted back from now.",
+                        "type": "integer"
+                      },
+                      "event": {
+                        "description": "Event to look for. cart_add (The customer added a product to their cart); purchase (The customer completed a purchase); product_view (The customer viewed a product page).",
+                        "enum": [
+                          "cart_add",
+                          "purchase",
+                          "product_view"
+                        ],
+                        "type": "string"
+                      },
+                      "min_count": {
+                        "description": "Whole number, 1 to 1000: how many times the event must have happened. Only counts with occurred_within_days; with not_occurred_within_days send 1.",
+                        "type": "integer"
+                      },
+                      "op": {
+                        "description": "occurred_within_days: it happened at least min_count times in the window. not_occurred_within_days: it did not happen at all in the window.",
+                        "enum": [
+                          "occurred_within_days",
+                          "not_occurred_within_days"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "event",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "event",
+                      "op",
+                      "days",
+                      "min_count"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Compare the customer's spend with a bound: total purchase amount in TRY within the last N days.",
+                    "properties": {
+                      "amount": {
+                        "description": "Amount in TRY, 0 to 10,000,000.",
+                        "type": "number"
+                      },
+                      "days": {
+                        "description": "Window length in whole days, 1 to 365, counted back from now.",
+                        "type": "integer"
+                      },
+                      "op": {
+                        "description": "gte: spent at least amount. lte: spent at most amount.",
+                        "enum": [
+                          "gte",
+                          "lte"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "spend",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "op",
+                      "amount",
+                      "days"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Target specific customers by ID, for example one person the marketer named. Only IDs that the find_customer tool returned may be used; never invent or guess an ID.",
+                    "properties": {
+                      "ids": {
+                        "description": "1 to 10 customer IDs (UUIDs), copied exactly from find_customer results.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "op": {
+                        "description": "in: the customer is one of ids.",
+                        "enum": [
+                          "in"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "customer",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "op",
+                      "ids"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "conditions"
+          ],
+          "type": "object"
+        },
+        "limit": {
+          "description": "How many customers to show, 1 to 5.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule",
+        "limit"
+      ],
+      "type": "object"
+    },
+    "Strict": true,
+    "EagerInputStreaming": false
+  },
+  {
+    "Name": "find_customer",
+    "Description": "Look up customers by a name fragment, an exact email address or a phone number. Returns up to 5 matches with their ids. Call it when the brief names a specific person, then use the returned id in a customer condition.",
+    "Schema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "2 to 100 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "Strict": true,
+    "EagerInputStreaming": false
+  },
+  {
+    "Name": "ask_marketer",
+    "Description": "Ask the marketer one short question and end your turn; their answer arrives in their next message. Use it only when different readings of the brief would lead to materially different campaigns, never to confirm an assumption you can state in audience_summary.",
+    "Schema": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "description": "One question, at most 300 characters, in the brief's language.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "type": "object"
+    },
+    "Strict": true,
+    "EagerInputStreaming": false
+  },
+  {
+    "Name": "propose_campaign",
+    "Description": "Submit the complete campaign proposal. Call it once per turn. The system validates it after personalisation and returns issues when something breaks a rule; fix them all and call it again.",
+    "Schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "A short campaign title in the brief's language, at most 80 characters.",
+          "type": "string"
+        },
+        "rule": {
+          "additionalProperties": false,
+          "description": "Audience rule: every condition must hold (AND). There is no OR; to match any of several values, use one attribute condition with op in and several values.",
+          "properties": {
+            "conditions": {
+              "description": "1 to 10 conditions, all of which must hold.",
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "Match a text attribute: the customer's value is one of the listed values (op in) or none of them (op not_in).",
+                    "properties": {
+                      "field": {
+                        "description": "Attribute to match. city (City of residence; known values: Ankara, Antalya, Bursa, İstanbul, İzmir; up to 10 values of at most 40 characters); language (Preferred language code; known values: tr, en; up to 2 values of at most 5 characters).",
+                        "enum": [
+                          "city",
+                          "language"
+                        ],
+                        "type": "string"
+                      },
+                      "op": {
+                        "description": "in: the value is one of values. not_in: the value is none of values.",
+                        "enum": [
+                          "in",
+                          "not_in"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "attribute",
+                        "type": "string"
+                      },
+                      "values": {
+                        "description": "At least 1 value. Where the field has known values, copy them exactly as listed.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "field",
+                      "op",
+                      "values"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Compare a whole-number attribute with a bound.",
+                    "properties": {
+                      "field": {
+                        "description": "Number to compare. age (Age of the customer, 13 to 120 years).",
+                        "enum": [
+                          "age"
+                        ],
+                        "type": "string"
+                      },
+                      "op": {
+                        "description": "gte: at least value. lte: at most value.",
+                        "enum": [
+                          "gte",
+                          "lte"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "number",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "Whole number inside the field's range.",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "field",
+                      "op",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Match customers by what they did, or did not do, in the last N days.",
+                    "properties": {
+                      "days": {
+                        "description": "Window length in whole days, 1 to 365, counted back from now.",
+                        "type": "integer"
+                      },
+                      "event": {
+                        "description": "Event to look for. cart_add (The customer added a product to their cart); purchase (The customer completed a purchase); product_view (The customer viewed a product page).",
+                        "enum": [
+                          "cart_add",
+                          "purchase",
+                          "product_view"
+                        ],
+                        "type": "string"
+                      },
+                      "min_count": {
+                        "description": "Whole number, 1 to 1000: how many times the event must have happened. Only counts with occurred_within_days; with not_occurred_within_days send 1.",
+                        "type": "integer"
+                      },
+                      "op": {
+                        "description": "occurred_within_days: it happened at least min_count times in the window. not_occurred_within_days: it did not happen at all in the window.",
+                        "enum": [
+                          "occurred_within_days",
+                          "not_occurred_within_days"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "event",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "event",
+                      "op",
+                      "days",
+                      "min_count"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Compare the customer's spend with a bound: total purchase amount in TRY within the last N days.",
+                    "properties": {
+                      "amount": {
+                        "description": "Amount in TRY, 0 to 10,000,000.",
+                        "type": "number"
+                      },
+                      "days": {
+                        "description": "Window length in whole days, 1 to 365, counted back from now.",
+                        "type": "integer"
+                      },
+                      "op": {
+                        "description": "gte: spent at least amount. lte: spent at most amount.",
+                        "enum": [
+                          "gte",
+                          "lte"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "spend",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "op",
+                      "amount",
+                      "days"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Target specific customers by ID, for example one person the marketer named. Only IDs that the find_customer tool returned may be used; never invent or guess an ID.",
+                    "properties": {
+                      "ids": {
+                        "description": "1 to 10 customer IDs (UUIDs), copied exactly from find_customer results.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "op": {
+                        "description": "in: the customer is one of ids.",
+                        "enum": [
+                          "in"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "customer",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "op",
+                      "ids"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "conditions"
+          ],
+          "type": "object"
+        },
+        "audience_summary": {
+          "description": "One to three sentences, at most 400 characters, naming every assumption you made.",
+          "type": "string"
+        },
+        "channels": {
+          "description": "sms, email or both. Both unless the brief names one.",
+          "items": {
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "language": {
+          "description": "tr or en, matching the brief.",
+          "enum": [
+            "tr",
+            "en"
+          ],
+          "type": "string"
+        },
+        "sms_body": {
+          "description": "The SMS text, at most 160 characters with {{first_name}} at its longest; the empty string when sms is not a channel.",
+          "type": "string"
+        },
+        "email_subject": {
+          "description": "At most 80 characters with {{first_name}} at its longest; the empty string when email is not a channel.",
+          "type": "string"
+        },
+        "email_body": {
+          "description": "Plain text; the empty string when email is not a channel.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "rule",
+        "audience_summary",
+        "channels",
+        "language",
+        "sms_body",
+        "email_subject",
+        "email_body"
+      ],
+      "type": "object"
+    },
+    "Strict": true,
+    "EagerInputStreaming": true
+  }
+]
