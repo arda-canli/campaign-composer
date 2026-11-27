@@ -66,7 +66,7 @@ Stubbed fetch, injected clock. **Assertion-level red per row.**
 | 6 | **Drafting runs** from `/runs`, including the empty case. |
 | 7 | **Unfinished campaign:** the "still sending" state with partial labels and the Live link. |
 | 8 | **Gates:** `make web-test`, `make web-lint`, `make web-build` green. |
-| 9 | **Against the real stack:** a completed demo campaign's report, screenshots; also a campaign with `MOCK_*` faults raised (e.g. `MOCK_RATE_429=0.05` via a compose override or env) so causes and replays show. `make down`. Don't touch other Docker projects. |
+| 9 | **Against the real stack:** a completed demo campaign's report, screenshots; also a campaign with `MOCK_*` faults raised (e.g. `MOCK_FAULT_429_RATE=0.05` and `MOCK_FAULT_5XX_RATE=0.05` in `.env`; see `.env.example`) so causes and replays show. `make down`. Don't touch other Docker projects. |
 
 **Constraints:**
 - No new dependencies.
