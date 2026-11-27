@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Campaign report</title>
+<meta name="description" content="Composer campaign report: the print-run receipt per channel with funnel, delivery rate, failures by reason, retries by cause, duplicates 0, time to drain and rate against the limit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* Report (screen 8). Page layout only, prefixed rp-. */
+.rp { display: grid; gap: 20px; }
+.rp-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.rp-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+
+/* The headline: five numbers and the circled zero. */
+.rp-hero { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); }
+@container dp-main (max-width: 1040px) { .rp-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-hero .rp-dup { grid-column: 1 / -1; } }
+.rp-n { min-width: 0; padding: 12px 14px 13px; border-radius: 12px; background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); }
+.rp-n dt { font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-n dd { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.rp-n .rp-unit { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-n small { display: block; margin-top: 5px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.rp-dup { display: flex; align-items: center; gap: 14px 18px; border-color: var(--dp-leaf-line); background: linear-gradient(180deg, #FFFFFF, #F4FAF6); }
+.rp-dup dd { margin: 0; padding: 0 10px; }
+.rp-dup p { font-size: 13px; color: var(--dp-ink-2); }
+.rp-dup p b { display: block; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 18px; color: var(--dp-ink); }
+
+/* Print run: two receipts side by side on the daylight plane. */
+.rp-press { padding: clamp(18px, 3vw, 36px) clamp(12px, 2.4vw, 30px) clamp(22px, 3vw, 32px); }
+.rp-press__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 18px; }
+.rp-press__head h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 82%; font-size: 24px; line-height: 1.1; }
+.rp-press__head p { color: var(--dp-ink-2); font-size: 13.5px; }
+.rp-press__head .dp-btn { margin-left: auto; }
+.rp-tapes { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 28px 40px; }
+.rp-tapes .dp-receipt-unit { width: min(100%, 430px); }
+.rp-tapes .dp-receipt { width: 100%; }
+.rp-sec { margin-top: 6px; display: flex !important; justify-content: space-between; gap: 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dp-ink-2); }
+.rp-sec span:last-child { letter-spacing: .02em; }
+.rp-drop > :first-child { padding-left: 14px; color: var(--dp-ink-3); }
+.rp-note { color: var(--dp-ink-3); font-size: 11.5px; min-height: 18px !important; line-height: 18px; }
+.rp-big { font-size: 16px; font-weight: 600; }
+.rp-ok { color: var(--dp-leaf-ink); }
+.rp-zero { display: inline-block; color: var(--dp-leaf-ink); font-weight: 600; }
+
+/* Cards under the print run */
+.rp-two { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@container dp-main (max-width: 900px) { .rp-two { grid-template-columns: minmax(0, 1fr); } }
+.rp-funnel { display: grid; gap: 16px; }
+.rp-fch { display: grid; gap: 6px; }
+.rp-fch > b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 85%; font-size: 16px; }
+.rp-fch > b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dp-sms); }
+.rp-fch[data-ch="email"] > b::before { background: var(--dp-email); }
+.rp-step { display: grid; grid-template-columns: 112px minmax(0, 1fr) 54px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-step__bar { position: relative; height: 12px; border-radius: 3px; background: rgba(15, 37, 48, .06); }
+.rp-step__bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--dp-sms); }
+.rp-fch[data-ch="email"] .rp-step__bar i { background: var(--dp-email); }
+.rp-step--final .rp-step__bar i { background: var(--dp-leaf) !important; }
+.rp-step__v { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.rp-step__drop { grid-column: 2 / -1; margin-top: -3px; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-alarm-ink); }
+.rp-step__drop--soft { color: var(--dp-ink-3); }
+.rp-plot { position: relative; touch-action: pan-y; }
+.rp-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rp-plot .g { stroke: rgba(15, 37, 48, .12); stroke-width: 1; }
+.rp-plot .lim { stroke: rgba(15, 37, 48, .5); stroke-width: 1; stroke-dasharray: 3 4; }
+.rp-plot .avg { stroke-width: 1; stroke-dasharray: 1 3; }
+.rp-plot .ax { fill: var(--dp-ink-3); font-family: var(--dp-font-mono); font-size: 10.5px; }
+.rp-plot .ann { fill: var(--dp-ink-2); font-family: var(--dp-font-mono); font-size: 10.5px; }
+.rp-plot .ann--alarm { fill: var(--dp-alarm-ink); font-weight: 600; }
+.rp-plot .rt { fill: var(--dp-ink); font-family: var(--dp-font-body); font-size: 12.5px; font-weight: 600; }
+.rp-plot .ln { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.rp-plot .band { fill: rgba(208, 33, 60, .07); }
+.rp-plot .xh { stroke: rgba(15, 37, 48, .5); stroke-width: 1; }
+.rp-tip { position: absolute; top: 0; z-index: 3; pointer-events: none; transform: translate(-50%, -100%); padding: 6px 9px; border-radius: 8px; background: #FFFFFF; box-shadow: var(--dp-shadow-2), 0 0 0 1px var(--dp-line); font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink); white-space: nowrap; }
+.rp-bars { display: grid; gap: 9px; }
+.rp-bar { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-bar__t { height: 10px; border-radius: 3px; background: rgba(15, 37, 48, .06); }
+.rp-bar__t i { display: block; height: 100%; border-radius: 3px; }
+.rp-bar__v { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink); text-align: right; }
+.rp-bar__ch { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); margin-right: 6px; text-transform: uppercase; }
+.rp-stack { display: flex; gap: 2px; height: 16px; border-radius: 4px; overflow: hidden; }
+.rp-stack i { display: block; height: 100%; min-width: 3px; }
+.rp-c429 { background: var(--dp-alarm); }
+.rp-c5xx { background: var(--dp-signal); }
+.rp-cto { background: repeating-linear-gradient(-45deg, var(--dp-cobalt) 0 2px, rgba(42, 91, 215, .35) 2px 4px); }
+.rp-retry { display: grid; gap: 12px; }
+.rp-retry__row { display: grid; grid-template-columns: 54px minmax(0, 1fr) 30px; gap: 10px; align-items: center; font-size: 12.5px; color: var(--dp-ink-2); }
+.rp-retry__row > :last-child { font-family: var(--dp-font-mono); color: var(--dp-ink); text-align: right; }
+.rp-card-note { margin-top: 12px; font-size: 13px; color: var(--dp-ink-2); }
+.rp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@container dp-main (max-width: 520px) { .rp-bar { grid-template-columns: minmax(0, 1fr) 34px; } .rp-bar__t { grid-column: 1 / -1; grid-row: 2; } .rp-step { grid-template-columns: 92px minmax(0, 1fr) 46px; } }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to content</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead">
+        <nav class="dp-crumbs" aria-label="Breadcrumb"><ol>
+          <li><a href="app-campaigns.html">Campaigns</a></li>
+          <li><a href="app-live.html" lang="tr">Sepet hatırlatma · %30</a></li>
+          <li><span aria-current="page">Report</span></li>
+        </ol></nav>
+      </div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="dp-pagehead">
+        <div>
+          <p class="dp-eyebrow">Report · F5 S1 S2</p>
+          <h1 class="dp-pagehead__title"><span lang="tr">Sepet hatırlatma · %30</span></h1>
+          <p class="dp-pagehead__sub">Approved by Elif K. at 14:02:05 · sending 14:02:06 → last delivery report 14:02:20 · <span class="dp-status dp-status--completed">completed</span> · example data</p>
+        </div>
+        <div class="dp-pagehead__actions">
+          <a class="dp-btn dp-btn--secondary dp-btn--sm" href="app-live.html#play"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay the run</a>
+          <a class="dp-btn dp-btn--primary dp-btn--sm" href="app-campaigns.html">Campaigns<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+        </div>
+      </div>
+
+      <div class="rp">
+        <div class="dp-checks" aria-label="What this run proves">
+          <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Never above 100/s per channel</span>
+          <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Every message has one final state</span>
+          <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>0 duplicates across 49 retries</span>
+          <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Consent re-checked at send · 3 skipped</span>
+          <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>2,054 delivery reports verified · 0 rejected</span>
+        </div>
+
+        <dl class="rp-hero" aria-label="The run in numbers">
+          <div class="rp-n"><dt>Delivered</dt><dd><span class="dp-flap dp-flap--md dp-flap--leaf" data-dp-flap>2,033</span><span class="rp-unit">of 2,067 sent</span></dd><small>98.4% · SMS 97.9% · email 98.9%</small></div>
+          <div class="rp-n"><dt>Time to drain</dt><dd><span class="dp-flap dp-flap--md" data-dp-flap>12.0</span><span class="rp-unit">s</span></dd><small>SMS 12.0 s · email 9.7 s</small></div>
+          <div class="rp-n"><dt>Rate <span class="rp-ids"><span class="dp-tag">S1</span></span></dt><dd><span class="dp-flap dp-flap--md" data-dp-flap>100</span><span class="rp-unit">/s peak</span></dd><small>average SMS 91.7/s · email 100/s</small></div>
+          <div class="rp-n"><dt>Retries</dt><dd><span class="dp-flap dp-flap--md" data-dp-flap>49</span></dd><small>1 × 429 · 42 × 5xx · 6 × timeout</small></div>
+          <div class="rp-n rp-dup"><dt class="dp-sr">Duplicates</dt><dd><span id="rp-dup-big" data-dp-circle><span class="dp-flap dp-flap--lg dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span></dd><p><b>Duplicates</b>Nobody got the same message twice. 49 retries and 1 replayed acknowledgement, all under the same keys. <span class="rp-ids"><span class="dp-tag dp-tag--leaf">S2</span></span></p></div>
+        </dl>
+
+        <section class="dp-stage rp-press" aria-labelledby="rp-press-h">
+          <div class="rp-press__head">
+            <h2 id="rp-press-h">Print run</h2>
+            <p>One receipt per channel. Every count adds up to the messages queued at approval.</p>
+            <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" id="rp-reprint"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reprint</button>
+          </div>
+          <div class="rp-tapes">
+            <div class="dp-receipt-unit">
+              <div class="dp-receipt"><div class="dp-receipt__paper" id="rp-tape-sms">
+                <span class="dp-receipt__row dp-receipt__head">SMS · print run 01 · example</span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>approved</span><span>Elif K. · 14:02:05</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>provider</span><span>sms-service · mock</span></span>
+                <span class="dp-receipt__row rp-sec"><span>Funnel</span><span>F5</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>queued at approval</span><span>1,102</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-drop"><span>skipped · consent</span><span>− 3</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>sent to provider</span><span>1,099</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-drop"><span>failed · 422</span><span>− 9</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>accepted · 202</span><span>1,090</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-drop"><span>undelivered</span><span>− 14</span></span>
+                <span class="dp-receipt__row dp-receipt__kv dp-receipt__total rp-ok"><span>delivered</span><span>1,076</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-big"><span>delivery rate</span><span>97.9 %</span></span>
+                <span class="dp-receipt__row rp-note">1,076 of 1,099 sent · every one of 1,102 has a final state</span>
+                <span class="dp-receipt__row rp-sec"><span>Failures by reason</span><span>26</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>invalid number · 422</span><span>9</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>undelivered · carrier</span><span>14</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>skipped · consent withdrawn</span><span>3</span></span>
+                <span class="dp-receipt__row rp-sec"><span>Retries by cause</span><span>37</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>429 · channel paused 1 s</span><span>1</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>5xx · 503 / 502</span><span>31</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>timeout · 2 s</span><span>5</span></span>
+                <span class="dp-receipt__row dp-receipt__kv dp-receipt__total"><span>duplicates</span><span><span class="rp-zero" id="rp-zero-sms" data-dp-circle>0</span></span></span>
+                <span class="dp-receipt__row rp-sec"><span>Pacing</span><span>S1</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>time to drain</span><span>12.0 s</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>average rate</span><span>91.7/s</span></span>
+                <span class="dp-receipt__row rp-note">includes the 1 s pause after the 429</span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>peak rate · limit 100/s</span><span>100/s</span></span>
+                <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+              </div></div>
+              <div class="dp-slot" aria-hidden="true"><span>sms</span><i class="dp-slot__led"></i></div>
+            </div>
+
+            <div class="dp-receipt-unit">
+              <div class="dp-receipt"><div class="dp-receipt__paper" id="rp-tape-email">
+                <span class="dp-receipt__row dp-receipt__head">Email · print run 02 · example</span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>approved</span><span>Elif K. · 14:02:05</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>provider</span><span>email-service · mock</span></span>
+                <span class="dp-receipt__row rp-sec"><span>Funnel</span><span>F5</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>queued at approval</span><span>968</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-drop"><span>skipped · consent</span><span>− 0</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>sent to provider</span><span>968</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-drop"><span>failed · 422</span><span>− 4</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>accepted · 202</span><span>964</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-drop"><span>undelivered</span><span>− 7</span></span>
+                <span class="dp-receipt__row dp-receipt__kv dp-receipt__total rp-ok"><span>delivered</span><span>957</span></span>
+                <span class="dp-receipt__row dp-receipt__kv rp-big"><span>delivery rate</span><span>98.9 %</span></span>
+                <span class="dp-receipt__row rp-note">957 of 968 sent · every one of 968 has a final state</span>
+                <span class="dp-receipt__row rp-sec"><span>Failures by reason</span><span>11</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>invalid address · 422</span><span>4</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>undelivered · bounced</span><span>7</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>skipped · consent withdrawn</span><span>0</span></span>
+                <span class="dp-receipt__row rp-sec"><span>Retries by cause</span><span>12</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>429</span><span>0</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>5xx · 503 / 502 / 500</span><span>11</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>timeout · ack lost, replayed</span><span>1</span></span>
+                <span class="dp-receipt__row dp-receipt__kv dp-receipt__total"><span>duplicates</span><span><span class="rp-zero" id="rp-zero-email" data-dp-circle>0</span></span></span>
+                <span class="dp-receipt__row rp-sec"><span>Pacing</span><span>S1</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>time to drain</span><span>9.7 s</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>average rate</span><span>100/s</span></span>
+                <span class="dp-receipt__row rp-note">no pause on this channel</span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>peak rate · limit 100/s</span><span>100/s</span></span>
+                <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+              </div></div>
+              <div class="dp-slot" aria-hidden="true"><span>email</span><i class="dp-slot__led"></i></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="rp-two">
+          <section class="dp-card" aria-labelledby="rp-funnel-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="rp-funnel-h">Funnel</h2><span class="rp-ids"><span class="dp-tag">F5</span><span class="dp-tag">A2</span></span><span class="dp-card__aside">bars to scale; losses in words</span></div>
+            <div class="rp-funnel" id="rp-funnel"></div>
+          </section>
+          <section class="dp-card" aria-labelledby="rp-rate-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="rp-rate-h">Rate against the limit</h2><span class="rp-ids"><span class="dp-tag">S1</span></span><span class="dp-card__aside">messages per second</span></div>
+            <div class="rp-plot" id="rp-plot" role="img" aria-label="SMS holds at the 100 per second limit, stops for one second at 14:02:11 after a 429, then holds 100 per second again until 14:02:18. Email holds 100 per second until 14:02:15. Neither goes above the limit.">
+              <div class="rp-tip" id="rp-tip" hidden></div>
+            </div>
+            <details class="dp-details" style="margin-top:10px">
+              <summary>Show as table</summary>
+              <div class="dp-table-wrap"><table class="dp-table dp-table--compact"><thead><tr><th scope="col">Second</th><th scope="col" class="is-num">SMS/s</th><th scope="col" class="is-num">Email/s</th></tr></thead><tbody id="rp-tbl"></tbody></table></div>
+            </details>
+          </section>
+        </div>
+
+        <div class="rp-two">
+          <section class="dp-card" aria-labelledby="rp-fail-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="rp-fail-h">Not delivered, by reason</h2><span class="dp-card__aside">37 of 2,070</span></div>
+            <div class="rp-bars" id="rp-fail"></div>
+            <p class="rp-card-note">422 failures are never retried: a bad number stays bad. Skipped messages never reached a provider; their consent was withdrawn after Elif approved.</p>
+          </section>
+          <section class="dp-card" aria-labelledby="rp-retry-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="rp-retry-h">Retries by cause</h2><span class="rp-ids"><span class="dp-tag">S2</span></span><span class="dp-card__aside">49 retries · 0 second sends</span></div>
+            <div class="rp-retry">
+              <div class="rp-retry__row"><span>SMS</span><span class="rp-stack" role="img" aria-label="SMS retries: 1 after a 429, 31 after a 5xx, 5 after a timeout"><i class="rp-c429" style="flex:1"></i><i class="rp-c5xx" style="flex:31"></i><i class="rp-cto" style="flex:5"></i></span><span>37</span></div>
+              <div class="rp-retry__row"><span>Email</span><span class="rp-stack" role="img" aria-label="Email retries: 11 after a 5xx, 1 after a timeout"><i class="rp-c5xx" style="flex:11"></i><i class="rp-cto" style="flex:1"></i><i style="flex:25;background:rgba(15,37,48,.05)"></i></span><span>12</span></div>
+              <div class="dp-legend"><span class="dp-legend__item"><i class="dp-legend__key rp-c429" style="box-shadow:none"></i>429 <b>1</b></span><span class="dp-legend__item"><i class="dp-legend__key rp-c5xx" style="box-shadow:none"></i>5xx <b>42</b></span><span class="dp-legend__item"><i class="dp-legend__key rp-cto" style="box-shadow:none"></i>timeout <b>6</b></span></div>
+            </div>
+            <p class="rp-card-note">One 429 cost one retry: the worker paused the whole SMS channel for Retry-After instead of letting every queued message bounce off the provider. Each retry waited a jittered backoff and carried its message's key; one of them came back as a replay (<a href="app-message.html#ack-lost">#0538</a>).</p>
+          </section>
+        </div>
+
+        <div class="rp-actions">
+          <a class="dp-btn dp-btn--secondary" href="app-live.html">Back to the live send</a>
+          <a class="dp-btn dp-btn--ghost" href="app-message.html#retry">Inspect a retried message<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="dp-foot">Final mock · Daylight Press · Campaign report · static prototype, not the working app</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var fmt = DP.format;
+  function p2(n) { return n < 10 ? '0' + n : String(n); }
+  function hms(t) { var s = Math.floor(126 + t); return '14:' + p2(Math.floor(s / 60)) + ':' + p2(s % 60); }
+
+  /* ---------- Funnel: bars to scale, losses spelled out ---------- */
+  var FUNNEL = [
+    { ch: 'sms', name: 'SMS', steps: [['queued', 1102], ['sent', 1099, '3 skipped · consent withdrawn', 1], ['accepted', 1090, '9 failed · 422 invalid number'], ['delivered', 1076, '14 undelivered · carrier report']] },
+    { ch: 'email', name: 'Email', steps: [['queued', 968], ['sent', 968, 'none skipped', 1], ['accepted', 964, '4 failed · 422 invalid address'], ['delivered', 957, '7 undelivered · bounced']] }
+  ];
+  $('#rp-funnel').innerHTML = FUNNEL.map(function (f) {
+    var top = f.steps[0][1];
+    return '<div class="rp-fch" data-ch="' + f.ch + '"><b>' + f.name + '</b>' + f.steps.map(function (s, i) {
+      var drop = s[2] ? '<span class="rp-step__drop' + (s[3] || s[2] === 'none skipped' ? ' rp-step__drop--soft' : '') + '">↳ ' + s[2] + '</span>' : '';
+      return '<div class="rp-step' + (i === f.steps.length - 1 ? ' rp-step--final' : '') + '"><span>' + s[0] + '</span><span class="rp-step__bar"><i style="width:' + (s[1] / top * 100).toFixed(2) + '%"></i></span><span class="rp-step__v">' + fmt(s[1]) + '</span>' + drop + '</div>';
+    }).join('') + '</div>';
+  }).join('');
+
+  /* ---------- Not delivered, by reason (one scale for all rows) ---------- */
+  var FAIL = [['sms', 'undelivered · carrier', 14, 'var(--dp-mute)'], ['sms', 'invalid number · 422', 9, 'var(--dp-alarm)'], ['email', 'undelivered · bounced', 7, 'var(--dp-mute)'],
+    ['email', 'invalid address · 422', 4, 'var(--dp-alarm)'], ['sms', 'skipped · consent withdrawn', 3, 'repeating-linear-gradient(-45deg, var(--dp-mute) 0 2px, transparent 2px 4px)']];
+  $('#rp-fail').innerHTML = FAIL.map(function (r) {
+    return '<div class="rp-bar"><span><span class="rp-bar__ch">' + r[0] + '</span>' + r[1] + '</span><span class="rp-bar__t" aria-hidden="true"><i style="width:' + (r[2] / 14 * 100) + '%;background:' + r[3] + '"></i></span><span class="rp-bar__v">' + r[2] + '</span></div>';
+  }).join('');
+
+  /* ---------- Rate over time: analytic series of this run, 0.25 s bins ---------- */
+  var BIN = 0.25, NB = 56;
+  function rate(ch, k) {
+    var t = k * BIN;
+    if (ch === 'sms') return (t < 5 || (t >= 6 && t < 11.75)) ? 100 : (t >= 11.75 && t < 12) ? 96 : 0;
+    return t < 9.5 ? 100 : (t < 9.75 ? 72 : 0);
+  }
+  var rows = '';
+  for (var s = 0; s < 14; s++) {
+    var a = 0, b = 0;
+    for (var k = s * 4; k < s * 4 + 4; k++) { a += rate('sms', k) / 4; b += rate('email', k) / 4; }
+    rows += '<tr><th scope="row" class="is-mono">' + hms(s) + '</th><td class="is-num">' + Math.round(a) + '</td><td class="is-num">' + Math.round(b) + '</td></tr>';
+  }
+  $('#rp-tbl').innerHTML = rows;
+  var plot = $('#rp-plot'), tip = $('#rp-tip'), T0 = -0.5, T1 = 14.5;
+  function geo() { return { W: Math.max(280, plot.clientWidth), l: 34, r: 12, top: 20, rowH: 64, gap: 32 }; }
+  function draw() {
+    var g = geo(), W = g.W;
+    function X(t) { return g.l + (t - T0) / (T1 - T0) * (W - g.l - g.r); }
+    var R = [{ ch: 'sms', label: 'SMS', color: '#E0561B', avg: 91.7 }, { ch: 'email', label: 'Email', color: '#2A5BD7', avg: 100 }];
+    var H = g.top + 2 * g.rowH + g.gap + 26;
+    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" aria-hidden="true" focusable="false">';
+    R.forEach(function (row, r) {
+      var y0 = g.top + r * (g.rowH + g.gap);
+      function Y(v) { return y0 + g.rowH - v / 120 * g.rowH; }
+      out += '<text class="rt" x="' + g.l + '" y="' + (y0 - 6) + '">' + row.label + '</text>';
+      out += '<line class="g" x1="' + g.l + '" x2="' + (W - g.r) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>';
+      out += '<line class="lim" x1="' + g.l + '" x2="' + (W - g.r) + '" y1="' + Y(100) + '" y2="' + Y(100) + '"/>';
+      out += '<text class="ax" x="' + (g.l - 6) + '" y="' + (Y(100) + 3.5) + '" text-anchor="end">100</text><text class="ax" x="' + (g.l - 6) + '" y="' + (Y(0) + 3.5) + '" text-anchor="end">0</text>';
+      out += '<text class="ann" x="' + (W - g.r) + '" y="' + (Y(100) - 5) + '" text-anchor="end">limit 100/s</text>';
+      if (row.ch === 'sms') {
+        out += '<rect class="band" x="' + X(5) + '" y="' + Y(120) + '" width="' + (X(6) - X(5)) + '" height="' + g.rowH + '"/>';
+        out += '<text class="ann ann--alarm" x="' + (X(6) + 6) + '" y="' + Y(36) + '">429 · paused 1 s</text>';
+      }
+      var d = 'M' + X(T0) + ' ' + Y(0) + 'H' + X(0), v0 = 0;
+      for (var k = 0; k < NB; k++) { var v = rate(row.ch, k); if (v !== v0) { d += 'V' + Y(v).toFixed(1); v0 = v; } d += 'H' + X((k + 1) * BIN).toFixed(1); }
+      d += 'V' + Y(0) + 'H' + X(T1);
+      out += '<path class="ln" stroke="' + row.color + '" d="' + d + '"/>';
+      var end = row.ch === 'sms' ? 12 : 9.7;
+      var lab = 'drained in ' + end.toFixed(1) + ' s', right = X(end) + 8 + lab.length * 6.4 > W - g.r;
+      out += '<text class="ann" x="' + (right ? X(end) - 6 : X(end) + 6) + '" y="' + Y(60) + '" text-anchor="' + (right ? 'end' : 'start') + '">' + lab + '</text>';
+    });
+    [0, 2, 4, 6, 8, 10, 12, 14].forEach(function (t, i) { out += '<text class="ax" x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? 'start' : 'middle') + '">' + (i === 0 ? hms(t) : ':' + hms(t).slice(-2)) + '</text>'; });
+    out += '<line class="xh" id="rp-xh" x1="0" x2="0" y1="' + (g.top - 4) + '" y2="' + (H - 22) + '" visibility="hidden"/></svg>';
+    plot.innerHTML = out;
+    plot.appendChild(tip);
+  }
+  draw();
+  plot.addEventListener('pointermove', function (e) {
+    var g = geo(), r = plot.getBoundingClientRect(), x = e.clientX - r.left;
+    var t = T0 + (x - g.l) / (g.W - g.l - g.r) * (T1 - T0), xh = $('#rp-xh', plot);
+    if (t < 0 || t >= 13) { tip.hidden = true; if (xh) xh.setAttribute('visibility', 'hidden'); return; }
+    var k = Math.floor(t / BIN);
+    tip.textContent = hms(k * BIN) + ' · SMS ' + rate('sms', k) + '/s · Email ' + rate('email', k) + '/s';
+    tip.style.left = Math.max(110, Math.min(r.width - 110, x)) + 'px';
+    tip.style.top = (g.top - 4) + 'px';
+    tip.hidden = false;
+    if (xh) { xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible'); }
+  });
+  plot.addEventListener('pointerleave', function () { tip.hidden = true; var xh = $('#rp-xh', plot); if (xh) xh.setAttribute('visibility', 'hidden'); });
+  if (window.ResizeObserver) { var w0 = 0; new ResizeObserver(function () { if (plot.clientWidth !== w0) { w0 = plot.clientWidth; draw(); } }).observe(plot); }
+
+  /* ---------- Reprint: both tapes feed, then the zeros are circled ---------- */
+  function reprint() {
+    ['#rp-zero-sms', '#rp-zero-email', '#rp-dup-big'].forEach(function (id) { var ring = $(id + ' > .dp-circle__ring'); if (ring && !DP.reduced()) ring.remove(); });
+    var a = DP.tape($('#rp-tape-sms'), { lineDuration: 0.07 });
+    var b = DP.tape($('#rp-tape-email'), { lineDuration: 0.07, delay: 0.3 });
+    Promise.all([a, b]).then(function (ok) {
+      if (!ok[0] || !ok[1]) return;
+      DP.circle($('#rp-zero-sms'));
+      DP.circle($('#rp-zero-email'), { delay: 0.15 });
+      DP.circle($('#rp-dup-big'), { delay: 0.35 });
+    });
+  }
+  $('#rp-reprint').addEventListener('click', reprint);
+  if (location.hash === '#print') setTimeout(reprint, 400);
+})();
+</script>
+</body>
+</html>

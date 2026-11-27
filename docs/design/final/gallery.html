@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Daylight Press system</title>
+<meta name="description" content="The shared design system for Composer's final mockups: tokens, components and every motion function, live.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="motion.js"></script>
+<style>
+/* Gallery layout only. Everything a page needs lives in system.css and motion.js. */
+.g-wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 var(--dp-gutter); }
+.g-top { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--dp-line); background: rgba(241, 245, 246, .84); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.g-top .g-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+.g-top .dp-brand { padding-left: 0; }
+.g-top__ctl { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.g-hero { padding: clamp(40px, 7vw, 88px) 0 clamp(28px, 4vw, 48px); background: var(--dp-haze-grad); }
+.g-hero .dp-display { max-width: 12ch; }
+.g-hero__lede { margin-top: 18px; max-width: 46rem; color: var(--dp-ink-2); font-size: clamp(15px, 1.2vw, 17.5px); }
+.g-hero__voice { margin-top: 22px; max-width: 40rem; font-size: clamp(1.25rem, 2vw, 1.7rem); color: var(--dp-ink); }
+.g-toc { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 6px; }
+.g-toc a {
+  display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 999px; text-decoration: none;
+  background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px var(--dp-line); color: var(--dp-ink-2); font-size: 13px;
+}
+.g-toc a span { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); }
+.g-toc a:hover { color: var(--dp-ink); background: #FFFFFF; }
+.g-sec { padding: clamp(44px, 6vw, 72px) 0; border-top: 1px solid var(--dp-line); scroll-margin-top: 64px; }
+.g-sec__head { display: grid; gap: 8px; max-width: 68ch; margin-bottom: 26px; }
+.g-sec__head h2 { font-size: clamp(26px, 3vw, 36px); font-stretch: 80%; letter-spacing: -.015em; line-height: 1.04; }
+.g-sec__head p { color: var(--dp-ink-2); font-size: 15px; }
+.g-cols { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.g-cols--3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.g-demo { display: grid; gap: 16px; min-width: 0; }
+.g-demo__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.g-demo__bar h3 { font-size: 17px; }
+.g-demo__bar .g-push { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.g-call { display: block; max-width: 100%; overflow-x: auto; padding: 8px 12px; border-radius: 8px; background: rgba(15, 37, 48, .045); font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); white-space: pre; }
+.g-label { font-size: 12.5px; color: var(--dp-ink-3); }
+.g-note { font-size: 13px; color: var(--dp-ink-2); }
+
+/* Tokens */
+.g-sw-group + .g-sw-group { margin-top: 22px; }
+.g-sw-group > h3 { font-size: 15px; margin-bottom: 10px; }
+.g-swatches { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.g-sw { min-width: 0; }
+.g-sw i { display: block; height: 58px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(15, 37, 48, .1); margin-bottom: 8px; }
+.g-sw b { display: block; font-size: 13.5px; font-weight: 600; }
+.g-sw code { display: block; font-size: 11px; color: var(--dp-ink-3); overflow-wrap: anywhere; }
+.g-sw span { display: block; font-size: 12px; color: var(--dp-ink-2); margin-top: 2px; }
+.g-type { display: grid; gap: 18px; }
+.g-type > div { display: grid; gap: 4px; padding-bottom: 16px; border-bottom: 1px solid var(--dp-line); min-width: 0; }
+.g-type small { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.g-type .dp-display { font-size: clamp(2.2rem, 5vw, 4.4rem); }
+.g-shadows { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); padding: 22px; }
+.g-shadows > div { height: 88px; border-radius: 12px; background: #FFFFFF; display: grid; place-items: end start; padding: 10px 12px; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-2); }
+.g-radii { display: flex; flex-wrap: wrap; gap: 12px; }
+.g-radii > div { width: 74px; height: 54px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--dp-line-2); display: grid; place-items: end start; padding: 6px 8px; font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-2); }
+.g-space { display: grid; gap: 6px; }
+.g-space div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-2); }
+.g-space i { display: block; height: 10px; border-radius: 3px; background: var(--dp-signal-tint); box-shadow: inset 0 0 0 1px var(--dp-signal-line); }
+.g-lines { display: grid; gap: 10px; }
+.g-lines div { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 10px; font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-2); }
+.g-lines i { display: block; height: 0; }
+.g-surfaces { padding: clamp(18px, 3vw, 32px); display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+
+/* Shell frames */
+.g-shells { display: grid; gap: 22px; }
+.g-shells__row { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.g-shells__mid { flex: 1 1 520px; max-width: 800px; min-width: 0; }
+.g-shells__narrow { flex: 0 1 400px; max-width: 400px; min-width: 0; width: 100%; }
+.g-shells .g-label { display: block; margin-bottom: 8px; }
+.g-frame-wide { --dp-frame-h: 520px; }
+.g-shells__narrow .dp-app--framed { --dp-frame-h: 600px; }
+
+/* Demos */
+.g-dies-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px; }
+.g-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.g-count > span:not(.dp-flap) { font-size: 13.5px; color: var(--dp-ink-2); }
+.g-flaps { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; }
+.g-flaps > div { display: grid; gap: 6px; min-width: 0; }
+.g-tapes { display: flex; flex-wrap: wrap; gap: 28px 40px; align-items: flex-start; }
+.g-tape { display: grid; gap: 14px; justify-items: start; min-width: 0; max-width: 100%; }
+.g-tape__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; color: var(--dp-ink-2); }
+.g-slip-side { display: grid; gap: 10px; align-content: start; }
+.g-stamp-wrap { max-width: 640px; }
+.g-live { display: grid; gap: 14px; }
+.g-live__bottom { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.g-clock { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dp-ink-2); }
+.g-dup { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.g-dup .g-label { font-size: 15px; color: var(--dp-ink-2); }
+.g-hud { padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .72); box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), var(--dp-shadow-2); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.g-hud p { font-size: 12.5px; color: var(--dp-ink-2); margin-top: 4px; }
+.g-legend-bg { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .72); width: max-content; max-width: 100%; }
+.g-const-ctl { display: grid; gap: 4px; margin-top: 14px; max-width: 560px; }
+.g-const-ctl output { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink); }
+.g-readout { min-height: 3em; font-size: 13.5px; color: var(--dp-ink-2); }
+.g-readout b { color: var(--dp-ink); }
+.g-gsm-preview { padding: 14px 16px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--dp-line-card); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; min-height: 72px; }
+.g-gsm-stats { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: flex-end; }
+.g-gsm-stats > div { display: grid; gap: 4px; }
+.g-gsm-stats .g-label { font-size: 12px; }
+.g-gsm-stats > div > b { font-family: var(--dp-font-mono); font-weight: 500; font-size: 14px; }
+.g-previews { padding: clamp(18px, 4vw, 44px); display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; justify-content: center; }
+.g-previews .dp-mail { flex: 1 1 340px; max-width: 520px; }
+.g-ref { width: 100%; }
+.g-ref td:first-child, .g-ref th:first-child { white-space: nowrap; }
+.g-ref code { font-size: 12px; }
+@media (max-width: 520px) {
+  .g-top__ctl { margin-left: 0; }
+  .g-space div { grid-template-columns: 100px minmax(0, 1fr); }
+  .g-lines div { grid-template-columns: 100px minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#g-main">Skip to the components</a>
+
+<header class="g-top">
+  <div class="g-wrap">
+    <a class="dp-brand" href="#g-main"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+    <span class="dp-tag">Daylight Press · system v1.0</span>
+    <div class="g-top__ctl">
+      <button class="dp-btn dp-btn--primary dp-btn--sm" type="button" id="g-play-all"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Play every demo</button>
+      <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" id="g-reduce" aria-pressed="false">Preview reduced motion</button>
+    </div>
+  </div>
+</header>
+
+<main id="g-main">
+<section class="g-hero" aria-labelledby="g-title">
+  <div class="g-wrap">
+    <p class="dp-eyebrow">Final mockups · shared system</p>
+    <h1 class="dp-display" id="g-title" style="margin-top:10px">Daylight Press</h1>
+    <p class="g-hero__lede">The look of Daylight Signal (mist and sky, ink, Signal orange, frosted glass, soft long shadows) with the motion of Work Order: die-cut chips, split-flap counters, receipt tape, the routing slip, the stamp and the ticket conveyor. The machine moves mechanically; the person moves smoothly. Every page links <code>system.css</code> and <code>motion.js</code>; this page shows every token and component, and runs every motion function live.</p>
+    <p class="g-hero__voice dp-voice-text" lang="tr">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.</p>
+    <nav class="g-toc" aria-label="Sections">
+      <a href="#g-colour"><span>01</span>Colour</a><a href="#g-type"><span>02</span>Type</a><a href="#g-surfaces"><span>03</span>Surfaces</a>
+      <a href="#g-shell"><span>04</span>App shell</a><a href="#g-controls"><span>05</span>Controls</a><a href="#g-pills"><span>06</span>Pills</a>
+      <a href="#g-chips"><span>07</span>Chips</a><a href="#g-data"><span>08</span>Data</a><a href="#g-feedback"><span>09</span>Feedback</a>
+      <a href="#g-flap"><span>10</span>Split-flap</a><a href="#g-tape"><span>11</span>Receipt tape</a><a href="#g-slip"><span>12</span>Routing slip</a>
+      <a href="#g-stamp"><span>13</span>Sign-off</a><a href="#g-conveyor"><span>14</span>Conveyor</a><a href="#g-circle"><span>15</span>Circled zero</a>
+      <a href="#g-constellation"><span>16</span>Constellation</a><a href="#g-gsm"><span>17</span>SMS counter</a><a href="#g-previews"><span>18</span>Previews</a>
+      <a href="#g-api"><span>19</span>Reference</a>
+    </nav>
+  </div>
+</section>
+
+<!-- 01 COLOUR -->
+<section class="g-sec dp-cq" id="g-colour" aria-labelledby="h-colour">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">01 · Tokens</p><h2 id="h-colour">Colour</h2><p>Light only (<code>color-scheme: light</code>). Text uses the ink tokens or the <code>-ink</code> shade of a signal; the plain signals are for fills, dots and lines. SMS and email were checked as a pair for colour-blind separation (ΔE 29.6); Signal orange is under 3:1 on the plane, so every channel mark carries a label or count.</p></header>
+    <div class="g-sw-group"><h3>Ground</h3>
+      <div class="g-swatches">
+        <div class="g-sw"><i style="background:#F1F5F6"></i><b>Mist</b><code>--dp-mist · #F1F5F6</code><span>Page ground</span></div>
+        <div class="g-sw"><i style="background:linear-gradient(180deg,#C6DCE6,#DAE8EE 40%,#EFF5F6)"></i><b>Sky</b><code>--dp-sky · #C6DCE6</code><span>Daylight stage, haze</span></div>
+        <div class="g-sw"><i style="background:#EFF5F6"></i><b>Haze</b><code>--dp-haze · #EFF5F6</code><span>Horizon, far points</span></div>
+        <div class="g-sw"><i style="background:#FFFFFF"></i><b>White</b><code>--dp-white · #FFFFFF</code><span>Cards, fields, paper</span></div>
+        <div class="g-sw"><i style="background:#F4F7F8"></i><b>Panel</b><code>--dp-panel · #F4F7F8</code><span>Quiet fill in cards</span></div>
+        <div class="g-sw"><i style="background:#E1EAED"></i><b>Well</b><code>--dp-well · #E1EAED</code><span>Avatar, inactive tracks</span></div>
+      </div>
+    </div>
+    <div class="g-sw-group"><h3>Ink</h3>
+      <div class="g-swatches">
+        <div class="g-sw"><i style="background:#0F2530"></i><b>Ink</b><code>--dp-ink · #0F2530</code><span>Primary text</span></div>
+        <div class="g-sw"><i style="background:#46606A"></i><b>Ink 2</b><code>--dp-ink-2 · #46606A</code><span>Secondary text</span></div>
+        <div class="g-sw"><i style="background:#536A73"></i><b>Ink 3</b><code>--dp-ink-3 · #536A73</code><span>Muted text, 4.5:1 on mist</span></div>
+        <div class="g-sw"><i style="background:#3E5A66"></i><b>Slate</b><code>--dp-slate · #3E5A66</code><span>Ground points</span></div>
+        <div class="g-sw"><i style="background:#8FA2A9"></i><b>Mute</b><code>--dp-mute · #8FA2A9</code><span>Undelivered marks, not text</span></div>
+      </div>
+    </div>
+    <div class="g-sw-group"><h3>Signals</h3>
+      <div class="g-swatches">
+        <div class="g-sw"><i style="background:#F25A1D"></i><b>Signal</b><code>--dp-signal · #F25A1D</code><span>Primary action, audience, SMS</span></div>
+        <div class="g-sw"><i style="background:#B43C08"></i><b>Signal ink</b><code>--dp-signal-ink · #B43C08</code><span>Signal as text</span></div>
+        <div class="g-sw"><i style="background:#2A5BD7"></i><b>Cobalt</b><code>--dp-cobalt · #2A5BD7</code><span>Email, focus, accepted, mock</span></div>
+        <div class="g-sw"><i style="background:#2148B8"></i><b>Cobalt ink</b><code>--dp-cobalt-ink · #2148B8</code><span>Links, cobalt text</span></div>
+        <div class="g-sw"><i style="background:#D0213C"></i><b>Alarm</b><code>--dp-alarm · #D0213C</code><span>Errors, 429, failed</span></div>
+        <div class="g-sw"><i style="background:#B42318"></i><b>Alarm ink</b><code>--dp-alarm-ink · #B42318</code><span>Error text</span></div>
+        <div class="g-sw"><i style="background:#1E9E5A"></i><b>Leaf</b><code>--dp-leaf · #1E9E5A</code><span>Delivered, healthy, safe demo</span></div>
+        <div class="g-sw"><i style="background:#127042"></i><b>Leaf ink</b><code>--dp-leaf-ink · #127042</code><span>Success text</span></div>
+      </div>
+    </div>
+    <div class="g-sw-group"><h3>Channels</h3>
+      <div class="g-swatches">
+        <div class="g-sw"><i style="background:#F25A1D"></i><b>SMS</b><code>--dp-sms · #F25A1D</code><span>Points, ticket edge; lines use --dp-sms-line #E0561B</span></div>
+        <div class="g-sw"><i style="background:#2A5BD7"></i><b>Email</b><code>--dp-email · #2A5BD7</code><span>Points, ticket edge, lines</span></div>
+        <div class="g-sw"><i style="background:radial-gradient(circle at 50% 50%,#F25A1D 0 13px,#FFFFFF 13px 17px,#2A5BD7 17px 22px,#FFFFFF 22px)"></i><b>Both</b><code>orange core, cobalt ring</code><span>Consented to both channels</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 TYPE -->
+<section class="g-sec dp-cq" id="g-type" aria-labelledby="h-type">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">02 · Tokens</p><h2 id="h-type">Type</h2><p>Four voices. Bricolage Grotesque, condensed, for display and numbers. Instrument Serif italic only for the marketer's own words. Instrument Sans for the interface. IBM Plex Mono for data, codes and logs.</p></header>
+    <div class="g-type">
+      <div><small>.dp-display · Bricolage Grotesque 600 · width 78% · --dp-text-hero</small><span class="dp-display">1,284 people match</span></div>
+      <div><small>.dp-h1 / .dp-pagehead__title · 28–40px</small><span class="dp-h1">Sepet hatırlatma · %30</span></div>
+      <div><small>.dp-h2 · 22px</small><span class="dp-h2">Review and edit</span></div>
+      <div><small>.dp-h3 · 17px</small><span class="dp-h3">Audience</span></div>
+      <div><small>.dp-voice-text · Instrument Serif italic · the marketer's voice</small><span class="dp-voice-text" style="font-size:28px" lang="tr">Samimi ama kısa olsun.</span></div>
+      <div><small>body · Instrument Sans 16 / 14.5 / 13</small><span>Edits are checked again before you approve.</span><span style="font-size:14.5px;color:var(--dp-ink-2)">Consent is re-checked right before each send, not only when the audience was built.</span></div>
+      <div><small>.dp-mono · IBM Plex Mono · data and logs</small><span class="dp-mono" style="font-size:13px">14:02:11 sms · 429 Too Many Requests · channel paused 1 s</span></div>
+      <div><small>.dp-eyebrow · mono 11.5 uppercase</small><span class="dp-eyebrow">Claude · routing slip</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 SURFACES -->
+<section class="g-sec dp-cq" id="g-surfaces" aria-labelledby="h-surf">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">03 · Tokens</p><h2 id="h-surf">Surfaces, hairlines, shadows, radii, spacing</h2><p>Frosted glass only where it carries UI over the daylight plane (<code>.dp-stage</code>); solid white cards everywhere else. Borders are 1 px hairlines, 1.5 px at most. Depth comes from soft, long shadows, never thick strokes.</p></header>
+    <div class="dp-stage">
+      <div class="g-surfaces">
+        <div class="dp-panel"><div class="dp-panel__head"><span class="dp-panel__title">.dp-panel</span><span class="dp-panel__aside">frosted</span></div><p class="g-note">Over the daylight stage: previews, the brief, overlays. Blur 18 px, saturate 1.4.</p></div>
+        <div class="dp-panel dp-panel--tilt"><div class="dp-panel__head"><span class="dp-panel__title">.dp-panel--tilt</span></div><p class="g-note">Leans back like a screen on a desk. Flat under 900 px and under reduced motion.</p></div>
+        <div class="dp-card"><div class="dp-card__head"><span class="dp-card__title">.dp-card</span><span class="dp-card__aside">solid</span></div><p class="g-note">The default container for app content.</p></div>
+        <div class="dp-card dp-card--quiet"><div class="dp-card__head"><span class="dp-card__title">.dp-card--quiet</span></div><p class="g-note">Nested groups inside a card.</p></div>
+      </div>
+    </div>
+    <div class="g-cols" style="margin-top:22px">
+      <div class="dp-card">
+        <div class="dp-card__head"><span class="dp-card__title">Shadows</span></div>
+        <div class="g-shadows" style="padding:4px">
+          <div style="box-shadow:var(--dp-shadow-1)">--dp-shadow-1</div>
+          <div style="box-shadow:var(--dp-shadow-2)">--dp-shadow-2</div>
+          <div style="box-shadow:var(--dp-shadow-chip)">--dp-shadow-chip</div>
+          <div style="box-shadow:var(--dp-shadow-lift)">--dp-shadow-lift</div>
+          <div style="box-shadow:var(--dp-shadow-win)">--dp-shadow-win</div>
+        </div>
+      </div>
+      <div class="dp-card dp-stack">
+        <div class="dp-card__head" style="margin:0"><span class="dp-card__title">Hairlines</span></div>
+        <div class="g-lines">
+          <div><span>--dp-line</span><i style="border-top:1px solid var(--dp-line)"></i></div>
+          <div><span>--dp-line-2</span><i style="border-top:1px solid var(--dp-line-2)"></i></div>
+          <div><span>--dp-line-card</span><i style="border-top:1px solid var(--dp-line-card)"></i></div>
+          <div><span>--dp-line-ctl</span><i style="border-top:1px solid var(--dp-line-ctl)"></i></div>
+          <div><span>dashed (dies)</span><i style="border-top:1px dashed rgba(15,37,48,.34)"></i></div>
+        </div>
+        <div class="dp-card__head" style="margin:8px 0 0"><span class="dp-card__title">Radii</span></div>
+        <div class="g-radii">
+          <div style="border-radius:4px">xs 4</div><div style="border-radius:6px">sm 6</div><div style="border-radius:10px">md 10</div>
+          <div style="border-radius:14px">lg 14</div><div style="border-radius:18px">xl 18</div><div style="border-radius:28px">2xl 28</div><div style="border-radius:999px">pill</div>
+        </div>
+      </div>
+      <div class="dp-card dp-stack">
+        <div class="dp-card__head" style="margin:0"><span class="dp-card__title">Spacing (4 px base)</span></div>
+        <div class="g-space">
+          <div><span>--dp-space-1</span><i style="width:4px"></i></div><div><span>--dp-space-2</span><i style="width:8px"></i></div>
+          <div><span>--dp-space-3</span><i style="width:12px"></i></div><div><span>--dp-space-4</span><i style="width:16px"></i></div>
+          <div><span>--dp-space-5</span><i style="width:20px"></i></div><div><span>--dp-space-6</span><i style="width:24px"></i></div>
+          <div><span>--dp-space-7</span><i style="width:32px"></i></div><div><span>--dp-space-8</span><i style="width:40px"></i></div>
+          <div><span>--dp-space-9</span><i style="width:48px"></i></div><div><span>--dp-space-10</span><i style="width:64px"></i></div>
+        </div>
+        <p class="g-note">Page gutter: <code>--dp-gutter</code> = clamp(16px, 3.2vw, 36px).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 SHELL -->
+<section class="g-sec" id="g-shell" aria-labelledby="h-shell">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">04 · Layout</p><h2 id="h-shell">App shell</h2><p>One shell for every app screen: rail (Campaigns, New campaign, System), top bar with the environment badge, the LLM badge and the user, and the main area. The shell is a size container, so it collapses by its own width: a full rail from 1000 px, an icon rail from 720 px, and a top strip below that. <code>.dp-app--framed</code> puts a shell inside a page, as here.</p></header>
+    <div class="g-shells">
+      <div>
+        <span class="g-label">Desktop · full rail</span>
+        <div class="dp-app dp-app--framed g-frame-wide" id="g-shell-src">
+          <div class="dp-shell">
+            <aside class="dp-rail" aria-label="App">
+              <a class="dp-brand" href="#g-shell"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+              <nav class="dp-nav" aria-label="Main">
+                <a class="dp-nav__item" href="#g-shell" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+                <a class="dp-nav__item dp-nav__item--new" href="#g-shell"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+                <a class="dp-nav__item" href="#g-shell"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+              </nav>
+              <p class="dp-rail__foot">Composer 0.1 · example data</p>
+            </aside>
+            <header class="dp-topbar">
+              <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Campaigns</span></li></ol></nav></div>
+              <div class="dp-topbar__meta">
+                <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+                <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+                <span class="dp-avatar" role="img" aria-label="Signed in as Elif K.">EK</span>
+              </div>
+            </header>
+            <div class="dp-main">
+              <div class="dp-pagehead">
+                <div><h2 class="dp-pagehead__title">Campaigns</h2><p class="dp-pagehead__sub">One live now. Example data.</p></div>
+                <div class="dp-pagehead__actions"><a class="dp-btn dp-btn--primary" href="#g-shell"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</a></div>
+              </div>
+              <div class="dp-table-wrap">
+                <table class="dp-table">
+                  <thead><tr><th scope="col">Campaign</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col" class="is-num">Sent</th><th scope="col" class="is-num">Delivered</th><th scope="col" class="is-num">Duplicates</th></tr></thead>
+                  <tbody>
+                    <tr><td><a class="dp-table__link" href="#g-conveyor" lang="tr">Sepet hatırlatma · %30</a></td><td><span class="dp-status dp-status--sending">sending</span></td><td><span class="dp-progress dp-progress--sms" style="--p:.62"><i></i></span> <span class="dp-progress dp-progress--email" style="--p:.62"><i></i></span></td><td class="is-num">1,283</td><td class="is-num">1,201</td><td class="is-num">0</td></tr>
+                    <tr><td><a class="dp-table__link" href="#g-shell" lang="tr">Black Friday erken erişim</a></td><td><span class="dp-status dp-status--completed">completed</span></td><td><span class="dp-mask">3 days ago</span></td><td class="is-num">4,210</td><td class="is-num">97.8%</td><td class="is-num">0</td></tr>
+                    <tr><td><a class="dp-table__link" href="#g-shell" lang="tr">Yeni üyelere hoş geldin</a></td><td><span class="dp-status dp-status--draft">draft</span></td><td><span class="dp-mask">proposal ready</span></td><td class="is-num">–</td><td class="is-num">–</td><td class="is-num">–</td></tr>
+                    <tr><td><a class="dp-table__link" href="#g-shell" lang="tr">Ankara mağaza açılışı</a></td><td><span class="dp-status dp-status--scheduled">scheduled</span></td><td><span class="dp-mask">1 Dec 10:00</span> <span class="dp-tag">extra B1</span></td><td class="is-num">–</td><td class="is-num">–</td><td class="is-num">–</td></tr>
+                    <tr><td><a class="dp-table__link" href="#g-shell" lang="tr">Kış koleksiyonu A/B</a></td><td><span class="dp-status dp-status--completed">completed</span></td><td><span class="dp-tag">extra B2</span></td><td class="is-num">3,060</td><td class="is-num">98.1%</td><td class="is-num">0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="g-shells__row">
+        <div class="g-shells__mid"><span class="g-label">720–999 px · icon rail (hover a rail icon for its label)</span><div id="g-shell-mid"></div></div>
+        <div class="g-shells__narrow"><span class="g-label">Under 720 px · top strip, badges wrap</span><div id="g-shell-narrow"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 CONTROLS -->
+<section class="g-sec dp-cq" id="g-controls" aria-labelledby="h-ctl">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">05 · Components</p><h2 id="h-ctl">Controls</h2><p>One primary action per screen, in Signal with ink text. Use <code>aria-disabled="true"</code> with <code>data-dp-tip</code> when a disabled control must explain itself; it stays focusable.</p></header>
+    <div class="g-cols">
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Buttons</span>
+        <div class="dp-row">
+          <button class="dp-btn dp-btn--primary" type="button">Approve and send<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></button>
+          <button class="dp-btn dp-btn--secondary" type="button">Save draft</button>
+          <button class="dp-btn dp-btn--danger" type="button">Cancel campaign</button>
+          <button class="dp-btn dp-btn--ghost" type="button">Discard</button>
+        </div>
+        <div class="dp-row">
+          <button class="dp-btn dp-btn--primary dp-btn--lg" type="button">Draft it</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--icon" type="button" aria-label="Close"><i class="dp-ico dp-ico--x" aria-hidden="true"></i></button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="later"><i class="dp-ico dp-ico--pause dp-ico--sm" aria-hidden="true"></i>Pause</button>
+          <button class="dp-btn dp-btn--danger dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="later"><i class="dp-ico dp-ico--stop dp-ico--sm" aria-hidden="true"></i>Cancel</button>
+        </div>
+        <span class="dp-card__title" style="margin-top:6px">Segmented</span>
+        <div class="dp-segmented" role="group" aria-label="Preview as">
+          <button type="button" aria-pressed="true">Elif</button><button type="button" aria-pressed="false">Mert</button><button type="button" aria-pressed="false">Gülşahnur</button>
+        </div>
+      </div>
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Fields</span>
+        <div class="dp-field"><label class="dp-label" for="g-in-name">Campaign name</label><input class="dp-input" id="g-in-name" type="text" value="Sepet hatırlatma · %30" lang="tr"></div>
+        <div class="dp-field"><label class="dp-label" for="g-in-subj">Email subject <span class="dp-label__aside">48 / 80</span></label><input class="dp-input" id="g-in-subj" type="text" lang="tr" value="{{first_name}}, sepetin seni bekliyor: %30 indirim içeride"></div>
+        <div class="dp-field"><label class="dp-label" for="g-in-bad">SMS text</label><input class="dp-input" id="g-in-bad" type="text" lang="tr" value="Selam {{last_name}}, sepetindeki ürünler seni bekliyor!" aria-invalid="true" aria-describedby="g-in-bad-err"><p class="dp-error" id="g-in-bad-err"><span><span class="dp-mono">{{last_name}}</span> is not a known variable. Use <span class="dp-mono">{{first_name}}</span>.</span></p></div>
+        <div class="dp-field"><label class="dp-label" for="g-in-sel">Preview as</label><select class="dp-select" id="g-in-sel"><option>Elif K. · Kadıköy</option><option>Mert A. · Beşiktaş</option><option>Gülşahnur Y. · Bakırköy (longest name)</option></select></div>
+        <div class="dp-field"><label class="dp-label" for="g-in-ref">Ask Claude to change something</label><textarea class="dp-textarea" id="g-in-ref" rows="2" placeholder="Make the SMS shorter">Make the SMS shorter</textarea><p class="dp-help">Refinements go through the same checks as the first draft.</p></div>
+      </div>
+    </div>
+    <div class="dp-stage" style="margin-top:20px;padding:clamp(16px,3vw,32px)">
+      <div class="dp-field">
+        <label class="dp-label" for="g-voice">Brief · <span class="dp-mono">.dp-voice</span>, the marketer's own words</label>
+        <textarea class="dp-voice" id="g-voice" rows="3" lang="tr">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.</textarea>
+        <p class="dp-help">Remind İstanbul shoppers who added to cart in the last 30 days but didn't buy: 30% off. Friendly but short.</p>
+      </div>
+      <div class="dp-row" style="margin-top:14px">
+        <span class="g-label">Start from</span>
+        <button class="dp-btn dp-btn--secondary dp-btn--sm dp-voice-text" type="button" lang="tr" style="font-weight:400;font-size:15px">Sepet hatırlatma</button>
+        <button class="dp-btn dp-btn--secondary dp-btn--sm dp-voice-text" type="button" lang="tr" style="font-weight:400;font-size:15px">Ankara'ya teşekkür</button>
+        <button class="dp-btn dp-btn--secondary dp-btn--sm dp-voice-text" type="button" lang="tr" style="font-weight:400;font-size:15px">Doğum günü çeki</button>
+        <button class="dp-btn dp-btn--primary" type="button" style="margin-left:auto">Draft it<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 PILLS -->
+<section class="g-sec dp-cq" id="g-pills" aria-labelledby="h-pills">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">06 · Components</p><h2 id="h-pills">Pills</h2><p>Three families that must never be confused. Campaign status is round body type. Message state is square mono: data, not status. Health pills name a service and its mode. Colour always comes with a word.</p></header>
+    <div class="g-cols">
+      <div class="dp-card dp-stack"><span class="dp-card__title">Campaign status · .dp-status--*</span>
+        <div class="dp-row"><span class="dp-status dp-status--draft">draft</span><span class="dp-status dp-status--approving">approving</span><span class="dp-status dp-status--sending">sending</span><span class="dp-status dp-status--completed">completed</span><span class="dp-status dp-status--failed">failed</span><span class="dp-status dp-status--scheduled">scheduled</span></div>
+      </div>
+      <div class="dp-card dp-stack"><span class="dp-card__title">Message state · .dp-state--*</span>
+        <div class="dp-row"><span class="dp-state dp-state--queued">queued</span><span class="dp-state dp-state--sending">sending</span><span class="dp-state dp-state--accepted">accepted</span><span class="dp-state dp-state--delivered">delivered</span><span class="dp-state dp-state--undelivered">undelivered</span><span class="dp-state dp-state--failed">failed</span><span class="dp-state dp-state--skipped">skipped</span></div>
+        <p class="g-note">Skipped means consent was withdrawn after approval (A2).</p>
+      </div>
+      <div class="dp-card dp-stack"><span class="dp-card__title">Health · .dp-health--up / mock / prod / down</span>
+        <div class="dp-row"><span class="dp-health dp-health--up">crm <b>up</b></span><span class="dp-health dp-health--mock">sms-service <b>mock</b></span><span class="dp-health dp-health--mock">email-service <b>mock</b></span><span class="dp-health dp-health--up">queue <b>0 lag</b></span></div>
+        <div class="dp-row"><span class="dp-health dp-health--prod">email-service <b>prod</b></span><span class="dp-health dp-health--down">crm <b>down</b></span></div>
+      </div>
+      <div class="dp-card dp-stack"><span class="dp-card__title">Badges and tags</span>
+        <div class="dp-row"><span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span></div>
+        <div class="dp-row"><span class="dp-env dp-env--uat"><b>UAT</b><span>real email to the allowlisted inbox · SMS mocked</span></span></div>
+        <div class="dp-row"><span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span><span class="dp-llm dp-llm--mock"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>mock LLM</span><span class="dp-tag">example data</span><span class="dp-tag dp-tag--signal">extra B2</span><span class="dp-tag dp-tag--cobalt">read-only</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 CHIPS -->
+<section class="g-sec dp-cq" id="g-chips" aria-labelledby="h-chips">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">07 · Components · motion</p><h2 id="h-chips">Die-cut chips and variables</h2><p>Each rule chip sits in its die. <code>DP.punch</code> pops it out with a small overshoot; <code>DP.unpunch</code> drops it back flat, dashed and struck through, ready to punch back in. The consent chip is added by the system and refuses removal. Removing a rule re-counts with split-flaps and re-filters the constellation in section 16.</p></header>
+    <div class="dp-card g-demo">
+      <div class="g-demo__bar"><h3>Segment rule</h3><div class="g-push"><button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" id="g-try-sys">Try removing consent</button><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-replay="punch"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button></div></div>
+      <div class="g-dies-row">
+        <ul class="dp-dies" id="g-dies" aria-label="Segment rule">
+          <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:-1.5deg" data-factor=".46"><span class="dp-chip__no" aria-hidden="true">1</span><span class="dp-chip__text" lang="tr">city = İstanbul</span><button class="dp-chip__x" type="button" aria-label="Remove rule: city = İstanbul"></button></span></li>
+          <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:1.2deg" data-factor=".74"><span class="dp-chip__no" aria-hidden="true">2</span><span class="dp-chip__text">cart_add in last 30 days</span><button class="dp-chip__x" type="button" aria-label="Remove rule: cart_add in last 30 days"></button></span></li>
+          <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:-.8deg" data-factor=".8112"><span class="dp-chip__no" aria-hidden="true">3</span><span class="dp-chip__text">no purchase in last 30 days</span><button class="dp-chip__x" type="button" aria-label="Remove rule: no purchase in last 30 days"></button></span></li>
+          <li class="dp-die"><span class="dp-chip dp-chip--sys" style="--dp-chip-r:1.6deg" id="g-sys-chip"><span class="dp-chip__no" aria-hidden="true">SYS</span><span class="dp-chip__text">consent: SMS / email</span><span class="dp-chip__lock" aria-hidden="true"></span></span></li>
+        </ul>
+        <div class="g-count">
+          <span class="dp-flap dp-flap--lg" id="g-chip-count" data-dp-flap data-pad="4">1,284</span>
+          <span>of 5,000 customers · SMS <b id="g-chip-sms">1,102</b> · email <b id="g-chip-email">968</b></span>
+        </div>
+      </div>
+      <code class="g-call">chip.classList.contains('is-out') ? DP.punch(chip) : DP.unpunch(chip)
+DP.flap(count, 2791, { duration: 0.5 });  constellation.setLit(2791, { sms: 2395, email: 2104 })</code>
+    </div>
+    <div class="g-cols" style="margin-top:20px">
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Invalid rule from Claude</span>
+        <div class="dp-row"><span class="dp-chip dp-chip--invalid dp-chip--flat"><span class="dp-chip__text">city = Istanbull</span></span><i class="dp-ico dp-ico--arrow" aria-hidden="true"></i><span class="dp-chip dp-chip--flat"><span class="dp-chip__text" lang="tr">city = İstanbul</span></span></div>
+        <p class="dp-chip__fix">Not an allowed value. Normalised to the closest city, İstanbul.</p>
+      </div>
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Variables · .dp-var and .dp-var--invalid</span>
+        <p lang="tr">Selam <span class="dp-var">{{first_name}}</span>, sepetindeki ürünler seni bekliyor!</p>
+        <p lang="tr">Selam <span class="dp-var dp-var--invalid">{{last_name}}</span>, sepetindeki ürünler seni bekliyor!</p>
+        <p class="dp-error"><span>Unknown variable. Allowed: <span class="dp-mono">{{first_name}}</span>.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 DATA -->
+<section class="g-sec dp-cq" id="g-data" aria-labelledby="h-data">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">08 · Components</p><h2 id="h-data">Data</h2><p>Tables with masked PII, tabs, meters, outcome bars, tallies, the event log, the validation bar and the read-only rule.</p></header>
+    <div class="dp-table-wrap">
+      <table class="dp-table">
+        <caption>Sample · 5 of 1,284 · example data, masked</caption>
+        <thead><tr><th scope="col">Customer</th><th scope="col">District</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">SMS</th><th scope="col">Email</th><th scope="col" class="is-num">Last cart</th></tr></thead>
+        <tbody>
+          <tr><td>Elif K.</td><td lang="tr">Kadıköy</td><td class="dp-mask">+90555*****67</td><td class="dp-mask">e***@example.com</td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td class="is-num">3 d ago</td></tr>
+          <tr><td>Mert A.</td><td lang="tr">Beşiktaş</td><td class="dp-mask">+90532*****14</td><td class="dp-mask">m***@example.com</td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td><span class="dp-check dp-check--pending" role="img" aria-label="no"></span></td><td class="is-num">6 d ago</td></tr>
+          <tr><td>Zeynep T.</td><td lang="tr">Üsküdar</td><td class="dp-mask">+90541*****02</td><td class="dp-mask">z***@example.com</td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td class="is-num">11 d ago</td></tr>
+          <tr><td>Can D.</td><td lang="tr">Şişli</td><td class="dp-mask">+90505*****88</td><td class="dp-mask">c***@example.com</td><td><span class="dp-check dp-check--pending" role="img" aria-label="no"></span></td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td class="is-num">19 d ago</td></tr>
+          <tr><td lang="tr">Gülşahnur Y.</td><td lang="tr">Bakırköy</td><td class="dp-mask">+90544*****31</td><td class="dp-mask">g***@example.com</td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td><span class="dp-check" role="img" aria-label="yes"></span></td><td class="is-num">27 d ago</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="g-cols" style="margin-top:20px">
+      <div class="dp-card">
+        <div class="dp-tabs" role="tablist" aria-label="Message" data-dp-tabs>
+          <button class="dp-tab" role="tab" type="button" id="g-tab-a" aria-controls="g-tp-a" aria-selected="true">SMS</button>
+          <button class="dp-tab" role="tab" type="button" id="g-tab-b" aria-controls="g-tp-b" aria-selected="false">Email</button>
+          <button class="dp-tab" role="tab" type="button" id="g-tab-c" aria-controls="g-tp-c" aria-selected="false">A/B variant <span class="dp-tag">extra</span></button>
+        </div>
+        <div class="dp-tabpanel" role="tabpanel" id="g-tp-a" aria-labelledby="g-tab-a"><p lang="tr">Selam <span class="dp-var">{{first_name}}</span>, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</p></div>
+        <div class="dp-tabpanel" role="tabpanel" id="g-tp-b" aria-labelledby="g-tab-b" hidden><p lang="tr"><b><span class="dp-var">{{first_name}}</span>, sepetin seni bekliyor: %30 indirim içeride</b></p><p lang="tr" style="margin-top:6px;color:var(--dp-ink-2)">Merhaba <span class="dp-var">{{first_name}}</span>, sepetine eklediğin ürünleri unutmadık. Bugün gece yarısına kadar SEPET30 koduyla %30 indirimli tamamlayabilirsin. Keyifli alışverişler!</p></div>
+        <div class="dp-tabpanel" role="tabpanel" id="g-tp-c" aria-labelledby="g-tab-c" hidden><p class="g-note">Variant B splits the audience 50 / 50. Marked extra (B2).</p></div>
+      </div>
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Meters and outcome</span>
+        <div class="dp-meter dp-meter--sms"><span>SMS</span><span class="dp-meter__bar"><i style="--p:.858"></i></span><span class="dp-meter__val">1,102</span></div>
+        <div class="dp-meter dp-meter--email"><span>Email</span><span class="dp-meter__bar"><i style="--p:.754"></i></span><span class="dp-meter__val">968</span></div>
+        <div class="dp-outcome" role="img" aria-label="SMS outcome: 1,079 delivered, 14 undelivered, 9 failed"><i class="is-del" style="flex:1079"></i><i class="is-und" style="flex:14"></i><i class="is-fail" style="flex:9"></i></div>
+        <div class="dp-legend"><span class="dp-legend__item"><i class="dp-legend__key" style="background:var(--dp-leaf);box-shadow:none"></i>Delivered <b>1,079</b></span><span class="dp-legend__item"><i class="dp-legend__key" style="background:var(--dp-mute);box-shadow:none"></i>Undelivered <b>14</b></span><span class="dp-legend__item"><i class="dp-legend__key" style="background:var(--dp-alarm);box-shadow:none"></i>Failed <b>9</b></span></div>
+      </div>
+    </div>
+    <div class="g-cols" style="margin-top:20px">
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Tallies · SMS</span>
+        <dl class="dp-tally">
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Delivered</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" data-dp-flap>1,079</span></dd></div>
+          <div class="dp-tally__item"><dt class="dp-tally__label">Undelivered</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" data-dp-flap>14</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--alarm"><dt class="dp-tally__label">Failed</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" data-dp-flap>9</span><span class="dp-tally__sub">invalid number</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--sms"><dt class="dp-tally__label">Retried</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" data-dp-flap>37</span><span class="dp-tally__sub">429 / 5xx</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Duplicates</dt><dd class="dp-tally__value"><span data-dp-circle><span class="dp-flap dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span></dd></div>
+        </dl>
+      </div>
+      <div class="dp-card dp-stack">
+        <div class="dp-row"><span class="dp-card__title">Event log</span>
+          <div class="dp-filter" role="group" aria-label="Filter events" style="margin-left:auto" id="g-log-filter">
+            <button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="sms" aria-pressed="false">SMS</button><button type="button" data-f="email" aria-pressed="false">Email</button><button type="button" data-f="problems" aria-pressed="false">Problems</button>
+          </div>
+        </div>
+        <ol class="dp-log" id="g-log-demo" aria-label="Event log, newest first">
+          <li class="dp-log__item dp-log__item--ok" data-ch="sms"><time>14:02:12</time><span>sms · resumed</span></li>
+          <li class="dp-log__item dp-log__item--err" data-ch="sms"><time>14:02:11</time><span>sms · 429 Too Many Requests · channel paused 1 s</span></li>
+          <li class="dp-log__item dp-log__item--err" data-ch="email"><time>14:02:09</time><span>email · 503 · retry 2/5 in 0.8 s</span></li>
+          <li class="dp-log__item dp-log__item--human" data-ch="campaign"><time>14:02:05</time><span>campaign approved by Elif K. · 2,070 messages queued</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="dp-stack" style="margin-top:20px">
+      <div class="dp-checks" aria-label="Checks after personalisation">
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>SMS 116 / 160</span>
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Subject 48 / 80</span>
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Variables known</span>
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Consent filter on</span>
+      </div>
+      <div class="dp-checks dp-checks--bad" aria-label="Checks after personalisation, one failing">
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>SMS 121 / 160 worst case</span>
+        <span class="dp-checks__item is-bad"><span class="dp-check dp-check--bad" aria-hidden="true"></span>1 unknown variable</span>
+      </div>
+      <details class="dp-details">
+        <summary>Rule checked: allow-listed fields, compiled to parameterised SQL</summary>
+        <pre class="dp-code" lang="tr">{
+  <span class="k">"all"</span>: [
+    { <span class="k">"field"</span>: <span class="s">"city"</span>, <span class="k">"op"</span>: <span class="s">"eq"</span>, <span class="k">"value"</span>: <span class="s">"İstanbul"</span> },
+    { <span class="k">"event"</span>: <span class="s">"cart_add"</span>, <span class="k">"within_days"</span>: <span class="n">30</span> },
+    { <span class="k">"not"</span>: { <span class="k">"event"</span>: <span class="s">"purchase"</span>, <span class="k">"within_days"</span>: <span class="n">30</span> } }
+  ],
+  <span class="k">"consent"</span>: [<span class="s">"sms"</span>, <span class="s">"email"</span>]
+}</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 09 FEEDBACK -->
+<section class="g-sec dp-cq" id="g-feedback" aria-labelledby="h-fb">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">09 · Components</p><h2 id="h-fb">Banners, toasts, drawer, empty state</h2><p>Banners sit in the page; toasts float; the drawer is a native <code>&lt;dialog&gt;</code> opened with <code>DP.drawer(el).open()</code>, so focus, Esc and the backdrop come for free.</p></header>
+    <div class="dp-stack">
+      <div class="dp-banner"><i class="dp-ico dp-ico--info" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Rule checked</span><span class="dp-banner__text">Allow-listed fields only, compiled to parameterised SQL. Claude's rule never runs as SQL.</span></div></div>
+      <div class="dp-banner dp-banner--warning"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">SMS channel paused</span><span class="dp-banner__text">429 Too Many Requests. The whole channel waits for Retry-After 1 s, then resumes where it stopped.</span></div></div>
+      <div class="dp-banner dp-banner--error"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Proposal still invalid after 2 repairs</span><span class="dp-banner__text">The SMS is 171 characters for Gülşahnur (limit 160). Edit the copy yourself, or ask Claude again.</span></div><div class="dp-banner__actions"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Edit copy</button><button class="dp-btn dp-btn--primary dp-btn--sm" type="button">Ask again</button></div></div>
+      <div class="dp-banner dp-banner--mock"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Mock LLM</span><span class="dp-banner__text">No ANTHROPIC_API_KEY is set, so a scripted mock drafts the proposals. Validation, sending and tracking are real.</span></div></div>
+      <div class="dp-banner dp-banner--ok"><i class="dp-ico dp-ico--check" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Repaired</span><span class="dp-banner__text">First draft SMS was 171 characters for the longest name. The validator sent it back; Claude repaired it to 116 for Elif and 121 for Gülşahnur.</span></div></div>
+    </div>
+    <div class="g-cols" style="margin-top:20px">
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Toasts · DP.toast(text, {tone})</span>
+        <div class="dp-row">
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-toast="info">Info</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-toast="warning">Warning</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-toast="error">Error</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-toast="mock">Mock LLM</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-toast="ok">OK</button>
+        </div>
+        <span class="dp-card__title" style="margin-top:8px">Drawer · message inspector</span>
+        <div class="dp-row"><button class="dp-btn dp-btn--secondary" type="button" id="g-open-insp"><i class="dp-ico dp-ico--external" aria-hidden="true"></i>Open the inspector</button><span class="g-note">Tickets on the conveyor open it too.</span></div>
+        <span class="dp-card__title" style="margin-top:8px">Working</span>
+        <p class="dp-row" style="--dp-gap:10px"><span class="dp-spinner" aria-hidden="true"><i></i><i></i><i></i></span><span>Claude is reading the audience schema</span></p>
+      </div>
+      <div class="dp-empty">
+        <div class="dp-empty__art" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="dp-empty__title">No campaigns yet</p>
+        <p class="dp-empty__text">Write one sentence about who should hear from you and why. Claude drafts the audience, the SMS and the email; you decide what goes out.</p>
+        <a class="dp-btn dp-btn--primary" href="#g-controls"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 FLAP -->
+<section class="g-sec dp-cq" id="g-flap" aria-labelledby="h-flap">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">10 · Motion · system</p><h2 id="h-flap">Split-flap</h2><p>Every number that changes: audience counts, character counts, sent counts, clocks. A hard cut per change, a short mechanical flick on the tiles that changed. Counting runs in discrete steps, never smoothly.</p></header>
+    <div class="dp-card g-demo">
+      <div class="g-demo__bar"><h3>Counters</h3><div class="g-push"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-replay="flap"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button></div></div>
+      <div class="g-flaps">
+        <div><span class="g-label">Audience · --xl</span><span class="dp-flap dp-flap--xl" id="g-flap-aud" data-dp-flap data-pad="4">1,284</span></div>
+        <div><span class="g-label">Send clock · string · --ink --md</span><span class="dp-flap dp-flap--md dp-flap--ink" id="g-flap-clock" data-dp-flap>14:02:18</span></div>
+        <div><span class="g-label">SMS for Elif · --md</span><span class="g-count"><span class="dp-flap dp-flap--md" id="g-flap-sms" data-dp-flap data-pad="3">116</span><span>/ 160</span></span></div>
+        <div><span class="g-label">Subject for Elif · --md</span><span class="g-count"><span class="dp-flap dp-flap--md" id="g-flap-subj" data-dp-flap data-pad="2">48</span><span>/ 80</span></span></div>
+      </div>
+      <code class="g-call">DP.flap(el, 1284, { duration: 1.4 })       // counts from the current value in steps
+DP.flap(el, '14:02:11')                     // strings: one tile per digit, hard cut
+&lt;span class="dp-flap dp-flap--xl" data-dp-flap data-pad="4"&gt;1,284&lt;/span&gt;   // tiles at load</code>
+    </div>
+  </div>
+</section>
+
+<!-- 11 TAPE -->
+<section class="g-sec dp-cq" id="g-tape" aria-labelledby="h-tape">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">11 · Motion · system</p><h2 id="h-tape">Receipt tape</h2><p>Generated copy prints line by line out of the slot, torn top first, cut line last. <code>onProgress</code> reports characters as rendered for the preview name, so the counter beside the tape climbs with it. Variables count by their <code>data-value</code>.</p></header>
+    <div class="dp-card g-demo">
+      <div class="g-demo__bar"><h3>SMS and email, rendered for Elif</h3><div class="g-push"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-replay="tape"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button></div></div>
+      <div class="g-tapes">
+        <div class="g-tape">
+          <div class="dp-receipt-unit">
+            <div class="dp-receipt"><div class="dp-receipt__paper" id="g-tape-sms" lang="tr">
+              <span class="dp-receipt__row dp-receipt__head" lang="en">SMS · tape 01 · TR</span>
+              <span class="dp-receipt__row">Selam <span class="dp-var" data-value="Elif">{{first_name}}</span>,</span>
+              <span class="dp-receipt__row">sepetindeki ürünler seni</span>
+              <span class="dp-receipt__row">bekliyor! Bugüne özel %30</span>
+              <span class="dp-receipt__row">indirim kodun: SEPET30.</span>
+              <span class="dp-receipt__row">Kaçırma, gece yarısı bitiyor.</span>
+              <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+            </div></div>
+            <div class="dp-slot" aria-hidden="true"><span>sms</span><i class="dp-slot__led"></i></div>
+          </div>
+          <p class="g-tape__meta"><span>Rendered for Elif</span><span class="dp-flap dp-flap--md" id="g-tape-sms-n" data-dp-flap data-pad="3">116</span><span>/ 160 · UCS-2 (contains ı) · 2 SMS parts</span></p>
+        </div>
+        <div class="g-tape">
+          <div class="dp-receipt-unit">
+            <div class="dp-receipt"><div class="dp-receipt__paper" id="g-tape-email" lang="tr">
+              <span class="dp-receipt__row dp-receipt__head" lang="en">Email · tape 02 · TR</span>
+              <span class="dp-receipt__row dp-receipt__lab" lang="en">Subject</span>
+              <span class="dp-receipt__row"><span class="dp-var" data-value="Elif">{{first_name}}</span>, sepetin seni</span>
+              <span class="dp-receipt__row">bekliyor: %30 indirim içeride</span>
+              <span class="dp-receipt__row dp-receipt__lab" lang="en">Body</span>
+              <span class="dp-receipt__row" data-dp-nocount>Merhaba <span class="dp-var" data-value="Elif">{{first_name}}</span>,</span>
+              <span class="dp-receipt__row" data-dp-nocount>sepetine eklediğin ürünleri</span>
+              <span class="dp-receipt__row" data-dp-nocount>unutmadık. Bugün gece yarısına</span>
+              <span class="dp-receipt__row" data-dp-nocount>kadar SEPET30 koduyla %30</span>
+              <span class="dp-receipt__row" data-dp-nocount>indirimli tamamlayabilirsin.</span>
+              <span class="dp-receipt__row" data-dp-nocount>Keyifli alışverişler!</span>
+              <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+            </div></div>
+            <div class="dp-slot" aria-hidden="true"><span>email</span><i class="dp-slot__led"></i></div>
+          </div>
+          <p class="g-tape__meta"><span>Subject for Elif</span><span class="dp-flap dp-flap--md" id="g-tape-subj-n" data-dp-flap data-pad="2">48</span><span>/ 80</span></p>
+        </div>
+      </div>
+      <code class="g-call">DP.tape(paper, { onProgress: (chars) =&gt; DP.flap(counter, chars) })   // 116 for the SMS, 48 for the subject</code>
+    </div>
+  </div>
+</section>
+
+<!-- 12 SLIP -->
+<section class="g-sec dp-cq" id="g-slip" aria-labelledby="h-slip">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">12 · Motion · system</p><h2 id="h-slip">Routing slip</h2><p>Claude's tool calls as punched rows. Each row runs with its real timing (scaled for the demo), then the hole is punched and "done" lands. <code>onStep</code> lets a page update the audience count the moment <code>count_audience</code> returns.</p></header>
+    <div class="g-cols">
+      <div class="dp-slip">
+        <p class="dp-slip__head"><span>Claude · routing slip</span><span>4 tool calls</span></p>
+        <ol class="dp-slip__rows" id="g-slip-rows" aria-label="Claude's tool calls">
+          <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">get_schema</code><span class="dp-slip__label">Read the audience schema</span></span><span class="dp-slip__time">300 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+          <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">count_audience</code><span class="dp-slip__label">Count audience: 1,284</span></span><span class="dp-slip__time">200 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+          <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">sample_customers</code><span class="dp-slip__label">Sample 5 customers</span></span><span class="dp-slip__time">200 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+          <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">propose_campaign</code><span class="dp-slip__label">Propose campaign</span></span><span class="dp-slip__time">6.1 s</span><span class="dp-slip__stamp" aria-hidden="true">valid</span></li>
+        </ol>
+      </div>
+      <div class="dp-card g-slip-side">
+        <div class="g-demo__bar"><h3>Driven by onStep</h3><div class="g-push"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-replay="slip"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button></div></div>
+        <div class="g-count"><span class="dp-flap dp-flap--lg" id="g-slip-count" data-dp-flap data-pad="4">1,284</span><span>people match</span></div>
+        <p class="g-note" id="g-slip-status" role="status">Proposal validated: schema, limits after personalisation, known variables.</p>
+        <code class="g-call">DP.slip(list, steps, { timeScale: 0.3, onStep(i, phase) { … } })</code>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 SIGN-OFF -->
+<section class="g-sec dp-cq" id="g-stamp" aria-labelledby="h-stamp">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">13 · Motion · human</p><h2 id="h-stamp">Sign-off, signature and stamp</h2><p>The human moment. The signature draws smoothly; the stamp lands big, settles with an overshoot, and the sheet takes the hit. Signal ink, multiplied, with an ink texture and a slight tilt.</p></header>
+    <div class="g-demo g-stamp-wrap">
+      <div class="g-demo__bar"><h3>Approve</h3><div class="g-push"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-replay="stamp"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button></div></div>
+      <article class="dp-signoff" aria-label="Proof sign-off">
+        <header class="dp-signoff__head"><span>Proof sign-off · <span lang="tr">Sepet hatırlatma</span></span><span>example data</span></header>
+        <dl class="dp-signoff__rows">
+          <div class="dp-signoff__row"><dt>Audience</dt><dd>1,284 people<small>Rule checked, compiled to parameterised SQL</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>SMS</dt><dd>1,102 recipients · 116 / 160<small>Worst case 121 (Gülşahnur) · UCS-2 · 2 parts</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>Email</dt><dd>968 recipients · subject 48 / 80</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>Variables</dt><dd><span class="dp-var">{{first_name}}</span> only</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>Consent</dt><dd>Re-checked right before each send</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>Pacing</dt><dd>SMS 1,102 at 100/s ≈ 11 s<small>Email 968 at 100/s ≈ 10 s</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>Mode</dt><dd>Demo · providers mocked<small>Nothing reaches a real person</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+        </dl>
+        <div class="dp-signoff__foot">
+          <div class="dp-signoff__sign">
+            <div class="dp-signoff__line"><svg class="dp-sig" id="g-sig" viewBox="0 0 240 92" aria-hidden="true"><path d="M30 34 C16 24 4 40 18 46 C4 50 4 68 22 66 C34 65 40 58 46 52 C54 42 62 18 55 15 C47 13 46 42 50 60 C52 68 58 66 63 58 C65 54 67 50 69 47 C69 56 68 63 73 63 C78 63 80 57 82 52 C86 40 94 12 87 11 C78 10 80 52 82 79 C83 87 77 85 80 76 C84 62 92 58 100 56 C110 54 118 50 124 44 C122 54 120 64 117 73 C120 62 130 52 143 41 C134 53 132 61 147 70 C162 78 192 66 228 58"/></svg></div>
+            <p class="dp-signoff__name">Elif K. · CRM marketing · 14:02</p>
+          </div>
+          <div class="dp-signoff__slot" data-label="stamp">
+            <div class="dp-stamp" id="g-stampel" role="img" aria-label="Approved by Elif K. at 14:02"><span class="dp-stamp__big">Approved</span><span class="dp-stamp__small">Elif K. · 14:02</span></div>
+          </div>
+        </div>
+      </article>
+      <code class="g-call">DP.signature(path).then(() =&gt; DP.stamp(stamp))   // stamp starts with .is-pending until it lands</code>
+    </div>
+  </div>
+</section>
+
+<!-- 14 CONVEYOR -->
+<section class="g-sec dp-cq" id="g-conveyor" aria-labelledby="h-conv">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">14 · Motion · system</p><h2 id="h-conv">Ticket conveyor</h2><p>Real time, 100 messages a second per channel. Each ticket is a sampled send feeding past the rate gate. At 14:02:11 the SMS provider answers 429: the belt jams, the gate turns red, the tag slams on, and the whole channel waits out Retry-After. Tickets are recycled nodes; click one to open the inspector.</p></header>
+    <div class="dp-card g-live">
+      <div class="g-demo__bar">
+        <h3 lang="tr">Sepet hatırlatma · live</h3>
+        <span class="g-clock"><i class="dp-ico dp-ico--clock dp-ico--sm" aria-hidden="true"></i><span class="dp-flap dp-flap--sm dp-flap--ink" id="g-live-clock" data-dp-flap>14:02:18</span></span>
+        <div class="g-push">
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="later"><i class="dp-ico dp-ico--pause dp-ico--sm" aria-hidden="true"></i>Pause</button>
+          <button class="dp-btn dp-btn--danger dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="later"><i class="dp-ico dp-ico--stop dp-ico--sm" aria-hidden="true"></i>Cancel</button>
+          <button class="dp-btn dp-btn--primary dp-btn--sm" type="button" data-replay="conveyor"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+        </div>
+      </div>
+      <div class="dp-row"><span class="dp-health dp-health--up">crm <b>up</b></span><span class="dp-health dp-health--mock">sms-service <b>mock</b></span><span class="dp-health dp-health--mock">email-service <b>mock</b></span><span class="dp-health dp-health--up">queue <b>0 lag</b></span></div>
+      <div class="dp-conveyor" data-channel="sms">
+        <div class="dp-conveyor__slot"><b>SMS</b><span>queue → sms-service</span></div>
+        <div class="dp-conveyor__track" id="g-track-sms"></div>
+        <div class="dp-conveyor__meter">
+          <p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="g-sent-sms" data-dp-flap data-pad="4">1,102</span><span>/ 1,102 sent</span></p>
+          <p class="dp-conveyor__rate"><span class="dp-state dp-state--delivered" id="g-rate-sms">done</span><span class="dp-tag dp-tag--alarm">429 · paused 1 s</span></p>
+        </div>
+      </div>
+      <div class="dp-conveyor" data-channel="email">
+        <div class="dp-conveyor__slot"><b>Email</b><span>queue → email-service</span></div>
+        <div class="dp-conveyor__track" id="g-track-email"></div>
+        <div class="dp-conveyor__meter">
+          <p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="g-sent-email" data-dp-flap data-pad="3">968</span><span>/ 968 sent</span></p>
+          <p class="dp-conveyor__rate"><span class="dp-state dp-state--delivered" id="g-rate-email">done</span><span class="dp-tag">1 retry · 503</span></p>
+        </div>
+      </div>
+      <p class="g-note">Each ticket carries the idempotency key <span class="dp-mono">uuid5(campaign · recipient · channel)</span>, so a retry reuses it and nobody gets the same message twice.</p>
+      <div class="g-live__bottom">
+        <dl class="dp-tally" aria-label="SMS outcome">
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Delivered</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="g-t-del" data-dp-flap>1,079</span></dd></div>
+          <div class="dp-tally__item"><dt class="dp-tally__label">Undelivered</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="g-t-und" data-dp-flap>14</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--alarm"><dt class="dp-tally__label">Failed</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="g-t-fail" data-dp-flap>9</span><span class="dp-tally__sub">invalid number</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--sms"><dt class="dp-tally__label">Retried</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="g-t-retry" data-dp-flap>37</span><span class="dp-tally__sub">429 / 5xx</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Duplicates</dt><dd class="dp-tally__value"><span id="g-t-dup-ring" data-dp-circle><span class="dp-flap dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span></dd></div>
+        </dl>
+        <ol class="dp-log" id="g-live-log" aria-label="Event log, newest first" aria-live="polite">
+          <li class="dp-log__item dp-log__item--ok"><time>14:02:12</time><span>sms · resumed</span></li>
+          <li class="dp-log__item dp-log__item--err"><time>14:02:11</time><span>sms · 429 Too Many Requests · channel paused 1 s</span></li>
+          <li class="dp-log__item dp-log__item--err"><time>14:02:09</time><span>email · 503 · retry 2/5 in 0.8 s</span></li>
+          <li class="dp-log__item dp-log__item--human"><time>14:02:05</time><span>campaign approved by Elif K. · 2,070 messages queued</span></li>
+        </ol>
+      </div>
+      <code class="g-call">const sms = DP.conveyor(track, { total: 1102, ratePerSec: 100, pauseAt: 5, pauseFor: 1,
+  retryTickets: [{ seq: 21, label: '503 ↻ 2/5' }], onTick: (sent) =&gt; DP.flap(counter, sent), onEvent });
+sms.onTicketClick((t) =&gt; inspector.open());  sms.run();</code>
+    </div>
+  </div>
+</section>
+
+<!-- 15 CIRCLE -->
+<section class="g-sec dp-cq" id="g-circle" aria-labelledby="h-circle">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">15 · Motion · human mark</p><h2 id="h-circle">Circled zero</h2><p>The one number reviewers look for. A loose hand-drawn ring, in one stroke, around Duplicates 0. Put <code>data-dp-circle</code> on a wrapper (not on the flap itself) to have it drawn at load.</p></header>
+    <div class="dp-card g-demo">
+      <div class="g-demo__bar"><h3>Duplicates</h3><div class="g-push"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" data-replay="circle"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button></div></div>
+      <p class="g-dup"><span class="g-label">Duplicates, all channels</span><span id="g-zero" data-dp-circle><span class="dp-flap dp-flap--xl dp-flap--plain" data-dp-flap>0</span></span><span class="g-note">Same message to the same person, ever. Never moves.</span></p>
+      <code class="g-call">DP.circle(el)   // el wraps the number; colour via --dp-circle-color</code>
+    </div>
+  </div>
+</section>
+
+<!-- 16 CONSTELLATION -->
+<section class="g-sec dp-cq" id="g-constellation" aria-labelledby="h-const">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">16 · Visualisation</p><h2 id="h-const">Audience constellation</h2><p>5,000 customers as points on a daylight plane. The audience rises off the plane in its channel colour: SMS orange, email cobalt, both an orange point with a cobalt ring. Widening the rule spreads the audience across the plane. The canvas is decorative; the count, the legend and the sample table carry the information.</p></header>
+    <div class="dp-constellation" id="g-const">
+      <canvas class="dp-constellation__canvas" aria-hidden="true"></canvas>
+      <div class="dp-constellation__hud g-hud"><span class="dp-flap dp-flap--md" id="g-const-count" data-dp-flap data-pad="4">1,284</span><p>of 5,000 customers</p></div>
+      <div class="dp-constellation__legend"><div class="dp-legend g-legend-bg" id="g-const-legend">
+        <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--both"></i>Both <b data-k="both">786</b></span>
+        <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>SMS only <b data-k="smsOnly">316</b></span>
+        <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>Email only <b data-k="emailOnly">182</b></span>
+        <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--ground"></i>Not in audience <b data-k="out">3,716</b></span>
+      </div></div>
+      <div class="dp-constellation__tip" id="g-const-tip" hidden></div>
+    </div>
+    <div class="g-cols" style="margin-top:6px">
+      <div class="g-const-ctl">
+        <label class="dp-label" for="g-lit">Lit customers <output id="g-lit-out" for="g-lit">1,284</output></label>
+        <input class="dp-range" id="g-lit" type="range" min="0" max="5000" step="1" value="1284">
+        <p class="dp-help">The channel split follows the case: 1,102 SMS and 968 email for every 1,284.</p>
+      </div>
+      <p class="g-readout" id="g-const-readout" role="status">Hover or click a lit point to see a sample customer.</p>
+    </div>
+    <code class="g-call" style="margin-top:12px">const field = DP.constellation(canvas, { lit: 1284, sms: 1102, email: 968, onHover, onClick });
+field.setLit(2791, { sms: 2395, email: 2104 });</code>
+  </div>
+</section>
+
+<!-- 17 GSM -->
+<section class="g-sec dp-cq" id="g-gsm" aria-labelledby="h-gsm">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">17 · Logic</p><h2 id="h-gsm">SMS counter</h2><p>A real counter, not a mock. Characters are code points after NFC. One non-GSM character (ç ğ ı İ ş Ş; Ç is GSM, ç is not) turns the whole SMS into UCS-2. Parts are 160 / 153 for GSM-7 and 70 / 67 for UCS-2. Unknown variables are flagged as you type.</p></header>
+    <div class="g-cols">
+      <div class="dp-card dp-stack">
+        <div class="dp-field">
+          <label class="dp-label" for="g-gsm-in">SMS template</label>
+          <textarea class="dp-textarea" id="g-gsm-in" rows="4" lang="tr" aria-describedby="g-gsm-err g-gsm-help">Selam {{first_name}}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</textarea>
+          <p class="dp-error" id="g-gsm-err" hidden></p>
+          <p class="dp-help" id="g-gsm-help">Try <span class="dp-mono">{{last_name}}</span>, or replace ı and ç with i and c to see GSM-7.</p>
+        </div>
+        <div class="dp-segmented" role="group" aria-label="Preview as" id="g-gsm-as">
+          <button type="button" aria-pressed="true" data-name="Elif">Elif</button><button type="button" aria-pressed="false" data-name="Mert">Mert</button><button type="button" aria-pressed="false" data-name="Gülşahnur">Gülşahnur</button>
+        </div>
+      </div>
+      <div class="dp-card dp-stack">
+        <span class="dp-card__title">Rendered <span class="g-note" id="g-gsm-for">for Elif</span></span>
+        <p class="g-gsm-preview" id="g-gsm-preview" lang="tr"></p>
+        <div class="g-gsm-stats">
+          <div><span class="g-label">Characters</span><span class="g-count"><span class="dp-flap dp-flap--md" id="g-gsm-chars" data-dp-flap data-pad="3">116</span><span>/ 160</span></span></div>
+          <div><span class="g-label">Encoding</span><b id="g-gsm-enc">UCS-2</b></div>
+          <div><span class="g-label">Parts</span><b id="g-gsm-parts">2</b></div>
+          <div><span class="g-label">Units</span><b id="g-gsm-units">116</b></div>
+          <div><span class="g-label">Not in GSM-7</span><b id="g-gsm-non">ç ı</b></div>
+        </div>
+        <p class="g-note" id="g-gsm-worst">Worst case in this audience (Gülşahnur): 121 / 160.</p>
+        <code class="g-call">DP.counterGSM(text)  // {chars, encoding, units, parts, nonGsm}</code>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 18 PREVIEWS -->
+<section class="g-sec dp-cq" id="g-previews" aria-labelledby="h-prev">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">18 · Components</p><h2 id="h-prev">Phone and email previews</h2><p>What the recipient sees, rendered for one sample customer. Both frames lean back on the daylight stage; they flatten on small screens and under reduced motion.</p></header>
+    <div class="dp-row" style="margin-bottom:14px"><span class="g-label">Preview as</span>
+      <div class="dp-segmented" role="group" aria-label="Preview as" id="g-prev-as">
+        <button type="button" aria-pressed="true" data-name="Elif">Elif</button><button type="button" aria-pressed="false" data-name="Mert">Mert</button><button type="button" aria-pressed="false" data-name="Gülşahnur">Gülşahnur</button>
+      </div>
+      <span class="g-note">SMS <span class="dp-flap dp-flap--xs" id="g-prev-sms" data-dp-flap data-pad="3">116</span> / 160 · subject <span class="dp-flap dp-flap--xs" id="g-prev-subj" data-dp-flap data-pad="2">48</span> / 80</span>
+    </div>
+    <div class="dp-stage">
+      <div class="g-previews">
+        <div class="dp-phone dp-phone--tilt">
+          <div class="dp-phone__screen">
+            <div class="dp-phone__status"><span>14:02</span><span class="dp-phone__notch" aria-hidden="true"></span><span>5G</span></div>
+            <div class="dp-phone__head"><span class="dp-avatar" aria-hidden="true">D</span><b>DEMOSHOP</b><small>Text message · today</small></div>
+            <div class="dp-phone__thread">
+              <p class="dp-phone__day">Today 14:02</p>
+              <p class="dp-bubble" lang="tr" id="g-prev-bubble">Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</p>
+              <p class="dp-phone__meta" id="g-prev-meta">UCS-2 · 2 parts</p>
+            </div>
+            <div class="dp-phone__bar" aria-hidden="true">Text message</div>
+          </div>
+        </div>
+        <div class="dp-mail dp-panel--tilt-r">
+          <div class="dp-mail__bar"><span class="dp-mail__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Inbox</span></div>
+          <div class="dp-mail__meta">
+            <p class="dp-mail__subject" lang="tr" id="g-prev-subject">Elif, sepetin seni bekliyor: %30 indirim içeride</p>
+            <p class="dp-mail__from"><span class="dp-avatar dp-avatar--sm" aria-hidden="true">D</span><b>DEMOSHOP</b><span class="dp-mask">kampanya@example.com</span><span>to</span><span class="dp-mask">e***@example.com</span></p>
+          </div>
+          <div class="dp-mail__body" lang="tr">
+            <p id="g-prev-hello">Merhaba Elif,</p>
+            <p>sepetine eklediğin ürünleri unutmadık. Bugün gece yarısına kadar <span class="dp-mail__code">SEPET30</span> koduyla %30 indirimli tamamlayabilirsin.</p>
+            <p>Keyifli alışverişler!</p>
+          </div>
+          <p class="dp-mail__foot">List-Unsubscribe · one click · example data</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 19 REFERENCE -->
+<section class="g-sec dp-cq" id="g-api" aria-labelledby="h-api">
+  <div class="g-wrap">
+    <header class="g-sec__head"><p class="dp-eyebrow">19 · For page builders</p><h2 id="h-api">Reference</h2><p>Class prefix <code>dp-</code>, BEM-ish: <code>dp-block__part</code>, <code>dp-block--variant</code>, runtime states as <code>is-*</code> or ARIA. Full JSDoc in <code>motion.js</code>; class index at the top of <code>system.css</code>.</p></header>
+    <div class="dp-table-wrap">
+      <table class="dp-table dp-table--compact g-ref">
+        <thead><tr><th scope="col">Function</th><th scope="col">Use it for</th></tr></thead>
+        <tbody>
+          <tr><td><code>DP.flap(el, value, {pad, duration})</code></td><td>Every changing number and clock. Promise.</td></tr>
+          <tr><td><code>DP.punch(chip, {delay})</code> · <code>DP.unpunch(chip, {remove})</code></td><td>Rule chips in and out of their dies. Promise; unpunch of a system chip resolves false.</td></tr>
+          <tr><td><code>DP.tape(paper, {onProgress, lineDuration})</code></td><td>Generated copy printing; onProgress(chars, lines). Promise.</td></tr>
+          <tr><td><code>DP.slip(list, steps, {timeScale, onStep})</code></td><td>Claude's tool calls. Promise.</td></tr>
+          <tr><td><code>DP.signature(path)</code> → <code>DP.stamp(stamp)</code></td><td>Approval. Promises.</td></tr>
+          <tr><td><code>DP.conveyor(track, {total, ratePerSec, pauseAt, pauseFor, onTick, retryTickets})</code></td><td>Live send per channel. Controller: run, stop, finish, onTicketClick, destroy.</td></tr>
+          <tr><td><code>DP.circle(el)</code></td><td>Duplicates 0. Promise.</td></tr>
+          <tr><td><code>DP.constellation(canvas, {lit, sms, email, onHover, onClick})</code></td><td>Audience field. setLit(count, {sms, email}), highlight, stats, destroy.</td></tr>
+          <tr><td><code>DP.counterGSM(text)</code></td><td>{chars, encoding, units, parts, nonGsm} after personalisation.</td></tr>
+          <tr><td><code>DP.tabs</code> · <code>DP.drawer</code> · <code>DP.toast</code> · <code>DP.upgrade</code> · <code>DP.reduced()</code></td><td>Tabs, the inspector drawer, toasts, declarative upgrade, reduced-motion check.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- The message inspector (a drawer) -->
+<dialog class="dp-drawer" id="g-inspector" aria-labelledby="g-insp-title">
+  <div class="dp-drawer__head"><span class="dp-drawer__title" id="g-insp-title">Message <span id="g-insp-id">#0400</span></span><span class="dp-state dp-state--delivered">delivered</span><button class="dp-btn dp-btn--ghost dp-btn--icon dp-btn--sm" type="button" data-dp-close aria-label="Close the inspector"><i class="dp-ico dp-ico--x" aria-hidden="true"></i></button></div>
+  <div class="dp-drawer__body">
+    <div class="dp-receipt"><div class="dp-receipt__paper">
+      <span class="dp-receipt__row dp-receipt__head" id="g-insp-head">Message #0400 · SMS · example</span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>recipient</span><span>Elif K. · +90555*****67</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>consent at send</span><span class="dp-receipt__ok">sms ✓ 14:02:07.118</span></span>
+      <span class="dp-receipt__row dp-receipt__lab">Timeline</span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>queued</span><span>14:02:07.120</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>sending</span><span>attempt 1</span></span>
+      <span class="dp-receipt__row dp-receipt__kv dp-receipt__err"><span>provider</span><span>503</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>retry</span><span>in 0.8 s · backoff + jitter</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>sending</span><span>attempt 2 · same key</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>accepted</span><span>202 · sms_01JD…</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>replayed</span><span>false</span></span>
+      <span class="dp-receipt__row dp-receipt__kv dp-receipt__ok"><span>delivered</span><span>callback evt_…</span></span>
+      <span class="dp-receipt__row dp-receipt__kv"><span>signature</span><span>verified · applied once</span></span>
+      <span class="dp-receipt__row dp-receipt__total dp-receipt__kv"><span>Idempotency-Key</span><span>uuid5(campaign·recipient·channel)</span></span>
+      <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+    </div></div>
+    <div class="dp-card dp-card--quiet"><p class="g-label">Rendered text</p><p lang="tr" style="margin-top:6px">Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</p></div>
+  </div>
+  <div class="dp-drawer__foot"><button class="dp-btn dp-btn--secondary" type="button" data-dp-close>Close</button></div>
+</dialog>
+
+<footer class="dp-foot"><div class="g-wrap" style="padding:0">Final mock · Daylight Press · system gallery · static prototype, not the working app</div></footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var fmt = DP.format;
+  var replays = {};
+  function onReplay(name, fn) { replays[name] = fn; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-replay]');
+    if (b && replays[b.getAttribute('data-replay')]) replays[b.getAttribute('data-replay')]();
+  });
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+  // A small frame-driven ticker for gallery-only sequences; returns a cancel function.
+  function ticker(seconds, onFrame) {
+    var raf = 0, start = null;
+    function step(t) {
+      if (start === null) start = t;
+      var p = Math.min(1, (t - start) / (seconds * 1000));
+      onFrame(p);
+      if (p < 1) raf = requestAnimationFrame(step);
+    }
+    if (DP.reduced()) { onFrame(1); return function () {}; }
+    raf = requestAnimationFrame(step);
+    return function () { cancelAnimationFrame(raf); };
+  }
+
+  /* ---------- App shell: clone the desktop frame into the two narrow frames ---------- */
+  var src = $('#g-shell-src');
+  [['#g-shell-mid', '440px'], ['#g-shell-narrow', '600px']].forEach(function (pair) {
+    var copy = src.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.classList.remove('g-frame-wide');
+    copy.style.setProperty('--dp-frame-h', pair[1]);
+    $(pair[0]).appendChild(copy);
+  });
+
+  /* ---------- Toggle buttons in segmented groups ---------- */
+  function segmented(group, onPick) {
+    if (!group) return;
+    group.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      $$('button', group).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      if (onPick) onPick(b);
+    });
+  }
+  $$('.dp-segmented').forEach(function (g) { if (!g.id) segmented(g); });
+
+  /* ---------- Constellation ---------- */
+  var SAMPLES = [
+    { name: 'Elif K.', where: 'Kadıköy', phone: '+90555*****67' },
+    { name: 'Mert A.', where: 'Beşiktaş', phone: '+90532*****14' },
+    { name: 'Zeynep T.', where: 'Üsküdar', phone: '+90541*****02' },
+    { name: 'Can D.', where: 'Şişli', phone: '+90505*****88' },
+    { name: 'Gülşahnur Y.', where: 'Bakırköy', phone: '+90544*****31' }
+  ];
+  var CH_LABEL = { sms: 'SMS only', email: 'Email only', both: 'SMS and email', none: 'no channel' };
+  var box = $('#g-const'), tip = $('#g-const-tip'), readout = $('#g-const-readout');
+  function describe(info) { var s = SAMPLES[info.sample]; return '<b>' + s.name + '</b> (' + s.where + ') · ' + CH_LABEL[info.channel] + ' · <span class="dp-mask">' + s.phone + '</span>'; }
+  var field = DP.constellation($('canvas', box), {
+    lit: 1284, sms: 1102, email: 968, samples: SAMPLES.length,
+    onHover: function (info) {
+      if (!info) { tip.hidden = true; return; }
+      var s = SAMPLES[info.sample];
+      tip.innerHTML = s.name + ' · ' + s.where + '<small>' + CH_LABEL[info.channel] + ' · sample ' + (info.sample + 1) + ' of 5</small>';
+      tip.style.left = info.x + 'px'; tip.style.top = info.y + 'px';
+      tip.hidden = false;
+    },
+    onClick: function (info) { readout.innerHTML = 'Selected: ' + describe(info) + '. Example data.'; }
+  });
+  function showStats() {
+    var s = field.stats();
+    DP.flap($('#g-const-count'), s.lit);
+    $$('#g-const-legend b').forEach(function (b) {
+      var k = b.getAttribute('data-k');
+      b.textContent = fmt(k === 'out' ? s.total - s.lit : s[k]);
+    });
+  }
+  function splitFor(n) { return { sms: Math.min(n, Math.round(n * 1102 / 1284)), email: Math.min(n, Math.round(n * 968 / 1284)) }; }
+  function setAudience(n) {
+    field.setLit(n, splitFor(n));
+    showStats();
+    $('#g-lit').value = n;
+    $('#g-lit-out').textContent = fmt(n);
+  }
+  $('#g-lit').addEventListener('input', function (e) { setAudience(+e.target.value); });
+  showStats();
+
+  /* ---------- Chips ---------- */
+  var dies = $('#g-dies');
+  dies.addEventListener('click', function (e) {
+    var x = e.target.closest('.dp-chip__x');
+    if (!x) return;
+    var chip = x.closest('.dp-chip');
+    if (chip.classList.contains('is-out')) { DP.punch(chip); chip._leaving = false; }
+    else { chip._leaving = true; DP.unpunch(chip).then(function () { chip._leaving = false; }); }
+    // Count the moment the person acts; the chip finishes its motion while the flaps cut.
+    var removing = chip._leaving;
+    var f = 4650;
+    $$('.dp-chip[data-factor]', dies).forEach(function (c) {
+      var out = c === chip ? removing : (c._leaving || c.classList.contains('is-out'));
+      if (!out) f *= +c.getAttribute('data-factor');
+    });
+    var n = Math.round(f), sp = splitFor(n);
+    DP.flap($('#g-chip-count'), n, { duration: 0.5 });
+    $('#g-chip-sms').textContent = fmt(sp.sms);
+    $('#g-chip-email').textContent = fmt(sp.email);
+    setAudience(n);
+  });
+  $('#g-try-sys').addEventListener('click', function () {
+    DP.unpunch($('#g-sys-chip')).then(function (removed) {
+      if (!removed) DP.toast('Consent is added by the system and checked again at send time. It cannot be removed.', { tone: 'info', title: 'Locked rule.' });
+    });
+  });
+  onReplay('punch', function () {
+    var chips = $$('.dp-chip', dies);
+    chips.forEach(function (c, i) { c._leaving = false; DP.punch(c, { delay: 0.15 + i * 0.28 }); });
+    DP.flap($('#g-chip-count'), 0, { cut: false });
+    DP.flap($('#g-chip-count'), 1284, { duration: 1.2 + chips.length * 0.2 });
+    $('#g-chip-sms').textContent = '1,102'; $('#g-chip-email').textContent = '968';
+    setAudience(1284);
+  });
+
+  /* ---------- Data: log filter ---------- */
+  segmented($('#g-log-filter'), function (b) {
+    var f = b.getAttribute('data-f');
+    $$('#g-log-demo li').forEach(function (li) {
+      var ch = li.getAttribute('data-ch');
+      li.hidden = !(f === 'all' || ch === f || (f === 'problems' && li.classList.contains('dp-log__item--err')));
+    });
+  });
+
+  /* ---------- Feedback ---------- */
+  var TOASTS = {
+    info: ['Draft saved.', 'Saved'],
+    warning: ['SMS channel paused for Retry-After 1 s.', '429'],
+    error: ['crm is unavailable. The audience count will retry in 5 s.', 'crm down.'],
+    mock: ['A scripted mock is drafting. No API key is set.', 'Mock LLM.'],
+    ok: ['Approved by Elif K. · 2,070 messages queued.', 'Approved.']
+  };
+  $$('[data-toast]').forEach(function (b) {
+    b.addEventListener('click', function () { var t = TOASTS[b.getAttribute('data-toast')]; DP.toast(t[0], { tone: b.getAttribute('data-toast'), title: t[1] }); });
+  });
+  var inspector = DP.drawer($('#g-inspector'));
+  $('#g-open-insp').addEventListener('click', function () { inspector.open(); });
+
+  /* ---------- Flaps ---------- */
+  var stopClock = function () {};
+  onReplay('flap', function () {
+    DP.flap($('#g-flap-aud'), 0, { cut: false });
+    DP.flap($('#g-flap-aud'), 1284, { duration: 1.4 });
+    DP.flap($('#g-flap-sms'), 0, { cut: false });
+    DP.flap($('#g-flap-sms'), 116, { duration: 0.9 });
+    DP.flap($('#g-flap-subj'), 0, { cut: false });
+    DP.flap($('#g-flap-subj'), 48, { duration: 0.7 });
+    stopClock();
+    var clock = $('#g-flap-clock');
+    stopClock = ticker(3, function (p) { DP.flap(clock, '14:02:' + pad2(6 + Math.floor(p * 12))); });
+  });
+
+  /* ---------- Tape ---------- */
+  onReplay('tape', function () {
+    DP.tape($('#g-tape-sms'), { onProgress: function (n) { DP.flap($('#g-tape-sms-n'), n); } });
+    DP.tape($('#g-tape-email'), { delay: 0.35, onProgress: function (n) { DP.flap($('#g-tape-subj-n'), n); } });
+  });
+
+  /* ---------- Slip ---------- */
+  var STEPS = [
+    { tool: 'get_schema', label: 'Read the audience schema', ms: 300 },
+    { tool: 'count_audience', label: 'Count audience: 1,284', ms: 200 },
+    { tool: 'sample_customers', label: 'Sample 5 customers', ms: 200 },
+    { tool: 'propose_campaign', label: 'Propose campaign', ms: 6100, stamp: 'valid' }
+  ];
+  onReplay('slip', function () {
+    var status = $('#g-slip-status'), count = $('#g-slip-count');
+    DP.flap(count, 0, { cut: false });
+    status.textContent = 'Claude is working.';
+    DP.slip($('#g-slip-rows'), STEPS, {
+      timeScale: 0.3,
+      onStep: function (i, phase) {
+        if (i === 0 && phase === 'start') status.textContent = 'Reading the audience schema.';
+        if (i === 1 && phase === 'done') DP.flap(count, 1284, { duration: 0.5 });
+        if (i === 3 && phase === 'start') status.textContent = 'Proposal streaming: audience first, then the SMS and the email.';
+        if (i === 3 && phase === 'done') status.textContent = 'Proposal validated: schema, limits after personalisation, known variables.';
+      }
+    });
+  });
+
+  /* ---------- Signature and stamp ---------- */
+  onReplay('stamp', function () {
+    var stamp = $('#g-stampel');
+    stamp.classList.add('is-pending');
+    DP.signature($('#g-sig')).then(function (ok) { if (ok) DP.stamp(stamp, { delay: 0.12 }); });
+  });
+
+  /* ---------- Conveyor ---------- */
+  var log = $('#g-live-log');
+  function logLine(time, text, kind) {
+    var li = document.createElement('li');
+    li.className = 'dp-log__item dp-log__item--new' + (kind ? ' dp-log__item--' + kind : '');
+    li.innerHTML = '<time>' + time + '</time><span>' + text + '</span>';
+    log.insertBefore(li, log.firstChild);
+  }
+  function rate(el, text, kind) { el.textContent = text; el.className = 'dp-state dp-state--' + kind; }
+  // The log already shows the finished run at rest; only a replay writes new lines.
+  var emailRetryLogged = true;
+  var smsCtl = DP.conveyor($('#g-track-sms'), {
+    total: 1102, ratePerSec: 100, pauseAt: 5, pauseFor: 1,
+    retryTickets: [{ seq: 21, label: '503 ↻ 2/5' }, { seq: 70, label: '429 ↻ 2/5' }],
+    onTick: function (sent, info) {
+      DP.flap($('#g-sent-sms'), sent);
+      DP.flap($('#g-live-clock'), '14:02:' + pad2(6 + Math.min(12, Math.floor(info.t))));
+      var f = sent / 1102;
+      DP.flap($('#g-t-del'), Math.round(1079 * Math.max(0, f - 0.04) / 0.96));
+      DP.flap($('#g-t-und'), Math.round(14 * f));
+      DP.flap($('#g-t-fail'), Math.round(9 * f));
+      DP.flap($('#g-t-retry'), info.t < 5 ? Math.floor(info.t * 1.6) : info.t < 6 ? 8 + Math.floor((info.t - 5) * 20) : Math.min(37, 28 + Math.floor((info.t - 6) * 1.5)));
+      if (info.t >= 3 && !emailRetryLogged) { emailRetryLogged = true; logLine('14:02:09', 'email · 503 · retry 2/5 in 0.8 s', 'err'); }
+      if (!info.paused && sent < 1102) rate($('#g-rate-sms'), '100/s', 'sending');
+    },
+    onEvent: function (name) {
+      if (name === 'pause') { logLine('14:02:11', 'sms · 429 Too Many Requests · channel paused 1 s', 'err'); rate($('#g-rate-sms'), '0/s · 429', 'failed'); }
+      if (name === 'resume') logLine('14:02:12', 'sms · resumed', 'ok');
+      if (name === 'done') {
+        rate($('#g-rate-sms'), 'done', 'delivered');
+        DP.flap($('#g-t-del'), 1079); DP.flap($('#g-t-retry'), 37); DP.flap($('#g-live-clock'), '14:02:18');
+        DP.circle($('#g-t-dup-ring'));
+      }
+    }
+  });
+  var emailCtl = DP.conveyor($('#g-track-email'), {
+    total: 968, ratePerSec: 100,
+    retryTickets: [{ seq: 24, label: '503 ↻ 2/5' }],
+    onTick: function (sent) { DP.flap($('#g-sent-email'), sent); if (sent < 968) rate($('#g-rate-email'), '100/s', 'sending'); },
+    onEvent: function (name) { if (name === 'done') rate($('#g-rate-email'), 'done', 'delivered'); }
+  });
+  function openTicket(t) {
+    $('#g-insp-id').textContent = t.id;
+    $('#g-insp-head').textContent = 'Message ' + t.id + ' · ' + t.channel.toUpperCase() + ' · example';
+    inspector.open();
+  }
+  smsCtl.onTicketClick(openTicket);
+  emailCtl.onTicketClick(openTicket);
+  onReplay('conveyor', function () {
+    emailRetryLogged = false;
+    log.innerHTML = '';
+    logLine('14:02:05', 'campaign approved by Elif K. · 2,070 messages queued', 'human');
+    smsCtl.run();
+    emailCtl.run();
+  });
+
+  /* ---------- Circle ---------- */
+  onReplay('circle', function () { DP.circle($('#g-zero')); });
+
+  /* ---------- GSM counter ---------- */
+  var gsmName = 'Elif';
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function renderGsm() {
+    var input = $('#g-gsm-in'), tpl = input.value;
+    var unknown = [];
+    tpl.replace(/\{\{\s*([^}]*?)\s*\}\}/g, function (m, v) { if (v !== 'first_name' && unknown.indexOf(m) < 0) unknown.push(m); return m; });
+    var text = tpl.replace(/\{\{\s*first_name\s*\}\}/g, gsmName);
+    var r = DP.counterGSM(text);
+    // Preview: unknown variables flagged, non-GSM characters marked.
+    var html = '';
+    var parts = text.split(/(\{\{[^}]*\}\})/);
+    parts.forEach(function (p) {
+      if (/^\{\{[^}]*\}\}$/.test(p)) { html += '<span class="dp-var dp-var--invalid">' + esc(p) + '</span>'; return; }
+      Array.from(p.normalize('NFC')).forEach(function (c) { html += r.nonGsm.indexOf(c) >= 0 ? '<mark class="dp-nongsm">' + esc(c) + '</mark>' : esc(c); });
+    });
+    $('#g-gsm-preview').innerHTML = html || '<span class="g-note">Empty</span>';
+    var chars = $('#g-gsm-chars');
+    DP.flap(chars, r.chars);
+    chars.classList.toggle('dp-flap--alarm', r.chars > 160);
+    $('#g-gsm-enc').textContent = r.encoding;
+    $('#g-gsm-parts').textContent = r.parts;
+    $('#g-gsm-units').textContent = r.units + (r.encoding === 'GSM-7' ? ' septets' : ' UTF-16 units');
+    $('#g-gsm-non').textContent = r.nonGsm.length ? r.nonGsm.join(' ') : 'none';
+    $('#g-gsm-for').textContent = 'for ' + gsmName;
+    var worst = DP.counterGSM(tpl.replace(/\{\{\s*first_name\s*\}\}/g, 'Gülşahnur'));
+    $('#g-gsm-worst').textContent = 'Worst case in this audience (Gülşahnur): ' + worst.chars + ' / 160' + (worst.chars > 160 ? ', over the limit.' : '.');
+    var err = $('#g-gsm-err');
+    if (unknown.length) {
+      err.hidden = false;
+      err.innerHTML = '<span><span class="dp-mono">' + esc(unknown.join(', ')) + '</span> ' + (unknown.length > 1 ? 'are not known variables' : 'is not a known variable') + '. Use <span class="dp-mono">{{first_name}}</span>.</span>';
+      input.setAttribute('aria-invalid', 'true');
+    } else { err.hidden = true; input.removeAttribute('aria-invalid'); }
+  }
+  $('#g-gsm-in').addEventListener('input', renderGsm);
+  segmented($('#g-gsm-as'), function (b) { gsmName = b.getAttribute('data-name'); renderGsm(); });
+  renderGsm();
+
+  /* ---------- Previews ---------- */
+  var SMS_T = 'Selam {n}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.';
+  var SUBJ_T = '{n}, sepetin seni bekliyor: %30 indirim içeride';
+  segmented($('#g-prev-as'), function (b) {
+    var n = b.getAttribute('data-name');
+    var sms = SMS_T.replace('{n}', n), subj = SUBJ_T.replace('{n}', n), r = DP.counterGSM(sms);
+    $('#g-prev-bubble').textContent = sms;
+    $('#g-prev-subject').textContent = subj;
+    $('#g-prev-hello').textContent = 'Merhaba ' + n + ',';
+    $('#g-prev-meta').textContent = r.encoding + ' · ' + r.parts + ' parts';
+    DP.flap($('#g-prev-sms'), r.chars);
+    DP.flap($('#g-prev-subj'), DP.counterGSM(subj).chars);
+  });
+
+  /* ---------- Global controls ---------- */
+  $('#g-play-all').addEventListener('click', function () { Object.keys(replays).forEach(function (k) { replays[k](); }); });
+  $('#g-reduce').addEventListener('click', function (e) {
+    var on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', on ? 'true' : 'false');
+    document.documentElement.toggleAttribute('data-dp-reduced', on);
+    field.redraw();
+    if (on) Object.keys(replays).forEach(function (k) { replays[k](); });
+    DP.toast(on ? 'Reduced motion preview on: every demo shows its final state.' : 'Reduced motion preview off.', { tone: 'info', timeout: 3000 });
+  });
+})();
+</script>
+</body>
+</html>

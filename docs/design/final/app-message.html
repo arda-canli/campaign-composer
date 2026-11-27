@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Message inspector</title>
+<meta name="description" content="Composer message inspector: one message's timeline as a receipt, the idempotency key, the consent check at send time, backoff with jitter, and an acknowledgement lost then replayed without a second send.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* Message inspector (screen 7). Page layout only, prefixed msg-. */
+.msg-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.msg-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+.msg-tabs { margin-bottom: 4px; }
+.msg-tab small { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.msg-grid { display: grid; gap: 22px; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+@container dp-main (max-width: 900px) { .msg-grid { grid-template-columns: minmax(0, 1fr); } }
+.msg-side { display: grid; gap: 14px; min-width: 0; }
+@container dp-main (min-width: 901px) { .msg-grid > .msg-stage { position: sticky; top: 76px; } }
+
+/* The receipt stage: daylight behind the paper. */
+.msg-stage { display: grid; justify-items: center; gap: 0; padding: clamp(18px, 3vw, 34px) clamp(12px, 2.4vw, 28px) clamp(20px, 3vw, 30px); }
+.msg-stage .dp-receipt-unit { width: min(100%, 470px); }
+.msg-stage .dp-receipt { width: 100%; }
+.msg-ev { display: grid !important; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; white-space: normal !important; }
+.msg-ev time { color: var(--dp-ink-3); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.msg-ev--att > span::before { content: attr(data-att); display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: var(--dp-ink); color: #FFFFFF; font-size: 10.5px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
+.msg-ev--err { color: var(--dp-alarm-ink); }
+.msg-ev--ok { color: var(--dp-leaf-ink); }
+.msg-ev--sub { color: var(--dp-ink-3); min-height: 20px !important; }
+.msg-same { box-shadow: inset 0 -2px 0 var(--dp-cobalt); color: var(--dp-cobalt-ink); }
+.msg-zero { display: inline-block; color: var(--dp-leaf-ink); font-weight: 600; }
+.msg-stage .dp-slot { width: calc(100% + 16px); }
+
+/* Side cards */
+.msg-card h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 17px; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.msg-card > p { margin-top: 8px; font-size: 13.5px; color: var(--dp-ink-2); }
+.msg-card > p code { color: var(--dp-ink); }
+.msg-phone { margin-top: 10px; padding: 14px; border-radius: 14px; background: linear-gradient(180deg, #FAFCFC, #F1F5F6); box-shadow: inset 0 0 0 1px var(--dp-line); display: grid; gap: 6px; }
+.msg-phone .dp-bubble { max-width: 100%; }
+.msg-meta { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+/* uuid5 formula: three inputs punched into one key. */
+.msg-key { margin-top: 10px; display: grid; gap: 8px; }
+.msg-key__in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); }
+.msg-key__in .dp-chip { font-size: 11.5px; padding: 3px 9px; box-shadow: none; }
+.msg-key__in .dp-chip--sys { border-color: var(--dp-cobalt-line); }
+.msg-key__out { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 9px; background: var(--dp-panel); border: 1px dashed var(--dp-line-2); font-family: var(--dp-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.msg-key__out b { font-weight: 600; color: var(--dp-ink); }
+/* Backoff ruler: each retry's jitter window on one time axis. */
+.msg-bo { margin-top: 12px; display: grid; gap: 7px; }
+.msg-bo__row { display: grid; grid-template-columns: 62px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-2); }
+.msg-bo__row > span:last-child { text-align: right; color: var(--dp-ink-3); }
+.msg-bo__track { position: relative; height: 14px; border-radius: 4px; background: repeating-linear-gradient(90deg, rgba(15, 37, 48, .1) 0 1px, transparent 1px 12.5%), rgba(15, 37, 48, .04); }
+.msg-bo__track i { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: var(--dp-cobalt-tint); box-shadow: inset 0 0 0 1px var(--dp-cobalt-line); }
+.msg-bo__track b { position: absolute; top: -2px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--dp-alarm); }
+.msg-bo__axis { display: grid; grid-template-columns: 62px minmax(0, 1fr) 64px; gap: 10px; font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); }
+.msg-bo__axis div { position: relative; height: 14px; }
+.msg-bo__axis div span { position: absolute; transform: translateX(-50%); }
+.msg-bo__axis div span:first-child { transform: none; }
+.msg-bo__axis div span:last-child { transform: translateX(-100%); }
+
+/* The two ledgers: Composer's view and email-service's view of one message, side by side on one tape. */
+.msg-ledger-wrap { container: msgledger / inline-size; }
+.msg-ledger .dp-receipt__paper { padding-left: 16px; padding-right: 16px; }
+.msg-lrow { display: grid !important; grid-template-columns: minmax(0, 1fr) 108px minmax(0, 1fr); gap: 0 10px; align-items: center; white-space: normal !important; padding: 3px 0; font-size: 12.5px; line-height: 19px; }
+.msg-lrow + .msg-lrow { border-top: 1px dotted rgba(15, 37, 48, .14); }
+.msg-lrow--head { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-ink-2); font-weight: 600; border-top: 0 !important; padding-bottom: 6px; }
+.msg-lrow--head > span:nth-child(2) { text-align: center; color: var(--dp-ink-3); }
+.msg-lc { min-width: 0; overflow-wrap: anywhere; }
+.msg-lc time { display: block; font-size: 11px; color: var(--dp-ink-3); }
+.msg-lc--r { text-align: left; }
+.msg-wire { position: relative; height: 30px; display: grid; place-items: center; }
+.msg-wire::before { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 0; border-top: 1.5px solid var(--dp-ink-2); }
+.msg-wire::after { content: ""; position: absolute; top: 50%; margin-top: -4.5px; width: 0; height: 0; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+.msg-wire--r::after { right: 2px; border-left: 7px solid var(--dp-ink-2); }
+.msg-wire--l::after { left: 2px; border-right: 7px solid var(--dp-ink-2); }
+.msg-wire span { position: relative; z-index: 1; margin-top: -19px; padding: 0 4px; background: #FFFFFF; font-size: 10px; color: var(--dp-ink-2); white-space: nowrap; }
+.msg-wire--lost::before { border-top-style: dashed; border-color: var(--dp-alarm); }
+.msg-wire--lost::after { border-right-color: var(--dp-alarm); }
+.msg-wire--lost span { color: var(--dp-alarm-ink); font-weight: 600; }
+.msg-wire--lost i { position: absolute; left: 30%; top: 50%; z-index: 2; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 0 0 1.5px var(--dp-alarm); }
+.msg-wire--lost i::before, .msg-wire--lost i::after { content: ""; position: absolute; left: 4px; right: 4px; top: 7px; height: 1.5px; background: var(--dp-alarm); transform: rotate(45deg); }
+.msg-wire--lost i::after { transform: rotate(-45deg); }
+.msg-wire--cb::before { border-color: var(--dp-leaf); border-top-style: dashed; }
+.msg-wire--cb::after { border-right-color: var(--dp-leaf); }
+.msg-wire--none::before, .msg-wire--none::after { display: none; }
+.msg-lrow .is-err { color: var(--dp-alarm-ink); }
+.msg-lrow .is-ok { color: var(--dp-leaf-ink); }
+.msg-lrow .is-key { color: var(--dp-cobalt-ink); }
+.msg-ledger .dp-receipt__total { display: flex; flex-wrap: wrap; gap: 4px 22px; white-space: normal; }
+@container msgledger (max-width: 620px) {
+  .msg-lrow { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 0; }
+  .msg-lrow--head { display: none !important; }
+  .msg-wire { height: 22px; justify-items: start; }
+  .msg-wire::before { left: 0; right: auto; width: 64px; }
+  .msg-wire--r::after { right: auto; left: 60px; }
+  .msg-wire--l::after { left: 0; }
+  .msg-wire span { margin: 0 0 0 72px; justify-self: start; }
+  .msg-wire--lost i { left: 32px; }
+  .msg-wire--none { display: none; }
+  .msg-lc:empty { display: none; }
+  .msg-lc--r::before { content: "email-service · "; color: var(--dp-ink-3); font-size: 10.5px; }
+  .msg-lc--l::before { content: "Composer · "; color: var(--dp-ink-3); font-size: 10.5px; }
+  .msg-lc time { display: inline; }
+  .msg-lc time::after { content: ""; display: block; }
+  /* A reply reads in time order on one column: the service answers first, then the arrow, then Composer. */
+  .msg-lrow:has(.msg-wire--l) .msg-lc--r { order: -1; }
+}
+.msg-punch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+.msg-punch h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 78%; font-size: clamp(30px, 4vw, 46px); line-height: 1; letter-spacing: -.015em; }
+.msg-punch p { flex: 1 1 320px; color: var(--dp-ink-2); font-size: 14.5px; max-width: 60ch; }
+.msg-three { display: grid; gap: 14px; margin-top: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; }
+.msg-mail { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--dp-line-card); }
+.msg-mail b { display: block; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 88%; font-size: 16px; line-height: 1.25; }
+.msg-mail p { margin-top: 6px; font-size: 13.5px; color: var(--dp-ink-2); }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to content</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead">
+        <nav class="dp-crumbs" aria-label="Breadcrumb"><ol>
+          <li><a href="app-campaigns.html">Campaigns</a></li>
+          <li><a href="app-live.html" lang="tr">Sepet hatırlatma · %30</a></li>
+          <li><span aria-current="page">Message inspector</span></li>
+        </ol></nav>
+      </div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="dp-pagehead">
+        <div>
+          <p class="dp-eyebrow">Message inspector · S2 T1</p>
+          <h1 class="dp-pagehead__title">One message, every attempt</h1>
+          <p class="dp-pagehead__sub">Each message keeps its own receipt: when it was queued, what consent said at send time, every attempt with the same key, and how the delivery report was checked. Two cases from this run. Example data.</p>
+        </div>
+        <div class="dp-pagehead__actions">
+          <a class="dp-btn dp-btn--secondary dp-btn--sm" href="app-live.html"><i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true" style="transform:scaleX(-1)"></i>Live send</a>
+          <button class="dp-btn dp-btn--primary dp-btn--sm" type="button" id="msg-reprint"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reprint</button>
+        </div>
+      </div>
+
+      <div class="dp-tabs msg-tabs" role="tablist" aria-label="Example messages" id="msg-tablist">
+        <button class="dp-tab msg-tab" role="tab" type="button" id="msg-tab-retry" aria-controls="msg-p-retry" aria-selected="true"><i class="dp-ico dp-ico--sms dp-ico--sm" aria-hidden="true"></i>#0113 · retried after 503 <small>SMS · Elif K.</small></button>
+        <button class="dp-tab msg-tab" role="tab" type="button" id="msg-tab-ack" aria-controls="msg-p-ack" aria-selected="false"><i class="dp-ico dp-ico--mail dp-ico--sm" aria-hidden="true"></i>#0538 · ack lost, replayed <small>Email · Zeynep T.</small></button>
+      </div>
+
+      <!-- Case 1: a 503, a jittered retry, the same key, one delivery. -->
+      <section class="dp-tabpanel" role="tabpanel" id="msg-p-retry" aria-labelledby="msg-tab-retry">
+        <div class="msg-grid">
+          <div class="dp-stage msg-stage">
+            <div class="dp-receipt-unit">
+              <div class="dp-receipt"><div class="dp-receipt__paper" id="msg-paper-retry">
+                <span class="dp-receipt__row dp-receipt__head">Message #0113 · SMS · example</span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>campaign</span><span lang="tr">Sepet hatırlatma · %30</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>recipient</span><span>Elif K. · +90555*****67</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>Idempotency-Key</span><span class="msg-same">9b2e6c1d-…-7d4e0f6a9c35</span></span>
+                <span class="dp-receipt__row dp-receipt__lab">Timeline</span>
+                <span class="dp-receipt__row msg-ev"><time>14:02:07.120</time><span>queued</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--ok"><time>14:02:07.123</time><span>consent at send · sms ✓</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--att"><time>14:02:07.125</time><span data-att="1">sending · attempt 1</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--err"><time>14:02:07.211</time><span>503 Service Unavailable · 86 ms</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--sub"><time></time><span>retry in 0.8 s · backoff + jitter</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--att"><time>14:02:08.011</time><span data-att="2">sending · attempt 2 · <span class="msg-same">same Idempotency-Key</span></span></span>
+                <span class="dp-receipt__row msg-ev"><time>14:02:08.095</time><span>202 accepted · sms_01JD7QK4…</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--sub"><time></time><span>provider id stored · replayed: false</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--ok"><time>14:02:09.640</time><span>delivered · callback evt_01JD7R2M…</span></span>
+                <span class="dp-receipt__row msg-ev msg-ev--sub"><time></time><span>signature verified · applied once</span></span>
+                <span class="dp-receipt__row dp-receipt__kv dp-receipt__total"><span>provider sends</span><span>1</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>attempts</span><span>2</span></span>
+                <span class="dp-receipt__row dp-receipt__kv"><span>duplicates</span><span><span class="msg-zero" id="msg-zero-retry" data-dp-circle>0</span></span></span>
+                <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+              </div></div>
+              <div class="dp-slot" aria-hidden="true"><span>sms · #0113</span><i class="dp-slot__led"></i></div>
+            </div>
+          </div>
+
+          <div class="msg-side">
+            <section class="dp-card msg-card" aria-labelledby="msg-h-text">
+              <h2 id="msg-h-text">Rendered for Elif</h2>
+              <div class="msg-phone">
+                <p class="dp-bubble" lang="tr" id="msg-sms-text">Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</p>
+                <p class="msg-meta" id="msg-sms-meta">116 / 160 · UCS-2 · 2 SMS parts</p>
+              </div>
+              <p>Checked after personalisation, so the limit holds for this name, not only for the template.</p>
+            </section>
+
+            <section class="dp-card msg-card" aria-labelledby="msg-h-key">
+              <h2 id="msg-h-key">The key <span class="msg-ids"><span class="dp-tag dp-tag--cobalt">S2</span></span></h2>
+              <div class="msg-key">
+                <p class="msg-key__in"><span>uuid5(</span><span class="dp-chip">cmp_01JD7P9W</span><span>·</span><span class="dp-chip">cus_04117</span><span>·</span><span class="dp-chip dp-chip--sys">sms</span><span>)</span></p>
+                <p class="msg-key__out"><span>=</span><b>9b2e6c1d-3f4a-5c8e-a1b2-7d4e0f6a9c35</b><span class="dp-tag">also the message id</span></p>
+              </div>
+              <p>Same campaign, same person, same channel: same key, on every attempt. sms-service keeps the first answer per key, so attempt 2 could never become a second SMS.</p>
+            </section>
+
+            <section class="dp-card msg-card" aria-labelledby="msg-h-consent">
+              <h2 id="msg-h-consent">Consent at send time <span class="msg-ids"><span class="dp-tag">A2</span></span></h2>
+              <div class="dp-checks" style="margin-top:10px">
+                <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>14:02:05 · at approval · sms granted</span>
+                <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>14:02:07.123 · before sending · sms granted</span>
+              </div>
+              <p>The worker asks crm again, in batches of 100, right before each send. If Elif had opted out in those two seconds, this receipt would end at "skipped" with no provider call, like <a href="app-states.html#st-consent">#0238</a>.</p>
+            </section>
+
+            <section class="dp-card msg-card" aria-labelledby="msg-h-bo">
+              <h2 id="msg-h-bo">Backoff + jitter <span class="msg-ids"><span class="dp-tag">S2</span></span></h2>
+              <div class="msg-bo" role="img" aria-label="Retry windows: retry 1 waits 0.5 to 1 second, retry 2 waits 1 to 2 seconds, retry 3 waits 2 to 4 seconds, retry 4 waits 4 to 8 seconds. This message waited 0.8 seconds.">
+                <div class="msg-bo__row"><span>retry 1</span><div class="msg-bo__track"><i style="left:6.25%;width:6.25%"></i><b style="left:10%"></b></div><span>0.5–1 s</span></div>
+                <div class="msg-bo__row"><span>retry 2</span><div class="msg-bo__track"><i style="left:12.5%;width:12.5%"></i></div><span>1–2 s</span></div>
+                <div class="msg-bo__row"><span>retry 3</span><div class="msg-bo__track"><i style="left:25%;width:25%"></i></div><span>2–4 s</span></div>
+                <div class="msg-bo__row"><span>retry 4</span><div class="msg-bo__track"><i style="left:50%;width:50%"></i></div><span>4–8 s</span></div>
+                <div class="msg-bo__axis" aria-hidden="true"><span></span><div><span style="left:0">0</span><span style="left:25%">2</span><span style="left:50%">4</span><span style="left:75%">6</span><span style="left:100%">8 s</span></div><span></span></div>
+              </div>
+              <p>Each wait is drawn at random inside its window (equal jitter), so retries from many messages don't land together. Five attempts at most, then the message is failed. 5xx and timeouts retry; 422 never does. A <b>429</b> is different: it pauses the whole channel for <code>Retry-After</code>.</p>
+            </section>
+
+            <section class="dp-card msg-card" aria-labelledby="msg-h-cb">
+              <h2 id="msg-h-cb">The delivery report <span class="msg-ids"><span class="dp-tag">T1</span><span class="dp-tag">U6</span></span></h2>
+              <pre class="dp-code" style="margin-top:10px"><span class="k">POST</span> /internal/delivery-events
+<span class="k">X-Signature</span>: t=<span class="n">1795690929</span>,v1=5d8a91…c41e
+{ <span class="k">"event_id"</span>: <span class="s">"evt_01JD7R2M…"</span>,
+  <span class="k">"message_id"</span>: <span class="s">"9b2e6c1d-…"</span>,
+  <span class="k">"status"</span>: <span class="s">"delivered"</span> }
+→ <span class="n">200</span> · HMAC-SHA256 verified · applied once</pre>
+              <p>Older than 5 minutes or a bad signature: rejected. The same <code>event_id</code> twice: acknowledged, ignored. States only move forward.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- Case 2: the acknowledgement is lost, the retry is answered from the stored 202. -->
+      <section class="dp-tabpanel" role="tabpanel" id="msg-p-ack" aria-labelledby="msg-tab-ack" hidden>
+        <div class="msg-punch">
+          <h2>Asked twice. Sent once.</h2>
+          <p>email-service accepted #0538 and handed it to the provider, but its <b>202</b> never reached Composer. Composer timed out and retried with the <span class="msg-same">same Idempotency-Key</span>. The service recognised the key and answered with the stored 202, marked <code>Idempotent-Replayed: true</code>. Nothing was sent again.</p>
+        </div>
+        <div class="dp-stage msg-stage msg-ledger-wrap">
+          <div class="dp-receipt-unit" style="width:min(100%, 860px)">
+            <div class="dp-receipt msg-ledger"><div class="dp-receipt__paper" id="msg-paper-ack">
+              <span class="dp-receipt__row dp-receipt__head">Message #0538 · email · two ledgers · example</span>
+              <span class="dp-receipt__row msg-lrow msg-lrow--head" data-dp-nocount><span>Composer · worker, api</span><span>wire</span><span>email-service · mock Resend</span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l"><time>14:02:11.370</time>queued · consent email ✓</span><span class="msg-wire msg-wire--none" aria-hidden="true"></span><span class="msg-lc msg-lc--r"></span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l"><time>14:02:11.375</time>POST /v1/messages · attempt 1<br><span class="is-key">key 3f9a0c57-…</span></span><span class="msg-wire msg-wire--r" aria-hidden="true"><span>request</span></span><span class="msg-lc msg-lc--r"><time>14:02:11.377</time>key 3f9a0c57-… first seen · stored</span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l"></span><span class="msg-wire msg-wire--none" aria-hidden="true"></span><span class="msg-lc msg-lc--r"><time>14:02:11.452</time>sent to provider (mock) · em_01JD7S3V…</span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l is-err"><time>…</time>no answer</span><span class="msg-wire msg-wire--l msg-wire--lost" aria-hidden="true"><span>202 lost</span><i></i></span><span class="msg-lc msg-lc--r"><time>14:02:11.453</time>202 Accepted · em_01JD7S3V…</span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l is-err"><time>14:02:13.375</time>timeout after 2 s · retry in 0.6 s (backoff + jitter)</span><span class="msg-wire msg-wire--none" aria-hidden="true"></span><span class="msg-lc msg-lc--r"></span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l"><time>14:02:13.975</time>POST /v1/messages · attempt 2<br><span class="is-key">same key 3f9a0c57-…</span></span><span class="msg-wire msg-wire--r" aria-hidden="true"><span>request</span></span><span class="msg-lc msg-lc--r"><time>14:02:13.977</time><span class="is-key">key seen before</span> · nothing sent</span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l is-ok"><time>14:02:14.051</time>202 · Idempotent-Replayed: true · em_01JD7S3V… (same id)</span><span class="msg-wire msg-wire--l" aria-hidden="true"><span>stored 202</span></span><span class="msg-lc msg-lc--r"><time>14:02:13.978</time>returns the first answer</span></span>
+              <span class="dp-receipt__row msg-lrow"><span class="msg-lc msg-lc--l is-ok"><time>14:02:15.208</time>delivered · signature verified · applied once</span><span class="msg-wire msg-wire--l msg-wire--cb" aria-hidden="true"><span>signed callback</span></span><span class="msg-lc msg-lc--r"><time>14:02:15.206</time>provider reports delivered · evt_01JD7S9Q…</span></span>
+              <span class="dp-receipt__row dp-receipt__total" data-dp-nocount><span>provider sends <b>1</b></span><span>attempts <b>2</b></span><span>replays <b>1</b></span><span>duplicates <span class="msg-zero" id="msg-zero-ack" data-dp-circle>0</span></span></span>
+              <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+            </div></div>
+            <div class="dp-slot" aria-hidden="true"><span>email · #0538</span><i class="dp-slot__led"></i></div>
+          </div>
+        </div>
+
+        <div class="msg-three">
+          <section class="dp-card msg-card" aria-labelledby="msg-h-mail">
+            <h2 id="msg-h-mail">Rendered for Zeynep</h2>
+            <div class="msg-mail" lang="tr">
+              <b>Zeynep, sepetin seni bekliyor: %30 indirim içeride</b>
+              <p>Merhaba Zeynep, sepetine eklediğin ürünleri unutmadık. Bugün gece yarısına kadar SEPET30 koduyla %30 indirimli tamamlayabilirsin.</p>
+            </div>
+            <p class="msg-meta" style="margin-top:8px">subject 50 / 80 · to z***@example.com · one email in Zeynep's inbox</p>
+          </section>
+          <section class="dp-card msg-card" aria-labelledby="msg-h-key2">
+            <h2 id="msg-h-key2">Why the replay is safe <span class="msg-ids"><span class="dp-tag dp-tag--cobalt">S2</span><span class="dp-tag">U5</span></span></h2>
+            <div class="msg-key">
+              <p class="msg-key__in"><span>uuid5(</span><span class="dp-chip">cmp_01JD7P9W</span><span>·</span><span class="dp-chip">cus_02291</span><span>·</span><span class="dp-chip dp-chip--sys">email</span><span>)</span></p>
+              <p class="msg-key__out"><span>=</span><b>3f9a0c57-8e21-5b4d-9a6f-1c2e7b8d4a10</b></p>
+            </div>
+            <p>email-service stores the first response per key for 24 hours, the way Resend's <code>Idempotency-Key</code> works. The mock and the prod mode answer the same way, so this test means the same thing in both.</p>
+          </section>
+          <section class="dp-card msg-card" aria-labelledby="msg-h-checks">
+            <h2 id="msg-h-checks">What held</h2>
+            <div class="dp-checks" style="margin-top:10px">
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>One provider send</span>
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Same key on both attempts</span>
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Same provider id returned</span>
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Delivery report applied once</span>
+            </div>
+            <p>If the replayed 202 had arrived after the delivery report, it would have changed nothing: a message's state only moves forward.</p>
+          </section>
+        </div>
+      </section>
+
+      <div class="msg-actions">
+        <a class="dp-btn dp-btn--secondary" href="app-live.html">Back to the live send</a>
+        <a class="dp-btn dp-btn--ghost" href="app-report.html">Campaign report<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+      </div>
+    </main>
+  </div>
+  <footer class="dp-foot">Final mock · Daylight Press · Message inspector · static prototype, not the working app</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var tablist = $('#msg-tablist');
+  var tabs = DP.tabs(tablist);
+  var PAPER = { 0: '#msg-paper-retry', 1: '#msg-paper-ack' };
+  var ZERO = { 0: '#msg-zero-retry', 1: '#msg-zero-ack' };
+  var current = 0;
+
+  // The counter under the phone is the real one: render for Elif, then count.
+  var g = DP.counterGSM($('#msg-sms-text').textContent);
+  $('#msg-sms-meta').textContent = g.chars + ' / 160 · ' + g.encoding + ' (contains ' + g.nonGsm.slice(0, 2).join(' ') + ') · ' + g.parts + ' SMS parts';
+
+  // The printer: the receipt feeds out line by line, then the zero is circled.
+  function print(i) {
+    var paper = $(PAPER[i]), zero = $(ZERO[i]);
+    var ring = zero.querySelector('.dp-circle__ring');
+    if (ring && !DP.reduced()) ring.remove();
+    DP.tape(paper, { lineDuration: i === 1 ? 0.26 : 0.11 }).then(function (ok) { if (ok) DP.circle(zero, { delay: 0.1 }); });
+  }
+  tablist.addEventListener('dp:tabchange', function (e) {
+    current = e.detail.index;
+    var hash = current === 1 ? '#ack-lost' : '#retry';
+    if (location.hash !== hash && window.history && history.replaceState) history.replaceState(null, '', hash);
+    if (tablist._ready) print(current);
+  });
+  if (location.hash === '#ack-lost') tabs.select(1);
+  tablist._ready = true;
+  $('#msg-reprint').addEventListener('click', function () { print(current); });
+  window.addEventListener('hashchange', function () { tabs.select(location.hash === '#ack-lost' ? 1 : 0); });
+})();
+</script>
+</body>
+</html>

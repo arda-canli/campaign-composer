@@ -347,3 +347,30 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 - Not production auth: there is no user store, password hashing service or SSO. The README says so.
 - The callback route keeps its own HMAC auth and is not behind the session.
 - Health and metrics stay open on the internal network.
+
+---
+
+## D-018 — Gate A: final mockups approved, with extras (2026-11-27)
+
+**Context.** The final end-to-end mockups ("Daylight Press", D-014) were published for review: https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N, sources in `docs/design/final/`.
+
+**Decision (user).** Approved as the base for the Vue build, with this note: *"they are okay yet they lack some insightful content and character, so you may continue implementing with some extras."*
+
+**How the extras are applied.**
+- They stay **inside the approved screens and the approved design language**, so no new screens appear without a mock.
+- **Insight:** numbers that explain a decision, not decoration:
+  - an audience funnel showing how each condition narrows the reach
+  - why a channel reaches fewer people (consent)
+  - the copy's worst case and encoding
+  - live ETA and rate against the cap
+  - delivery-latency percentiles
+  - failure reasons and the consent re-check's skips (A2)
+  - duplicates measured at the provider (S2)
+- **Character:**
+  - a consistent voice in the microcopy
+  - empty and edge states that say what happens next
+  - the press/stamp metaphor carried through the flow
+
+**Consequences.**
+- Some insights need small backend additions, such as an audience funnel and campaign delivery stats. They go through the normal task loop.
+- A genuinely new screen would still go through a mock first.

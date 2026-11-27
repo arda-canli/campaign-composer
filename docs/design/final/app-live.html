@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Live send</title>
+<meta name="description" content="Composer live send: per-channel ticket conveyors through a 100/s rate gate, the 429 jam, state counters, throughput, retries, duplicates 0 and the event log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* Live send (screen 6). Page layout only, prefixed lv-. Components come from system.css. */
+.lv { display: grid; gap: 18px; }
+.lv-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.lv-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+
+/* Status line: what the press is doing right now, in words. */
+.lv-signal {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: 12px;
+  background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); font-size: 13.5px; color: var(--dp-ink-2);
+  min-height: 64px;
+}
+.lv-signal__led { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dp-leaf); box-shadow: 0 0 0 4px rgba(30, 158, 90, .15); }
+.lv-signal__text { flex: 1 1 260px; min-width: 0; }
+.lv-signal__text b { color: var(--dp-ink); font-weight: 600; }
+.lv-signal[data-phase="sending"] .lv-signal__led { background: var(--dp-signal); box-shadow: 0 0 0 4px rgba(242, 90, 29, .16); animation: dp-blink 1s steps(1) infinite; }
+.lv-signal[data-phase="paused"] { border-color: var(--dp-alarm-line); background: #FFF8F8; }
+.lv-signal[data-phase="paused"] .lv-signal__led { background: var(--dp-alarm); box-shadow: 0 0 0 4px rgba(208, 33, 60, .16); animation: dp-blink .5s steps(1) infinite; }
+.lv-signal[data-phase="paused"] .lv-signal__text b { color: var(--dp-alarm-ink); }
+.lv-health { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lv-health a { font-size: 12.5px; margin-left: 4px; }
+
+/* Headline numbers */
+.lv-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); }
+.lv-kpi { min-width: 0; padding: 12px 14px 13px; border-radius: 12px; background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); }
+.lv-kpi dt { font-size: 12.5px; color: var(--dp-ink-2); display: flex; gap: 6px; align-items: center; }
+.lv-kpi dd { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-height: 34px; }
+.lv-kpi__of { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink-2); }
+.lv-kpi small { display: block; margin-top: 5px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lv-kpi--dup { border-color: var(--dp-leaf-line); }
+.lv-kpi--dup dd { padding-left: 6px; }
+
+/* The press: queue cloud -> rate gate -> conveyors -> landed grid, over one daylight canvas. */
+.lv-press { container: lvpress / inline-size; padding: 14px clamp(12px, 1.8vw, 20px) 16px; }
+.lv-press__cv { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; z-index: 0; pointer-events: none; }
+.lv-press__grid {
+  position: relative; z-index: 1; display: grid; gap: 12px;
+  grid-template-columns: minmax(96px, .95fr) 34px minmax(0, 4.6fr) minmax(124px, 1.15fr);
+  grid-template-areas: "qh gl bh lh" "qs gs bs ls" "qe ge be le";
+}
+.lv-zone-h { align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-family: var(--dp-font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-ink-2); }
+.lv-zone-h span { letter-spacing: .02em; text-transform: none; color: var(--dp-ink-3); }
+.lv-qh { grid-area: qh; } .lv-gl { grid-area: gl; justify-content: center; } .lv-bh { grid-area: bh; } .lv-lh { grid-area: lh; }
+.lv-lane { position: relative; min-width: 0; min-height: 78px; }
+.lv-lane[data-zone="q"][data-lane="sms"] { grid-area: qs; } .lv-lane[data-zone="q"][data-lane="email"] { grid-area: qe; }
+.lv-lane[data-zone="l"][data-lane="sms"] { grid-area: ls; } .lv-lane[data-zone="l"][data-lane="email"] { grid-area: le; }
+.lv-lane__n {
+  position: absolute; left: 0; top: 0; display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 6px; border-radius: 6px;
+  background: rgba(255, 255, 255, .72); font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-2); white-space: nowrap;
+}
+.lv-lane__note { position: absolute; left: 0; bottom: -2px; padding: 0 6px; border-radius: 6px; background: rgba(255, 255, 255, .72); font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); white-space: nowrap; }
+.lv-press .dp-conveyor[data-channel="sms"] { grid-area: bs; }
+.lv-press .dp-conveyor[data-channel="email"] { grid-area: be; }
+.lv-press .dp-conveyor__meter { min-width: 150px; }
+/* Gate slots: one post per channel, LED green while open, red while the channel waits out Retry-After. */
+.lv-gate { position: relative; display: grid; place-items: center; min-height: 40px; }
+.lv-gate[data-lane="sms"] { grid-area: gs; } .lv-gate[data-lane="email"] { grid-area: ge; }
+.lv-gate::before { content: ""; position: absolute; left: 50%; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--dp-signal); }
+.lv-gate[data-lane="email"]::before { background: var(--dp-email); }
+.lv-gate__box {
+  position: relative; display: grid; place-items: center; width: 20px; height: 38px; border-radius: 7px;
+  background: linear-gradient(180deg, #FFFFFF, #E9F0F2); box-shadow: var(--dp-shadow-2), 0 0 0 1px var(--dp-line-card);
+}
+.lv-gate__box i { width: 7px; height: 7px; border-radius: 50%; background: var(--dp-leaf); box-shadow: 0 0 0 3px rgba(30, 158, 90, .16); }
+.lv-gate[data-state="open"] .lv-gate__box i { animation: dp-blink .2s steps(1) infinite; }
+.lv-gate[data-state="paused"]::before { background: var(--dp-alarm); box-shadow: 0 0 0 4px rgba(208, 33, 60, .12); }
+.lv-gate[data-state="paused"] .lv-gate__box i { background: var(--dp-alarm); box-shadow: 0 0 0 3px rgba(208, 33, 60, .2); animation: dp-blink .5s steps(1) infinite; }
+.lv-press__foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 14px; }
+.lv-press__foot p { flex: 1 1 320px; font-size: 13px; color: var(--dp-ink-2); }
+.lv-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--dp-ink-2); }
+.lv-keys span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lv-k { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.lv-k--sms { background: var(--dp-sms); box-shadow: 0 0 0 1px var(--dp-signal-ink); }
+.lv-k--email { background: var(--dp-email); box-shadow: 0 0 0 1px var(--dp-cobalt-ink); }
+.lv-k--acc { background: #FFFFFF; box-shadow: inset 0 0 0 1.5px var(--dp-ink-2); }
+.lv-k--und { background: var(--dp-mute); }
+.lv-k--fail { border-radius: 1px; background: linear-gradient(45deg, transparent 42%, var(--dp-alarm) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--dp-alarm) 42% 58%, transparent 58%); }
+.lv-k--skip { background: transparent; box-shadow: inset 0 0 0 1.2px var(--dp-mute); outline: 1px dashed var(--dp-mute); outline-offset: 1px; width: 7px; height: 7px; }
+@container lvpress (max-width: 879px) {
+  .lv-press__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "qh qh" "qs qe" "gs ge" "bh bh" "bs bs" "be be" "lh lh" "ls le";
+  }
+  .lv-gl { display: none; }
+  .lv-lane { min-height: 70px; }
+  .lv-gate { min-height: 26px; }
+  .lv-gate::before { left: -8px; right: -8px; top: 50%; bottom: auto; width: auto; height: 2px; margin: -1px 0 0; }
+  .lv-gate__box { width: 38px; height: 20px; }
+}
+
+/* State ribbon: queued -> sending -> accepted -> one final state. */
+.lv-rib { display: grid; grid-template-columns: 92px minmax(0, 3fr) minmax(0, 4fr); gap: 10px 16px; align-items: center; padding: 14px 0 12px; border-top: 1px solid var(--dp-line); }
+.lv-rib:first-of-type { border-top: 0; padding-top: 4px; }
+.lv-rib__ch { display: grid; gap: 2px; }
+.lv-rib__ch b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 85%; font-size: 18px; line-height: 1.1; }
+.lv-rib__ch b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dp-sms); }
+.lv-rib[data-lane="email"] .lv-rib__ch b::before { background: var(--dp-email); }
+.lv-rib__ch span { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lv-rib__flow, .lv-rib__ends { display: grid; gap: 6px; min-width: 0; }
+.lv-rib__flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lv-rib__ends { grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; padding-left: 14px; }
+.lv-rib__ends::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 7px; border: 1px solid var(--dp-line-2); border-right: 0; border-radius: 6px 0 0 6px; }
+.lv-cell { position: relative; display: grid; gap: 6px; align-content: start; min-width: 0; padding: 8px 9px 9px; border-radius: 9px; background: var(--dp-panel); border: 1px solid #DDE6E9; }
+.lv-rib__flow .lv-cell:not(:last-child)::after {
+  content: ""; position: absolute; right: -6px; top: 50%; z-index: 1; width: 6px; height: 1px; background: var(--dp-ink-3);
+}
+.lv-cell .dp-state { justify-self: start; }
+.lv-cell .dp-flap { font-size: 22px; }
+.lv-cell.is-zero .dp-flap { color: var(--dp-ink-3); }
+.lv-rib__bar { grid-column: 2 / -1; }
+@container dp-main (max-width: 760px) {
+  .lv-rib { grid-template-columns: minmax(0, 1fr); }
+  .lv-rib__bar { grid-column: auto; }
+  .lv-rib__ends { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Throughput + log */
+.lv-lower { display: grid; gap: 18px; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+@container dp-main (max-width: 980px) { .lv-lower { grid-template-columns: minmax(0, 1fr); } }
+.lv-plot { position: relative; margin-top: 4px; touch-action: pan-y; }
+.lv-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lv-plot .g { stroke: rgba(15, 37, 48, .12); stroke-width: 1; }
+.lv-plot .lim { stroke: rgba(15, 37, 48, .5); stroke-width: 1; stroke-dasharray: 3 4; }
+.lv-plot .ax { fill: var(--dp-ink-3); font-family: var(--dp-font-mono); font-size: 10.5px; }
+.lv-plot .ann { fill: var(--dp-ink-2); font-family: var(--dp-font-mono); font-size: 10.5px; }
+.lv-plot .ann--alarm { fill: var(--dp-alarm-ink); font-weight: 600; }
+.lv-plot .rt { fill: var(--dp-ink); font-family: var(--dp-font-body); font-size: 12.5px; font-weight: 600; }
+.lv-plot .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lv-plot .band { fill: rgba(208, 33, 60, .07); }
+.lv-plot .now { stroke: var(--dp-ink-2); stroke-width: 1; }
+.lv-plot .xh { stroke: rgba(15, 37, 48, .5); stroke-width: 1; }
+.lv-tip {
+  position: absolute; top: 0; z-index: 3; pointer-events: none; transform: translate(-50%, -100%);
+  padding: 6px 9px; border-radius: 8px; background: #FFFFFF; box-shadow: var(--dp-shadow-2), 0 0 0 1px var(--dp-line);
+  font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink); white-space: nowrap;
+}
+.lv-log { max-height: 452px; overflow: auto; overscroll-behavior: contain; padding-right: 2px; }
+.lv-log .dp-log__item > span { flex: 1; min-width: 0; }
+.lv-log__warn { box-shadow: inset 2px 0 0 var(--dp-mute); color: var(--dp-ink-2); }
+.lv-id {
+  display: inline; margin-left: 6px; padding: 0 5px; border: 1px solid var(--dp-line-ctl); border-radius: 5px; background: #FFFFFF;
+  font: inherit; font-size: 11px; color: var(--dp-cobalt-ink); text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.lv-id:hover { border-color: var(--dp-cobalt-line); color: var(--dp-ink); }
+.lv-logcard .dp-row { margin-bottom: 12px; }
+.lv-report[aria-disabled="true"] { opacity: .5; cursor: not-allowed; box-shadow: none; }
+
+/* Inspector drawer content */
+.lv-insp-text { font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.lv-insp-meta { margin-top: 6px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lv-insp-key { font-size: 13px; color: var(--dp-ink-2); }
+.lv-insp-key code { color: var(--dp-ink); }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to content</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead">
+        <nav class="dp-crumbs" aria-label="Breadcrumb"><ol>
+          <li><a href="app-campaigns.html">Campaigns</a></li>
+          <li><span lang="tr">Sepet hatırlatma · %30</span></li>
+          <li><span aria-current="page">Live send</span></li>
+        </ol></nav>
+      </div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="dp-pagehead">
+        <div>
+          <p class="dp-eyebrow">Live send · F4 F5</p>
+          <h1 class="dp-pagehead__title"><span lang="tr">Sepet hatırlatma · %30</span></h1>
+          <p class="dp-pagehead__sub">Approved by Elif K. at 14:02:05 · 2,070 messages queued · <span class="dp-status dp-status--completed" id="lv-status">completed</span></p>
+        </div>
+        <div class="dp-pagehead__actions">
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="later"><i class="dp-ico dp-ico--pause dp-ico--sm" aria-hidden="true"></i>Pause</button>
+          <button class="dp-btn dp-btn--danger dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="later"><i class="dp-ico dp-ico--stop dp-ico--sm" aria-hidden="true"></i>Cancel</button>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" id="lv-replay"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay the run</button>
+          <a class="dp-btn dp-btn--primary dp-btn--sm lv-report" href="app-report.html" id="lv-report">Open report<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+        </div>
+      </div>
+
+      <div class="lv">
+        <div class="lv-signal" id="lv-signal" data-phase="done">
+          <i class="lv-signal__led" aria-hidden="true"></i>
+          <p class="lv-signal__text" id="lv-signal-text" role="status"><b>Finished at 14:02:20.</b> Every message has one final state. Duplicates 0.</p>
+          <div class="lv-health" aria-label="Service health">
+            <span class="dp-health dp-health--up">crm <b>up</b></span>
+            <span class="dp-health dp-health--mock" id="lv-h-sms">sms-service <b>mock</b></span>
+            <span class="dp-health dp-health--mock">email-service <b>mock</b></span>
+            <span class="dp-health dp-health--up" id="lv-h-queue">queue <b>0 lag</b></span>
+            <a href="app-system.html">System</a>
+          </div>
+        </div>
+
+        <dl class="lv-kpis" aria-label="Headline numbers">
+          <div class="lv-kpi"><dt><i class="dp-ico dp-ico--clock dp-ico--sm" aria-hidden="true"></i>Send clock</dt><dd><span class="dp-flap dp-flap--md dp-flap--ink" id="lv-clock" data-dp-flap>14:02:20</span></dd><small>started 14:02:06</small></div>
+          <div class="lv-kpi"><dt>Sent to providers</dt><dd><span class="dp-flap dp-flap--md" id="lv-k-sent" data-dp-flap data-pad="4">2,067</span><span class="lv-kpi__of">/ 2,070</span></dd><small id="lv-k-sent-sub">3 skipped · consent withdrawn</small></div>
+          <div class="lv-kpi"><dt>Delivered</dt><dd><span class="dp-flap dp-flap--md dp-flap--leaf" id="lv-k-del" data-dp-flap data-pad="4">2,033</span></dd><small id="lv-k-del-sub">98.4% of sent</small></div>
+          <div class="lv-kpi"><dt>Retries <span class="lv-ids"><span class="dp-tag">S2</span></span></dt><dd><span class="dp-flap dp-flap--md" id="lv-k-retry" data-dp-flap data-pad="2">49</span></dd><small id="lv-k-retry-sub">1 × 429 · 42 × 5xx · 6 × timeout</small></div>
+          <div class="lv-kpi lv-kpi--dup"><dt>Duplicates <span class="lv-ids"><span class="dp-tag dp-tag--leaf">S2</span></span></dt><dd><span id="lv-dup" data-dp-circle><span class="dp-flap dp-flap--md dp-flap--leaf" data-dp-flap>0</span></span></dd><small>same key on every retry</small></div>
+        </dl>
+
+        <section class="lv-press dp-stage" aria-labelledby="lv-press-h">
+          <canvas class="lv-press__cv" id="lv-cv" aria-hidden="true"></canvas>
+          <h2 class="dp-sr" id="lv-press-h">The press: queue, rate gate, conveyors, delivery</h2>
+          <div class="lv-press__grid">
+            <p class="lv-zone-h lv-qh">Queue <span>River · Postgres</span></p>
+            <p class="lv-zone-h lv-gl" aria-hidden="true">Gate</p>
+            <p class="lv-zone-h lv-bh">Rate gate → provider <span>100/s per channel · each ticket is one sampled send · click to inspect</span> <span class="lv-ids"><span class="dp-tag">S1</span><span class="dp-tag">F4</span></span></p>
+            <p class="lv-zone-h lv-lh">Landed <span>delivery reports</span></p>
+
+            <div class="lv-lane" data-zone="q" data-lane="sms"><span class="lv-lane__n"><span class="dp-flap dp-flap--xs" id="lv-q-sms" data-dp-flap data-pad="4">0</span>waiting</span><span class="lv-lane__note" id="lv-skip-note">3 skipped · consent</span></div>
+            <div class="lv-lane" data-zone="q" data-lane="email"><span class="lv-lane__n"><span class="dp-flap dp-flap--xs" id="lv-q-email" data-dp-flap data-pad="3">0</span>waiting</span></div>
+
+            <div class="lv-gate" data-lane="sms" id="lv-gate-sms" data-state="idle" aria-hidden="true"><span class="lv-gate__box"><i></i></span></div>
+            <div class="lv-gate" data-lane="email" id="lv-gate-email" data-state="idle" aria-hidden="true"><span class="lv-gate__box"><i></i></span></div>
+
+            <div class="dp-conveyor" data-channel="sms">
+              <div class="dp-conveyor__slot"><b>SMS</b><span>worker → sms-service</span></div>
+              <div class="dp-conveyor__track" id="lv-track-sms"></div>
+              <div class="dp-conveyor__meter">
+                <p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="lv-sent-sms" data-dp-flap data-pad="4">1,102</span><span>/ 1,102 handled</span></p>
+                <p class="dp-conveyor__rate"><span class="dp-state dp-state--delivered" id="lv-rate-sms">done</span><span class="dp-tag dp-tag--alarm">429 · paused 1 s</span></p>
+              </div>
+            </div>
+            <div class="dp-conveyor" data-channel="email">
+              <div class="dp-conveyor__slot"><b>Email</b><span>worker → email-service</span></div>
+              <div class="dp-conveyor__track" id="lv-track-email"></div>
+              <div class="dp-conveyor__meter">
+                <p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="lv-sent-email" data-dp-flap data-pad="3">968</span><span>/ 968 handled</span></p>
+                <p class="dp-conveyor__rate"><span class="dp-state dp-state--delivered" id="lv-rate-email">done</span><span class="dp-tag dp-tag--cobalt">1 ack lost · replayed</span></p>
+              </div>
+            </div>
+
+            <div class="lv-lane" data-zone="l" data-lane="sms"><span class="lv-lane__n"><span class="dp-flap dp-flap--xs dp-flap--leaf" id="lv-l-sms" data-dp-flap data-pad="4">1,076</span>delivered</span></div>
+            <div class="lv-lane" data-zone="l" data-lane="email"><span class="lv-lane__n"><span class="dp-flap dp-flap--xs dp-flap--leaf" id="lv-l-email" data-dp-flap data-pad="3">957</span>delivered</span></div>
+          </div>
+          <div class="lv-press__foot">
+            <p>Each send carries <code>Idempotency-Key = uuid5(campaign · recipient · channel)</code>. A retry reuses the key, so a service that already accepted it answers with the original 202 and sends nothing. Consent is re-checked in batches of 100 right before each send <span class="lv-ids"><span class="dp-tag">A2</span></span>.</p>
+            <div class="lv-keys" aria-label="Canvas key">
+              <span><i class="lv-k lv-k--sms"></i>SMS</span><span><i class="lv-k lv-k--email"></i>Email</span>
+              <span><i class="lv-k lv-k--acc"></i>accepted, report pending</span><span><i class="lv-k lv-k--und"></i>undelivered</span>
+              <span><i class="lv-k lv-k--fail"></i>failed</span><span><i class="lv-k lv-k--skip"></i>skipped</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="dp-card" aria-labelledby="lv-states-h">
+          <div class="dp-card__head"><h2 class="dp-card__title" id="lv-states-h">Every message, by state</h2><span class="lv-ids"><span class="dp-tag">F5</span><span class="dp-tag">A2</span></span><span class="dp-card__aside">queued → sending → accepted → one final state</span></div>
+          <div class="lv-rib" data-lane="sms">
+            <p class="lv-rib__ch"><b>SMS</b><span>1,102 messages</span></p>
+            <ol class="lv-rib__flow" aria-label="SMS in flight">
+              <li class="lv-cell"><span class="dp-state dp-state--queued">queued</span><span class="dp-flap" data-k="queued" data-dp-flap>0</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--sending">sending</span><span class="dp-flap" data-k="sending" data-dp-flap>0</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--accepted">accepted</span><span class="dp-flap" data-k="accepted" data-dp-flap>0</span></li>
+            </ol>
+            <ul class="lv-rib__ends" aria-label="SMS final states">
+              <li class="lv-cell"><span class="dp-state dp-state--delivered">delivered</span><span class="dp-flap dp-flap--leaf" data-k="delivered" data-dp-flap>1,076</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--undelivered">undelivered</span><span class="dp-flap" data-k="undelivered" data-dp-flap>14</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--failed">failed</span><span class="dp-flap dp-flap--alarm" data-k="failed" data-dp-flap>9</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--skipped">skipped</span><span class="dp-flap" data-k="skipped" data-dp-flap>3</span></li>
+            </ul>
+            <div class="dp-outcome lv-rib__bar" role="img" aria-label="SMS: 1,076 delivered, 14 undelivered, 9 failed, 3 skipped"><i class="is-del" style="flex:1076"></i><i class="is-und" style="flex:14"></i><i class="is-fail" style="flex:9"></i><i class="is-skip" style="flex:3"></i></div>
+          </div>
+          <div class="lv-rib" data-lane="email">
+            <p class="lv-rib__ch"><b>Email</b><span>968 messages</span></p>
+            <ol class="lv-rib__flow" aria-label="Email in flight">
+              <li class="lv-cell"><span class="dp-state dp-state--queued">queued</span><span class="dp-flap" data-k="queued" data-dp-flap>0</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--sending">sending</span><span class="dp-flap" data-k="sending" data-dp-flap>0</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--accepted">accepted</span><span class="dp-flap" data-k="accepted" data-dp-flap>0</span></li>
+            </ol>
+            <ul class="lv-rib__ends" aria-label="Email final states">
+              <li class="lv-cell"><span class="dp-state dp-state--delivered">delivered</span><span class="dp-flap dp-flap--leaf" data-k="delivered" data-dp-flap>957</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--undelivered">undelivered</span><span class="dp-flap" data-k="undelivered" data-dp-flap>7</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--failed">failed</span><span class="dp-flap dp-flap--alarm" data-k="failed" data-dp-flap>4</span></li>
+              <li class="lv-cell"><span class="dp-state dp-state--skipped">skipped</span><span class="dp-flap" data-k="skipped" data-dp-flap>0</span></li>
+            </ul>
+            <div class="dp-outcome lv-rib__bar" role="img" aria-label="Email: 957 delivered, 7 undelivered, 4 failed"><i class="is-del" style="flex:957"></i><i class="is-und" style="flex:7"></i><i class="is-fail" style="flex:4"></i></div>
+          </div>
+        </section>
+
+        <div class="lv-lower">
+          <section class="dp-card" aria-labelledby="lv-chart-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="lv-chart-h">Throughput · messages per second</h2><span class="lv-ids"><span class="dp-tag">S1</span><span class="dp-tag">T1</span></span><span class="dp-card__aside">limit 100/s per channel · never above it</span></div>
+            <div class="lv-plot" id="lv-plot" role="img" aria-label="SMS holds at 100 messages a second, drops to zero for one second at 14:02:11 after a 429, then returns to 100 until 14:02:18. Email holds at 100 a second until 14:02:15.">
+              <div class="lv-tip" id="lv-tip" hidden></div>
+            </div>
+            <details class="dp-details" style="margin-top:10px">
+              <summary>Show as table</summary>
+              <div class="dp-table-wrap"><table class="dp-table dp-table--compact"><thead><tr><th scope="col">Second</th><th scope="col" class="is-num">SMS/s</th><th scope="col" class="is-num">Email/s</th></tr></thead><tbody id="lv-tbl"></tbody></table></div>
+            </details>
+          </section>
+
+          <section class="dp-card lv-logcard" aria-labelledby="lv-log-h">
+            <div class="dp-row">
+              <h2 class="dp-card__title" id="lv-log-h">Event log</h2><span class="dp-muted" style="font-size:12.5px">newest first</span>
+              <div class="dp-filter" role="group" aria-label="Filter events" id="lv-filter" style="margin-left:auto">
+                <button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="sms" aria-pressed="false">SMS</button><button type="button" data-f="email" aria-pressed="false">Email</button><button type="button" data-f="problems" aria-pressed="false">Problems</button>
+              </div>
+            </div>
+            <ol class="dp-log lv-log" id="lv-log" aria-label="Event log, newest first">
+              <li class="dp-log__item dp-log__item--ok"><time>14:02:12</time><span>sms · resumed</span></li>
+              <li class="dp-log__item dp-log__item--err"><time>14:02:11</time><span>sms · 429 Too Many Requests · channel paused 1 s</span></li>
+              <li class="dp-log__item dp-log__item--err"><time>14:02:09</time><span>email · 503 · retry 2/5 in 0.8 s</span></li>
+              <li class="dp-log__item dp-log__item--human"><time>14:02:05</time><span>campaign approved by Elif K. · 2,070 messages queued</span></li>
+            </ol>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="dp-foot">Final mock · Daylight Press · Live send · static prototype, not the working app</footer>
+</div>
+
+<dialog class="dp-drawer" id="lv-insp" aria-labelledby="lv-insp-title">
+  <div class="dp-drawer__head">
+    <span class="dp-drawer__title" id="lv-insp-title">Message #0113</span>
+    <span class="dp-state dp-state--delivered" id="lv-insp-state">delivered</span>
+    <button class="dp-btn dp-btn--ghost dp-btn--icon dp-btn--sm" type="button" data-dp-close aria-label="Close the inspector"><i class="dp-ico dp-ico--x" aria-hidden="true"></i></button>
+  </div>
+  <div class="dp-drawer__body">
+    <div class="dp-receipt"><div class="dp-receipt__paper" id="lv-insp-paper"></div></div>
+    <div class="dp-card dp-card--quiet">
+      <p class="dp-eyebrow" id="lv-insp-for">Rendered for Elif</p>
+      <p class="lv-insp-text" lang="tr" id="lv-insp-text" style="margin-top:6px"></p>
+      <p class="lv-insp-meta" id="lv-insp-meta"></p>
+    </div>
+    <p class="lv-insp-key">The key is <code>uuid5(campaign · recipient · channel)</code>: the same message always gets the same key, so every attempt carries it and the service sends at most once per key.</p>
+  </div>
+  <div class="dp-drawer__foot">
+    <a class="dp-btn dp-btn--secondary" id="lv-insp-full" href="app-message.html#retry">Open the full page<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+    <button class="dp-btn dp-btn--ghost" type="button" data-dp-close>Close</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var fmt = DP.format;
+  var LANES = ['sms', 'email'];
+
+  /* ---------- Clock: t is seconds after 14:02:06.000 ---------- */
+  function p2(n) { return n < 10 ? '0' + n : String(n); }
+  function p3(n) { return n < 10 ? '00' + n : n < 100 ? '0' + n : String(n); }
+  function hms(t, ms) {
+    var total = Math.round((126 + t) * 1000), s = Math.floor(total / 1000), m = Math.floor(s / 60);
+    return '14:' + p2(m % 60) + ':' + p2(s % 60) + (ms ? '.' + p3(total % 1000) : '');
+  }
+  function pad4(i) { return '#' + ('000' + i).slice(-4); }
+
+  /* ---------- The run, as one deterministic model ----------
+     Every number on this page comes from here: the press, the counters, the chart, the log
+     and the inspector agree because they read the same 2,070 messages. */
+  function rng(seed) {
+    return function () {
+      seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var PEOPLE = {
+    sms: [['Elif K.', '+90555*****67'], ['Mert A.', '+90532*****14'], ['Zeynep T.', '+90541*****02'], ['Gülşahnur Y.', '+90544*****31']],
+    email: [['Elif K.', 'e***@example.com'], ['Zeynep T.', 'z***@example.com'], ['Can D.', 'c***@example.com'], ['Gülşahnur Y.', 'g***@example.com']]
+  };
+  var CONF = {
+    sms: { n: 1102, pauseAt: 5, pauseFor: 1, lat: [0.052, 0.09], seed: 1102, want: { '5xx': 31, timeout: 5, fail: 9, und: 14 } },
+    email: { n: 968, pauseAt: null, pauseFor: 0, lat: [0.07, 0.112], seed: 968, want: { '5xx': 11, timeout: 0, fail: 4, und: 7 } }
+  };
+  // The messages the rest of the mock talks about: Elif's 503 (#0113), the 429 (#0500), the three
+  // consent withdrawals, the email 503 at 14:02:09 (#0300) and the lost acknowledgement (#0538).
+  var SPECIAL = {
+    sms: { 113: { kind: '5xx', code: 503, lat1: 0.086, back: 0.8, lat2: 0.084, fin: 3.640 }, 500: { kind: '429' },
+      238: { kind: 'skip' }, 613: { kind: 'skip' }, 875: { kind: 'skip' }, 263: { kind: '5xx', code: 503 },
+      713: { kind: 'timeout' }, 1000: { kind: '5xx', code: 502 }, 388: { kind: 'fail' } },
+    email: { 300: { kind: '5xx', code: 503, lat1: 0.07, back: 0.8 }, 538: { kind: 'acklost', back: 0.6, lat2: 0.076, fin: 9.208 },
+      825: { kind: '5xx', code: 500 }, 150: { kind: 'fail' } }
+  };
+  function build(ch) {
+    var c = CONF[ch], R = rng(c.seed), msgs = [], i, n = c.n, spec = SPECIAL[ch];
+    var kinds = {};
+    Object.keys(spec).forEach(function (k) { kinds[k] = spec[k].kind; });
+    function pick(kind, count, lo, hi) {
+      var have = Object.keys(kinds).filter(function (k) { return kinds[k] === kind; }).length;
+      while (have < count) { var k = lo + Math.floor(R() * (hi - lo)); if (!kinds[k]) { kinds[k] = kind; have++; } }
+    }
+    pick('5xx', c.want['5xx'], 8, n - 60);
+    pick('timeout', c.want.timeout, 8, n - 320);
+    pick('fail', c.want.fail, 8, n - 8);
+    var slot = 0;
+    for (i = 1; i <= n; i++) {
+      var kind = kinds[i] || 'ok', s = spec[i] || {};
+      var d = slot / 100;
+      if (c.pauseAt != null && d >= c.pauseAt) d += c.pauseFor;
+      if (kind !== 'skip') slot++;
+      var lat = c.lat[0] + R() * (c.lat[1] - c.lat[0]);
+      var m = { ch: ch, i: i, kind: kind, d: d, who: PEOPLE[ch][(i + 3) % 4], a: null, fin: 0, final: 'delivered', retryT: null, back: 0, code: 0, lat1: lat, lat2: 0 };
+      if (kind === 'skip') { m.final = 'skipped'; m.fin = d; m.out = null; }
+      else if (kind === 'fail') { m.final = 'failed'; m.fin = d + lat; m.out = m.fin; m.code = 422; }
+      else {
+        if (kind === 'ok') m.a = d + lat;
+        else if (kind === '429') { m.code = 429; m.retryT = c.pauseAt; m.lat1 = c.pauseAt - d; m.lat2 = lat; m.a = c.pauseAt + c.pauseFor + lat; }
+        else {
+          m.code = kind === '5xx' ? (s.code || (R() < 0.8 ? 503 : 502)) : 0;
+          m.lat1 = s.lat1 || lat;
+          m.retryT = d + 0.005 + (kind === '5xx' ? m.lat1 : 2.0);
+          m.back = s.back || Math.round((0.5 + R() * 0.5) * 10) / 10;
+          m.lat2 = s.lat2 || (c.lat[0] + R() * (c.lat[1] - c.lat[0]));
+          m.a = m.retryT + m.back + m.lat2;
+        }
+        m.out = m.a;
+        m.fin = s.fin || (m.a + 0.9 + R() * 1.0);
+      }
+      msgs.push(m);
+    }
+    // Undelivered: carrier reports, picked among accepted messages that are not special.
+    var und = 0;
+    while (und < c.want.und) {
+      var k = 20 + Math.floor(R() * (n - 80)), mm = msgs[k - 1];
+      if (mm.final === 'delivered' && mm.kind === 'ok' && !spec[k]) { mm.final = 'undelivered'; mm.fin = mm.a + 1.4 + R() * 0.7; und++; }
+    }
+    return msgs;
+  }
+  var RUN = { sms: build('sms'), email: build('email') };
+  var END = 0;
+  LANES.forEach(function (ch) { RUN[ch].forEach(function (m) { if (m.fin > END) END = m.fin; }); });
+  END = Math.ceil(END + 0.05);   // the run closes on the second after the last report: 14:02:20
+  var LAST = { sms: 0, email: 0 };
+  LANES.forEach(function (ch) { RUN[ch].forEach(function (m) { if (m.kind !== 'skip' && m.d > LAST[ch]) LAST[ch] = m.d; }); });
+
+  function tally(ch, t) {
+    var c = { queued: 0, sending: 0, accepted: 0, delivered: 0, undelivered: 0, failed: 0, skipped: 0, retries: 0, sent: 0, r429: 0, r5xx: 0, rto: 0 };
+    RUN[ch].forEach(function (m) {
+      if (m.retryT !== null && t >= m.retryT) { c.retries++; if (m.kind === '429') c.r429++; else if (m.kind === '5xx') c.r5xx++; else c.rto++; }
+      if (t < m.d) { c.queued++; return; }
+      if (m.final === 'skipped') { c.skipped++; return; }
+      c.sent++;
+      if (t >= m.fin) { c[m.final]++; return; }
+      if (m.a !== null && t >= m.a) c.accepted++; else c.sending++;
+    });
+    return c;
+  }
+  // Per-bin dispatch rate, from first attempts only (skipped never reach a provider).
+  var BIN = 0.25, NB = Math.ceil(13.5 / BIN);
+  var RATE = {};
+  LANES.forEach(function (ch) {
+    var b = new Array(NB).fill(0);
+    RUN[ch].forEach(function (m) { if (m.kind !== 'skip') { var k = Math.floor(m.d / BIN + 1e-9); if (k < NB) b[k] += 1 / BIN; } });
+    RATE[ch] = b.map(function (v) { return Math.round(v); });
+  });
+
+  /* ---------- Event log, built from the model ---------- */
+  var LOG = [];
+  function L(t, ch, kind, text, m) { LOG.push({ t: t, ch: ch, kind: kind, text: text, m: m || null }); }
+  L(-1, 'campaign', 'human', 'campaign approved by Elif K. · 2,070 messages queued');
+  L(0, 'campaign', '', 'sending started · sms 100/s · email 100/s · consent re-checked in batches of 100');
+  LANES.forEach(function (ch) {
+    RUN[ch].forEach(function (m) {
+      if (m.kind === '429') L(m.retryT, ch, 'err', 'sms · 429 Too Many Requests · channel paused 1 s', m);
+      else if (m.kind === '5xx') L(m.retryT, ch, 'err', ch + ' · ' + m.code + ' · retry 2/5 in ' + m.back.toFixed(1) + ' s', m);
+      else if (m.kind === 'timeout' || m.kind === 'acklost') L(m.retryT, ch, 'err', ch + ' · timeout after 2 s · retry 2/5 in ' + m.back.toFixed(1) + ' s', m);
+      if (m.kind === 'acklost') L(m.a, ch, 'ok', ch + ' · 202 · Idempotent-Replayed: true · nothing sent twice', m);
+      if (m.kind === 'skip') L(m.d, ch, 'warn', ch + ' · skipped · consent withdrawn after approval', m);
+      if (m.kind === 'fail') L(m.fin, ch, 'err', ch + ' · 422 ' + (ch === 'sms' ? 'invalid number' : 'invalid address') + ' · failed, not retried', m);
+    });
+  });
+  L(6, 'sms', 'ok', 'sms · resumed');
+  L(LAST.email + 0.01, 'email', 'ok', 'email · queue drained · 968 sent');
+  L(LAST.sms + 0.01, 'sms', 'ok', 'sms · queue drained · 1,099 sent · 3 skipped');
+  L(END, 'campaign', 'ok', 'campaign completed · 2,033 delivered · 49 retries · duplicates 0');
+  LOG.sort(function (a, b) { return b.t - a.t; });
+
+  /* ---------- Static pieces: table ---------- */
+  (function () {
+    var rows = '';
+    for (var s = 0; s < 14; s++) {
+      var a = 0, b = 0;
+      for (var k = s * 4; k < s * 4 + 4 && k < NB; k++) { a += RATE.sms[k] / 4; b += RATE.email[k] / 4; }
+      rows += '<tr><th scope="row" class="is-mono">' + hms(s) + '</th><td class="is-num">' + Math.round(a) + '</td><td class="is-num">' + Math.round(b) + '</td></tr>';
+    }
+    $('#lv-tbl').innerHTML = rows;
+  })();
+
+  /* ---------- Throughput: small multiples, one per channel, same scale ---------- */
+  var plot = $('#lv-plot'), tip = $('#lv-tip'), chartT = END, chartW = 0;
+  var T0 = -0.5, T1 = 14.5;
+  function chartGeo() {
+    var W = Math.max(280, plot.clientWidth);
+    return { W: W, l: 34, r: 12, top: 20, rowH: 70, gap: 34 };
+  }
+  function renderChart(tNow) {
+    var g = chartGeo(), W = g.W;
+    function X(t) { return g.l + (t - T0) / (T1 - T0) * (W - g.l - g.r); }
+    var rows = [{ ch: 'sms', label: 'SMS', color: '#E0561B' }, { ch: 'email', label: 'Email', color: '#2A5BD7' }];
+    var H = g.top + rows.length * g.rowH + (rows.length - 1) * g.gap + 26;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" aria-hidden="true" focusable="false">';
+    rows.forEach(function (row, r) {
+      var y0 = g.top + r * (g.rowH + g.gap);
+      function Y(v) { return y0 + g.rowH - v / 120 * g.rowH; }
+      s += '<text class="rt" x="' + g.l + '" y="' + (y0 - 6) + '">' + row.label + '</text>';
+      s += '<line class="g" x1="' + g.l + '" x2="' + (W - g.r) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>';
+      s += '<line class="lim" x1="' + g.l + '" x2="' + (W - g.r) + '" y1="' + Y(100) + '" y2="' + Y(100) + '"/>';
+      s += '<text class="ax" x="' + (g.l - 6) + '" y="' + (Y(100) + 3.5) + '" text-anchor="end">100</text><text class="ax" x="' + (g.l - 6) + '" y="' + (Y(0) + 3.5) + '" text-anchor="end">0</text>';
+      s += '<text class="ann" x="' + (W - g.r) + '" y="' + (Y(100) - 5) + '" text-anchor="end">limit 100/s</text>';
+      if (row.ch === 'sms' && tNow >= 5) {
+        s += '<rect class="band" x="' + X(5) + '" y="' + Y(120) + '" width="' + (X(6) - X(5)) + '" height="' + g.rowH + '"/>';
+        s += '<text class="ann ann--alarm" x="' + (X(6) + 6) + '" y="' + Y(38) + '">429 · paused 1 s · Retry-After</text>';
+      }
+      var d = 'M' + X(T0) + ' ' + Y(0) + 'H' + X(0), v0 = 0;
+      for (var k = 0; k < NB; k++) {
+        var ts = k * BIN;
+        if (ts > tNow) break;
+        var v = RATE[row.ch][k];
+        if (v !== v0) { d += 'V' + Y(v).toFixed(1); v0 = v; }
+        d += 'H' + X(Math.min(ts + BIN, tNow)).toFixed(1);
+      }
+      if (tNow >= T1) { if (v0 !== 0) d += 'V' + Y(0); d += 'H' + X(T1); }
+      s += '<path class="ln" stroke="' + row.color + '" d="' + d + '"/>';
+      var done = row.ch === 'sms' ? LAST.sms : LAST.email;
+      if (tNow >= done + 0.3) {
+        var lab = 'drained in ' + (done + 0.01).toFixed(1) + ' s', right = X(done) + 8 + lab.length * 6.4 > W - g.r;
+        s += '<text class="ann" x="' + (right ? X(done) - 6 : X(done) + 6) + '" y="' + Y(row.ch === 'sms' ? 64 : 64) + '" text-anchor="' + (right ? 'end' : 'start') + '">' + lab + '</text>';
+      }
+      if (tNow < END) s += '<line class="now" x1="' + X(tNow) + '" x2="' + X(tNow) + '" y1="' + Y(120) + '" y2="' + Y(0) + '"/>';
+    });
+    var yx = H - 8;
+    [0, 2, 4, 6, 8, 10, 12, 14].forEach(function (t, i) { s += '<text class="ax" x="' + X(t) + '" y="' + yx + '" text-anchor="' + (i === 0 ? 'start' : 'middle') + '">' + (i === 0 ? hms(t) : ':' + hms(t).slice(-2)) + '</text>'; });
+    s += '<line class="xh" id="lv-xh" x1="0" x2="0" y1="' + (g.top - 4) + '" y2="' + (H - 22) + '" visibility="hidden"/>';
+    s += '</svg>';
+    var keep = tip;
+    plot.innerHTML = s;
+    plot.appendChild(keep);
+    chartT = tNow; chartW = W;
+  }
+  plot.addEventListener('pointermove', function (e) {
+    var g = chartGeo(), r = plot.getBoundingClientRect(), x = e.clientX - r.left;
+    var t = T0 + (x - g.l) / (g.W - g.l - g.r) * (T1 - T0);
+    var xh = $('#lv-xh', plot);
+    if (t < 0 || t > Math.min(chartT, 13.5)) { tip.hidden = true; if (xh) xh.setAttribute('visibility', 'hidden'); return; }
+    var k = Math.min(NB - 1, Math.floor(t / BIN));
+    tip.textContent = hms(k * BIN, true).slice(0, 12) + ' · SMS ' + RATE.sms[k] + '/s · Email ' + RATE.email[k] + '/s';
+    tip.style.left = Math.max(110, Math.min(r.width - 110, x)) + 'px';
+    tip.style.top = (g.top - 4) + 'px';
+    tip.hidden = false;
+    if (xh) { xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible'); }
+  });
+  plot.addEventListener('pointerleave', function () { tip.hidden = true; var xh = $('#lv-xh', plot); if (xh) xh.setAttribute('visibility', 'hidden'); });
+
+  /* ---------- The press canvas: queue cloud -> gate -> (machine) -> landed grid ---------- */
+  var stage = $('.lv-press'), cv = $('#lv-cv'), ctx = cv.getContext('2d');
+  var G = { W: 0, H: 0, lanes: {} }, SPR = null;
+  function sprite(fill, edge, kind) {
+    var c = document.createElement('canvas'); c.width = c.height = 24;
+    var x = c.getContext('2d');
+    x.beginPath(); x.arc(12, 12, kind === 'ring' ? 8 : 9, 0, Math.PI * 2);
+    if (kind === 'ring') { x.fillStyle = '#FFFFFF'; x.fill(); x.lineWidth = 3.2; x.strokeStyle = edge; x.stroke(); }
+    else if (kind === 'x') { x.lineWidth = 3.6; x.strokeStyle = edge; x.lineCap = 'round'; x.beginPath(); x.moveTo(5, 5); x.lineTo(19, 19); x.moveTo(19, 5); x.lineTo(5, 19); x.stroke(); }
+    else if (kind === 'skip') { x.lineWidth = 2.4; x.strokeStyle = edge; x.setLineDash([3, 3]); x.stroke(); x.setLineDash([]); x.beginPath(); x.moveTo(6, 18); x.lineTo(18, 6); x.stroke(); }
+    else { x.fillStyle = fill; x.fill(); if (edge) { x.lineWidth = 1.6; x.strokeStyle = edge; x.stroke(); } }
+    return c;
+  }
+  function sprites() {
+    return {
+      sms: sprite('#F25A1D', '#B43C08'), email: sprite('#2A5BD7', '#2148B8'), socket: sprite('rgba(62,90,102,.16)', null),
+      smsAcc: sprite(null, '#E0561B', 'ring'), emailAcc: sprite(null, '#2A5BD7', 'ring'),
+      und: sprite('#8FA2A9', '#6F848C'), fail: sprite(null, '#D0213C', 'x'), skip: sprite(null, '#6F848C', 'skip'),
+      bounce: sprite(null, '#D0213C', 'ring')
+    };
+  }
+  function rel(el) {
+    var a = el.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+  }
+  function phyllo(n, wantNearFirst) {
+    var pts = [];
+    for (var j = 0; j < n; j++) { var a = j * 2.39996323, r = Math.sqrt((j + 0.5) / n); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    pts.sort(wantNearFirst);
+    return pts;
+  }
+  function measure() {
+    var r = stage.getBoundingClientRect();
+    if (!r.width) return false;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    G.W = r.width; G.H = r.height;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!SPR) SPR = sprites();
+    LANES.forEach(function (ch) {
+      var q = rel($('.lv-lane[data-zone="q"][data-lane="' + ch + '"]')), gt = rel($('.lv-gate[data-lane="' + ch + '"] .lv-gate__box'));
+      var l = rel($('.lv-lane[data-zone="l"][data-lane="' + ch + '"]')), belt = rel($('.dp-conveyor[data-channel="' + ch + '"]'));
+      var wide = l.x >= belt.x + belt.w - 4;
+      var gp = { x: gt.x + gt.w / 2, y: gt.y + gt.h / 2 };
+      // Queue drawable: below the count label. Points nearest the gate leave first.
+      var qa = { x: q.x + 4, y: q.y + 20, w: Math.max(20, q.w - 8), h: Math.max(16, q.h - 34) };
+      var msgs = RUN[ch], n = msgs.length;
+      var pts = phyllo(n, wide ? function (p, s) { return s[0] - p[0]; } : function (p, s) { return s[1] - p[1]; });
+      var cloud = pts.map(function (p) { return [qa.x + qa.w / 2 + p[0] * qa.w / 2, qa.y + qa.h / 2 + p[1] * qa.h / 2]; });
+      // Landed grid, filled in order of arrival from the side facing the conveyor.
+      var la = { x: l.x + 4, y: l.y + 22, w: Math.max(30, l.w - 8), h: Math.max(18, l.h - 36) };
+      var arrive = msgs.filter(function (m) { return m.final !== 'skipped' && m.final !== 'failed'; }).sort(function (a, b) { return a.out - b.out; });
+      var cell = Math.sqrt(la.w * la.h / arrive.length), rows, cols;
+      if (wide) { rows = Math.max(1, Math.floor(la.h / cell)); cols = Math.ceil(arrive.length / rows); cell = Math.min(la.w / cols, la.h / rows); }
+      else { cols = Math.max(1, Math.floor(la.w / cell)); rows = Math.ceil(arrive.length / cols); cell = Math.min(la.w / cols, la.h / rows); }
+      var slots = {};
+      arrive.forEach(function (m, k) {
+        var cx, cy;
+        if (wide) { cx = la.x + Math.floor(k / rows) * cell + cell / 2; cy = la.y + (k % rows) * cell + cell / 2; }
+        else { cx = la.x + (k % cols) * cell + cell / 2; cy = la.y + Math.floor(k / cols) * cell + cell / 2; }
+        slots[m.i] = [cx, cy];
+      });
+      var fk = 0, sk = 0, nb = $('#lv-skip-note'), nr = rel(nb), sx = nr.w ? nr.x + nr.w + 9 : q.x + 12, sy = nr.w ? nr.y + nr.h / 2 : q.y + q.h - 7;
+      msgs.forEach(function (m) {
+        if (m.final === 'failed') { slots[m.i] = [l.x + l.w - 8 - fk * 9, l.y + l.h - 6]; fk++; }
+        if (m.final === 'skipped') { slots[m.i] = [sx + sk * 10, sy]; sk++; }
+      });
+      var entry = wide ? { x: l.x, y: l.y + l.h / 2 } : { x: l.x + l.w / 2, y: l.y };
+      var qcell = Math.sqrt(qa.w * qa.h / n);
+      G.lanes[ch] = { wide: wide, gate: gp, cloud: cloud, slots: slots, entry: entry, r: Math.max(0.85, Math.min(1.8, cell * 0.36)), qr: Math.max(0.85, Math.min(1.6, qcell * 0.4)) };
+    });
+    return true;
+  }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function easeOut(u) { return 1 - Math.pow(1 - u, 3); }
+  function dot(img, x, y, r, a) {
+    if (a <= 0.01) return;
+    ctx.globalAlpha = a > 1 ? 1 : a;
+    var s = r * 24 / 9 * 1.0;
+    ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+  }
+  function drawPress(t) {
+    if (!G.W) return;
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, G.W, G.H);
+    LANES.forEach(function (ch) {
+      var ln = G.lanes[ch], msgs = RUN[ch];
+      if (!ln) return;
+      var D = 0;
+      for (var k = 0; k < msgs.length; k++) if (msgs[k].d <= t) D++;
+      var paused = ch === 'sms' && t >= 5 && t < 6;
+      var sp = paused ? lerp(2.4, 1.25, Math.min(1, (t - 5) / 0.3)) : 2.4;
+      var LINE = 36, r = ln.r;
+      // Faint guide from the queue into the gate.
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = paused ? 'rgba(208,33,60,.35)' : 'rgba(15,37,48,.14)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      if (ln.wide) { ctx.moveTo(ln.gate.x - 4 - LINE * 2.4, ln.gate.y); ctx.lineTo(ln.gate.x - 10, ln.gate.y); }
+      else { ctx.moveTo(ln.gate.x, ln.gate.y - 4 - LINE * 1.2); ctx.lineTo(ln.gate.x, ln.gate.y - 10); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Empty sockets: where every message waited, so a drained queue reads as an emptied tray.
+      for (var q = 0; q < ln.cloud.length; q++) dot(SPR.socket, ln.cloud[q][0], ln.cloud[q][1], ln.qr, 1);
+      for (var j = 0; j < msgs.length; j++) {
+        var m = msgs[j], img, x, y;
+        if (t < m.d) {
+          var ahead = m.i - 1 - D, c = ln.cloud[m.i - 1];
+          x = c[0]; y = c[1];
+          if (ahead < LINE) {
+            var lx = ln.wide ? ln.gate.x - 12 - ahead * sp : ln.gate.x + ((ahead % 3) - 1) * 2.2;
+            var ly = ln.wide ? ln.gate.y + ((ahead % 3) - 1) * 2.2 : ln.gate.y - 12 - ahead * sp * 0.5;
+            var w = ahead < LINE * 0.5 ? 0 : (ahead - LINE * 0.5) / (LINE * 0.5);
+            x = lerp(lx, x, w); y = lerp(ly, y, w);
+          }
+          dot(SPR[ch], x, y, ln.qr, 0.92);
+        } else if (m.final === 'skipped') {
+          var s = ln.slots[m.i], u = Math.min(1, (t - m.d) / 0.3), st = Math.floor(u * 4) / 4;
+          dot(SPR.skip, lerp(ln.gate.x, s[0], st), lerp(ln.gate.y, s[1], st), 4, 1);
+        } else if (t < m.out) {
+          if (m.retryT !== null && t >= m.retryT && t < m.retryT + 0.4) {
+            var pu = (t - m.retryT) / 0.4;
+            dot(SPR.bounce, ln.entry.x + (ln.wide ? 6 : 0), ln.entry.y + (ln.wide ? 0 : 6), r * (1.6 + pu * 3), 1 - pu);
+          }
+        } else {
+          var sl = ln.slots[m.i], v = Math.min(1, (t - m.out) / 0.45), e = easeOut(v);
+          x = lerp(ln.entry.x, sl[0], e); y = lerp(ln.entry.y, sl[1], e);
+          if (m.final === 'failed') img = SPR.fail;
+          else if (t < m.fin) img = SPR[ch + 'Acc'];
+          else img = m.final === 'delivered' ? SPR[ch] : SPR.und;
+          dot(img, x, y, m.final === 'failed' ? r * 1.8 : r, m.final === 'failed' ? 1 : 0.95);
+        }
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------- Conveyors (motion.js) ---------- */
+  var SKIPCLS = { sms: {}, email: {} };
+  function ticketsFor(ch) {
+    var out = [];
+    RUN[ch].forEach(function (m) {
+      if (m.kind === 'ok') return;
+      var seq = Math.round(m.i / 12.5);
+      if (Math.round(seq * 12.5) !== m.i) return;
+      var label = m.kind === '5xx' ? m.code + ' ↻ 2/5' : m.kind === 'timeout' ? 'timeout ↻' : m.kind === '429' ? '429 ↻ 1 s' :
+        m.kind === 'acklost' ? 'ack lost ↻' : m.kind === 'fail' ? '422 ✕' : 'consent ✕';
+      if (m.kind === 'skip') SKIPCLS[ch][seq] = 'dp-ticket--skipped';
+      if (m.kind === 'fail') SKIPCLS[ch][seq] = 'dp-ticket--failed';
+      out.push({ seq: seq, label: label });
+    });
+    return out;
+  }
+  // DP.conveyor colours every special ticket as a retry; skipped and failed tickets get their own look.
+  function fixTickets(ch) {
+    var track = $('#lv-track-' + ch);
+    if (!track) return;
+    $$('.dp-ticket', track).forEach(function (b) {
+      var cls = SKIPCLS[ch][b._seq];
+      if (cls && !b.classList.contains(cls)) { b.classList.remove('dp-ticket--retry'); b.classList.add(cls); }
+    });
+  }
+  var conv = {};
+  LANES.forEach(function (ch) {
+    var c = CONF[ch];
+    conv[ch] = DP.conveyor($('#lv-track-' + ch), {
+      total: c.n, ratePerSec: 100, pauseAt: c.pauseAt, pauseFor: c.pauseFor || 1,
+      retryTickets: ticketsFor(ch),
+      onTick: function () { fixTickets(ch); }
+    });
+  });
+
+  /* ---------- Inspector drawer ---------- */
+  var drawer = DP.drawer($('#lv-insp'));
+  var SMS_T = 'Selam {n}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.';
+  var SUBJ_T = '{n}, sepetin seni bekliyor: %30 indirim içeride';
+  function first(name) { return name.split(' ')[0]; }
+  function provId(m) { return (m.ch === 'sms' ? 'sms_01JD' : 'em_01JD') + (m.i * 7919 % 46656).toString(36).toUpperCase() + '…'; }
+  function rowsFor(m) {
+    var R = [], ch = m.ch, at = function (t) { return hms(t, true); };
+    R.push(['head', 'Message ' + pad4(m.i) + ' · ' + ch.toUpperCase() + ' · example']);
+    R.push(['kv', 'recipient', m.who[0] + ' · ' + m.who[1]]);
+    R.push(['kv', 'Idempotency-Key', 'uuid5(campaign·recipient·channel)']);
+    R.push(['lab', 'Timeline']);
+    R.push(['kv', 'queued', at(m.d)]);
+    if (m.kind === 'skip') {
+      R.push(['kv err', 'consent at send', ch + ' ✕ withdrawn · ' + at(m.d + 0.003)]);
+      R.push(['kv', 'skipped', 'no provider call · not retried']);
+      R.push(['total', 'provider sends', '0']);
+      return R;
+    }
+    R.push(['kv ok', 'consent at send', ch + ' ✓ · ' + at(m.d + 0.003)]);
+    R.push(['kv', 'sending', 'attempt 1 · ' + at(m.d + 0.005)]);
+    if (m.kind === 'fail') {
+      R.push(['kv err', 'provider', '422 ' + (ch === 'sms' ? 'invalid number' : 'invalid address')]);
+      R.push(['kv', 'failed', 'not retryable · ' + at(m.fin)]);
+      R.push(['total', 'provider sends', '0']);
+      return R;
+    }
+    if (m.kind === '429') {
+      R.push(['kv err', 'provider', '429 · Retry-After: 1 · ' + at(m.retryT)]);
+      R.push(['kv', 'channel', 'whole sms channel paused 1 s']);
+      R.push(['kv', 'sending', 'attempt 2 · same key · ' + at(m.a - m.lat2)]);
+    } else if (m.kind === '5xx') {
+      R.push(['kv err', 'provider', m.code + ' · ' + Math.round(m.lat1 * 1000) + ' ms']);
+      R.push(['kv', 'retry', 'in ' + m.back.toFixed(1) + ' s · backoff + jitter']);
+      R.push(['kv', 'sending', 'attempt 2 · same key · ' + at(m.retryT + m.back)]);
+    } else if (m.kind === 'timeout' || m.kind === 'acklost') {
+      R.push(['kv err', 'provider', 'no answer · timeout 2 s']);
+      R.push(['kv', 'retry', 'in ' + m.back.toFixed(1) + ' s · backoff + jitter']);
+      R.push(['kv', 'sending', 'attempt 2 · same key · ' + at(m.retryT + m.back)]);
+    }
+    R.push(['kv', 'accepted', '202 · ' + provId(m) + ' · ' + at(m.a)]);
+    R.push(['kv', 'replayed', m.kind === 'acklost' ? 'true · original 202, not sent again' : 'false']);
+    if (m.final === 'delivered') R.push(['kv ok', 'delivered', 'callback evt_… · ' + at(m.fin)]);
+    else R.push(['kv', 'undelivered', 'carrier report · ' + at(m.fin)]);
+    R.push(['kv', 'signature', 'verified · applied once']);
+    R.push(['total', 'provider sends', '1']);
+    return R;
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function openMessage(m) {
+    var paper = $('#lv-insp-paper'), html = '';
+    rowsFor(m).forEach(function (r) {
+      var k = r[0];
+      if (k === 'head') html += '<span class="dp-receipt__row dp-receipt__head">' + esc(r[1]) + '</span>';
+      else if (k === 'lab') html += '<span class="dp-receipt__row dp-receipt__lab">' + esc(r[1]) + '</span>';
+      else if (k === 'total') html += '<span class="dp-receipt__row dp-receipt__kv dp-receipt__total"><span>' + esc(r[1]) + '</span><span>' + esc(r[2]) + '</span></span>';
+      else {
+        var extra = k.indexOf('err') > 0 ? ' dp-receipt__err' : k.indexOf('ok') > 0 ? ' dp-receipt__ok' : '';
+        html += '<span class="dp-receipt__row dp-receipt__kv' + extra + '"><span>' + esc(r[1]) + '</span><span>' + esc(r[2]) + '</span></span>';
+      }
+    });
+    html += '<span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>';
+    paper.innerHTML = html;
+    $('#lv-insp-title').textContent = 'Message ' + pad4(m.i) + ' · ' + (m.ch === 'sms' ? 'SMS' : 'Email');
+    var st = $('#lv-insp-state');
+    st.className = 'dp-state dp-state--' + m.final; st.textContent = m.final;
+    var name = first(m.who[0]);
+    $('#lv-insp-for').textContent = 'Rendered for ' + name;
+    if (m.ch === 'sms') {
+      var txt = SMS_T.replace('{n}', name), g = DP.counterGSM(txt);
+      $('#lv-insp-text').textContent = txt;
+      $('#lv-insp-meta').textContent = g.chars + ' / 160 · ' + g.encoding + ' · ' + g.parts + ' SMS parts';
+    } else {
+      var subj = SUBJ_T.replace('{n}', name);
+      $('#lv-insp-text').textContent = subj;
+      $('#lv-insp-meta').textContent = 'subject ' + Array.from(subj).length + ' / 80 · body rendered for ' + name;
+    }
+    var full = $('#lv-insp-full');
+    if (m.ch === 'email' && m.i === 538) { full.href = 'app-message.html#ack-lost'; full.firstChild.textContent = 'Open the full page'; }
+    else if (m.ch === 'sms' && m.i === 113) { full.href = 'app-message.html#retry'; full.firstChild.textContent = 'Open the full page'; }
+    else { full.href = 'app-message.html#retry'; full.firstChild.textContent = 'Full page example (#0113)'; }
+    drawer.open();
+    DP.tape(paper, { lineDuration: 0.05 });
+  }
+  function msgAt(ch, i) { return RUN[ch][Math.max(1, Math.min(RUN[ch].length, i)) - 1]; }
+  LANES.forEach(function (ch) {
+    conv[ch].onTicketClick(function (info) { openMessage(msgAt(ch, info.index)); });
+    fixTickets(ch);
+  });
+
+  /* ---------- Log rendering ---------- */
+  var filter = 'all', shown = -1;
+  function logClass(e) { return e.kind === 'err' ? ' dp-log__item--err' : e.kind === 'ok' ? ' dp-log__item--ok' : e.kind === 'human' ? ' dp-log__item--human' : e.kind === 'warn' ? ' lv-log__warn' : ''; }
+  function idLink(m) {
+    if (!m) return '';
+    if (m.ch === 'sms' && m.i === 113) return ' <a class="lv-id" href="app-message.html#retry">' + pad4(m.i) + '</a>';
+    if (m.ch === 'email' && m.i === 538) return ' <a class="lv-id" href="app-message.html#ack-lost">' + pad4(m.i) + '</a>';
+    return ' <button class="lv-id" type="button" data-ch="' + m.ch + '" data-i="' + m.i + '" aria-label="Inspect message ' + pad4(m.i) + '">' + pad4(m.i) + '</button>';
+  }
+  function visible(e) {
+    return filter === 'all' || e.ch === filter || (filter === 'problems' && (e.kind === 'err' || e.kind === 'warn'));
+  }
+  function logItem(e, isNew) {
+    return '<li class="dp-log__item' + logClass(e) + (isNew ? ' dp-log__item--new' : '') + '"><time>' + hms(Math.max(-1, e.t)) + '</time><span>' + esc(e.text) + idLink(e.m) + '</span></li>';
+  }
+  // Full render on reset or filter change; during a run only the new lines are prepended,
+  // so each one flashes once and the lines below never re-render.
+  function renderLog(t, live) {
+    var box = $('#lv-log');
+    var upto = LOG.filter(function (e) { return e.t <= t; });
+    if (!live || shown < 0 || upto.length < shown) {
+      var list = upto.filter(visible);
+      box.innerHTML = list.length ? list.map(function (e) { return logItem(e, false); }).join('') : '<li class="dp-log__item" data-empty><span>Nothing in this view yet.</span></li>';
+      shown = upto.length;
+      return;
+    }
+    if (upto.length === shown) return;
+    var fresh = upto.slice(0, upto.length - shown).filter(visible).reverse();
+    if (fresh.length) {
+      var empty = $('[data-empty]', box);
+      if (empty) empty.remove();
+      fresh.forEach(function (e) { box.insertAdjacentHTML('afterbegin', logItem(e, true)); });
+    }
+    shown = upto.length;
+  }
+  $('#lv-filter').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    $$('button', this).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    filter = b.getAttribute('data-f');
+    shown = -1;
+    renderLog(NOW, false);
+  });
+  $('#lv-log').addEventListener('click', function (e) {
+    var b = e.target.closest('button.lv-id');
+    if (b) openMessage(msgAt(b.getAttribute('data-ch'), +b.getAttribute('data-i')));
+  });
+
+  /* ---------- One update for every number on the page ---------- */
+  var NOW = END;
+  function rateState(ch, t) {
+    if (t < 0) return ['ready', 'queued'];
+    if (ch === 'sms' && t >= 5 && t < 6) return ['0/s · 429', 'failed'];
+    if (t <= LAST[ch] + 0.01) return ['100/s', 'sending'];
+    return t >= END ? ['done', 'delivered'] : ['drained', 'accepted'];
+  }
+  var phaseShown = null;
+  function setPhase(t) {
+    var p = t >= END ? 'done' : (t >= 5 && t < 6) ? 'paused' : t >= 0 ? 'sending' : 'ready';
+    var key = p + (t > LAST.email ? 'e' : '') + (t > LAST.sms ? 's' : '');
+    if (key === phaseShown) return;
+    phaseShown = key;
+    var sig = $('#lv-signal'), tx = $('#lv-signal-text');
+    sig.setAttribute('data-phase', p === 'paused' ? 'paused' : p === 'done' ? 'done' : 'sending');
+    if (p === 'done') tx.innerHTML = '<b>Finished at ' + hms(END) + '.</b> Every message has one final state. Duplicates 0.';
+    else if (p === 'paused') tx.innerHTML = '<b>SMS paused · 429 Too Many Requests · Retry-After 1 s.</b> The whole SMS channel waits; email keeps going.';
+    else if (t > LAST.sms) tx.innerHTML = '<b>Both queues drained.</b> Waiting for the last delivery reports.';
+    else if (t > LAST.email) tx.innerHTML = '<b>Email drained at ' + hms(LAST.email) + '.</b> SMS still sending at 100/s.';
+    else if (t >= 6) tx.innerHTML = '<b>SMS resumed.</b> Both channels at 100/s. Consent re-checked before each batch.';
+    else if (p === 'ready') tx.innerHTML = '<b>Approved by Elif K. at 14:02:05.</b> 2,070 messages queued. The press starts.';
+    else tx.innerHTML = '<b>Sending.</b> SMS 100/s · Email 100/s. Consent re-checked in batches of 100 before each send.';
+    var stEl = $('#lv-status');
+    stEl.className = 'dp-status dp-status--' + (p === 'done' ? 'completed' : 'sending');
+    stEl.textContent = p === 'done' ? 'completed' : 'sending';
+    var h = $('#lv-h-sms');
+    h.innerHTML = 'sms-service <b>' + (p === 'paused' ? 'mock · 429' : 'mock') + '</b>';
+    LANES.forEach(function (ch) {
+      var gt = $('#lv-gate-' + ch);
+      gt.setAttribute('data-state', (ch === 'sms' && p === 'paused') ? 'paused' : (t >= 0 && t <= LAST[ch]) ? 'open' : 'idle');
+    });
+    var rep = $('#lv-report');
+    if (p === 'done') rep.removeAttribute('aria-disabled'); else rep.setAttribute('aria-disabled', 'true');
+  }
+  function update(t, flashLog) {
+    NOW = t;
+    var total = { sent: 0, delivered: 0, accepted: 0, sending: 0, retries: 0, r429: 0, r5xx: 0, rto: 0, skipped: 0 };
+    LANES.forEach(function (ch) {
+      var c = tally(ch, t);
+      Object.keys(total).forEach(function (k) { total[k] += c[k]; });
+      $$('.lv-rib[data-lane="' + ch + '"] [data-k]').forEach(function (el) {
+        var v = c[el.getAttribute('data-k')];
+        if (el._v !== v) { el._v = v; DP.flap(el, v); }
+        el.closest('.lv-cell').classList.toggle('is-zero', v === 0);
+      });
+      var bar = $('.lv-rib[data-lane="' + ch + '"] .dp-outcome');
+      var segs = [['is-del', c.delivered], ['is-acc', c.accepted + c.sending], ['is-und', c.undelivered], ['is-fail', c.failed], ['is-skip', c.skipped], ['is-queue', c.queued]];
+      var sig = segs.map(function (s) { return s[1]; }).join(',');
+      if (bar._sig !== sig) {
+        bar._sig = sig;
+        bar.innerHTML = segs.filter(function (s) { return s[1] > 0; }).map(function (s) { return '<i class="' + s[0] + '" style="flex:' + s[1] + '"></i>'; }).join('');
+        bar.setAttribute('aria-label', (ch === 'sms' ? 'SMS' : 'Email') + ': ' + c.delivered + ' delivered, ' + (c.accepted + c.sending) + ' in flight, ' + c.undelivered + ' undelivered, ' + c.failed + ' failed, ' + c.skipped + ' skipped, ' + c.queued + ' queued');
+      }
+      setNum('#lv-q-' + ch, c.queued);
+      setNum('#lv-l-' + ch, c.delivered);
+      setNum('#lv-sent-' + ch, c.sent + c.skipped);
+      var rs = rateState(ch, t), re = $('#lv-rate-' + ch);
+      if (re.textContent !== rs[0]) { re.textContent = rs[0]; re.className = 'dp-state dp-state--' + rs[1]; }
+    });
+    setNum('#lv-k-sent', total.sent);
+    setNum('#lv-k-del', total.delivered);
+    setNum('#lv-k-retry', total.retries);
+    $('#lv-k-retry-sub').textContent = total.r429 + ' × 429 · ' + total.r5xx + ' × 5xx · ' + total.rto + ' × timeout';
+    var pending = total.accepted + total.sending;
+    $('#lv-k-del-sub').textContent = t >= END ? (Math.round(total.delivered / total.sent * 1000) / 10) + '% of sent' : fmt(pending) + ' reports pending';
+    $('#lv-k-sent-sub').textContent = total.skipped + ' skipped · consent withdrawn';
+    $('#lv-skip-note').style.visibility = total.skipped === 0 ? 'hidden' : '';
+    $('#lv-skip-note').textContent = total.skipped + ' skipped · consent';
+    var clk = hms(Math.max(-1, Math.min(t, END)));
+    var ce = $('#lv-clock');
+    if (ce._v !== clk) { ce._v = clk; DP.flap(ce, clk); }
+    var qlag = $('#lv-h-queue');
+    qlag.innerHTML = 'queue <b>' + (t >= 0 && t < END ? '0.2 s lag' : '0 lag') + '</b>';
+    setPhase(t);
+    renderLog(t, flashLog);
+    var ct = t >= END ? T1 : t;
+    if (Math.floor(ct / BIN) !== Math.floor(chartT / BIN) || chartW !== plot.clientWidth) renderChart(ct);
+    drawPress(t);
+  }
+  function setNum(sel, v) { var el = $(sel); if (el && el._v !== v) { el._v = v; DP.flap(el, v); } }
+
+  /* ---------- Replay: real time, about 14 s ---------- */
+  var raf = 0, running = false;
+  function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; running = false; }
+  function play() {
+    stopLoop();
+    var ring = $('#lv-dup .dp-circle__ring');
+    if (ring) ring.remove();
+    filter = 'all'; shown = -1;
+    $$('#lv-filter button').forEach(function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-f') === 'all' ? 'true' : 'false'); });
+    if (DP.reduced()) { LANES.forEach(function (ch) { conv[ch].run(); }); update(END, false); DP.circle($('#lv-dup')); return; }
+    running = true;
+    phaseShown = null;
+    update(-1, false);
+    var start = performance.now() + 700, started = false;
+    function frame(ts) {
+      var t = (ts - start) / 1000;
+      if (!started && t >= 0) { started = true; LANES.forEach(function (ch) { conv[ch].run(); }); }
+      if (t >= END) {
+        update(END, true);
+        running = false; raf = 0;
+        DP.circle($('#lv-dup'), { delay: 0.2 });
+        return;
+      }
+      update(Math.max(-1, t), true);
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  $('#lv-replay').addEventListener('click', play);
+  $('#lv-report').addEventListener('click', function (e) {
+    if (this.getAttribute('aria-disabled') === 'true') { e.preventDefault(); DP.toast('The report opens when the run finishes.', { tone: 'info', timeout: 2500 }); }
+  });
+
+  /* ---------- Rest state, resize, hand-off ---------- */
+  function rest() { if (measure()) { update(running ? NOW : END, false); } }
+  if (window.ResizeObserver) {
+    var rq = 0;
+    new ResizeObserver(function () { cancelAnimationFrame(rq); rq = requestAnimationFrame(function () { measure(); if (!running) update(NOW, false); }); }).observe(stage);
+  }
+  rest();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!running) rest(); });
+  // Approve hands off with #play: the press starts by itself.
+  if (/^#(play|run)$/.test(location.hash) || /app-approve\.html/.test(document.referrer)) setTimeout(play, 500);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · System</title>
+<meta name="description" content="Composer system: every service as a station on a daylight plane with health, mode, throughput, latency, 429s, queue depth and verified callbacks, the flows between them, and what demo, UAT and prod mean.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* System (screen 9). Page layout only, prefixed sy-. */
+.sy { display: grid; gap: 20px; }
+.sy-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.sy-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+
+/* The plane: stations stand on a daylight ground grid; flows run between them in one SVG. */
+.sy-plane { container: syplane / inline-size; padding: clamp(16px, 2.4vw, 30px); }
+.sy-plane::before {
+  content: ""; position: absolute; left: -25%; right: -25%; bottom: -12%; height: 72%; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(rgba(15, 37, 48, .075) 1px, transparent 1px), linear-gradient(90deg, rgba(15, 37, 48, .075) 1px, transparent 1px);
+  background-size: 56px 56px; transform: perspective(700px) rotateX(62deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 25%, transparent 92%); mask-image: linear-gradient(to top, #000 25%, transparent 92%);
+}
+.sy-plane__head { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 18px; }
+.sy-plane__head p { font-size: 13px; color: var(--dp-ink-2); }
+.sy-plane__head .sy-push { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sy-map { position: relative; display: grid; gap: 40px 34px; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(104px, .52fr);
+  grid-template-areas: "web api . claude ext1" "crm pg worker sms twilio" ". . . email resend"; }
+.sy-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 0; pointer-events: none; }
+.sy-svg .e { fill: none; stroke: rgba(15, 37, 48, .34); stroke-width: 1.25; }
+.sy-svg .e--send { stroke: rgba(15, 37, 48, .5); stroke-width: 1.5; }
+.sy-svg .e--cb { stroke: var(--dp-leaf); stroke-dasharray: 4 4; }
+.sy-svg .e--ext { stroke-dasharray: 2 4; }
+.sy-svg .e--off { stroke: rgba(15, 37, 48, .16); stroke-dasharray: 2 5; }
+.sy-svg .e--hot { stroke: var(--dp-alarm); stroke-width: 2; }
+.sy-svg .lab { font-family: var(--dp-font-mono); font-size: 10px; fill: var(--dp-ink-2); paint-order: stroke; stroke: rgba(239, 245, 246, .95); stroke-width: 4px; stroke-linejoin: round; }
+.sy-svg .lab--cb { fill: var(--dp-leaf-ink); }
+.sy-svg .lab--hot { fill: var(--dp-alarm-ink); font-weight: 600; }
+.sy-svg .zone { fill: rgba(255, 255, 255, .22); stroke: rgba(15, 37, 48, .28); stroke-width: 1; stroke-dasharray: 5 5; }
+.sy-svg .zone-lab { font-family: var(--dp-font-mono); font-size: 10px; letter-spacing: .1em; fill: var(--dp-ink-3); text-transform: uppercase; }
+.sy-svg .pk { stroke: #FFFFFF; stroke-width: 1.2; }
+.sy-svg .bd circle { fill: #FFFFFF; stroke: rgba(15, 37, 48, .45); stroke-width: 1; }
+.sy-svg .bd text { font-family: var(--dp-font-mono); font-size: 9.5px; font-weight: 600; fill: var(--dp-ink); }
+.sy-svg .bd--off { opacity: .45; }
+.sy-flows { position: relative; z-index: 1; margin-top: 44px; padding-top: 16px; border-top: 1px dashed var(--dp-line-2); display: grid; gap: 6px 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); counter-reset: none; }
+.sy-flows li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--dp-ink-2); }
+.sy-flows li > span:first-child { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(15, 37, 48, .45); font-family: var(--dp-font-mono); font-size: 9.5px; font-weight: 600; color: var(--dp-ink); }
+.sy-flows b { font-family: var(--dp-font-mono); font-size: 12px; font-weight: 500; color: var(--dp-ink); }
+.sy-flows .is-cb b { color: var(--dp-leaf-ink); }
+
+/* A station: frosted panel standing on the plane, with a soft contact shadow. */
+.sy-st { position: relative; z-index: 1; min-width: 0; display: grid; gap: 8px; align-content: start; padding: 13px 14px 12px; border-radius: 14px; }
+.sy-st::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -14px; height: 14px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(25, 55, 70, .2), rgba(25, 55, 70, 0)); }
+.sy-st__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sy-st__head h3 { font-family: var(--dp-font-mono); font-weight: 600; font-size: 14px; letter-spacing: -.01em; margin-right: auto; }
+.sy-st__head h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 2px; background: var(--dp-ink); vertical-align: 1px; }
+.sy-st__role { font-size: 12.5px; line-height: 1.4; color: var(--dp-ink-2); }
+.sy-kv { display: grid; gap: 3px; font-family: var(--dp-font-mono); font-size: 11.5px; }
+.sy-kv div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.sy-kv dt { color: var(--dp-ink-3); flex: 0 1 auto; min-width: 0; }
+.sy-kv div::after { content: ""; order: 1; flex: 1 1 8px; min-width: 8px; border-bottom: 1px dotted rgba(15, 37, 48, .25); transform: translateY(-3px); }
+.sy-kv dd { order: 2; color: var(--dp-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sy-kv dd .dp-flap { font-size: 13px; }
+.sy-ep { display: flex; flex-wrap: wrap; gap: 4px; }
+.sy-ep code { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: rgba(15, 37, 48, .05); box-shadow: inset 0 0 0 1px var(--dp-line); color: var(--dp-ink-2); white-space: nowrap; }
+.sy-net { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); }
+.sy-links { font-size: 12px; color: var(--dp-ink-2); }
+.sy-st--ext { background: rgba(255, 255, 255, .45); border: 1px dashed var(--dp-line-2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sy-st--ext .sy-st__head h3::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dp-ink-2); }
+.sy-st--small { padding: 10px 11px; gap: 5px; }
+.sy-st--small .sy-st__role { font-size: 11.5px; }
+.sy-st[data-active="true"].sy-st--ext { border-style: solid; border-color: var(--dp-signal-line); background: rgba(255, 255, 255, .8); box-shadow: 0 0 0 4px rgba(242, 90, 29, .1); }
+.sy-st[data-active="true"] .sy-st__head h3::before { background: var(--dp-signal); box-shadow: none; }
+.sy-st[data-llm="mock"] { border-style: dashed; border-color: var(--dp-cobalt-line); background: repeating-linear-gradient(-45deg, rgba(42, 91, 215, .06) 0 6px, rgba(42, 91, 215, .015) 6px 12px), rgba(255, 255, 255, .7); }
+.sy-st[data-hot="true"] { box-shadow: var(--dp-shadow-lift), 0 0 0 2px var(--dp-alarm-line); }
+.sy-jam { position: absolute; left: 14px; top: 46%; z-index: 3; margin: 0; padding: 4px 10px; box-shadow: var(--dp-shadow-2); border-radius: 6px; border: 1.5px solid var(--dp-alarm); background: #FFFFFF; color: var(--dp-alarm-ink); font-family: var(--dp-font-mono); font-size: 11px; font-weight: 600; transform: rotate(-2deg); }
+.sy-pos-web { grid-area: web; } .sy-pos-api { grid-area: api; } .sy-pos-claude { grid-area: claude; } .sy-pos-crm { grid-area: crm; }
+.sy-pos-pg { grid-area: pg; } .sy-pos-worker { grid-area: worker; } .sy-pos-sms { grid-area: sms; } .sy-pos-email { grid-area: email; }
+.sy-pos-twilio { grid-area: twilio; align-self: center; } .sy-pos-resend { grid-area: resend; align-self: center; }
+.sy-ext1 { grid-area: ext1; align-self: center; font-family: var(--dp-font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-ink-3); }
+@container syplane (max-width: 1039px) {
+  .sy-map { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: none; gap: 20px; }
+  .sy-map > * { grid-area: auto !important; }
+  .sy-svg, .sy-ext1 { display: none; }
+  .sy-st::after { display: none; }
+}
+@container syplane (min-width: 1040px) { .sy-links { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+@container syplane (max-width: 560px) { .sy-map { grid-template-columns: minmax(0, 1fr); } }
+
+/* Environment panel */
+.sy-env { display: grid; gap: 18px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+@container dp-main (max-width: 940px) { .sy-env { grid-template-columns: minmax(0, 1fr); } }
+.sy-env__now { display: grid; gap: 12px; }
+.sy-env__now h3 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 84%; font-size: 22px; line-height: 1.1; }
+.sy-env__now p { font-size: 14px; color: var(--dp-ink-2); }
+.sy-env__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.sy-env__ctl .dp-label { font-size: 12.5px; }
+.sy-env .dp-table td, .sy-env .dp-table th { vertical-align: top; }
+.sy-env .dp-table tr[aria-current="true"] > * { background: rgba(242, 90, 29, .06); }
+.sy-env .dp-table tr[aria-current="true"] th { box-shadow: inset 2px 0 0 var(--dp-signal); }
+.sy-two { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@container dp-main (max-width: 940px) { .sy-two { grid-template-columns: minmax(0, 1fr); } }
+.sy-rules { display: grid; gap: 10px; }
+.sy-rule { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 13.5px; color: var(--dp-ink-2); }
+.sy-rule b { color: var(--dp-ink); font-weight: 600; }
+.sy-rule .dp-ico { margin-top: 3px; color: var(--dp-cobalt); }
+.sy-rule code { color: var(--dp-ink); }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to content</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html" aria-current="page"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead">
+        <nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">System</span></li></ol></nav>
+      </div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="dp-pagehead">
+        <div>
+          <p class="dp-eyebrow">System · T1 U5 U6 U8</p>
+          <h1 class="dp-pagehead__title">Every service, its health and its mode</h1>
+          <p class="dp-pagehead__sub">The demo stack as it runs from <code>docker compose up</code>: six containers and one outside call. Numbers are from the last hour. Example data.</p>
+        </div>
+        <div class="dp-pagehead__actions">
+          <span class="dp-health dp-health--up">all services <b>up</b></span>
+        </div>
+      </div>
+
+      <div class="sy">
+        <section class="dp-stage sy-plane" aria-labelledby="sy-map-h">
+          <div class="sy-plane__head">
+            <h2 class="dp-h2" id="sy-map-h">The stack</h2>
+            <p id="sy-map-note">Flows are sampled for display. Solid: requests. Green dashes: signed delivery reports.</p>
+            <div class="sy-push">
+              <button class="dp-btn dp-btn--primary dp-btn--sm" type="button" id="sy-play"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay the 14:02 send</button>
+            </div>
+          </div>
+
+          <div class="sy-map" id="sy-map">
+            <svg class="sy-svg" id="sy-svg" aria-hidden="true" focusable="false"></svg>
+
+            <article class="sy-st dp-panel sy-pos-web" data-node="web" aria-labelledby="sy-h-web">
+              <header class="sy-st__head"><h3 id="sy-h-web">web</h3><span class="dp-health dp-health--up">health <b>up</b></span></header>
+              <p class="sy-st__role">Vue 3 app, served by nginx. Live status arrives over SSE.</p>
+              <dl class="sy-kv"><div><dt>live views</dt><dd>1</dd></div><div><dt>p95 page load</dt><dd>180 ms</dd></div></dl>
+              <p class="sy-ep"><code>GET /healthz</code></p>
+              <p class="sy-net">published :3000</p>
+              <p class="sy-links">Talks to api only, over HTTPS; receives live updates over SSE.</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-pos-api" data-node="api" aria-labelledby="sy-h-api">
+              <header class="sy-st__head"><h3 id="sy-h-api">api</h3><span class="dp-health dp-health--up">health <b>up</b></span></header>
+              <p class="sy-st__role">Campaigns, Claude's tool loop, approval, and the door for delivery reports.</p>
+              <dl class="sy-kv">
+                <div><dt>reports verified</dt><dd><span class="dp-flap dp-flap--plain" id="sy-cb" data-dp-flap>2,067</span></dd></div>
+                <div><dt>signatures rejected</dt><dd>0</dd></div>
+                <div><dt>p95 request</dt><dd>41 ms</dd></div>
+              </dl>
+              <p class="sy-ep"><code>GET /metrics</code><code>GET /readyz</code></p>
+              <p class="sy-net">published :8080 · internal network</p>
+              <p class="sy-links">Calls Claude (Messages API, tool use), crm (count, sample, find) and postgres (message rows and their jobs in one transaction). Receives HMAC-signed delivery reports from both services.</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-pos-claude" data-node="claude" id="sy-claude" data-llm="real" aria-labelledby="sy-h-claude">
+              <header class="sy-st__head"><h3 id="sy-h-claude">Claude</h3><span class="dp-health dp-health--prod" id="sy-claude-pill">key <b>set</b></span></header>
+              <p class="sy-st__role" id="sy-claude-role">Messages API · <code>claude-opus-5-5</code>. The only call that leaves the machine in the demo.</p>
+              <dl class="sy-kv"><div><dt>tool calls</dt><dd>4 · 6.8 s</dd></div><div><dt>repairs</dt><dd>1 of max 2</dd></div></dl>
+              <p class="sy-net">outside · api.anthropic.com</p>
+              <p class="sy-links">Called by api only. Never touches data directly: it asks for tools, api runs them.</p>
+            </article>
+            <p class="sy-ext1" aria-hidden="true">outside →</p>
+
+            <article class="sy-st dp-panel sy-pos-crm" data-node="crm" aria-labelledby="sy-h-crm">
+              <header class="sy-st__head"><h3 id="sy-h-crm">crm</h3><span class="dp-health dp-health--up">health <b>up</b></span></header>
+              <p class="sy-st__role">Customers, events and consent, in its own database. Called like an outside system.</p>
+              <dl class="sy-kv"><div><dt>customers</dt><dd>5,000</dd></div><div><dt>re-checks</dt><dd>22 × ≤100</dd></div><div><dt>p95 query</dt><dd>9 ms</dd></div></dl>
+              <p class="sy-ep"><code>GET /metrics</code><code>GET /readyz</code></p>
+              <p class="sy-net">internal :8070</p>
+              <p class="sy-links">Called by api (audience tools) and worker (consent right before sending).</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-pos-pg" data-node="pg" aria-labelledby="sy-h-pg">
+              <header class="sy-st__head"><h3 id="sy-h-pg">postgres</h3><span class="dp-health dp-health--up">health <b>up</b></span></header>
+              <p class="sy-st__role">Three databases, one per owner: campaign (with the River queue), crm, messaging.</p>
+              <dl class="sy-kv">
+                <div><dt>queue available</dt><dd><span class="dp-flap dp-flap--plain" id="sy-q" data-dp-flap>0</span></dd></div>
+                <div><dt>retries waiting</dt><dd><span class="dp-flap dp-flap--plain" id="sy-qr" data-dp-flap>12</span></dd></div>
+                <div><dt>lag</dt><dd id="sy-lag">0.2 s</dd></div>
+                <div><dt>discarded (DLQ)</dt><dd>0</dd></div>
+              </dl>
+              <p class="sy-net">internal :5432</p>
+              <p class="sy-links">api writes message rows and jobs together; worker claims jobs from River.</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-pos-worker" data-node="worker" id="sy-worker" aria-labelledby="sy-h-worker">
+              <header class="sy-st__head"><h3 id="sy-h-worker">worker</h3><span class="dp-health dp-health--up">health <b>up</b></span></header>
+              <p class="sy-st__role">Paces each channel, re-checks consent, retries with backoff, pauses a channel on 429.</p>
+              <dl class="sy-kv">
+                <div><dt>sms rate</dt><dd><span class="dp-flap dp-flap--plain" id="sy-tsms" data-dp-flap>100</span>/s peak</dd></div>
+                <div><dt>email rate</dt><dd><span class="dp-flap dp-flap--plain" id="sy-temail" data-dp-flap>100</span>/s peak</dd></div>
+                <div><dt>retries</dt><dd>49</dd></div>
+              </dl>
+              <p class="sy-ep"><code>GET /metrics</code><code>GET /readyz</code></p>
+              <p class="sy-net">internal :8081 · same image as api</p>
+              <p class="sy-links">Claims jobs from postgres, asks crm about consent, sends to sms-service and email-service with a bearer token and an Idempotency-Key.</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-pos-sms" data-node="sms" id="sy-sms" aria-labelledby="sy-h-sms">
+              <header class="sy-st__head"><h3 id="sy-h-sms">sms-service</h3><span class="dp-health dp-health--mock" id="sy-mode-sms">mode <b>mock</b></span></header>
+              <p class="sy-st__role" id="sy-role-sms">Imitates Twilio: latency, 5xx, 429 with Retry-After, delivery reports.</p>
+              <dl class="sy-kv">
+                <div><dt>p95 latency</dt><dd>84 ms</dd></div>
+                <div><dt>429s, last hour</dt><dd><span class="dp-flap dp-flap--plain" id="sy-429" data-dp-flap>1</span></dd></div>
+                <div><dt>keys stored</dt><dd>1,099</dd></div>
+              </dl>
+              <p class="sy-jam" id="sy-jam" hidden>PAUSED · Retry-After 1s</p>
+              <p class="sy-ep"><code>GET /metrics</code><code>GET /readyz</code></p>
+              <p class="sy-net">internal :8090 · health up</p>
+              <p class="sy-links">Called by worker. Sends signed delivery reports to api. In prod mode it calls Twilio.</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-pos-email" data-node="email" aria-labelledby="sy-h-email">
+              <header class="sy-st__head"><h3 id="sy-h-email">email-service</h3><span class="dp-health dp-health--mock" id="sy-mode-email">mode <b>mock</b></span></header>
+              <p class="sy-st__role" id="sy-role-email">Imitates Resend: latency, 5xx, 429, bounces, a real Idempotency-Key.</p>
+              <dl class="sy-kv">
+                <div><dt>p95 latency</dt><dd>112 ms</dd></div>
+                <div><dt>429s, last hour</dt><dd>0</dd></div>
+                <div><dt>replayed by key</dt><dd>1</dd></div>
+              </dl>
+              <p class="sy-ep"><code>GET /metrics</code><code>GET /readyz</code></p>
+              <p class="sy-net" id="sy-allow-email">internal :8090 · health up</p>
+              <p class="sy-links">Called by worker. Sends signed delivery reports to api. In prod mode it calls Resend.</p>
+            </article>
+
+            <article class="sy-st dp-panel sy-st--ext sy-st--small sy-pos-twilio" data-node="twilio" id="sy-twilio" data-active="false" aria-labelledby="sy-h-twilio">
+              <header class="sy-st__head"><h3 id="sy-h-twilio">Twilio</h3></header>
+              <p class="sy-st__role" id="sy-twilio-role">Not called. Prod only.</p>
+            </article>
+            <article class="sy-st dp-panel sy-st--ext sy-st--small sy-pos-resend" data-node="resend" id="sy-resend" data-active="false" aria-labelledby="sy-h-resend">
+              <header class="sy-st__head"><h3 id="sy-h-resend">Resend</h3></header>
+              <p class="sy-st__role" id="sy-resend-role">Not called. UAT and prod.</p>
+            </article>
+          </div>
+          <ol class="sy-flows" aria-label="Flows between services">
+            <li><span>1</span><span><b>web → api</b> · HTTPS; live status back over SSE</span></li>
+            <li><span>2</span><span><b>api → Claude</b> · Messages API, tool use; none with the mock LLM</span></li>
+            <li><span>3</span><span><b>api → crm</b> · audience tools: count, sample, find</span></li>
+            <li><span>4</span><span><b>api → postgres</b> · message rows and their jobs, one transaction</span></li>
+            <li><span>5</span><span><b>postgres → worker</b> · River hands out jobs</span></li>
+            <li><span>6</span><span><b>worker → crm</b> · consent re-check, 100 per batch</span></li>
+            <li><span>7</span><span><b>worker → sms-service</b> · bearer token, Idempotency-Key, 100/s</span></li>
+            <li><span>8</span><span><b>worker → email-service</b> · the same contract, its own 100/s</span></li>
+            <li class="is-cb"><span>9</span><span><b>sms-service → api</b> · HMAC-signed delivery reports</span></li>
+            <li class="is-cb"><span>10</span><span><b>email-service → api</b> · HMAC-signed delivery reports</span></li>
+            <li><span>11</span><span><b>sms-service → Twilio</b> · prod mode only</span></li>
+            <li><span>12</span><span><b>email-service → Resend</b> · UAT and prod</span></li>
+          </ol>
+        </section>
+
+        <section class="dp-card" aria-labelledby="sy-env-h">
+          <div class="dp-card__head"><h2 class="dp-card__title" id="sy-env-h">Environments: what is mock and what is real</h2><span class="sy-ids"><span class="dp-tag">U5</span><span class="dp-tag">U8</span><span class="dp-tag">F6</span><span class="dp-tag">D-010</span></span></div>
+          <div class="sy-env">
+            <div class="sy-env__now">
+              <div class="sy-env__ctl">
+                <span class="dp-label" id="sy-env-lab">Show the stack as</span>
+                <div class="dp-segmented" role="group" aria-labelledby="sy-env-lab" id="sy-env-seg">
+                  <button type="button" aria-pressed="true" data-env="demo">DEMO</button><button type="button" aria-pressed="false" data-env="uat">UAT</button><button type="button" aria-pressed="false" data-env="prod">prod · later</button>
+                </div>
+              </div>
+              <div class="sy-env__ctl">
+                <span class="dp-label" id="sy-key-lab"><code>ANTHROPIC_API_KEY</code></span>
+                <div class="dp-segmented" role="group" aria-labelledby="sy-key-lab" id="sy-key-seg">
+                  <button type="button" aria-pressed="true" data-key="set">set</button><button type="button" aria-pressed="false" data-key="empty">empty</button>
+                </div>
+              </div>
+              <span class="dp-env" id="sy-env-badge"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+              <h3 id="sy-env-title">Everything mocked. Nothing reaches a person.</h3>
+              <p id="sy-env-text" role="status">Both services run in mock mode. They log each send, answer the way Twilio and Resend would (latency, 5xx, 429 with Retry-After) and report delivery back with signed callbacks. Seed contacts use <code>example.com</code> and fake numbers. Only the calls to Claude leave the machine.</p>
+            </div>
+            <div class="dp-table-wrap">
+              <table class="dp-table dp-table--compact">
+                <caption>The app sees the same contract in every row; only the services' mode changes.</caption>
+                <thead><tr><th scope="col">Setup</th><th scope="col">sms-service</th><th scope="col">email-service</th><th scope="col">Who can receive</th></tr></thead>
+                <tbody>
+                  <tr data-env="demo" aria-current="true"><th scope="row">DEMO<br><span class="dp-muted" style="font-weight:400">docker compose up</span></th><td><span class="dp-health dp-health--mock">mock <b>Twilio</b></span></td><td><span class="dp-health dp-health--mock">mock <b>Resend</b></span></td><td>Nobody. Only Claude is called, or nothing at all with the mock LLM.</td></tr>
+                  <tr data-env="uat"><th scope="row">UAT</th><td><span class="dp-health dp-health--mock">mock <b>Twilio</b></span></td><td><span class="dp-health dp-health--prod">prod <b>Resend</b></span></td><td>Only allowlisted inboxes. Without a domain, Resend delivers to the account owner alone.</td></tr>
+                  <tr data-env="prod"><th scope="row">prod<br><span class="dp-muted" style="font-weight:400">later</span></th><td><span class="dp-health dp-health--prod">prod <b>Twilio</b></span></td><td><span class="dp-health dp-health--prod">prod <b>Resend</b></span></td><td>Consenting customers. Needs a sending domain and a registered SMS sender ID; not built for the project.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <div class="sy-two">
+          <section class="dp-card" aria-labelledby="sy-talk-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="sy-talk-h">How the app talks to its services</h2><span class="sy-ids"><span class="dp-tag">U6</span><span class="dp-tag">S2</span></span></div>
+            <div class="sy-rules">
+              <p class="sy-rule"><i class="dp-ico dp-ico--lock" aria-hidden="true"></i><span><b>Internal network.</b> Only web and api publish ports. crm, worker, both services and postgres can't be reached from outside.</span></p>
+              <p class="sy-rule"><i class="dp-ico dp-ico--lock" aria-hidden="true"></i><span><b>A bearer token per service</b> on every call in, the way Twilio and Resend authenticate callers. Anything else gets 401. mTLS is the production upgrade.</span></p>
+              <p class="sy-rule"><i class="dp-ico dp-ico--check" aria-hidden="true"></i><span><b>One message per request</b> over keep-alive, with <code>Idempotency-Key = uuid5(campaign · recipient · channel)</code>, which is also the message id.</span></p>
+              <p class="sy-rule"><i class="dp-ico dp-ico--clock" aria-hidden="true"></i><span><b>202 at once</b>, status later. A repeated key gets the original 202 back and nothing is sent. 429 pauses the whole channel for <code>Retry-After</code>; 5xx and timeouts retry with backoff and jitter; 422 fails.</span></p>
+              <p class="sy-rule"><i class="dp-ico dp-ico--check" aria-hidden="true"></i><span><b>Signed delivery reports.</b> <code>X-Signature: t=…,v1=HMAC-SHA256(secret, t.body)</code>. Older than 5 minutes or a bad signature: rejected. Each <code>event_id</code> is applied once; states only move forward.</span></p>
+            </div>
+<pre class="dp-code" style="margin-top:14px"><span class="k">POST</span> http://sms-service:8090/v1/messages
+<span class="k">Authorization</span>: Bearer ••••••••
+<span class="k">Idempotency-Key</span>: <span class="s">9b2e6c1d-3f4a-5c8e-a1b2-7d4e0f6a9c35</span>
+→ <span class="n">202</span> {<span class="k">"id"</span>: <span class="s">"sms_01JD7QK4…"</span>, <span class="k">"status"</span>: <span class="s">"accepted"</span>}</pre>
+          </section>
+
+          <section class="dp-card" aria-labelledby="sy-metrics-h">
+            <div class="dp-card__head"><h2 class="dp-card__title" id="sy-metrics-h">Health and metrics endpoints</h2><span class="sy-ids"><span class="dp-tag">T1</span></span><span class="dp-card__aside">shown as text, not live</span></div>
+<pre class="dp-code"><span class="k">$ curl</span> http://worker:8081/metrics | grep composer_
+composer_messages_sent_total{channel=<span class="s">"sms"</span>} <span class="n">1099</span>
+composer_messages_sent_total{channel=<span class="s">"email"</span>} <span class="n">968</span>
+composer_rate_limited_total{channel=<span class="s">"sms"</span>} <span class="n">1</span>
+composer_provider_latency_seconds{channel=<span class="s">"sms"</span>,q=<span class="s">"0.95"</span>} <span class="n">0.084</span>
+composer_provider_latency_seconds{channel=<span class="s">"email"</span>,q=<span class="s">"0.95"</span>} <span class="n">0.112</span>
+composer_queue_available_jobs <span class="n">0</span>
+composer_queue_scheduled_retries <span class="n">12</span>
+composer_queue_lag_seconds <span class="n">0.2</span>
+composer_callbacks_total{result=<span class="s">"verified"</span>} <span class="n">2067</span>
+composer_callbacks_total{result=<span class="s">"rejected"</span>} <span class="n">0</span>
+
+<span class="k">$ curl</span> http://api:8080/readyz
+{<span class="k">"status"</span>: <span class="s">"ok"</span>, <span class="k">"checks"</span>: {<span class="k">"postgres"</span>: <span class="s">"ok"</span>, <span class="k">"queue"</span>: <span class="s">"ok"</span>, <span class="k">"crm"</span>: <span class="s">"ok"</span>}}</pre>
+            <p class="dp-help" style="margin-top:10px">Every service exposes <code>/healthz</code> (alive) and <code>/readyz</code> (its database and queue answer). Logs are JSON with request and campaign ids; phone numbers and emails are masked.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="dp-foot">Final mock · Daylight Press · System · static prototype, not the working app</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var NS = 'http://www.w3.org/2000/svg';
+  var map = $('#sy-map'), svg = $('#sy-svg');
+  var ENV = 'demo', KEY = 'set';
+
+  /* ---------- Routing: orthogonal paths with rounded corners, built from the stations' boxes ---------- */
+  function box(node) {
+    var el = $('[data-node="' + node + '"]', map), a = el.getBoundingClientRect(), m = map.getBoundingClientRect();
+    var l = a.left - m.left, t = a.top - m.top;
+    return { l: l, t: t, r: l + a.width, b: t + a.height, cx: l + a.width / 2, cy: t + a.height / 2, w: a.width, h: a.height };
+  }
+  function route(pts) {
+    var d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1), R = 12;
+    for (var i = 1; i < pts.length; i++) {
+      var p = pts[i], prev = pts[i - 1], next = pts[i + 1];
+      if (!next) { d += 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1); break; }
+      var inx = Math.sign(p[0] - prev[0]), iny = Math.sign(p[1] - prev[1]), ox = Math.sign(next[0] - p[0]), oy = Math.sign(next[1] - p[1]);
+      var r1 = Math.min(R, Math.abs(p[0] - prev[0]) / 2 || R, Math.abs(p[1] - prev[1]) / 2 || R);
+      var r2 = Math.min(R, Math.abs(next[0] - p[0]) / 2 || R, Math.abs(next[1] - p[1]) / 2 || R), r = Math.min(r1, r2);
+      d += 'L' + (p[0] - inx * r).toFixed(1) + ' ' + (p[1] - iny * r).toFixed(1) + 'Q' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + (p[0] + ox * r).toFixed(1) + ' ' + (p[1] + oy * r).toFixed(1);
+    }
+    return d;
+  }
+  // Each edge: kind, label, label position along its path (0..1), and its waypoints.
+  function edges(B) {
+    var gy = (B.api.b + B.worker.t) / 2, gx = (B.worker.r + B.sms.l) / 2, under = B.worker.b + 28;
+    return [
+      { id: 'web-api', n: 1, k: 'req', lab: '', b: [0, 0.5], pts: [[B.web.r, B.web.cy], [B.api.l, B.api.cy]] },
+      { id: 'api-claude', n: 2, k: 'ext', lab: 'Messages API · tool use', at: 0.55, b: [0, 0.12], pts: [[B.api.r, B.api.cy - 14], [B.claude.l, B.api.cy - 14]] },
+      { id: 'api-crm', n: 3, k: 'req', lab: '', b: [1, 0.55], pts: [[B.api.l + 26, B.api.b], [B.api.l + 26, gy - 6], [B.crm.cx, gy - 6], [B.crm.cx, B.crm.t]] },
+      { id: 'api-pg', n: 4, k: 'req', lab: '', b: [0, 0.5], pts: [[B.api.cx - 8, B.api.b], [B.api.cx - 8, B.pg.t]] },
+      { id: 'pg-worker', n: 5, k: 'req', lab: '', b: [0, 0.5], pts: [[B.pg.r, B.pg.cy], [B.worker.l, B.pg.cy]] },
+      { id: 'worker-crm', n: 6, k: 'req', lab: 'consent · 100 per batch', at: 0.5, b: [1, 0.12], pts: [[B.worker.cx - 24, B.worker.b], [B.worker.cx - 24, under], [B.crm.cx + 24, under], [B.crm.cx + 24, B.crm.b]] },
+      { id: 'worker-sms', n: 7, k: 'send', lab: '', b: [0, 0.5], pts: [[B.worker.r, B.sms.cy - 10], [B.sms.l, B.sms.cy - 10]] },
+      { id: 'worker-email', n: 8, k: 'send', lab: '', b: [1, 0.55], pts: [[B.worker.r - 34, B.worker.b], [B.worker.r - 34, B.email.cy - 10], [B.email.l, B.email.cy - 10]] },
+      { id: 'sms-api', n: 9, k: 'cb', lab: 'signed delivery reports', at: 0.5, b: [1, 0.2], pts: [[B.sms.cx - 22, B.sms.t], [B.sms.cx - 22, gy + 4], [B.api.r - 34, gy + 4], [B.api.r - 34, B.api.b]] },
+      { id: 'email-api', n: 10, k: 'cb', lab: '', b: [1, 0.62], pts: [[B.email.l, B.email.cy + 14], [gx, B.email.cy + 14], [gx, gy + 4], [B.api.r - 34, gy + 4], [B.api.r - 34, B.api.b]] },
+      { id: 'sms-twilio', n: 11, k: 'prod', lab: '', b: [0, 0.5], pts: [[B.sms.r, B.twilio.cy], [B.twilio.l, B.twilio.cy]] },
+      { id: 'email-resend', n: 12, k: 'prod', lab: '', b: [0, 0.5], pts: [[B.email.r, B.resend.cy], [B.resend.l, B.resend.cy]] }
+    ];
+  }
+  var E = [], PATHS = {}, wide = false;
+  function el(tag, attrs) { var n = document.createElementNS(NS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); return n; }
+  function activeEdge(e) {
+    if (e.id === 'sms-twilio') return ENV === 'prod';
+    if (e.id === 'email-resend') return ENV !== 'demo';
+    if (e.id === 'api-claude') return KEY === 'set';
+    return true;
+  }
+  function layout() {
+    wide = map.clientWidth >= 990 && getComputedStyle(svg).display !== 'none';
+    svg.textContent = '';
+    E = [];
+    if (!wide) return;
+    var B = {};
+    ['web', 'api', 'claude', 'crm', 'pg', 'worker', 'sms', 'email', 'twilio', 'resend'].forEach(function (n) { B[n] = box(n); });
+    var m = map.getBoundingClientRect();
+    svg.setAttribute('viewBox', '0 0 ' + m.width + ' ' + m.height);
+    // The internal network: everything without a published port.
+    var zl = Math.min(B.crm.l, B.pg.l) - 12, zt = Math.min(B.crm.t, B.worker.t) - 14, zr = B.sms.r + 12, zb = B.email.b + 16;
+    svg.appendChild(el('rect', { class: 'zone', x: zl, y: zt, width: zr - zl, height: zb - zt, rx: 18 }));
+    var zt2 = el('text', { class: 'zone-lab', x: zl + 14, y: zb - 12 });
+    zt2.textContent = 'internal network · no published ports';
+    svg.appendChild(zt2);
+    edges(B).forEach(function (e) {
+      var on = activeEdge(e);
+      var p = el('path', { d: route(e.pts), class: 'e' + (e.k === 'send' ? ' e--send' : e.k === 'cb' ? ' e--cb' : e.k === 'ext' ? ' e--ext' : '') + ((e.k === 'prod' || e.id === 'api-claude') && !on ? ' e--off' : e.k === 'prod' ? ' e--ext' : ''), id: 'sy-e-' + e.id });
+      svg.appendChild(p);
+      e.path = p; e.len = p.getTotalLength(); e.on = on;
+      if (e.lab) {
+        var pt = p.getPointAtLength(e.len * e.at), t = el('text', { class: 'lab' + (e.k === 'cb' ? ' lab--cb' : ''), x: pt.x, y: pt.y - 6, 'text-anchor': 'middle' });
+        t.textContent = e.lab;
+        svg.appendChild(t);
+        e.labEl = t;
+      }
+      e.g = el('g', {});
+      svg.appendChild(e.g);
+      E.push(e);
+    });
+    // Numbered badges sit in the gaps, on top of everything; the list under the map says what each one carries.
+    E.forEach(function (e) {
+      var p0 = e.pts[e.b[0]], p1 = e.pts[e.b[0] + 1], bx = p0[0] + (p1[0] - p0[0]) * e.b[1], by = p0[1] + (p1[1] - p0[1]) * e.b[1];
+      var g = el('g', { class: 'bd' + (e.on ? '' : ' bd--off') });
+      g.appendChild(el('circle', { cx: bx, cy: by, r: 8.5 }));
+      var tx = el('text', { x: bx, y: by + 3.4, 'text-anchor': 'middle' });
+      tx.textContent = e.n;
+      g.appendChild(tx);
+      svg.appendChild(g);
+    });
+  }
+
+  /* ---------- Packets: each one indexes along its edge in small mechanical hops ---------- */
+  var COLORS = { 'worker-sms': '#F25A1D', 'worker-email': '#2A5BD7', 'sms-api': '#1E9E5A', 'email-api': '#1E9E5A', 'sms-twilio': '#F25A1D', 'email-resend': '#F25A1D', 'api-claude': '#B43C08' };
+  var AMBIENT = { 'web-api': 0.5, 'api-claude': 0.25, 'api-crm': 0.35, 'api-pg': 0.35, 'pg-worker': 1.2, 'worker-crm': 0.5, 'worker-sms': 2.4, 'worker-email': 2.4, 'sms-api': 1.6, 'email-api': 1.6, 'sms-twilio': 1.4, 'email-resend': 1.4 };
+  var packets = [], acc = {}, raf = 0, last = 0, clock = 0, scene = null;
+  function rateOf(e, t) {
+    if (!e.on) return 0;
+    if (!scene) return AMBIENT[e.id] || 0;
+    var s = t - scene.t0;
+    if (s < 0 || s > 14.5) return AMBIENT[e.id] || 0;
+    switch (e.id) {
+      case 'worker-sms': return (s < 5 || (s >= 6 && s < 12)) ? 9 : 0;
+      case 'worker-email': return s < 9.7 ? 9 : 0;
+      case 'sms-twilio': return (s < 5 || (s >= 6 && s < 12)) ? 7 : 0;
+      case 'email-resend': return s < 9.7 ? 7 : 0;
+      case 'sms-api': return s > 1 && s < 14 ? 6 : 0;
+      case 'email-api': return s > 1 && s < 11.6 ? 6 : 0;
+      case 'pg-worker': return s < 12 ? 4 : 0.3;
+      case 'worker-crm': return s < 12 ? 1.6 : 0;
+      default: return AMBIENT[e.id] * 0.5;
+    }
+  }
+  function spawn(e, t) {
+    var c = el('circle', { r: 3.2, class: 'pk', fill: COLORS[e.id] || '#3E5A66' });
+    e.g.appendChild(c);
+    packets.push({ e: e, t0: t, dur: Math.max(0.7, e.len / 210), hops: Math.max(3, Math.round(e.len / 28)), c: c });
+  }
+  function tick(ts) {
+    raf = 0;
+    var dt = last ? Math.min(0.1, (ts - last) / 1000) : 0;
+    last = ts; clock += dt;
+    E.forEach(function (e) {
+      var r = rateOf(e, clock);
+      acc[e.id] = (acc[e.id] || 0) + r * dt;
+      while (acc[e.id] >= 1) { acc[e.id] -= 1; spawn(e, clock); }
+    });
+    packets = packets.filter(function (p) {
+      var u = (clock - p.t0) / p.dur;
+      if (u >= 1 || !p.e.path.isConnected) { p.c.remove(); return false; }
+      var x = u * p.hops, i = Math.floor(x), f = Math.min(1, (x - i) / 0.55), q = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+      var pt = p.e.path.getPointAtLength(p.e.len * Math.min(1, (i + q) / p.hops));
+      p.c.setAttribute('cx', pt.x.toFixed(1)); p.c.setAttribute('cy', pt.y.toFixed(1));
+      return true;
+    });
+    if (scene) runScene(clock - scene.t0);
+    if (!document.hidden && wide) raf = requestAnimationFrame(tick);
+  }
+  function start() { if (!raf && wide && !DP.reduced()) { last = 0; raf = requestAnimationFrame(tick); } }
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+
+  /* ---------- The 14:02 send, replayed on the map (about 14 s, real time) ---------- */
+  function setHot(on) {
+    var e = E.filter(function (x) { return x.id === 'worker-sms'; })[0];
+    if (e) {
+      e.path.classList.toggle('e--hot', on);
+      if (e.labEl) { e.labEl.textContent = on ? '429 · channel paused' : 'POST /v1/messages · key'; e.labEl.classList.toggle('lab--hot', on); }
+    }
+    var jam = $('#sy-jam');
+    if (on && jam.hidden && jam.animate && !DP.reduced()) { jam.hidden = false; jam.animate([{ transform: 'rotate(-9deg) scale(1.7)' }, { transform: 'rotate(-2deg) scale(1)' }], { duration: 160, easing: 'cubic-bezier(.34, 1.56, .64, 1)' }); }
+    jam.hidden = !on;
+    $('#sy-sms').setAttribute('data-hot', on ? 'true' : 'false');
+  }
+  function runScene(s) {
+    var tS = s < 0 ? 0 : (s < 5 || (s >= 6 && s < 12)) ? 100 : 0;
+    var tE = s >= 0 && s < 9.7 ? 100 : 0;
+    if (s >= 14.5) { tS = 100; tE = 100; }
+    flapIf('#sy-tsms', tS); flapIf('#sy-temail', tE);
+    // Jobs still waiting in River: each channel drains at 100/s; SMS stands still for the 1 s pause.
+    var smsActive = s < 5 ? s : s < 6 ? 5 : s - 1;
+    var waiting = (1102 - Math.min(1102, Math.max(0, smsActive) * 100)) + (968 - Math.min(968, Math.max(0, s) * 100));
+    flapIf('#sy-q', s < 0 || s >= 12 ? 0 : Math.round(waiting));
+    flapIf('#sy-qr', s < 0 || s >= 14.5 ? 12 : Math.min(12, Math.round(s * 2)));
+    flapIf('#sy-cb', s < 0 ? 2067 : Math.min(2067, Math.round(Math.max(0, s - 1) * 158)));
+    flapIf('#sy-429', s >= 5 || s < 0 ? 1 : 0);
+    setHot(s >= 5 && s < 6);
+    if (s >= 14.5) { scene = null; setHot(false); $('#sy-map-note').textContent = 'Replay done: 2,067 sends, one 429, every report verified. Flows are sampled for display.'; }
+  }
+  function flapIf(sel, v) { var n = $(sel); if (n && n._v !== v) { n._v = v; DP.flap(n, v); } }
+  $('#sy-play').addEventListener('click', function () {
+    if (!wide || DP.reduced()) { DP.toast('The flow replay needs a wide screen and motion. The numbers on each station are final.', { tone: 'info' }); return; }
+    scene = { t0: clock };
+    $('#sy-map-note').textContent = 'Replaying 14:02:06 → 14:02:20 in real time. Watch the SMS edge at 14:02:11.';
+    start();
+  });
+
+  /* ---------- Environments: the same contract, different modes ---------- */
+  var ENVTXT = {
+    demo: ['Everything mocked. Nothing reaches a person.', 'Both services run in mock mode. They log each send, answer the way Twilio and Resend would (latency, 5xx, 429 with Retry-After) and report delivery back with signed callbacks. Seed contacts use <code>example.com</code> and fake numbers. Only the calls to Claude leave the machine.'],
+    uat: ['Real email, to one allowlisted inbox.', 'email-service switches to prod and sends through Resend. With no domain, Resend only delivers to the account owner, and the service itself refuses any recipient that isn\'t on its allowlist. SMS stays mock. The app does not change: same contract, same retries, same keys.'],
+    prod: ['Both providers real. Later, not built for the project.', 'sms-service calls Twilio and email-service calls Resend with a verified domain. Turkish numbers need a registered sender ID first. Every guard stays the same: consent at send, 100/s per channel, one key per message.']
+  };
+  function modePill(id, mode, label) {
+    var p = $(id);
+    var was = p.className.indexOf('prod') >= 0 ? 'prod' : 'mock';
+    p.className = 'dp-health dp-health--' + mode;
+    p.innerHTML = 'mode <b>' + mode + '</b>';
+    if (was !== mode && p.animate && !DP.reduced()) p.animate([{ transform: 'perspective(10em) rotateX(-80deg)' }, { transform: 'none' }], { duration: 160, easing: 'steps(3, end)' });
+    if (label) p.setAttribute('aria-label', label);
+  }
+  function applyEnv() {
+    modePill('#sy-mode-sms', ENV === 'prod' ? 'prod' : 'mock');
+    modePill('#sy-mode-email', ENV === 'demo' ? 'mock' : 'prod');
+    $('#sy-role-sms').textContent = ENV === 'prod' ? 'Sends through Twilio and verifies its signed webhooks. Same contract as mock.' : 'Imitates Twilio: latency, 5xx, 429 with Retry-After, delivery reports.';
+    $('#sy-role-email').textContent = ENV === 'demo' ? 'Imitates Resend: latency, 5xx, 429, bounces, a real Idempotency-Key.' : 'Sends through Resend. Polls status and forwards it as signed callbacks.';
+    $('#sy-allow-email').textContent = ENV === 'uat' ? 'internal :8090 · allowlist: 1 inbox' : ENV === 'prod' ? 'internal :8090 · verified domain' : 'internal :8090 · health up';
+    $('#sy-twilio').setAttribute('data-active', ENV === 'prod' ? 'true' : 'false');
+    $('#sy-resend').setAttribute('data-active', ENV !== 'demo' ? 'true' : 'false');
+    $('#sy-twilio-role').textContent = ENV === 'prod' ? 'Called in prod mode.' : 'Not called. Prod only.';
+    $('#sy-resend-role').textContent = ENV === 'uat' ? 'Called. Allowlisted inbox only.' : ENV === 'prod' ? 'Called, with a domain.' : 'Not called. UAT and prod.';
+    var b = $('#sy-env-badge');
+    b.className = 'dp-env' + (ENV === 'demo' ? '' : ' dp-env--uat');
+    b.innerHTML = ENV === 'demo' ? '<b>DEMO</b><span>providers mocked · nothing reaches a real person</span>' : ENV === 'uat' ? '<b>UAT</b><span>real email to allowlisted inboxes · SMS mocked</span>' : '<b>PROD</b><span>real providers · consenting customers</span>';
+    $('#sy-env-title').textContent = ENVTXT[ENV][0];
+    $('#sy-env-text').innerHTML = ENVTXT[ENV][1] + (KEY === 'empty' ? ' With no key, a scripted mock LLM drafts the proposals and a banner says so (D-010).' : '');
+    $$('.sy-env tbody tr').forEach(function (tr) { tr.setAttribute('aria-current', tr.getAttribute('data-env') === ENV ? 'true' : 'false'); });
+    var c = $('#sy-claude');
+    c.setAttribute('data-llm', KEY === 'set' ? 'real' : 'mock');
+    var cp = $('#sy-claude-pill');
+    cp.className = 'dp-health ' + (KEY === 'set' ? 'dp-health--prod' : 'dp-health--mock');
+    cp.innerHTML = KEY === 'set' ? 'key <b>set</b>' : 'key <b>empty</b>';
+    $('#sy-claude-role').innerHTML = KEY === 'set' ? 'Messages API · <code>claude-opus-5-5</code>. The only call that leaves the machine in the demo.' : '<b>Mock LLM</b>, scripted, inside api. No call leaves the machine; validation, sending and tracking are unchanged (D-010).';
+    layout();
+    start();
+  }
+  function seg(id, attr, set) {
+    $(id).addEventListener('click', function (e) {
+      var btn = e.target.closest('button');
+      if (!btn) return;
+      $$('button', this).forEach(function (x) { x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'); });
+      set(btn.getAttribute(attr));
+      applyEnv();
+    });
+  }
+  seg('#sy-env-seg', 'data-env', function (v) { ENV = v; });
+  seg('#sy-key-seg', 'data-key', function (v) { KEY = v; });
+
+  /* ---------- Start ---------- */
+  layout();
+  start();
+  if (window.ResizeObserver) { var rq = 0; new ResizeObserver(function () { cancelAnimationFrame(rq); rq = requestAnimationFrame(function () { packets.forEach(function (p) { p.c.remove(); }); packets = []; layout(); start(); }); }).observe(map); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { packets = []; layout(); start(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) start(); else stop(); });
+})();
+</script>
+</body>
+</html>

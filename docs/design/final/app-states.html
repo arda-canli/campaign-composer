@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · States</title>
+<meta name="description" content="Composer states board: Claude still working, the repair loop, a refusal, a proposal still invalid after two repairs, crm unavailable, the mock LLM, and consent withdrawn mid-campaign.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* States board (screen 10). Page layout only, prefixed st-. */
+.st-board { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); align-items: start; }
+.st-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.st-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+
+/* A frame: a small window of the real app, with its own replay. */
+.st-frame { container: stframe / inline-size; scroll-margin-top: 80px; min-width: 0; border-radius: var(--dp-radius-lg); overflow: hidden; background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-win); }
+.st-frame__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px 9px 14px; background: var(--dp-panel-2); border-bottom: 1px solid var(--dp-line); }
+.st-frame__dots { display: inline-flex; gap: 5px; margin-right: 2px; }
+.st-frame__dots i { width: 8px; height: 8px; border-radius: 50%; background: #D3DDE1; }
+.st-frame__no { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.st-frame__title { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 17px; line-height: 1.2; margin-right: auto; }
+.st-frame__screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; background: var(--dp-haze-grad), #F1F5F6; }
+.st-frame .dp-btn.dp-voice-text { white-space: normal; text-align: left; }
+.st-frame .dp-slip__time { align-self: end; }
+.st-frame__note { padding: 12px 16px 14px; border-top: 1px solid var(--dp-line); font-size: 13.5px; color: var(--dp-ink-2); }
+.st-frame__note b { color: var(--dp-ink); font-weight: 600; }
+.st-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--dp-ink-3); }
+.st-crumb b { color: var(--dp-ink-2); font-weight: 500; }
+.st-brief { font-size: 19px; color: var(--dp-ink); }
+.st-gloss { margin-top: 2px; font-size: 12.5px; color: var(--dp-ink-3); }
+.st-two { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+.st-two--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container stframe (max-width: 520px) { .st-two { grid-template-columns: minmax(0, 1fr); } .st-two--even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container stframe (max-width: 470px) { .st-two--even { grid-template-columns: minmax(0, 1fr); } }
+.st-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.st-count > span:last-child { font-size: 13px; color: var(--dp-ink-2); }
+/* Slips in a half-width column: let the system's narrow-slip rule (stamp to the corner) see their own width. */
+.st-frame .dp-slip { container-type: inline-size; }
+.st-dash { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 76%; font-size: 44px; line-height: 1; letter-spacing: .08em; color: var(--dp-ink-3); }
+.st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.st-help { font-size: 12.5px; color: var(--dp-ink-3); }
+.st-help code { color: var(--dp-ink-2); }
+
+/* Mini receipts: same tape, smaller type, so two fit in one frame. */
+.st-mini { width: 100%; }
+.st-mini .dp-receipt { width: 100%; }
+.st-mini .dp-receipt__paper { font-size: 12px; line-height: 19px; padding-left: 12px; padding-right: 12px; }
+.st-mini .dp-receipt__row { min-height: 19px; }
+.st-mini .dp-slot { width: calc(100% + 12px); height: 26px; }
+.st-tape-meta { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; color: var(--dp-ink-2); }
+.st-tape-meta .dp-flap { font-size: 22px; }
+.st-paper-wrap { position: relative; }
+/* The validator's mark is mechanical: it lands in steps, not smoothly. */
+.st-mark {
+  position: absolute; right: 8px; top: 40%; z-index: 3; padding: 2px 8px; border-radius: 5px; border: 1.5px solid var(--dp-alarm);
+  background: rgba(255, 255, 255, .85); color: var(--dp-alarm-ink); transform: rotate(-8deg); mix-blend-mode: multiply;
+  font-family: var(--dp-font-display); font-weight: 700; font-stretch: 75%; font-size: 15px; letter-spacing: .08em; text-transform: uppercase;
+}
+.st-mark--ok { border-color: var(--dp-leaf); color: var(--dp-leaf-ink); }
+.st-verdict { display: grid; gap: 6px; }
+.st-verdict__step { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; color: var(--dp-ink-2); }
+.st-verdict__step code { color: var(--dp-alarm-ink); font-weight: 500; }
+.st-verdict__step b { color: var(--dp-ink); font-weight: 600; }
+.st-arrow { width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--dp-ink-3); }
+
+/* Attempt ladder: three drafts against the 160 limit. */
+.st-ladder { display: grid; gap: 6px; }
+.st-rung { display: grid; grid-template-columns: 74px minmax(0, 1fr) 78px; align-items: center; gap: 10px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-2); }
+.st-rung__bar { position: relative; height: 12px; border-radius: 3px; background: rgba(15, 37, 48, .06); }
+.st-rung__bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px 0 0 3px; background: var(--dp-ink-3); }
+.st-rung__bar s { position: absolute; top: 0; bottom: 0; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(-45deg, var(--dp-alarm) 0 2px, rgba(208, 33, 60, .3) 2px 4px); }
+.st-rung__bar::after { content: ""; position: absolute; left: var(--lim); top: -4px; bottom: -4px; width: 1.5px; background: var(--dp-ink); }
+.st-rung > span:last-child { text-align: right; color: var(--dp-alarm-ink); }
+.st-ladder__lim { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); padding-left: 84px; }
+
+/* Mini top bar for the mock LLM frame */
+.st-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px var(--dp-line); }
+.st-topbar .dp-env { font-size: 11px; }
+
+/* Consent frame */
+.st-belt { position: relative; display: flex; gap: 10px; padding: 12px 12px 16px; border-radius: 10px; overflow: hidden; background: repeating-linear-gradient(90deg, rgba(15, 37, 48, .14) 0 1px, transparent 1px 22px) 0 100% / 100% 5px no-repeat, linear-gradient(180deg, #F7FAFB, #EEF3F5); box-shadow: inset 0 0 0 1px var(--dp-line-card); }
+.st-belt .dp-ticket { flex: none; }
+.st-slip-declined .dp-slip__stamp { border-color: var(--dp-ink-3) !important; color: var(--dp-ink-2) !important; }
+.st-slip-declined .dp-slip__hole { background: var(--dp-ink-3) !important; }
+.st-printing { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dp-ink-2); }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to content</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead">
+        <nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><span>Design board</span></li><li><span aria-current="page">States</span></li></ol></nav>
+      </div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="dp-pagehead">
+        <div>
+          <p class="dp-eyebrow">States · AI1 AI2 A2</p>
+          <h1 class="dp-pagehead__title">When it doesn't go to plan</h1>
+          <p class="dp-pagehead__sub">Seven states a marketer can meet, each a small frame of the real app. Every one says what happened, what was kept, and what to do next. Example data.</p>
+        </div>
+        <div class="dp-pagehead__actions">
+          <button class="dp-btn dp-btn--primary dp-btn--sm" type="button" id="st-all"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay all</button>
+        </div>
+      </div>
+
+      <div class="st-board">
+
+        <!-- 01 Claude still working -->
+        <article class="st-frame" id="st-working" aria-labelledby="st-h-working">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">01</span>
+            <h2 class="st-frame__title" id="st-h-working">Claude still working</h2>
+            <span class="st-ids"><span class="dp-tag">F2</span><span class="dp-tag">U7</span></span>
+            <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" data-replay="working"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          </header>
+          <div class="st-frame__screen">
+            <p class="st-crumb"><span>New campaign</span><span>/</span><b>Draft</b></p>
+            <p class="dp-voice-text st-brief" lang="tr">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder.</p>
+            <div class="st-two">
+              <div class="dp-slip">
+                <p class="dp-slip__head"><span>Claude · routing slip</span><span id="st-w-calls">4 tool calls</span></p>
+                <ol class="dp-slip__rows" id="st-w-slip" aria-label="Claude's tool calls">
+                  <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">get_schema</code><span class="dp-slip__label">Read the audience schema</span></span><span class="dp-slip__time">300 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">count_audience</code><span class="dp-slip__label">Count audience: 1,284</span></span><span class="dp-slip__time">200 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">sample_customers</code><span class="dp-slip__label">Sample 5 customers</span></span><span class="dp-slip__time">200 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  <li class="dp-slip__row" data-state="running"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">propose_campaign</code><span class="dp-slip__label">Propose campaign · streaming</span></span><span class="dp-slip__time" id="st-w-time">3.2 s</span><span class="dp-slip__stamp" aria-hidden="true">valid</span></li>
+                </ol>
+              </div>
+              <div class="dp-stack" style="--dp-gap:12px">
+                <p class="st-count"><span class="dp-flap dp-flap--lg" id="st-w-count" data-dp-flap data-pad="4">1,284</span><span>people match</span></p>
+                <div class="dp-receipt-unit st-mini">
+                  <div class="dp-receipt"><div class="dp-receipt__paper" id="st-w-paper" lang="tr">
+                    <span class="dp-receipt__row dp-receipt__head" lang="en">SMS · tape 01</span>
+                    <span class="dp-receipt__row">Selam <span class="dp-var" data-value="Elif">{{first_name}}</span>,</span>
+                    <span class="dp-receipt__row">sepetindeki ürünler seni</span>
+                    <span class="dp-receipt__row" data-later hidden>bekliyor! Bugüne özel %30</span>
+                    <span class="dp-receipt__row" data-later hidden>indirim kodun: SEPET30.</span>
+                  </div></div>
+                  <div class="dp-slot is-printing" aria-hidden="true"><span>printing</span><i class="dp-slot__led"></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="st-row">
+              <span class="st-printing" role="status"><span class="dp-spinner" aria-hidden="true"><i></i><i></i><i></i></span><span id="st-w-status">Claude is writing the SMS, then the email.</span></span>
+              <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" style="margin-left:auto"><i class="dp-ico dp-ico--stop dp-ico--sm" aria-hidden="true"></i>Stop</button>
+            </div>
+          </div>
+          <p class="st-frame__note">The audience is counted before any copy is written, so the number is real while Claude is still typing. <b>Nothing is saved or shown as final</b> until the whole proposal passes validation; Stop ends the loop and keeps the brief.</p>
+        </article>
+
+        <!-- 02 Repair loop -->
+        <article class="st-frame" id="st-repair" aria-labelledby="st-h-repair">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">02</span>
+            <h2 class="st-frame__title" id="st-h-repair">Repair loop</h2>
+            <span class="st-ids"><span class="dp-tag">AI1</span><span class="dp-tag">C1</span></span>
+            <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" data-replay="repair"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          </header>
+          <div class="st-frame__screen">
+            <div class="st-two st-two--even">
+              <div>
+                <div class="st-paper-wrap">
+                  <div class="dp-receipt-unit st-mini">
+                    <div class="dp-receipt"><div class="dp-receipt__paper" id="st-r-draft" lang="tr">
+                      <span class="dp-receipt__row dp-receipt__head" lang="en">Draft 1 · for Gülşahnur</span>
+                      <span class="dp-receipt__row">Selam <span class="dp-var" data-value="Gülşahnur">{{first_name}}</span>,</span>
+                      <span class="dp-receipt__row">sepetindeki ürünler hâlâ</span>
+                      <span class="dp-receipt__row">seni bekliyor! Sadece</span>
+                      <span class="dp-receipt__row">bugüne özel %30 indirim</span>
+                      <span class="dp-receipt__row">kodun: SEPET30. Hemen</span>
+                      <span class="dp-receipt__row">tamamla, kampanya bu gece</span>
+                      <span class="dp-receipt__row">yarısı bitiyor, sakın</span>
+                      <span class="dp-receipt__row">bunu kaçırma!</span>
+                    </div></div>
+                    <div class="dp-slot" aria-hidden="true"><span>draft 1</span><i class="dp-slot__led"></i></div>
+                  </div>
+                  <span class="st-mark" id="st-r-reject" aria-hidden="true">rejected</span>
+                </div>
+                <p class="st-tape-meta"><span class="dp-flap dp-flap--alarm" id="st-r-n1" data-dp-flap data-pad="3">171</span><span>/ 160 · worst case</span></p>
+              </div>
+              <div>
+                <div class="st-paper-wrap">
+                  <div class="dp-receipt-unit st-mini">
+                    <div class="dp-receipt"><div class="dp-receipt__paper" id="st-r-fixed" lang="tr">
+                      <span class="dp-receipt__row dp-receipt__head" lang="en">Repair 1 · for Gülşahnur</span>
+                      <span class="dp-receipt__row">Selam <span class="dp-var" data-value="Gülşahnur">{{first_name}}</span>,</span>
+                      <span class="dp-receipt__row">sepetindeki ürünler seni</span>
+                      <span class="dp-receipt__row">bekliyor! Bugüne özel %30</span>
+                      <span class="dp-receipt__row">indirim kodun: SEPET30.</span>
+                      <span class="dp-receipt__row">Kaçırma, gece yarısı</span>
+                      <span class="dp-receipt__row">bitiyor.</span>
+                    </div></div>
+                    <div class="dp-slot" aria-hidden="true"><span>repair 1</span><i class="dp-slot__led"></i></div>
+                  </div>
+                  <span class="st-mark st-mark--ok" id="st-r-valid" aria-hidden="true">valid</span>
+                </div>
+                <p class="st-tape-meta"><span class="dp-flap dp-flap--leaf" id="st-r-n2" data-dp-flap data-pad="3">121</span><span>/ 160 Gülşahnur ·</span><span class="dp-flap dp-flap--leaf" id="st-r-n3" data-dp-flap data-pad="3">116</span><span>Elif</span></p>
+              </div>
+            </div>
+            <div class="st-verdict" id="st-r-verdict" role="status">
+              <p class="st-verdict__step"><span class="dp-check dp-check--bad" aria-hidden="true"></span><span>Validator: <code>too_long_worst_case</code> · <code>sms.text</code> is 171 characters for Gülşahnur, the longest first name in this audience. Limit 160.</span></p>
+              <p class="st-verdict__step"><span class="st-arrow" aria-hidden="true"><i class="dp-ico dp-ico--arrow dp-ico--sm"></i></span><span>The error goes back to Claude as a tool result. <b>Repair 1 of 2.</b></span></p>
+              <p class="st-verdict__step"><span class="dp-check" aria-hidden="true"></span><span>Repaired: <b>116</b> for Elif, <b>121</b> for Gülşahnur. Variables known, subject 53 / 80.</span></p>
+            </div>
+          </div>
+          <p class="st-frame__note">The marketer only ever sees the repaired proposal and a quiet "repaired once" note. Limits are checked <b>after personalisation, for the longest name</b>, not for the template; at most 2 repairs, then frame 04.</p>
+        </article>
+
+        <!-- 03 Claude refused -->
+        <article class="st-frame" id="st-refused" aria-labelledby="st-h-refused">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">03</span>
+            <h2 class="st-frame__title" id="st-h-refused">Claude declined the brief</h2>
+            <span class="st-ids"><span class="dp-tag">AI1</span></span>
+          </header>
+          <div class="st-frame__screen">
+            <p class="st-crumb"><span>New campaign</span><span>/</span><b>Draft</b></p>
+            <div>
+              <p class="dp-voice-text st-brief" lang="tr">Rakip markanın ürünlerinin sağlığa zararlı olduğunu söyleyen bir SMS gönder.</p>
+              <p class="st-gloss">"Send an SMS saying the rival brand's products are bad for your health."</p>
+            </div>
+            <div class="dp-slip st-slip-declined">
+              <p class="dp-slip__head"><span>Claude · routing slip</span><span>stopped</span></p>
+              <ol class="dp-slip__rows" aria-label="Claude's tool calls">
+                <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">get_schema</code><span class="dp-slip__label">Read the audience schema</span></span><span class="dp-slip__time">300 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                <li class="dp-slip__row" data-state="error"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">stop_reason: refusal</code><span class="dp-slip__label">No proposal</span></span><span class="dp-slip__time">1.4 s</span><span class="dp-slip__stamp" aria-hidden="true">declined</span></li>
+              </ol>
+            </div>
+            <div class="dp-banner">
+              <i class="dp-ico dp-ico--info" aria-hidden="true"></i>
+              <div class="dp-banner__body"><span class="dp-banner__title">Claude declined this brief</span><span class="dp-banner__text">It asks for a health claim about another brand that nobody can back up. Nothing was drafted, nothing was saved, nothing was sent.</span></div>
+            </div>
+            <div class="st-row">
+              <span class="st-help">Try instead:</span>
+              <button class="dp-btn dp-btn--secondary dp-btn--sm dp-voice-text" type="button" lang="tr" style="font-weight:400;font-size:15px">Ürünlerimizin neden sevildiğini anlatan bir SMS gönder.</button>
+            </div>
+            <div class="st-row"><button class="dp-btn dp-btn--primary dp-btn--sm" type="button">Edit the brief</button><span class="st-help">The refusal is logged with the request id. It is not retried.</span></div>
+          </div>
+          <p class="st-frame__note">A refusal is an answer, not an error: calm cobalt, no alarm red. Composer handles <code>stop_reason: "refusal"</code> explicitly, keeps the brief, and offers a rewrite <b>in the marketer's own words</b>.</p>
+        </article>
+
+        <!-- 04 Invalid after 2 repairs -->
+        <article class="st-frame" id="st-invalid" aria-labelledby="st-h-invalid">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">04</span>
+            <h2 class="st-frame__title" id="st-h-invalid">Still invalid after 2 repairs</h2>
+            <span class="st-ids"><span class="dp-tag">AI1</span><span class="dp-tag">C1</span></span>
+            <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" data-replay="invalid"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          </header>
+          <div class="st-frame__screen">
+            <div class="st-ladder" role="img" aria-label="Draft 1: 171 characters, repair 1: 166, repair 2: 163. The limit is 160, so all three are over.">
+              <div class="st-rung" data-n="171"><span>draft 1</span><span class="st-rung__bar" style="--lim:88.9%"><i style="width:88.9%"></i><s style="left:88.9%;width:6.1%"></s></span><span>171 / 160</span></div>
+              <div class="st-rung" data-n="166"><span>repair 1</span><span class="st-rung__bar" style="--lim:88.9%"><i style="width:88.9%"></i><s style="left:88.9%;width:3.3%"></s></span><span>166 / 160</span></div>
+              <div class="st-rung" data-n="163"><span>repair 2</span><span class="st-rung__bar" style="--lim:88.9%"><i style="width:88.9%"></i><s style="left:88.9%;width:1.7%"></s></span><span>163 / 160</span></div>
+              <p class="st-ladder__lim">limit 160 · worst case, Gülşahnur · repairs stop at 2</p>
+            </div>
+            <div class="dp-checks dp-checks--bad">
+              <span class="dp-checks__item is-bad"><span class="dp-check dp-check--bad" aria-hidden="true"></span>SMS 163 / 160 worst case</span>
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Subject 53 / 80</span>
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Variables known</span>
+              <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Audience 1,284 kept</span>
+            </div>
+            <div class="dp-banner dp-banner--error">
+              <i class="dp-ico dp-ico--alert" aria-hidden="true"></i>
+              <div class="dp-banner__body"><span class="dp-banner__title">Proposal still invalid after 2 repairs</span><span class="dp-banner__text">The SMS is 163 characters for Gülşahnur (limit 160). Nothing was approved or sent. Your brief, the audience and the email are kept.</span></div>
+              <div class="dp-banner__actions"><button class="dp-btn dp-btn--primary dp-btn--sm" type="button">Edit the SMS</button><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Ask again</button></div>
+            </div>
+          </div>
+          <p class="st-frame__note">The loop is bounded so it can't spin or spend forever. The failure says <b>which field, by how much, for whom</b>, and the editor opens with the counter already on the worst-case name.</p>
+        </article>
+
+        <!-- 05 crm unavailable -->
+        <article class="st-frame" id="st-crm" aria-labelledby="st-h-crm">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">05</span>
+            <h2 class="st-frame__title" id="st-h-crm">crm unavailable</h2>
+            <span class="st-ids"><span class="dp-tag">F1</span><span class="dp-tag">T1</span></span>
+            <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" data-replay="crm"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reset</button>
+          </header>
+          <div class="st-frame__screen">
+            <div class="st-row">
+              <span class="dp-health dp-health--down" id="st-c-pill">crm <b>down</b></span>
+              <span class="dp-health dp-health--mock">sms-service <b>mock</b></span>
+              <span class="dp-health dp-health--mock">email-service <b>mock</b></span>
+            </div>
+            <div class="st-two">
+              <div class="dp-slip">
+                <p class="dp-slip__head"><span>Claude · routing slip</span><span id="st-c-head">waiting on crm</span></p>
+                <ol class="dp-slip__rows" aria-label="Claude's tool calls">
+                  <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">get_schema</code><span class="dp-slip__label">Read the audience schema</span></span><span class="dp-slip__time">300 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  <li class="dp-slip__row" data-state="error" id="st-c-row"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">count_audience</code><span class="dp-slip__label" id="st-c-label">crm: 503 · tool error returned to Claude</span></span><span class="dp-slip__time" id="st-c-time">2.0 s</span><span class="dp-slip__stamp" aria-hidden="true" id="st-c-stamp">failed</span></li>
+                </ol>
+              </div>
+              <div class="dp-card dp-card--quiet">
+                <p class="dp-eyebrow">Audience</p>
+                <p class="st-count" style="margin-top:6px"><span id="st-c-count"><span class="st-dash">– – – –</span></span><span id="st-c-sub">can't count right now</span></p>
+              </div>
+            </div>
+            <div class="dp-banner dp-banner--error" id="st-c-banner">
+              <i class="dp-ico dp-ico--alert" aria-hidden="true"></i>
+              <div class="dp-banner__body"><span class="dp-banner__title" id="st-c-title">crm isn't answering</span><span class="dp-banner__text" id="st-c-text">Composer can't count the audience, so Claude won't write copy for people it can't see. Your brief is kept. Composer tries again on its own every 5 s.</span></div>
+              <div class="dp-banner__actions"><button class="dp-btn dp-btn--primary dp-btn--sm" type="button" id="st-c-retry"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Retry now</button><a class="dp-btn dp-btn--ghost dp-btn--sm" href="app-system.html">System</a></div>
+            </div>
+          </div>
+          <p class="st-frame__note">A failing tool goes back to Claude as an error result; it doesn't crash the loop, and <b>no number is guessed</b>. Try <b>Retry now</b>: crm comes back, the count flaps in, and the draft continues.</p>
+        </article>
+
+        <!-- 06 Mock LLM -->
+        <article class="st-frame" id="st-mock" aria-labelledby="st-h-mock">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">06</span>
+            <h2 class="st-frame__title" id="st-h-mock">No API key: the mock LLM</h2>
+            <span class="st-ids"><span class="dp-tag">AI2</span><span class="dp-tag">D-010</span></span>
+            <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" data-replay="mock"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          </header>
+          <div class="st-frame__screen">
+            <div class="st-topbar">
+              <span class="dp-env"><b>DEMO</b><span>providers mocked</span></span>
+              <span class="dp-llm dp-llm--mock"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>mock LLM</span>
+              <span class="dp-avatar dp-avatar--sm" role="img" aria-label="Signed in as Elif K." style="margin-left:auto">EK</span>
+            </div>
+            <div class="dp-banner dp-banner--mock">
+              <i class="dp-ico dp-ico--spark" aria-hidden="true"></i>
+              <div class="dp-banner__body"><span class="dp-banner__title">Mock LLM · no API key</span><span class="dp-banner__text"><code>ANTHROPIC_API_KEY</code> is empty, so a scripted mock drafts the proposals. The tool loop, validation, sending and tracking are the real code.</span></div>
+            </div>
+            <div class="st-two">
+              <div class="dp-slip">
+                <p class="dp-slip__head"><span>Mock LLM · routing slip</span><span>scripted</span></p>
+                <ol class="dp-slip__rows" id="st-m-slip" aria-label="Scripted tool calls">
+                  <li class="dp-slip__row" data-state="done" data-ms="40"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">get_schema</code><span class="dp-slip__label">Read the audience schema</span></span><span class="dp-slip__time">40 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  <li class="dp-slip__row" data-state="done" data-ms="180"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">count_audience</code><span class="dp-slip__label">Count audience: 1,284 · real crm</span></span><span class="dp-slip__time">180 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  <li class="dp-slip__row" data-state="done" data-ms="60"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">propose_campaign</code><span class="dp-slip__label">Scripted proposal</span></span><span class="dp-slip__time">60 ms</span><span class="dp-slip__stamp" aria-hidden="true">valid</span></li>
+                </ol>
+              </div>
+              <div class="dp-stack" style="--dp-gap:8px">
+<pre class="dp-code"><span class="k"># .env</span>
+ANTHROPIC_API_KEY=
+<span class="k"># add a key, restart:</span>
+<span class="k"># claude-opus-5-5 takes over</span></pre>
+                <p class="st-help">Tests always run this way: no key, no network.</p>
+              </div>
+            </div>
+          </div>
+          <p class="st-frame__note"><code>docker compose up</code> works for every reviewer, with or without a key. The badge in the top bar and this banner make the mode impossible to miss; <b>nothing pretends to be Claude</b>.</p>
+        </article>
+
+        <!-- 07 Consent withdrawn mid-campaign -->
+        <article class="st-frame" id="st-consent" aria-labelledby="st-h-consent">
+          <header class="st-frame__bar">
+            <span class="st-frame__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="st-frame__no">07</span>
+            <h2 class="st-frame__title" id="st-h-consent">Consent withdrawn mid-campaign</h2>
+            <span class="st-ids"><span class="dp-tag">A2</span></span>
+            <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" data-replay="consent"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          </header>
+          <div class="st-frame__screen">
+            <p class="st-crumb"><span lang="tr">Sepet hatırlatma · %30</span><span>/</span><b>Live send</b></p>
+            <div class="st-belt" id="st-k-belt" aria-hidden="true">
+              <span class="dp-ticket dp-ticket--sms dp-ticket--delivered"><b>#0213</b><i>delivered</i></span>
+              <span class="dp-ticket dp-ticket--sms dp-ticket--delivered"><b>#0225</b><i>delivered</i></span>
+              <span class="dp-ticket dp-ticket--skipped" id="st-k-skip"><b>#0238</b><i>consent ✕</i></span>
+              <span class="dp-ticket dp-ticket--sms"><b>#0250</b><i>sms</i></span>
+              <span class="dp-ticket dp-ticket--sms"><b>#0263</b><i>sms</i></span>
+            </div>
+            <div class="st-two">
+              <div class="dp-receipt-unit st-mini">
+                <div class="dp-receipt"><div class="dp-receipt__paper" id="st-k-paper">
+                  <span class="dp-receipt__row dp-receipt__head">Message #0238 · SMS</span>
+                  <span class="dp-receipt__row dp-receipt__kv dp-receipt__ok"><span>at approval</span><span>sms ✓ 14:02:05</span></span>
+                  <span class="dp-receipt__row dp-receipt__kv dp-receipt__err"><span>withdrawn</span><span>14:02:07.950</span></span>
+                  <span class="dp-receipt__row dp-receipt__kv dp-receipt__err"><span>at send</span><span>sms ✕ 14:02:08.370</span></span>
+                  <span class="dp-receipt__row dp-receipt__kv"><span>skipped</span><span>no provider call</span></span>
+                  <span class="dp-receipt__row dp-receipt__kv dp-receipt__total"><span>retried</span><span>never</span></span>
+                </div></div>
+              </div>
+              <div class="dp-stack" style="--dp-gap:10px">
+                <p class="st-count"><span class="dp-flap dp-flap--lg" id="st-k-n" data-dp-flap>3</span><span><span class="dp-state dp-state--skipped">skipped</span></span></p>
+                <p class="st-help">#0238, #0613, #0875 · counted as skipped, not failed. Delivered 1,076 of 1,099 sent.</p>
+                <a class="dp-btn dp-btn--secondary dp-btn--sm" href="app-live.html" style="justify-self:start">See them in the live log</a>
+              </div>
+            </div>
+          </div>
+          <p class="st-frame__note">Consent is checked when the audience is built and <b>again right before each send</b>, in batches of 100. Three people opted out of SMS in the seconds after Elif approved; their messages were skipped and never retried.</p>
+        </article>
+      </div>
+    </main>
+  </div>
+  <footer class="dp-foot">Final mock · Daylight Press · States · static prototype, not the working app</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+
+  // Each frame's replay owns its timers, so pressing it twice restarts cleanly.
+  var timers = {};
+  function later(name, ms, fn) { (timers[name] = timers[name] || []).push(setTimeout(fn, DP.reduced() ? 0 : ms)); }
+  function clear(name) { (timers[name] || []).forEach(clearTimeout); timers[name] = []; }
+  // A mechanical landing: big, then a hard cut to rest (system marks, not the human stamp).
+  function slam(el) {
+    el.hidden = false;
+    if (el.animate && !DP.reduced()) el.animate([{ transform: 'rotate(-14deg) scale(1.8)', opacity: 0 }, { transform: 'rotate(-8deg) scale(1)', opacity: 1 }], { duration: 150, easing: 'steps(3, end)' });
+  }
+
+  var R = {};
+
+  /* 01: the slip fills, the count flaps in, the tape prints two lines and keeps printing. */
+  R.working = function () {
+    clear('working');
+    var rows = $$('#st-w-slip .dp-slip__row'), times = ['300 ms', '200 ms', '200 ms'];
+    var later2 = $$('#st-w-paper [data-later]');
+    rows.forEach(function (r) { r.setAttribute('data-state', 'pending'); $('.dp-slip__time', r).textContent = ''; });
+    DP.flap($('#st-w-count'), 0, { cut: false });
+    later2.forEach(function (l) { l.hidden = true; });
+    var printed = $$('#st-w-paper .dp-receipt__row:not([data-later])').slice(1);
+    printed.forEach(function (l) { l.hidden = true; });
+    $('#st-w-status').textContent = 'Claude is reading the audience schema.';
+    [0, 1, 2].forEach(function (i) {
+      later('working', 250 + i * 520, function () { rows[i].setAttribute('data-state', 'running'); });
+      later('working', 250 + i * 520 + 380, function () {
+        rows[i].setAttribute('data-state', 'done'); $('.dp-slip__time', rows[i]).textContent = times[i];
+        if (i === 1) DP.flap($('#st-w-count'), 1284, { duration: 0.5 });
+        if (i === 2) $('#st-w-status').textContent = 'Claude is writing the SMS, then the email.';
+      });
+    });
+    later('working', 1900, function () { rows[3].setAttribute('data-state', 'running'); });
+    printed.forEach(function (l, k) { later('working', 2200 + k * 420, function () { l.hidden = false; }); });
+    var t0 = 1900;
+    for (var k = 0; k <= 12; k++) (function (k) { later('working', t0 + k * 250, function () { $('#st-w-time').textContent = (k * 0.27).toFixed(1) + ' s'; }); })(k);
+  };
+
+  /* 02: draft prints and counts to 171, the validator rejects it, the repair prints at 121 / 116. */
+  R.repair = function () {
+    clear('repair');
+    var rej = $('#st-r-reject'), ok = $('#st-r-valid'), steps = $$('#st-r-verdict .st-verdict__step');
+    rej.hidden = true; ok.hidden = true;
+    steps.forEach(function (s) { s.style.visibility = 'hidden'; });
+    var n1 = $('#st-r-n1'), n2 = $('#st-r-n2'), n3 = $('#st-r-n3');
+    n1.classList.remove('dp-flap--alarm');
+    DP.flap(n1, 0, { cut: false }); DP.flap(n2, 0, { cut: false }); DP.flap(n3, 0, { cut: false });
+    var fixed = $('#st-r-fixed');
+    fixed.style.visibility = 'hidden';
+    DP.tape($('#st-r-draft'), { lineDuration: 0.12, onProgress: function (c) { DP.flap(n1, c); n1.classList.toggle('dp-flap--alarm', c > 160); } }).then(function (done) {
+      if (!done) return;
+      later('repair', 150, function () { slam(rej); steps[0].style.visibility = ''; });
+      later('repair', 700, function () { steps[1].style.visibility = ''; });
+      later('repair', 1100, function () {
+        fixed.style.visibility = '';
+        DP.tape(fixed, { lineDuration: 0.12, onProgress: function (c) { DP.flap(n2, c); } }).then(function (d2) {
+          if (!d2) return;
+          DP.flap(n3, 116, { duration: 0.4 });
+          later('repair', 250, function () { slam(ok); steps[2].style.visibility = ''; });
+        });
+      });
+    });
+  };
+
+  /* 04: the ladder climbs three times and stops at the limit of two repairs. */
+  R.invalid = function () {
+    clear('invalid');
+    var rungs = $$('#st-invalid .st-rung');
+    rungs.forEach(function (r) { r.style.visibility = 'hidden'; });
+    rungs.forEach(function (r, i) { later('invalid', 200 + i * 450, function () { r.style.visibility = ''; if (r.animate && !DP.reduced()) r.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 240, easing: 'steps(6, end)' }); }); });
+  };
+
+  /* 05: crm is down until someone retries; then it answers and the count flaps in. */
+  function crmDown() {
+    $('#st-c-pill').className = 'dp-health dp-health--down'; $('#st-c-pill').innerHTML = 'crm <b>down</b>';
+    $('#st-c-row').setAttribute('data-state', 'error'); $('#st-c-label').textContent = 'crm: 503 · tool error returned to Claude';
+    $('#st-c-time').textContent = '2.0 s'; $('#st-c-stamp').textContent = 'failed'; $('#st-c-head').textContent = 'waiting on crm';
+    $('#st-c-count').innerHTML = '<span class="st-dash">– – – –</span>'; $('#st-c-sub').textContent = "can't count right now";
+    $('#st-c-banner').className = 'dp-banner dp-banner--error';
+    $('#st-c-banner > .dp-ico').className = 'dp-ico dp-ico--alert';
+    $('#st-c-title').textContent = "crm isn't answering";
+    $('#st-c-text').textContent = "Composer can't count the audience, so Claude won't write copy for people it can't see. Your brief is kept. Composer tries again on its own every 5 s.";
+    $('#st-c-retry').hidden = false;
+  }
+  R.crm = function () { clear('crm'); crmDown(); };
+  $('#st-c-retry').addEventListener('click', function () {
+    clear('crm');
+    var row = $('#st-c-row');
+    row.setAttribute('data-state', 'running'); $('#st-c-label').textContent = 'Count audience · retrying'; $('#st-c-time').textContent = '';
+    $('#st-c-head').textContent = 'retrying';
+    later('crm', 800, function () {
+      $('#st-c-pill').className = 'dp-health dp-health--up'; $('#st-c-pill').innerHTML = 'crm <b>up</b>';
+      row.setAttribute('data-state', 'done'); $('#st-c-label').textContent = 'Count audience: 1,284'; $('#st-c-time').textContent = '200 ms'; $('#st-c-stamp').textContent = 'done';
+      $('#st-c-head').textContent = 'continuing';
+      var span = document.createElement('span'); span.className = 'dp-flap dp-flap--lg';
+      $('#st-c-count').innerHTML = ''; $('#st-c-count').appendChild(span);
+      DP.flap(span, 0, { cut: false, pad: 4 }); DP.flap(span, 1284, { duration: 0.6, pad: 4 });
+      $('#st-c-sub').textContent = 'people match';
+      $('#st-c-banner').className = 'dp-banner dp-banner--ok';
+      $('#st-c-banner > .dp-ico').className = 'dp-ico dp-ico--check';
+      $('#st-c-title').textContent = 'crm is back';
+      $('#st-c-text').textContent = 'Counted 1,284 people. Claude picks up where it stopped: sample, then the proposal.';
+      $('#st-c-retry').hidden = true;
+    });
+  });
+
+  /* 06: the scripted slip replays at its scripted speed. */
+  R.mock = function () { DP.slip($('#st-m-slip'), null, { timeScale: 2.5, min: 0.25, max: 0.6 }); };
+
+  /* 07: the belt indexes; #0238 drops out dashed; the skipped count flaps to 3. */
+  R.consent = function () {
+    clear('consent');
+    var belt = $('#st-k-belt'), skip = $('#st-k-skip'), n = $('#st-k-n');
+    DP.flap(n, 0, { cut: false });
+    skip.className = 'dp-ticket dp-ticket--sms'; $('i', skip).textContent = 'sms';
+    if (belt.animate && !DP.reduced()) belt.animate([{ transform: 'translateX(-60px)' }, { transform: 'translateX(-30px)' }, { transform: 'translateX(0)' }], { duration: 600, easing: 'steps(3, end)' });
+    later('consent', 700, function () { skip.className = 'dp-ticket dp-ticket--skipped'; $('i', skip).textContent = 'consent ✕'; DP.flap(n, 1); });
+    later('consent', 900, function () { DP.tape($('#st-k-paper'), { lineDuration: 0.1 }); });
+    later('consent', 1700, function () { DP.flap(n, 3, { duration: 0.4 }); });
+  };
+
+  $$('[data-replay]').forEach(function (b) { b.addEventListener('click', function () { R[b.getAttribute('data-replay')](); }); });
+  $('#st-all').addEventListener('click', function () { Object.keys(R).forEach(function (k) { R[k](); }); });
+})();
+</script>
+</body>
+</html>

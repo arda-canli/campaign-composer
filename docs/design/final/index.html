@@ -1,0 +1,84 @@
+<title>Composer Final Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..700&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a short intro, then the prototype as an ordered flow of screens, then the system pages. Light only (rules U10). */
+:root {
+  --mist: #F1F5F6; --paper: #FFFFFF; --ink: #0F2530; --ink-2: #46606A; --line: #D8E2E5;
+  --signal: #F25A1D; --signal-ink: #B43C08; --cobalt: #2A5BD7; --leaf: #1E9E5A;
+  --f-display: "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "Instrument Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --f-voice: "Instrument Serif", Georgia, serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--mist); color: var(--ink); font: 16px/1.55 var(--f-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 44px 64px; display: grid; gap: 40px; }
+header { display: grid; gap: 14px; max-width: 70ch; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+h1 { margin: 0; font: 600 clamp(32px, 5vw, 52px)/1 var(--f-display); font-stretch: 80%; letter-spacing: -.02em; text-wrap: balance; }
+h1 em { font-family: var(--f-voice); font-weight: 400; color: var(--signal-ink); }
+p { margin: 0; }
+.lede { color: var(--ink-2); font-size: 17px; }
+.start { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-weight: 600; text-decoration: none; }
+.btn-primary { background: var(--signal); color: var(--ink); box-shadow: 0 10px 22px -12px rgba(242, 90, 29, .9); }
+.btn-secondary { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+.btn:focus-visible, a:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 3px; }
+h2 { margin: 0 0 14px; font: 600 22px/1.1 var(--f-display); font-stretch: 85%; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; counter-reset: step; }
+.flow li { counter-increment: step; }
+.flow a { display: grid; gap: 6px; height: 100%; padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; color: inherit; text-decoration: none; box-shadow: 0 20px 40px -32px rgba(20, 50, 65, .5); }
+.flow a:hover { border-color: #AFC0C6; }
+.flow .n { font: 500 11px/1 var(--f-mono); color: var(--signal-ink); }
+.flow .n::before { content: counter(step, decimal-leading-zero) " · "; }
+.flow b { font: 600 18px/1.15 var(--f-display); font-stretch: 88%; }
+.flow span.d { color: var(--ink-2); font-size: 14.5px; }
+.flow code { font: 400 11.5px/1.4 var(--f-mono); color: var(--ink-2); }
+.notes { display: grid; gap: 8px; max-width: 74ch; border-top: 1px solid var(--line); padding-top: 22px; }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
+footer { color: var(--ink-2); font-size: 13.5px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Gate A · final mockups · Daylight Press</span>
+    <h1>Composer, <em>end to end</em></h1>
+    <p class="lede">C's daylight look with A's motion: die-cut chips, split-flap counters, receipt-tape copy, the stamp and the ticket conveyor. Every screen is a clickable prototype. System actions move mechanically, and the person's actions move smoothly.</p>
+    <div class="start">
+      <a class="btn btn-primary" href="landing.html">Start at the landing page</a>
+      <a class="btn btn-secondary" href="app-campaigns.html">Open the app</a>
+    </div>
+  </header>
+
+  <section aria-labelledby="flow-h">
+    <h2 id="flow-h">The flow, in order</h2>
+    <ol class="flow">
+      <li><a href="landing.html"><span class="n">Landing</span><b>Scroll story</b><span class="d">Brief → audience → copy → approve → paced send with the 429 jam.</span><code>pinned · scroll-scrubbed</code></a></li>
+      <li><a href="app-campaigns.html"><span class="n">App home</span><b>Campaigns</b><span class="d">All campaigns, one sending live, and the empty state.</span><code>F5 · T1</code></a></li>
+      <li><a href="app-compose.html"><span class="n">Create</span><b>Compose with Claude</b><span class="d">Brief → routing slip → live audience constellation. Remove a rule chip and it re-counts. Copy prints as tape; refine by chat.</span><code>F1 · F2 · A1 · A2 · AI1 · U7</code></a></li>
+      <li><a href="app-review.html"><span class="n">Create</span><b>Review and edit</b><span class="d">Phone and inbox previews, preview-as-recipient, live counters with encoding, unknown variables flagged as you type.</span><code>F3 · C1 · C2 · B2</code></a></li>
+      <li><a href="app-approve.html"><span class="n">Create</span><b>Approve</b><span class="d">Sign-off sheet, your signature, the stamp, then the press starts.</span><code>F3 · F4 · S1 · A2 · F6 · B1</code></a></li>
+      <li><a href="app-live.html"><span class="n">Run</span><b>Live send</b><span class="d">Ticket conveyors through the 100/s gate, the 429 pause, every state counted, duplicates 0. Click a ticket to inspect it.</span><code>F4 · F5 · S1 · S2 · A2 · T1</code></a></li>
+      <li><a href="app-message.html"><span class="n">Run</span><b>Message inspector</b><span class="d">One message as a receipt: retry with the same idempotency key, and the lost-acknowledgement replay.</span><code>S2 · T1 · U6</code></a></li>
+      <li><a href="app-report.html"><span class="n">Run</span><b>Report</b><span class="d">The final print run: funnel, failures by reason, retries by cause, rate against the limit.</span><code>F5 · S1 · S2</code></a></li>
+      <li><a href="app-system.html"><span class="n">Ops</span><b>System</b><span class="d">Services as stations: health, mock or prod mode, throughput and latency. A demo / UAT / prod switch.</span><code>T1 · U5 · U6 · U8 · D-010</code></a></li>
+      <li><a href="app-states.html"><span class="n">Edge cases</span><b>States</b><span class="d">Repair loop, refusal, invalid after repairs, crm down, mock LLM, consent withdrawn.</span><code>AI1 · AI2 · A2</code></a></li>
+      <li><a href="gallery.html"><span class="n">System</span><b>Design system</b><span class="d">Tokens, components and every motion primitive with Replay.</span><code>system.css · motion.js</code></a></li>
+    </ol>
+  </section>
+
+  <section class="notes" aria-labelledby="notes-h">
+    <h2 id="notes-h">How to review</h2>
+    <ul>
+      <li>Walk the flow in order on a laptop. Compose, review and approve carry your edits forward, and approving hands off to the live send.</li>
+      <li>Most screens open in a finished state, with a Replay control that plays how they got there.</li>
+      <li>Numbers are example data. Extra items (scheduling B1, A/B variants B2) are designed in, clearly marked, and built only after the core works.</li>
+      <li>Reply with what to change. Once you approve, these pages become the spec for the Vue build.</li>
+    </ul>
+  </section>
+
+  <footer>Final mock · Daylight Press · index · static prototype, not the working app</footer>
+</div>

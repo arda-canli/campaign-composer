@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Sign off</title>
+<meta name="description" content="Approve: the sign-off sheet, a signature and a stamp, then the press starts and the send goes live.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* Approve · page-local additions (pg-*). Everything else is system.css. */
+.pg-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 22px; }
+.pg-head__lead { flex: 1 1 300px; min-width: 0; }
+.pg-head__lead .dp-pagehead__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; }
+.pg-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; }
+.pg-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-family: var(--dp-font-mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dp-ink-3); }
+.pg-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.pg-steps li + li::before { content: ""; width: 12px; height: 1px; margin-right: 6px; background: var(--dp-line-2); }
+.pg-steps [aria-current="step"] { color: var(--dp-ink); background: #FFFFFF; box-shadow: 0 0 0 1px var(--dp-line), var(--dp-shadow-1); }
+.pg-steps .is-done { color: var(--dp-leaf-ink); }
+.pg-steps a { color: inherit; text-decoration: none; }
+.pg-steps a:hover { color: var(--dp-ink); text-decoration: underline; }
+
+.pg-approve { display: grid; gap: 24px; align-items: start; }
+.pg-desk { padding: clamp(14px, 3vw, 34px); }
+.pg-desk .dp-signoff { max-width: 760px; margin: 0 auto; }
+.pg-row-when dd { display: grid; gap: 8px; justify-items: start; }
+.pg-when { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pg-when__at { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; font-weight: 400; }
+.pg-when__at .dp-input { width: auto; padding: 5px 9px; font-size: 13px; }
+
+/* The signature line doubles as a pad: draw with a pointer, or let the button sign. */
+.pg-pad { cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; }
+.pg-pad.is-locked { cursor: default; }
+.pg-pad__hint { position: absolute; left: 2px; bottom: 8px; display: inline-flex; align-items: baseline; gap: 8px; font-family: var(--dp-font-voice); font-style: italic; font-size: 22px; color: var(--dp-ink-3); pointer-events: none; }
+.pg-pad__hint b { font-family: var(--dp-font-body); font-style: normal; font-weight: 500; font-size: 15px; color: var(--dp-signal); }
+.pg-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pg-ink path { fill: none; stroke: var(--dp-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pg-signbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 0 18px 20px; }
+.pg-signbar .dp-help { flex: 1 1 240px; min-width: 0; }
+.dp-btn[aria-disabled="true"] { pointer-events: none; }
+.dp-signoff.is-signed .dp-signoff__slot { border-color: transparent; }
+.pg-ab-row[hidden] { display: none; }
+
+.pg-press { display: grid; gap: 16px; min-width: 0; }
+.pg-pressbox { display: grid; gap: 14px; }
+.pg-card-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.pg-card-h .dp-card__aside { margin-left: auto; }
+.pg-lede { font-size: 13.5px; color: var(--dp-ink-2); }
+.pg-pressbox .dp-conveyor { min-height: 0; }
+.pg-press .dp-conveyor[data-idle] .dp-conveyor__gate { background: var(--dp-mute); }
+.pg-go { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--dp-leaf-tint); border: 1px solid var(--dp-leaf-line); }
+.pg-go__t { font-size: 14px; font-weight: 560; color: var(--dp-leaf-ink); }
+.pg-go__t b { font-family: var(--dp-font-mono); }
+.pg-go .dp-row { --dp-gap: 8px; }
+.pg-log:empty { display: none; }
+
+@container dp-main (min-width: 1040px) { .pg-approve { grid-template-columns: minmax(0, 1fr) minmax(340px, 392px); } }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the sign-off</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html" aria-current="page"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="app-campaigns.html">Campaigns</a></li><li><span lang="tr">Sepet hatırlatma · %30</span></li><li><span aria-current="page">Approve</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="pg-head">
+        <div class="pg-head__lead">
+          <p class="dp-eyebrow"><span lang="tr">Sepet hatırlatma · %30</span> · 1,284 people</p>
+          <h1 class="dp-pagehead__title">Sign off <span class="dp-status dp-status--approving" id="pill">approving</span></h1>
+          <p class="dp-pagehead__sub">Read it once more. Nothing is queued until you sign; your signature starts the send.</p>
+        </div>
+        <div class="pg-head__side">
+          <ol class="pg-steps" aria-label="Campaign steps">
+            <li class="is-done"><a href="app-compose.html">1 Draft ✓</a></li><li class="is-done"><a href="app-review.html">2 Review ✓</a></li><li aria-current="step">3 Approve</li><li>4 Send</li>
+          </ol>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" id="replay"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</button>
+          <a class="dp-btn dp-btn--ghost dp-btn--sm" href="app-live.html">Skip to live<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+        </div>
+      </div>
+
+      <div class="dp-banner dp-banner--error" id="blocked" hidden><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">The copy has a problem</span><span class="dp-banner__text" id="blocked-text">Fix it in Review before you sign.</span></div><div class="dp-banner__actions"><a class="dp-btn dp-btn--secondary dp-btn--sm" href="app-review.html">Back to review</a></div></div>
+
+      <div class="pg-approve">
+        <div class="dp-stage pg-desk dp-cq">
+          <article class="dp-signoff" id="sheet" aria-labelledby="sheet-h">
+            <header class="dp-signoff__head"><span id="sheet-h">Proof sign-off · <span lang="tr">Sepet hatırlatma · %30</span></span><span id="sheet-state">awaiting signature · example data</span></header>
+            <dl class="dp-signoff__rows">
+              <div class="dp-signoff__row"><dt>Audience</dt><dd>1,284 people of 5,000<small><span lang="tr">city = İstanbul</span> · cart_add in last 30 days · no purchase in last 30 days. Rule checked, compiled to parameterised SQL.</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>SMS</dt><dd id="row-sms">1,102 recipients · 116 / 160<small id="row-sms-sub">Worst case 121 (<span lang="tr">Gülşahnur</span>) · UCS-2 · 2 parts</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row pg-ab-row" id="row-ab" hidden><dt>A/B</dt><dd id="row-ab-dd">Variant B to half the SMS audience<small>extra · B2</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Email</dt><dd id="row-email">968 recipients · subject 48 / 80<small id="row-email-sub">Worst case 53 · one-click List-Unsubscribe header</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Variables</dt><dd id="row-vars"><span class="dp-var">{{first_name}}</span> only<small>Allow-listed. Limits were checked after personalisation, for every name.</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Consent</dt><dd>Re-checked right before each send<small>Anyone who withdraws after you sign is skipped, never sent.</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Pacing</dt><dd id="row-pace">SMS 1,102 at 100/s ≈ 11 s · Email 968 ≈ 10 s<small>Per channel. A 429 pauses that channel until Retry-After, then it resumes.</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Delivery</dt><dd>One message per person per channel<small>Idempotency key per campaign · recipient · channel. Retries back off with jitter and reuse the key.</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row pg-row-when"><dt id="when-h">When</dt><dd>
+                <div class="pg-when">
+                  <div class="dp-segmented" role="group" aria-labelledby="when-h" id="when">
+                    <button type="button" aria-pressed="true" data-when="now">Send now</button><button type="button" aria-pressed="false" data-when="later">Schedule</button>
+                  </div>
+                  <span class="dp-tag">Schedule · extra B1</span>
+                </div>
+                <label class="pg-when__at" id="when-at" hidden><span>Send at</span><input class="dp-input" type="datetime-local" id="when-input" value="2026-12-01T10:00" min="2026-11-26T14:05"></label>
+              </dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Mode</dt><dd>Demo · providers mocked<small>sms-service and email-service run in mock mode. Recipients are seeded at example.com; nothing reaches a real person.</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            </dl>
+            <div class="dp-signoff__foot">
+              <div class="dp-signoff__sign">
+                <div class="dp-signoff__line pg-pad" id="pad">
+                  <span class="pg-pad__hint" id="pad-hint" aria-hidden="true"><b>✕</b>Sign here</span>
+                  <svg class="dp-sig" id="sig" viewBox="0 0 240 92" aria-hidden="true" hidden><path d="M30 34 C16 24 4 40 18 46 C4 50 4 68 22 66 C34 65 40 58 46 52 C54 42 62 18 55 15 C47 13 46 42 50 60 C52 68 58 66 63 58 C65 54 67 50 69 47 C69 56 68 63 73 63 C78 63 80 57 82 52 C86 40 94 12 87 11 C78 10 80 52 82 79 C83 87 77 85 80 76 C84 62 92 58 100 56 C110 54 118 50 124 44 C122 54 120 64 117 73 C120 62 130 52 143 41 C134 53 132 61 147 70 C162 78 192 66 228 58"/></svg>
+                  <svg class="pg-ink" id="ink" aria-hidden="true"></svg>
+                </div>
+                <p class="dp-signoff__name">Elif K. · CRM marketing · <span id="sig-time">14:02</span></p>
+              </div>
+              <div class="dp-signoff__slot" data-label="stamp">
+                <div class="dp-stamp is-pending" id="stamp" role="img" aria-label="Approved by Elif K. at 14:02"><span class="dp-stamp__big" id="stamp-big">Approved</span><span class="dp-stamp__small" id="stamp-small">Elif K. · 14:02</span></div>
+              </div>
+            </div>
+            <div class="pg-signbar">
+              <button class="dp-btn dp-btn--primary dp-btn--lg" type="button" id="sign"><span id="sign-label">Sign and approve</span></button>
+              <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" id="clear" hidden>Clear signature</button>
+              <p class="dp-help" id="sign-help">Draw on the line, or press Sign and approve to sign as Elif K.</p>
+            </div>
+          </article>
+        </div>
+
+        <aside class="pg-press" aria-labelledby="press-h">
+          <div class="dp-banner"><i class="dp-ico dp-ico--info" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Demo mode</span><span class="dp-banner__text">Both providers are mocks that answer like Twilio and Resend, with latency, errors and 429s. Nothing reaches a real person.</span></div></div>
+          <section class="dp-card pg-pressbox dp-cq">
+            <div class="pg-card-h"><h2 class="dp-card__title" id="press-h">The press</h2><span class="dp-card__aside" id="press-state">waiting for your signature</span></div>
+            <p class="pg-lede" id="press-lede">Your signature queues 2,070 messages, each with its own idempotency key. Each channel feeds through a 100/s gate.</p>
+            <div class="dp-conveyor" data-channel="sms" data-idle>
+              <div class="dp-conveyor__slot"><b>SMS</b><span>1,102 · ≈ 11 s</span></div>
+              <div class="dp-conveyor__track" id="track-sms"></div>
+              <div class="dp-conveyor__meter"><p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="sent-sms" data-dp-flap data-pad="4">0</span><span>/ 1,102 sent</span></p><p class="dp-conveyor__rate"><span class="dp-state dp-state--queued" id="rate-sms">waiting</span></p></div>
+            </div>
+            <div class="dp-conveyor" data-channel="email" data-idle>
+              <div class="dp-conveyor__slot"><b>Email</b><span>968 · ≈ 10 s</span></div>
+              <div class="dp-conveyor__track" id="track-email"></div>
+              <div class="dp-conveyor__meter"><p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="sent-email" data-dp-flap data-pad="4">0</span><span>/ 968 sent</span></p><p class="dp-conveyor__rate"><span class="dp-state dp-state--queued" id="rate-email">waiting</span></p></div>
+            </div>
+            <div class="pg-go" id="go" hidden>
+              <p class="pg-go__t" id="go-text" role="status">Press started. Opening live send in <b id="cd">3</b> s</p>
+              <div class="dp-row"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" id="stay">Stay here</button><a class="dp-btn dp-btn--primary dp-btn--sm" href="app-live.html#play" id="to-live">Go to live send<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a></div>
+            </div>
+            <ol class="dp-log pg-log" id="log" aria-label="Event log, newest first"></ol>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<footer class="dp-foot">Final mock · Daylight Press · Approve · static prototype, not the working app</footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var fmt = DP.format;
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var S = { run: 0, busy: false, approved: false, when: 'now', strokes: [], timer: 0, ctl: {} };
+  var el = { sheet: $('#sheet'), pad: $('#pad'), hint: $('#pad-hint'), sig: $('#sig'), ink: $('#ink'), stamp: $('#stamp'), sign: $('#sign'), signLabel: $('#sign-label'), clear: $('#clear'), help: $('#sign-help'), go: $('#go'), log: $('#log') };
+
+  /* ---------- What was reviewed (session hand-off; the static sheet is the default) ---------- */
+  var review = null;
+  try { review = JSON.parse(sessionStorage.getItem('dp.review') || 'null'); } catch (e) { review = null; }
+  if (review) {
+    $('#row-sms').innerHTML = '1,102 recipients · ' + review.smsFor + ' / 160<small id="row-sms-sub"></small>';
+    $('#row-sms-sub').innerHTML = 'Worst case ' + review.smsWorst + ' (<span lang="tr">' + esc(review.smsWorstName) + '</span>) · ' + review.smsEnc + ' · ' + review.smsParts + ' part' + (review.smsParts > 1 ? 's' : '');
+    $('#row-email').innerHTML = '968 recipients · subject ' + review.subjFor + ' / 80<small>Worst case ' + review.subjWorst + ' · one-click List-Unsubscribe header</small>';
+    if (review.ab) { $('#row-ab').hidden = false; $('#row-ab-dd').innerHTML = 'Variant B to half the SMS audience · worst ' + review.bWorst + ' / 160<small>Random, fixed per person · extra · B2</small>'; }
+    var used = [];
+    [review['sms-a'], review.subj, review.body, review.ab ? review['sms-b'] : ''].join(' ').replace(/\{\{\s*(first_name|city)\s*\}\}/g, function (m, k) { if (used.indexOf(k) < 0) used.push(k); return m; });
+    if (used.length) $('#row-vars').innerHTML = used.map(function (k) { return '<span class="dp-var">{{' + k + '}}</span>'; }).join(' and ') + (used.length === 1 ? ' only' : '') + '<small>Allow-listed. Limits were checked after personalisation, for every name.</small>';
+    if (review.ok === false) {
+      $('#blocked').hidden = false;
+      el.sign.setAttribute('aria-disabled', 'true');
+      el.help.textContent = 'Signing is locked until every check in Review passes.';
+    }
+  }
+
+  /* ---------- Conveyors: dormant until the signature ---------- */
+  function rate(id, text, kind) { var n = $('#' + id); n.textContent = text; n.className = 'dp-state dp-state--' + kind; }
+  function makeConveyors() {
+    ['sms', 'email'].forEach(function (ch) {
+      if (S.ctl[ch]) S.ctl[ch].destroy();
+      var total = ch === 'sms' ? 1102 : 968;
+      S.ctl[ch] = DP.conveyor($('#track-' + ch), {
+        total: total, ratePerSec: 100, initial: 'empty', channel: ch,
+        retryTickets: ch === 'email' ? [{ seq: 24, label: '503 ↻ 2/5' }] : [],
+        onTick: function (sent) { DP.flap($('#sent-' + ch), sent); if (sent && sent < total) rate('rate-' + ch, '100/s', 'sending'); },
+        onEvent: function (name) { if (name === 'done') rate('rate-' + ch, 'done', 'delivered'); }
+      });
+      $('#track-' + ch).closest('.dp-conveyor').setAttribute('data-idle', '');
+      DP.flap($('#sent-' + ch), 0, { cut: false });
+      rate('rate-' + ch, 'waiting', 'queued');
+    });
+  }
+  makeConveyors();
+
+  /* ---------- Signature pad: a person signs smoothly ---------- */
+  function point(e) { var r = el.ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function strokePath(pts) {
+    if (pts.length < 2) return 'M' + pts[0][0] + ' ' + pts[0][1] + 'l.1 .1';
+    var d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    for (var i = 1; i < pts.length - 1; i++) {
+      var mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+      d += 'Q' + pts[i][0].toFixed(1) + ' ' + pts[i][1].toFixed(1) + ' ' + mx.toFixed(1) + ' ' + my.toFixed(1);
+    }
+    var last = pts[pts.length - 1];
+    return d + 'L' + last[0].toFixed(1) + ' ' + last[1].toFixed(1);
+  }
+  function paintInk() {
+    var r = el.ink.getBoundingClientRect();
+    el.ink.setAttribute('viewBox', '0 0 ' + Math.round(r.width) + ' ' + Math.round(r.height));
+    el.ink.innerHTML = S.strokes.map(function (s) { return '<path d="' + strokePath(s) + '"/>'; }).join('');
+  }
+  // An <svg> has no .hidden property (that is HTMLElement only), so toggle the attribute.
+  function showSig(on) { el.sig.toggleAttribute('hidden', !on); }
+  function locked() { return S.busy || S.approved || el.sign.getAttribute('aria-disabled') === 'true'; }
+  var drawing = null;
+  el.pad.addEventListener('pointerdown', function (e) {
+    if (locked()) return;
+    e.preventDefault();
+    try { el.pad.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+    drawing = [point(e)];
+    S.strokes.push(drawing);
+    el.hint.hidden = true; showSig(false);
+    paintInk();
+  });
+  el.pad.addEventListener('pointermove', function (e) {
+    if (!drawing) return;
+    var p = point(e), q = drawing[drawing.length - 1];
+    if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1.5) return;
+    drawing.push(p);
+    paintInk();
+  });
+  function endStroke() {
+    if (!drawing) return;
+    drawing = null;
+    el.clear.hidden = false;
+    el.signLabel.textContent = 'Approve with my signature';
+    el.help.textContent = 'Signed by hand. Press Approve to stamp it, or clear and sign again.';
+  }
+  el.pad.addEventListener('pointerup', endStroke);
+  el.pad.addEventListener('pointercancel', endStroke);
+  function clearInk() {
+    S.strokes = []; el.ink.innerHTML = '';
+    el.hint.hidden = false; showSig(false); el.clear.hidden = true;
+    el.signLabel.textContent = S.when === 'now' ? 'Sign and approve' : 'Sign and schedule';
+    el.help.textContent = 'Draw on the line, or press Sign and approve to sign as Elif K.';
+  }
+  el.clear.addEventListener('click', clearInk);
+
+  /* ---------- Send now / Schedule (extra B1) ---------- */
+  function whenText() {
+    var v = $('#when-input').value;
+    if (!v) return '1 Dec 10:00';
+    var d = new Date(v);
+    if (isNaN(d)) return v;
+    var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+    return d.getDate() + ' ' + mon + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function setWhen(w) {
+    if (S.approved) return;
+    S.when = w;
+    $$('#when button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-when') === w ? 'true' : 'false'); });
+    $('#when-at').hidden = w !== 'later';
+    $('#row-pace').innerHTML = (w === 'later' ? 'Starts ' + esc(whenText()) + ' · ' : '') + 'SMS 1,102 at 100/s ≈ 11 s · Email 968 ≈ 10 s<small>Per channel. A 429 pauses that channel until Retry-After, then it resumes.</small>';
+    if (!S.strokes.length) el.signLabel.textContent = w === 'now' ? 'Sign and approve' : 'Sign and schedule';
+    $('#press-lede').textContent = w === 'now'
+      ? 'Your signature queues 2,070 messages, each with its own idempotency key. Each channel feeds through a 100/s gate.'
+      : 'Your signature books the run for ' + whenText() + '. Consent is checked again at send time, not now.';
+  }
+  $('#when').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setWhen(b.getAttribute('data-when')); });
+  $('#when-input').addEventListener('change', function () { setWhen('later'); });
+
+  /* ---------- Approve: signature (smooth) -> stamp (lands, sheet jolts) -> the press starts ---------- */
+  function logLine(time, text, kind) {
+    var li = document.createElement('li');
+    li.className = 'dp-log__item dp-log__item--new' + (kind ? ' dp-log__item--' + kind : '');
+    li.innerHTML = '<time>' + time + '</time><span>' + esc(text) + '</span>';
+    el.log.insertBefore(li, el.log.firstChild);
+  }
+  function approve(opts) {
+    opts = opts || {};
+    if (!opts.replay && (S.busy || S.approved || el.sign.getAttribute('aria-disabled') === 'true')) return;
+    var id = ++S.run;
+    S.busy = true;
+    el.sign.setAttribute('aria-disabled', 'true');
+    el.signLabel.textContent = 'Signing…';
+    el.clear.hidden = true;
+    el.pad.classList.add('is-locked');
+    var sched = S.when === 'later';
+    $('#stamp-big').textContent = sched ? 'Scheduled' : 'Approved';
+    $('#stamp-small').textContent = 'Elif K. · ' + (sched ? whenText() : '14:02');
+    el.stamp.setAttribute('aria-label', 'Approved by Elif K. at 14:02' + (sched ? ', scheduled for ' + whenText() : ''));
+    var signing;
+    if (S.strokes.length) signing = Promise.resolve(true);
+    else { el.hint.hidden = true; showSig(true); signing = DP.signature(el.sig, { duration: 1.5 }); }
+    signing.then(function () {
+      if (id !== S.run) return false;
+      return DP.stamp(el.stamp, { delay: 0.18 });
+    }).then(function (ok) {
+      if (id !== S.run || !ok) return;
+      stamped(id, opts);
+    });
+  }
+  function stamped(id, opts) {
+    S.approved = true; S.busy = false;
+    el.sheet.classList.add('is-signed');
+    el.signLabel.textContent = 'Approved';
+    var sched = S.when === 'later';
+    $('#pill').className = 'dp-status ' + (sched ? 'dp-status--scheduled' : 'dp-status--sending');
+    $('#pill').textContent = sched ? 'scheduled' : 'sending';
+    $('#sheet-state').textContent = sched ? 'approved 14:02:05 · runs ' + whenText() : 'approved 14:02:05 · 2,070 messages queued';
+    el.help.textContent = sched ? 'Approved and scheduled. You can find it under Campaigns.' : 'Approved. The send is running.';
+    if (sched) {
+      $('#press-state').textContent = 'scheduled · ' + whenText();
+      logLine('14:02:05', 'campaign approved by Elif K. · scheduled for ' + whenText(), 'human');
+      el.go.hidden = false;
+      $('#go-text').innerHTML = 'Scheduled for ' + esc(whenText()) + '. Consent is checked again when it runs.';
+      $('#stay').hidden = true;
+      $('#to-live').setAttribute('href', 'app-campaigns.html');
+      $('#to-live').firstChild.textContent = 'Back to campaigns';
+      return;
+    }
+    pressStart(id, opts);
+  }
+  function pressStart(id, opts) {
+    $('#press-state').textContent = 'running · 100/s per channel';
+    logLine('14:02:05', 'campaign approved by Elif K. · 2,070 messages queued', 'human');
+    later(function () { logLine('14:02:06', 'consent re-checked per message · sms and email feeding at 100/s', 'ok'); }, 0.6);
+    $$('.pg-press .dp-conveyor').forEach(function (c) { c.removeAttribute('data-idle'); });
+    if (DP.reduced()) {
+      rate('rate-sms', 'queued', 'queued'); rate('rate-email', 'queued', 'queued');
+    } else { S.ctl.sms.run(); S.ctl.email.run(); }
+    el.go.hidden = false;
+    $('#stay').hidden = false;
+    // On narrow screens the press sits below the sheet: bring it into view so the start is seen.
+    var box = $('.pg-pressbox'), top = box.getBoundingClientRect().top;
+    if (top > window.innerHeight * 0.6) box.scrollIntoView({ behavior: DP.reduced() ? 'auto' : 'smooth', block: 'start' });
+    if (opts.replay) {
+      $('#go-text').textContent = 'Press started. This is a replay, so the page stays here.';
+      return;
+    }
+    var n = 3;
+    $('#go-text').innerHTML = 'Press started. Opening live send in <b id="cd">' + n + '</b> s';
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      if (id !== S.run) { clearInterval(S.timer); return; }
+      n--;
+      if (n <= 0) { clearInterval(S.timer); window.location.href = 'app-live.html#play'; return; }
+      var cd = $('#cd'); if (cd) cd.textContent = n;
+    }, 1000);
+  }
+  function later(fn, sec) { var id = S.run; setTimeout(function () { if (id === S.run) fn(); }, DP.reduced() ? 0 : sec * 1000); }
+  $('#stay').addEventListener('click', function () {
+    clearInterval(S.timer);
+    $('#go-text').textContent = 'Staying here. The send keeps running; open it whenever you like.';
+    $('#stay').hidden = true;
+  });
+  el.sign.addEventListener('click', function () { approve(); });
+
+  /* ---------- Replay: unsign, unstamp, stop the press, then play it again (no navigation) ---------- */
+  function reset() {
+    S.run++;
+    clearInterval(S.timer);
+    S.approved = false; S.busy = false;
+    S.strokes = []; el.ink.innerHTML = '';
+    showSig(false); el.hint.hidden = false;
+    el.stamp.classList.add('is-pending'); el.stamp.style.transform = ''; el.stamp.style.opacity = '';
+    $('#stamp-big').textContent = 'Approved'; $('#stamp-small').textContent = 'Elif K. · 14:02';
+    el.sheet.classList.remove('is-signed'); el.sheet.style.transform = '';
+    el.pad.classList.remove('is-locked');
+    el.go.hidden = true; el.log.innerHTML = '';
+    $('#to-live').setAttribute('href', 'app-live.html#play');
+    $('#to-live').firstChild.textContent = 'Go to live send';
+    $('#pill').className = 'dp-status dp-status--approving'; $('#pill').textContent = 'approving';
+    $('#sheet-state').textContent = 'awaiting signature · example data';
+    $('#press-state').textContent = 'waiting for your signature';
+    if (!(review && review.ok === false)) el.sign.removeAttribute('aria-disabled');
+    clearInk();
+    makeConveyors();
+    setWhen(S.when);
+  }
+  $('#replay').addEventListener('click', function () {
+    reset();
+    if (review && review.ok === false) return;
+    approve({ replay: true });
+  });
+
+  if ((location.hash || '') === '#schedule') setWhen('later');
+})();
+</script>
+</body>
+</html>

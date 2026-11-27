@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Review and edit</title>
+<meta name="description" content="Review and edit: what each person will receive, rendered with their own name, with live limits, encoding and variable checks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* Review · page-local additions (pg-*). Everything else is system.css. */
+.pg-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 20px; }
+.pg-head__lead { flex: 1 1 300px; min-width: 0; }
+.pg-head__lead .dp-pagehead__title { margin-top: 6px; }
+.pg-head__lead .dp-pagehead__sub { max-width: 64ch; }
+.pg-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; }
+.pg-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-family: var(--dp-font-mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dp-ink-3); }
+.pg-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.pg-steps li + li::before { content: ""; width: 12px; height: 1px; margin-right: 6px; background: var(--dp-line-2); }
+.pg-steps [aria-current="step"] { color: var(--dp-ink); background: #FFFFFF; box-shadow: 0 0 0 1px var(--dp-line), var(--dp-shadow-1); }
+.pg-steps .is-done { color: var(--dp-leaf-ink); }
+.pg-steps a { color: inherit; text-decoration: none; }
+.pg-steps a:hover { color: var(--dp-ink); text-decoration: underline; }
+
+.pg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .62); box-shadow: 0 0 0 1px var(--dp-line); }
+.pg-toolbar__note { flex: 1 1 260px; min-width: 0; font-size: 12.5px; color: var(--dp-ink-2); }
+.pg-toolbar .dp-btn { margin-left: auto; }
+
+.pg-grid { display: grid; gap: 22px; }
+.pg-ed-card { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.pg-ed-card__h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.pg-ed-card__h .dp-card__aside { margin-left: auto; }
+.pg-field { display: grid; gap: 7px; min-width: 0; }
+.pg-field__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.pg-field__top .dp-tag { margin-left: auto; }
+
+/* Editor: a transparent textarea over a highlighted mirror, so {{variables}} read as chips and
+   non-GSM letters are marked, without a contenteditable. Both layers share every metric. */
+.pg-ed { position: relative; border-radius: 9px; background: #FFFFFF; }
+.pg-ed__hl, .pg-ed__ta {
+  margin: 0; padding: 10px 13px; border: 1px solid transparent; border-radius: 9px;
+  font-family: var(--dp-font-body); font-size: 15.5px; font-weight: 400; line-height: 1.6; letter-spacing: 0; word-spacing: 0;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; tab-size: 4; text-align: left;
+}
+.pg-ed__hl { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--dp-ink); }
+.pg-ed__ta {
+  position: relative; z-index: 1; display: block; width: 100%; min-height: 0; overflow: hidden; resize: none;
+  border-color: var(--dp-line-ctl); background: transparent; color: transparent; caret-color: var(--dp-ink);
+}
+.pg-ed__ta::selection { background: rgba(42, 91, 215, .22); color: transparent; }
+.pg-ed--line .pg-ed__ta { white-space: pre-wrap; }
+.pg-v { border-radius: 4px; background: var(--dp-signal-tint); box-shadow: 0 0 0 1px rgba(242, 90, 29, .45); color: var(--dp-signal-ink); }
+.pg-v--bad { background: var(--dp-alarm-tint); box-shadow: 0 0 0 1px var(--dp-alarm-line); color: var(--dp-alarm-ink); text-decoration: underline wavy var(--dp-alarm); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.pg-stray { background: var(--dp-alarm-tint); color: var(--dp-alarm-ink); }
+.pg-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pg-vars .dp-help { margin-right: 2px; }
+.pg-ins { padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(242, 90, 29, .4); background: var(--dp-signal-tint); color: var(--dp-signal-ink); font-family: var(--dp-font-mono); font-size: 12px; }
+.pg-ins:hover { background: rgba(242, 90, 29, .16); }
+
+/* Counter: split-flap value, a bar with part seams, and the facts behind it. */
+.pg-count { display: grid; gap: 10px; padding: 12px 14px 13px; border-radius: 12px; background: var(--dp-panel); border: 1px solid #DDE6E9; }
+.pg-count__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.pg-count__of { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 80%; font-size: 22px; color: var(--dp-ink-2); }
+.pg-count__who { font-size: 13px; color: var(--dp-ink-2); }
+.pg-count__who b { color: var(--dp-ink); font-weight: 600; }
+.pg-bar { position: relative; height: 8px; border-radius: 4px; background: rgba(15, 37, 48, .09); }
+.pg-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); border-radius: 4px; background: var(--dp-sms); transition: width .18s steps(3, end), background-color .1s; }
+.pg-bar--email > i { background: var(--dp-email); }
+.pg-bar.is-bad > i { background: var(--dp-alarm); }
+.pg-bar__seam { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(15, 37, 48, .35); }
+.pg-facts { display: grid; gap: 4px 18px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); font-size: 12.5px; }
+.pg-facts > div { min-width: 0; }
+.pg-facts dt { color: var(--dp-ink-3); }
+.pg-facts dd { color: var(--dp-ink); font-family: var(--dp-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.pg-facts .is-bad { color: var(--dp-alarm-ink); font-weight: 600; }
+.pg-ab { display: flex; align-items: flex-start; gap: 9px; font-size: 13.5px; color: var(--dp-ink-2); }
+.pg-ab input { margin-top: 3px; accent-color: var(--dp-signal); width: 16px; height: 16px; }
+
+/* Preview stages: the sky is what recipients see; white cards are what you edit. */
+.pg-stage { display: grid; place-items: center; min-height: 100%; padding: clamp(18px, 3vw, 36px); }
+.pg-pv { width: max-content; max-width: 100%; padding: 14px 16px 18px; }
+.pg-pv--mail { width: min(100%, 480px); }
+.pg-pv__h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
+.pg-pv__h .dp-tag { margin-left: auto; }
+.pg-pv .dp-phone__screen { min-height: 400px; }
+.pg-pv .dp-bubble .dp-var { font-size: .82em; }
+.pg-pv__mail { position: relative; }
+.pg-pv__mail.is-off .dp-mail { opacity: .32; filter: grayscale(1); }
+.pg-off { position: absolute; left: 50%; top: 50%; z-index: 2; width: min(88%, 340px); transform: translate(-50%, -50%); display: grid; gap: 8px; justify-items: start; padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, .94); box-shadow: var(--dp-shadow-lift), 0 0 0 1px var(--dp-line); font-size: 13.5px; }
+
+.pg-actionbar {
+  position: sticky; bottom: 12px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  margin-top: 24px; padding: 10px 12px 10px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, .9); box-shadow: var(--dp-shadow-lift), 0 0 0 1px var(--dp-line);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+}
+.pg-actionbar .dp-checks { flex: 1 1 440px; padding: 0; border: 0; background: none; }
+.pg-actionbar__go { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-left: auto; }
+.pg-verdict { font-size: 13px; font-weight: 560; color: var(--dp-leaf-ink); }
+.pg-verdict.is-bad { color: var(--dp-alarm-ink); }
+a.dp-btn[aria-disabled="true"] { pointer-events: none; }
+
+@container dp-main (min-width: 980px) {
+  .pg-grid { grid-template-columns: minmax(0, 1fr) minmax(400px, .92fr); }
+}
+@container dp-main (max-width: 640px) { .pg-actionbar { position: static; } .pg-toolbar .dp-btn { margin-left: 0; } }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the copy</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html" aria-current="page"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="app-campaigns.html">Campaigns</a></li><li><span lang="tr">Sepet hatırlatma · %30</span></li><li><span aria-current="page">Review</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="pg-head">
+        <div class="pg-head__lead">
+          <p class="dp-eyebrow"><span lang="tr">Sepet hatırlatma · %30</span> · draft · 1,284 people</p>
+          <h1 class="dp-pagehead__title">Review and edit</h1>
+          <p class="dp-pagehead__sub">What each person will receive, rendered with their own name. Every edit is checked again, after personalisation, before you can approve.</p>
+        </div>
+        <div class="pg-head__side">
+          <ol class="pg-steps" aria-label="Campaign steps">
+            <li class="is-done"><a href="app-compose.html">1 Draft ✓</a></li><li aria-current="step">2 Review</li><li>3 Approve</li><li>4 Send</li>
+          </ol>
+          <a class="dp-btn dp-btn--secondary dp-btn--sm" href="app-compose.html">Back to draft</a>
+        </div>
+      </div>
+
+      <div class="pg-toolbar">
+        <span class="dp-label" id="as-h">Preview as</span>
+        <div class="dp-segmented" role="group" aria-labelledby="as-h" id="as">
+          <button type="button" aria-pressed="true" data-who="Elif">Elif K.</button><button type="button" aria-pressed="false" data-who="Mert">Mert A.</button><button type="button" aria-pressed="false" data-who="Gülşahnur" lang="tr">Gülşahnur Y.</button>
+        </div>
+        <p class="pg-toolbar__note"><span lang="tr">Gülşahnur</span> is the longest first name in this audience (9 letters). Limits are checked against her copy, the worst case.</p>
+        <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" id="reset"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reset to Claude's draft</button>
+      </div>
+
+      <div class="pg-grid">
+        <!-- SMS editor -->
+        <section class="dp-card pg-ed-card dp-cq" aria-labelledby="sms-h">
+          <div class="pg-ed-card__h"><h2 class="dp-card__title" id="sms-h">SMS</h2><span class="dp-card__aside">1,102 recipients with SMS consent</span></div>
+          <div class="dp-tabs" role="tablist" aria-label="SMS variants" id="ab-tabs">
+            <button class="dp-tab" role="tab" type="button" id="tab-a" aria-controls="panel-a" aria-selected="true">Variant A</button>
+            <button class="dp-tab" role="tab" type="button" id="tab-b" aria-controls="panel-b" aria-selected="false">Variant B <span class="dp-tag">extra · B2</span></button>
+          </div>
+          <div class="pg-field" role="tabpanel" id="panel-a" aria-labelledby="tab-a">
+            <div class="pg-field__top"><label class="dp-label" for="sms-a">SMS text</label><span class="dp-tag dp-tag--signal" id="sms-a-edited" hidden>edited · re-checked</span></div>
+            <div class="pg-ed"><div class="pg-ed__hl" aria-hidden="true" lang="tr"></div><textarea class="dp-textarea pg-ed__ta" id="sms-a" lang="tr" rows="3" spellcheck="false" aria-describedby="sms-a-err sms-a-facts">Selam {{first_name}}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</textarea></div>
+            <p class="dp-error" id="sms-a-err" hidden></p>
+            <div class="pg-vars" role="group" aria-label="Insert a variable into the SMS"><span class="dp-help">Insert</span><button class="pg-ins" type="button" data-ins="{{first_name}}" data-for="sms-a">{{first_name}}</button><button class="pg-ins" type="button" data-ins="{{city}}" data-for="sms-a">{{city}}</button><span class="dp-help">· the only known variables</span></div>
+            <div class="pg-count" id="sms-a-count">
+              <div class="pg-count__row"><span class="dp-flap dp-flap--md" id="sms-a-n" data-dp-flap data-pad="3">116</span><span class="pg-count__of">/ 160</span><span class="pg-count__who">characters for <b class="js-who">Elif</b></span></div>
+              <div class="pg-bar" id="sms-a-bar" style="--p:.725"><i></i></div>
+              <dl class="pg-facts" id="sms-a-facts">
+                <div><dt>Worst case</dt><dd id="sms-a-worst">121 / 160 · Gülşahnur</dd></div>
+                <div><dt>Encoding</dt><dd id="sms-a-enc">UCS-2 · ç ı not in GSM-7</dd></div>
+                <div><dt>Parts</dt><dd id="sms-a-parts">2 · 67 each</dd></div>
+                <div><dt>Segments to send</dt><dd id="sms-a-seg">≈ 2,204</dd></div>
+              </dl>
+            </div>
+          </div>
+          <div class="pg-field" role="tabpanel" id="panel-b" aria-labelledby="tab-b" hidden>
+            <label class="pg-ab"><input type="checkbox" id="ab-on"><span>Send variant B to half the audience. Each person is assigned A or B at random, once, and keeps it across retries.</span></label>
+            <div class="pg-field__top"><label class="dp-label" for="sms-b">SMS text · variant B</label><span class="dp-tag" id="sms-b-state">not sent</span></div>
+            <div class="pg-ed"><div class="pg-ed__hl" aria-hidden="true" lang="tr"></div><textarea class="dp-textarea pg-ed__ta" id="sms-b" lang="tr" rows="3" spellcheck="false" aria-describedby="sms-b-err sms-b-facts">{{first_name}}, sepetini unutma! SEPET30 ile %30 indirim seni bekliyor, gece yarısına kadar.</textarea></div>
+            <p class="dp-error" id="sms-b-err" hidden></p>
+            <div class="pg-vars" role="group" aria-label="Insert a variable into variant B"><span class="dp-help">Insert</span><button class="pg-ins" type="button" data-ins="{{first_name}}" data-for="sms-b">{{first_name}}</button><button class="pg-ins" type="button" data-ins="{{city}}" data-for="sms-b">{{city}}</button></div>
+            <div class="pg-count" id="sms-b-count">
+              <div class="pg-count__row"><span class="dp-flap dp-flap--md" id="sms-b-n" data-dp-flap data-pad="3">82</span><span class="pg-count__of">/ 160</span><span class="pg-count__who">characters for <b class="js-who">Elif</b></span></div>
+              <div class="pg-bar" id="sms-b-bar" style="--p:.51"><i></i></div>
+              <dl class="pg-facts" id="sms-b-facts">
+                <div><dt>Worst case</dt><dd id="sms-b-worst">87 / 160 · Gülşahnur</dd></div>
+                <div><dt>Encoding</dt><dd id="sms-b-enc">UCS-2 · ı not in GSM-7</dd></div>
+                <div><dt>Parts</dt><dd id="sms-b-parts">2 · 67 each</dd></div>
+                <div><dt>Segments to send</dt><dd id="sms-b-seg">≈ 1,102 if half</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <!-- SMS preview -->
+        <div class="dp-stage pg-stage" aria-label="SMS preview">
+          <div class="dp-panel dp-panel--tilt pg-pv">
+            <p class="pg-pv__h"><span class="dp-eyebrow">What <span class="js-who">Elif</span> receives</span><span class="dp-tag" id="pv-variant">variant A</span></p>
+            <div class="dp-phone">
+              <div class="dp-phone__screen">
+                <div class="dp-phone__status"><span>14:02</span><span class="dp-phone__notch" aria-hidden="true"></span><span>5G</span></div>
+                <div class="dp-phone__head"><span class="dp-avatar" aria-hidden="true">D</span><b>DEMOSHOP</b><small>Text message · today</small></div>
+                <div class="dp-phone__thread">
+                  <p class="dp-phone__day">Today 14:02</p>
+                  <p class="dp-bubble" lang="tr" id="pv-bubble">Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</p>
+                  <p class="dp-phone__meta" id="pv-meta">116 characters · UCS-2 · 2 parts</p>
+                </div>
+                <div class="dp-phone__bar" aria-hidden="true">Text message</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Email editor -->
+        <section class="dp-card pg-ed-card dp-cq" aria-labelledby="mail-h">
+          <div class="pg-ed-card__h"><h2 class="dp-card__title" id="mail-h">Email</h2><span class="dp-card__aside">968 recipients with email consent</span></div>
+          <div class="pg-field">
+            <div class="pg-field__top"><label class="dp-label" for="subj">Subject</label><span class="dp-tag dp-tag--signal" id="subj-edited" hidden>edited · re-checked</span></div>
+            <div class="pg-ed pg-ed--line"><div class="pg-ed__hl" aria-hidden="true" lang="tr"></div><textarea class="dp-textarea pg-ed__ta" id="subj" lang="tr" rows="1" spellcheck="false" aria-describedby="subj-err subj-facts">{{first_name}}, sepetin seni bekliyor: %30 indirim içeride</textarea></div>
+            <p class="dp-error" id="subj-err" hidden></p>
+            <div class="pg-count" id="subj-count">
+              <div class="pg-count__row"><span class="dp-flap dp-flap--md" id="subj-n" data-dp-flap data-pad="2">48</span><span class="pg-count__of">/ 80</span><span class="pg-count__who">characters for <b class="js-who">Elif</b></span></div>
+              <div class="pg-bar pg-bar--email" id="subj-bar" style="--p:.6"><i></i></div>
+              <dl class="pg-facts" id="subj-facts">
+                <div><dt>Worst case</dt><dd id="subj-worst">53 / 80 · Gülşahnur</dd></div>
+                <div><dt>Inbox preview</dt><dd>first ~60 characters show</dd></div>
+              </dl>
+            </div>
+          </div>
+          <div class="pg-field">
+            <div class="pg-field__top"><label class="dp-label" for="body">Body</label><span class="dp-tag dp-tag--signal" id="body-edited" hidden>edited · re-checked</span></div>
+            <div class="pg-ed"><div class="pg-ed__hl" aria-hidden="true" lang="tr"></div><textarea class="dp-textarea pg-ed__ta" id="body" lang="tr" rows="5" spellcheck="false" aria-describedby="body-err body-help">Merhaba {{first_name}},
+
+sepetine eklediğin ürünleri unutmadık. Bugün gece yarısına kadar SEPET30 koduyla %30 indirimli tamamlayabilirsin.
+
+Keyifli alışverişler!</textarea></div>
+            <p class="dp-error" id="body-err" hidden></p>
+            <div class="pg-vars" role="group" aria-label="Insert a variable into the body"><span class="dp-help" id="body-help">No length limit. Insert</span><button class="pg-ins" type="button" data-ins="{{first_name}}" data-for="body">{{first_name}}</button><button class="pg-ins" type="button" data-ins="{{city}}" data-for="body">{{city}}</button></div>
+          </div>
+        </section>
+
+        <!-- Email preview -->
+        <div class="dp-stage pg-stage" aria-label="Email preview">
+          <div class="dp-panel dp-panel--tilt-r pg-pv pg-pv--mail">
+            <p class="pg-pv__h"><span class="dp-eyebrow">What <span class="js-who">Elif</span> receives</span><span class="dp-tag dp-tag--cobalt">email</span></p>
+            <div class="pg-pv__mail" id="pv-mailwrap">
+              <div class="dp-mail">
+                <div class="dp-mail__bar"><span class="dp-mail__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Inbox</span></div>
+                <div class="dp-mail__meta">
+                  <p class="dp-mail__subject" lang="tr" id="pv-subject">Elif, sepetin seni bekliyor: %30 indirim içeride</p>
+                  <p class="dp-mail__from"><span class="dp-avatar dp-avatar--sm" aria-hidden="true">D</span><b>DEMOSHOP</b><span class="dp-mask">kampanya@example.com</span><span>to</span><span class="dp-mask" id="pv-to">e***@example.com</span></p>
+                </div>
+                <div class="dp-mail__body" lang="tr" id="pv-body">
+                  <p>Merhaba Elif,</p>
+                  <p>sepetine eklediğin ürünleri unutmadık. Bugün gece yarısına kadar <span class="dp-mail__code">SEPET30</span> koduyla %30 indirimli tamamlayabilirsin.</p>
+                  <p>Keyifli alışverişler!</p>
+                </div>
+                <p class="dp-mail__foot">List-Unsubscribe · one click · example data</p>
+              </div>
+              <div class="pg-off" id="pv-off" hidden>
+                <span class="dp-state dp-state--skipped">no email consent</span>
+                <p><b>Mert A.</b> has not agreed to email, so he gets the SMS only. The consent filter keeps him out of the email send, and consent is checked again right before each message.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-actionbar" role="region" aria-label="Checks after personalisation">
+        <div class="dp-checks" id="checks">
+          <span class="dp-checks__item" data-c="sms"><span class="dp-check" aria-hidden="true"></span><span class="js-t">SMS ≤ 160 for every name · worst 121</span></span>
+          <span class="dp-checks__item" data-c="subj"><span class="dp-check" aria-hidden="true"></span><span class="js-t">Subject ≤ 80 · worst 53</span></span>
+          <span class="dp-checks__item" data-c="vars"><span class="dp-check" aria-hidden="true"></span><span class="js-t">Variables known</span></span>
+          <span class="dp-checks__item" data-c="b" hidden><span class="dp-check" aria-hidden="true"></span><span class="js-t">Variant B ≤ 160</span></span>
+          <span class="dp-checks__item" data-c="consent"><span class="dp-check" aria-hidden="true"></span>Consent filter on</span>
+        </div>
+        <div class="pg-actionbar__go">
+          <span class="pg-verdict" id="verdict" role="status">All checks pass</span>
+          <a class="dp-btn dp-btn--primary" id="go" href="app-approve.html">Continue to approval<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<footer class="dp-foot">Final mock · Daylight Press · Review and edit · static prototype, not the working app</footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var fmt = DP.format;
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* ---------- Example data ---------- */
+  var PEOPLE = {
+    'Elif': { first: 'Elif', name: 'Elif K.', email: 'e***@example.com', mail: true },
+    'Mert': { first: 'Mert', name: 'Mert A.', email: 'm***@example.com', mail: false },
+    'Gülşahnur': { first: 'Gülşahnur', name: 'Gülşahnur Y.', email: 'g***@example.com', mail: true }
+  };
+  // First names in the audience sample; Gülşahnur (9) is the longest in all 1,284.
+  var AUDIENCE = ['Elif', 'Mert', 'Zeynep', 'Can', 'Gülşahnur'];
+  var KNOWN = { first_name: function (p) { return p.first; }, city: function () { return 'İstanbul'; } };
+  var SMS_RECIPIENTS = 1102;
+  var ORIG = {
+    'sms-a': $('#sms-a').value, 'sms-b': $('#sms-b').value, subj: $('#subj').value, body: $('#body').value
+  };
+  var S = { who: 'Elif', tab: 'a', ab: false };
+
+  /* ---------- Session hand-off: compose -> review -> approve (a convenience only) ---------- */
+  function read(key) { try { return JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function write(key, v) { try { sessionStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+  (function restore() {
+    var c = read('dp.compose'), r = read('dp.review');
+    if (r) {
+      ['sms-b', 'subj', 'body'].forEach(function (id) { if (typeof r[id] === 'string') $('#' + id).value = r[id]; });
+      if (r.ab) { S.ab = true; $('#ab-on').checked = true; }
+    }
+    // The SMS comes from whichever is newer: a refinement in the conversation, or an edit here.
+    if (c && c.sms && (!r || c.at > r.at)) { ORIG['sms-a'] = c.sms; $('#sms-a').value = c.sms; }
+    else if (r && typeof r['sms-a'] === 'string') { if (r.compose) ORIG['sms-a'] = r.compose; $('#sms-a').value = r['sms-a']; }
+  })();
+
+  /* ---------- Template logic: known variables, fill, worst case ---------- */
+  var TOKEN = /\{\{([^{}]*)\}\}/g;
+  function scan(tpl) {
+    var unknown = [];
+    var rest = tpl.replace(TOKEN, function (m, inner) { if (!KNOWN[inner.trim()] && unknown.indexOf(m) < 0) unknown.push(m); return ''; });
+    return { unknown: unknown, stray: /\{|\}/.test(rest), empty: !tpl.trim() };
+  }
+  function fill(tpl, p) { return tpl.replace(TOKEN, function (m, inner) { var k = inner.trim(); return KNOWN[k] ? KNOWN[k](p) : m; }); }
+  function worst(tpl) {
+    var best = null;
+    AUDIENCE.forEach(function (n) {
+      var r = DP.counterGSM(fill(tpl, { first: n }));
+      if (!best || r.chars > best.r.chars || (r.chars === best.r.chars && r.parts > best.r.parts)) best = { name: n, r: r };
+    });
+    return best;
+  }
+  var gsmCache = {};
+  function nonGsm(ch) { if (!(ch in gsmCache)) gsmCache[ch] = DP.counterGSM(ch).nonGsm.length > 0 && ch !== '\n'; return gsmCache[ch]; }
+
+  /* ---------- Editors: transparent textarea over a highlighted mirror ---------- */
+  function mirror(tpl, sms) {
+    return tpl.split(/(\{\{[^{}]*\}\})/).map(function (part, i) {
+      if (i % 2) return '<span class="pg-v' + (KNOWN[part.slice(2, -2).trim()] ? '' : ' pg-v--bad') + '">' + esc(part) + '</span>';
+      var h = '';
+      Array.from(part).forEach(function (ch) {
+        if (ch === '{' || ch === '}') h += '<span class="pg-stray">' + esc(ch) + '</span>';
+        else if (sms && nonGsm(ch)) h += '<mark class="dp-nongsm">' + esc(ch) + '</mark>';
+        else h += esc(ch);
+      });
+      return h;
+    }).join('') + '\n';
+  }
+  // Height 0 first, so scrollHeight is the content's height, not the rows attribute's.
+  function grow(ta) { ta.style.height = '0px'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+  function paint(id) {
+    var ta = $('#' + id), hl = ta.previousElementSibling;
+    hl.innerHTML = mirror(ta.value, id.indexOf('sms') === 0);
+    grow(ta);
+  }
+
+  /* ---------- Counters ---------- */
+  function seams(bar, r) {
+    $$('.pg-bar__seam', bar).forEach(function (s) { s.remove(); });
+    if (r.parts < 2) return;
+    // Show where the message is cut into parts, on the 160-character scale.
+    for (var at = r.perPart; at < Math.min(r.units, 160); at += r.perPart) {
+      var s = document.createElement('span');
+      s.className = 'pg-bar__seam';
+      s.style.left = (at / 160 * 100).toFixed(2) + '%';
+      bar.appendChild(s);
+    }
+  }
+  function field(id, limit, sms) {
+    var ta = $('#' + id), tpl = ta.value, p = PEOPLE[S.who];
+    var sc = scan(tpl), r = DP.counterGSM(fill(tpl, p)), w = worst(tpl);
+    var n = $('#' + id + '-n'), bar = $('#' + id + '-bar');
+    DP.flap(n, r.chars);
+    n.classList.toggle('dp-flap--alarm', r.chars > limit);
+    bar.style.setProperty('--p', Math.min(1, r.chars / limit).toFixed(3));
+    bar.classList.toggle('is-bad', r.chars > limit);
+    var wEl = $('#' + id + '-worst');
+    wEl.textContent = w.r.chars + ' / ' + limit + ' · ' + w.name + (w.r.chars > limit ? ' · over by ' + (w.r.chars - limit) : '');
+    wEl.classList.toggle('is-bad', w.r.chars > limit);
+    if (sms) {
+      seams(bar, r);
+      $('#' + id + '-enc').textContent = r.encoding + (r.nonGsm.length ? ' · ' + r.nonGsm.join(' ') + ' not in GSM-7' : ' · plain GSM alphabet');
+      $('#' + id + '-parts').textContent = r.parts + (r.parts > 1 ? ' · ' + r.perPart + ' each' : ' · up to ' + r.single);
+      var segs = w.r.parts * (id === 'sms-b' || S.ab ? Math.round(SMS_RECIPIENTS / 2) : SMS_RECIPIENTS);
+      $('#' + id + '-seg').textContent = '≈ ' + fmt(segs) + (id === 'sms-b' || S.ab ? ' (half the audience)' : '');
+    }
+    var problems = [];
+    if (sc.empty) problems.push('This field is empty.');
+    if (sc.unknown.length) problems.push(sc.unknown.join(', ') + (sc.unknown.length > 1 ? ' are not known variables' : ' is not a known variable') + '. Known: {{first_name}}, {{city}}.');
+    if (sc.stray) problems.push('A brace is not closed. Variables look like {{first_name}}.');
+    if (w.r.chars > limit) problems.push('Over ' + limit + ' for ' + w.name + ' (' + w.r.chars + '). Shorten by ' + (w.r.chars - limit) + '.');
+    showErr(id, problems);
+    var ed = $('#' + id + '-edited');
+    if (ed) ed.hidden = tpl === ORIG[id];
+    return { ok: !problems.length, r: r, w: w, sc: sc };
+  }
+  function showErr(id, problems) {
+    var e = $('#' + id + '-err'), ta = $('#' + id);
+    if (problems.length) { e.hidden = false; e.innerHTML = '<span>' + esc(problems.join(' ')) + '</span>'; ta.setAttribute('aria-invalid', 'true'); }
+    else { e.hidden = true; e.textContent = ''; ta.removeAttribute('aria-invalid'); }
+  }
+  function bodyField() {
+    var ta = $('#body'), sc = scan(ta.value), problems = [];
+    if (sc.empty) problems.push('The body is empty.');
+    if (sc.unknown.length) problems.push(sc.unknown.join(', ') + (sc.unknown.length > 1 ? ' are not known variables' : ' is not a known variable') + '. Known: {{first_name}}, {{city}}.');
+    if (sc.stray) problems.push('A brace is not closed. Variables look like {{first_name}}.');
+    showErr('body', problems);
+    $('#body-edited').hidden = ta.value === ORIG.body;
+    return { ok: !problems.length, sc: sc };
+  }
+
+  /* ---------- Previews ---------- */
+  function richText(text) {
+    return text.split(/(\{\{[^{}]*\}\})/).map(function (part, i) {
+      return i % 2 ? '<span class="dp-var dp-var--invalid">' + esc(part) + '</span>' : esc(part);
+    }).join('');
+  }
+  function previews(smsRes) {
+    var p = PEOPLE[S.who], tplSms = $('#sms-' + S.tab).value, text = fill(tplSms, p);
+    $('#pv-bubble').innerHTML = richText(text) || '<span class="dp-muted">(empty)</span>';
+    $('#pv-meta').textContent = smsRes.r.chars + ' characters · ' + smsRes.r.encoding + ' · ' + smsRes.r.parts + ' part' + (smsRes.r.parts === 1 ? '' : 's');
+    $('#pv-variant').textContent = 'variant ' + S.tab.toUpperCase();
+    $('#pv-subject').innerHTML = richText(fill($('#subj').value, p));
+    $('#pv-to').textContent = p.email;
+    $('#pv-body').innerHTML = fill($('#body').value, p).split(/\n\s*\n/).filter(function (x) { return x.trim(); }).map(function (para) {
+      return '<p>' + richText(para.trim()).replace(/\n/g, '<br>').replace(/\b([A-Z]{4,}\d{1,3})\b/g, '<span class="dp-mail__code">$1</span>') + '</p>';
+    }).join('');
+    $('#pv-mailwrap').classList.toggle('is-off', !p.mail);
+    $('#pv-off').hidden = p.mail;
+    $$('.js-who').forEach(function (n) { n.textContent = p.first; });
+  }
+
+  /* ---------- Checks and the way forward ---------- */
+  function setCheck(key, ok, text, show) {
+    var item = $('[data-c="' + key + '"]');
+    if (show === false) { item.hidden = true; return; }
+    item.hidden = false;
+    $('.dp-check', item).className = 'dp-check' + (ok ? '' : ' dp-check--bad');
+    item.classList.toggle('is-bad', !ok);
+    if (text) $('.js-t', item).textContent = text;
+  }
+  function update() {
+    ['sms-a', 'sms-b', 'subj', 'body'].forEach(paint);
+    var a = field('sms-a', 160, true), b = field('sms-b', 160, true), s = field('subj', 80, false), body = bodyField();
+    var shown = S.tab === 'a' ? a : b;
+    previews(shown);
+    var unknown = [].concat(a.sc.unknown, s.sc.unknown, body.sc.unknown, S.ab ? b.sc.unknown : []);
+    var stray = a.sc.stray || s.sc.stray || body.sc.stray || (S.ab && b.sc.stray);
+    setCheck('sms', a.w.r.chars <= 160 && !a.sc.empty, a.w.r.chars <= 160 ? 'SMS ≤ 160 for every name · worst ' + a.w.r.chars : 'SMS ' + a.w.r.chars + ' for ' + a.w.name + ' · over 160');
+    setCheck('subj', s.w.r.chars <= 80 && !s.sc.empty, s.w.r.chars <= 80 ? 'Subject ≤ 80 · worst ' + s.w.r.chars : 'Subject ' + s.w.r.chars + ' for ' + s.w.name + ' · over 80');
+    setCheck('vars', !unknown.length && !stray, unknown.length ? unknown.length + ' unknown variable' + (unknown.length > 1 ? 's' : '') + ': ' + unknown.join(', ') : stray ? 'Unclosed variable brace' : 'Variables known');
+    setCheck('b', b.ok, b.w.r.chars <= 160 ? 'Variant B ≤ 160 · worst ' + b.w.r.chars : 'Variant B ' + b.w.r.chars + ' for ' + b.w.name + ' · over 160', S.ab);
+    $('#sms-b-state').textContent = S.ab ? 'sent to half' : 'not sent';
+    $('#sms-b-state').className = 'dp-tag' + (S.ab ? ' dp-tag--signal' : '');
+    var bad = [a.ok, s.ok, body.ok, S.ab ? b.ok : true].filter(function (x) { return !x; }).length;
+    var go = $('#go'), verdict = $('#verdict');
+    if (bad) {
+      go.removeAttribute('href'); go.setAttribute('aria-disabled', 'true'); go.setAttribute('role', 'link');
+      verdict.textContent = 'Fix ' + bad + ' field' + (bad > 1 ? 's' : '') + ' to continue';
+    } else {
+      go.setAttribute('href', 'app-approve.html'); go.removeAttribute('aria-disabled'); go.removeAttribute('role');
+      verdict.textContent = 'All checks pass';
+    }
+    verdict.classList.toggle('is-bad', !!bad);
+    write('dp.review', {
+      at: Date.now(), 'sms-a': $('#sms-a').value, 'sms-b': $('#sms-b').value, subj: $('#subj').value, body: $('#body').value, ab: S.ab, compose: ORIG['sms-a'],
+      smsWorst: a.w.r.chars, smsWorstName: a.w.name, smsFor: DP.counterGSM(fill($('#sms-a').value, PEOPLE.Elif)).chars, smsEnc: a.w.r.encoding, smsParts: a.w.r.parts,
+      subjWorst: s.w.r.chars, subjFor: DP.counterGSM(fill($('#subj').value, PEOPLE.Elif)).chars, bWorst: b.w.r.chars, ok: !bad
+    });
+  }
+
+  /* ---------- Wiring ---------- */
+  ['sms-a', 'sms-b', 'subj', 'body'].forEach(function (id) { $('#' + id).addEventListener('input', update); });
+  // The subject is one line: Enter does nothing, pasted line breaks become spaces.
+  $('#subj').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  $('#subj').addEventListener('input', function (e) {
+    if (/\n/.test(e.target.value)) { var pos = e.target.selectionStart; e.target.value = e.target.value.replace(/\n+/g, ' '); e.target.setSelectionRange(pos, pos); update(); }
+  });
+  $$('.pg-ins').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var ta = $('#' + btn.getAttribute('data-for')), v = btn.getAttribute('data-ins');
+      var start = ta.selectionStart, end = ta.selectionEnd;
+      if (document.activeElement !== ta && start === 0 && end === 0) start = end = ta.value.length;
+      ta.setRangeText(v, start, end, 'end');
+      ta.focus();
+      update();
+    });
+  });
+  $('#as').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    $$('#as button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    S.who = b.getAttribute('data-who');
+    update();
+  });
+  var tabs = DP.tabs($('#ab-tabs'));
+  $('#ab-tabs').addEventListener('dp:tabchange', function (e) { S.tab = e.detail.index ? 'b' : 'a'; update(); });
+  $('#ab-on').addEventListener('change', function (e) { S.ab = e.target.checked; update(); });
+  $('#reset').addEventListener('click', function () {
+    ['sms-a', 'sms-b', 'subj', 'body'].forEach(function (id) { $('#' + id).value = ORIG[id]; });
+    S.ab = false; $('#ab-on').checked = false; tabs.select(0); S.tab = 'a';
+    update();
+    DP.toast('Back to Claude\'s draft. Every check ran again.', { tone: 'info', timeout: 3200 });
+  });
+  window.addEventListener('resize', function () { ['sms-a', 'sms-b', 'subj', 'body'].forEach(function (id) { grow($('#' + id)); }); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ['sms-a', 'sms-b', 'subj', 'body'].forEach(paint); });
+  update();
+})();
+</script>
+</body>
+</html>

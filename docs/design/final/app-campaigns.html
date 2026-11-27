@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer · Campaigns</title>
+<meta name="description" content="Campaigns: every campaign with its status, per-channel progress, sent, delivered and duplicates. One is sending right now.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="motion.js"></script>
+<style>
+/* Campaigns · page-local additions (pg-*). Everything else is system.css. */
+.pg-tally { margin-bottom: 18px; }
+.pg-tally .dp-tally { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.pg-tally .dp-tally__value { font-size: 30px; }
+.pg-services { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 24px; font-size: 13px; }
+.pg-services .dp-eyebrow { margin-right: 4px; }
+.pg-services a { margin-left: 4px; }
+
+.pg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.pg-search { position: relative; flex: 0 1 260px; min-width: 180px; margin-left: auto; }
+.pg-search .dp-input { padding-left: 32px; }
+.pg-search::before {
+  content: ""; position: absolute; left: 11px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--dp-ink-3); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.6'/%3E%3Cpath d='M10.4 10.4L14 14'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.6'/%3E%3Cpath d='M10.4 10.4L14 14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pg-filter button b { margin-left: 5px; font-weight: 600; }
+
+/* position: relative keeps any absolutely positioned label inside the table's own scroller. */
+.pg-wrap { position: relative; }
+.pg-camps td { vertical-align: top; }
+.pg-camps .dp-table__link { white-space: normal; }
+.pg-sub { display: block; margin-top: 3px; font-size: 12.5px; color: var(--dp-ink-2); }
+.pg-sub--bad { color: var(--dp-alarm-ink); }
+.pg-prog { display: grid; gap: 5px; min-width: 150px; }
+.pg-prog__row { display: grid; grid-template-columns: 38px 72px auto; align-items: center; gap: 8px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-2); white-space: nowrap; }
+.pg-prog__row .dp-progress { width: 72px; }
+.pg-note { font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); }
+.pg-of { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.pg-num { display: inline-flex; flex-wrap: nowrap; justify-content: flex-end; align-items: baseline; gap: 5px; white-space: nowrap; }
+.pg-live { display: inline-flex; align-items: center; gap: 7px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-signal-ink); white-space: nowrap; }
+.pg-live > i { width: 7px; height: 7px; border-radius: 50%; background: var(--dp-signal); animation: dp-live 1.6s ease-out infinite; }
+.pg-camps tr.is-live > * { background: rgba(242, 90, 29, .045); }
+.pg-camps tr.is-live > :first-child { box-shadow: inset 2px 0 0 var(--dp-signal); }
+.pg-camps tr.is-live:hover > * { background: rgba(242, 90, 29, .07); }
+.pg-none td { padding: 22px 14px; color: var(--dp-ink-2); text-align: center; }
+
+.pg-empty { margin-top: 48px; padding-top: 32px; border-top: 1px dashed var(--dp-line-2); }
+.pg-empty__h { display: grid; gap: 6px; max-width: 64ch; margin-bottom: 18px; }
+.pg-frame { --dp-frame-h: 560px; max-width: 920px; }
+.pg-frame .dp-empty { max-width: 560px; }
+.pg-starts { display: grid; gap: 6px; width: 100%; }
+.pg-starts a { display: block; padding: 7px 11px; border-radius: 10px; background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px var(--dp-line); color: var(--dp-ink); text-decoration: none; font-size: 16px; line-height: 1.3; }
+.pg-starts a:hover { background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--dp-signal-line); }
+
+/* Narrow: each campaign becomes a card; labels come from data-label. */
+@container dp-main (max-width: 760px) {
+  .pg-camps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pg-camps, .pg-camps tbody, .pg-camps tr, .pg-camps td { display: block; }
+  .pg-camps tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 14px; border-bottom: 1px solid var(--dp-line); }
+  .pg-camps tbody tr:last-child { border-bottom: 0; }
+  .pg-camps td { padding: 0; border: 0; text-align: left; }
+  .pg-camps td:first-child, .pg-camps td.pg-c-prog { grid-column: 1 / -1; }
+  .pg-camps td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-family: var(--dp-font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dp-ink-3); }
+  .pg-camps .is-num { text-align: left; }
+  .pg-num { justify-content: flex-start; }
+  .pg-camps tr.pg-none { display: block; }
+  .pg-camps tbody tr:hover > *, .pg-camps tr.is-live > *, .pg-camps tr.is-live > :first-child, .pg-camps tr.is-live:hover > * { background: transparent; box-shadow: none; }
+  .pg-camps tr.is-live { background: rgba(242, 90, 29, .05); box-shadow: inset 3px 0 0 var(--dp-signal); }
+  .pg-search { margin-left: 0; flex: 1 1 100%; }
+}
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the campaigns</a>
+
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main">
+        <a class="dp-nav__item" href="app-campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+        <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+        <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+      </nav>
+      <p class="dp-rail__foot">Composer 0.1 · example data</p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Campaigns</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+        <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+
+    <main class="dp-main" id="main">
+      <div class="dp-pagehead">
+        <div><p class="dp-eyebrow">Workspace · example data</p><h1 class="dp-pagehead__title" style="margin-top:6px">Campaigns</h1><p class="dp-pagehead__sub" id="lede">One campaign is sending right now. Its row updates live.</p></div>
+        <div class="dp-pagehead__actions">
+          <button class="dp-btn dp-btn--secondary" type="button" id="replay"><i class="dp-ico dp-ico--replay" aria-hidden="true"></i>Replay live row</button>
+          <a class="dp-btn dp-btn--primary" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</a>
+        </div>
+      </div>
+
+      <section class="pg-tally" aria-label="At a glance">
+        <dl class="dp-tally">
+          <div class="dp-tally__item dp-tally__item--sms"><dt class="dp-tally__label">Sending now</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="t-now" data-dp-flap>1</span><span class="dp-tally__sub" id="t-now-sub" lang="tr">Sepet hatırlatma · %30</span></dd></div>
+          <div class="dp-tally__item"><dt class="dp-tally__label">Sent, last 7 days</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="t-week" data-dp-flap>8,553</span><span class="dp-tally__sub">SMS and email · 3 campaigns</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--email"><dt class="dp-tally__label">Waiting for you</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" data-dp-flap>2</span><span class="dp-tally__sub">1 to sign · 1 to review</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Duplicates, every campaign</dt><dd class="dp-tally__value"><span data-dp-circle><span class="dp-flap dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span><span class="dp-tally__sub">one message per person per channel</span></dd></div>
+        </dl>
+      </section>
+
+      <div class="pg-services" aria-label="Service health">
+        <span class="dp-eyebrow">Services</span>
+        <span class="dp-health dp-health--up">crm <b>up</b></span>
+        <span class="dp-health dp-health--mock">sms-service <b>mock</b></span>
+        <span class="dp-health dp-health--mock">email-service <b>mock</b></span>
+        <span class="dp-health dp-health--up">queue <b>0 lag</b></span>
+        <a href="app-system.html">Health and metrics<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+      </div>
+
+      <div class="pg-tools">
+        <div class="dp-filter pg-filter" role="group" aria-label="Show campaigns" id="filter">
+          <button type="button" data-f="all" aria-pressed="true">All<b>7</b></button><button type="button" data-f="sending" aria-pressed="false">Sending<b>1</b></button><button type="button" data-f="you" aria-pressed="false">Needs you<b>2</b></button><button type="button" data-f="scheduled" aria-pressed="false">Scheduled<b>1</b></button><button type="button" data-f="completed" aria-pressed="false">Completed<b>2</b></button><button type="button" data-f="failed" aria-pressed="false">Failed<b>1</b></button>
+        </div>
+        <div class="pg-search"><label class="dp-sr" for="q">Search campaigns</label><input class="dp-input" type="search" id="q" placeholder="Search campaigns" autocomplete="off"></div>
+      </div>
+
+      <div class="dp-table-wrap pg-wrap">
+        <table class="dp-table pg-camps" id="camps">
+          <caption class="dp-sr">Campaigns, most recent first. Example data.</caption>
+          <thead><tr><th scope="col">Campaign</th><th scope="col">Status</th><th scope="col">Progress per channel</th><th scope="col" class="is-num">Sent</th><th scope="col" class="is-num">Delivered</th><th scope="col" class="is-num">Duplicates</th><th scope="col">Updated</th></tr></thead>
+          <tbody id="rows">
+            <tr class="is-live" id="live" data-g="sending">
+              <td><a class="dp-table__link" href="app-live.html" id="live-link" lang="tr">Sepet hatırlatma · %30</a><span class="pg-sub">İstanbul · 1,284 people · started 14:02:06</span></td>
+              <td data-label="Status"><span class="dp-status dp-status--sending" id="live-status">sending</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-prog">
+                <span class="pg-prog__row"><span>SMS</span><span class="dp-progress dp-progress--sms" id="live-p-sms" style="--p:.62"><i></i></span><span id="live-v-sms">683 / 1,102</span></span>
+                <span class="pg-prog__row"><span>Email</span><span class="dp-progress dp-progress--email" id="live-p-email" style="--p:.62"><i></i></span><span id="live-v-email">600 / 968</span></span>
+              </span></td>
+              <td data-label="Sent" class="is-num"><span class="pg-num"><span class="dp-flap dp-flap--xs" id="live-sent" data-dp-flap>1,283</span><span class="pg-of">/ 2,070</span></span></td>
+              <td data-label="Delivered" class="is-num"><span class="pg-num"><span class="dp-flap dp-flap--xs" id="live-del" data-dp-flap>1,201</span><span class="pg-of" id="live-rate">callbacks arriving</span></span></td>
+              <td data-label="Duplicates" class="is-num"><span id="live-dup"><span class="dp-flap dp-flap--xs dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span></td>
+              <td data-label="Updated"><span class="pg-live" id="live-when"><i aria-hidden="true"></i><span>live · <span class="dp-flap dp-flap--xs dp-flap--plain" id="live-clock" data-dp-flap>14:02:13</span></span></span></td>
+            </tr>
+            <tr data-g="you">
+              <td><a class="dp-table__link" href="app-approve.html" lang="tr">Doğum günü hediye çeki · %15</a><span class="pg-sub">398 people · ready for your signature</span></td>
+              <td data-label="Status"><span class="dp-status dp-status--approving">approving</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-note">waiting for sign-off</span></td>
+              <td data-label="Sent" class="is-num">–</td><td data-label="Delivered" class="is-num">–</td><td data-label="Duplicates" class="is-num">–</td>
+              <td data-label="Updated"><span class="pg-note">today 13:40</span></td>
+            </tr>
+            <tr data-g="you">
+              <td><a class="dp-table__link" href="app-review.html" lang="tr">Yeni üyelere hoş geldin</a><span class="pg-sub">Claude's proposal is ready to review · 612 people</span></td>
+              <td data-label="Status"><span class="dp-status dp-status--draft">draft</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-note">proposal ready</span></td>
+              <td data-label="Sent" class="is-num">–</td><td data-label="Delivered" class="is-num">–</td><td data-label="Duplicates" class="is-num">–</td>
+              <td data-label="Updated"><span class="pg-note">today 11:15</span></td>
+            </tr>
+            <tr data-g="failed">
+              <td><a class="dp-table__link" href="app-system.html" lang="tr">Fiyat alarmı · kulaklık</a><span class="pg-sub pg-sub--bad">Stopped before sending: crm was down, so consent could not be re-checked</span></td>
+              <td data-label="Status"><span class="dp-status dp-status--failed">failed</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-note">0 sent · failed closed</span></td>
+              <td data-label="Sent" class="is-num">0</td><td data-label="Delivered" class="is-num">–</td><td data-label="Duplicates" class="is-num">0</td>
+              <td data-label="Updated"><span class="pg-note">yesterday 18:20</span></td>
+            </tr>
+            <tr data-g="scheduled">
+              <td><a class="dp-table__link" href="app-approve.html#schedule" lang="tr">Ankara mağaza açılışı</a><span class="pg-sub">Ankara · 640 people · approved by Elif K.</span></td>
+              <td data-label="Status"><span class="dp-status dp-status--scheduled">scheduled</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-note">runs 1 Dec 10:00</span> <span class="dp-tag">extra B1</span></td>
+              <td data-label="Sent" class="is-num">–</td><td data-label="Delivered" class="is-num">–</td><td data-label="Duplicates" class="is-num">–</td>
+              <td data-label="Updated"><span class="pg-note">25 Nov</span></td>
+            </tr>
+            <tr data-g="completed">
+              <td><a class="dp-table__link" href="app-report.html" lang="tr">Black Friday erken erişim</a><span class="pg-sub">SMS and email · completed 3 days ago</span></td>
+              <td data-label="Status"><span class="dp-status dp-status--completed">completed</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-prog">
+                <span class="pg-prog__row"><span>SMS</span><span class="dp-progress dp-progress--sms" style="--p:1"><i></i></span><span>2,236</span></span>
+                <span class="pg-prog__row"><span>Email</span><span class="dp-progress dp-progress--email" style="--p:1"><i></i></span><span>1,974</span></span>
+              </span></td>
+              <td data-label="Sent" class="is-num">4,210</td>
+              <td data-label="Delivered" class="is-num"><span class="pg-num"><span>4,117</span><span class="pg-of">97.8%</span></span></td>
+              <td data-label="Duplicates" class="is-num">0</td>
+              <td data-label="Updated"><span class="pg-note">23 Nov</span></td>
+            </tr>
+            <tr data-g="completed">
+              <td><a class="dp-table__link" href="app-report.html" lang="tr">Kış koleksiyonu A/B</a><span class="pg-sub">Two SMS variants, 50 / 50 · <span class="dp-tag">extra B2</span></span></td>
+              <td data-label="Status"><span class="dp-status dp-status--completed">completed</span></td>
+              <td data-label="Progress" class="pg-c-prog"><span class="pg-prog">
+                <span class="pg-prog__row"><span>A</span><span class="dp-progress dp-progress--sms" style="--p:1"><i></i></span><span>1,530</span></span>
+                <span class="pg-prog__row"><span>B</span><span class="dp-progress dp-progress--sms" style="--p:1"><i></i></span><span>1,530</span></span>
+              </span></td>
+              <td data-label="Sent" class="is-num">3,060</td>
+              <td data-label="Delivered" class="is-num"><span class="pg-num"><span>3,002</span><span class="pg-of">98.1%</span></span></td>
+              <td data-label="Duplicates" class="is-num">0</td>
+              <td data-label="Updated"><span class="pg-note">12 Nov</span></td>
+            </tr>
+            <tr class="pg-none" id="none" hidden><td colspan="7">No campaigns match. <button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" id="show-all">Show all</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="dp-sr" id="announce" role="status"></p>
+
+      <!-- Secondary frame: the designed empty state, inside its own shell -->
+      <section class="pg-empty" aria-labelledby="empty-h">
+        <div class="pg-empty__h">
+          <p class="dp-eyebrow">Secondary frame · first run</p>
+          <h2 class="dp-h2" id="empty-h">Empty state</h2>
+          <p class="dp-muted">A new workspace before its first campaign: a blank die sheet waiting for a brief, with the three examples one click away.</p>
+        </div>
+        <div class="dp-app dp-app--framed pg-frame">
+          <div class="dp-shell">
+            <aside class="dp-rail" aria-label="App, empty-state frame">
+              <a class="dp-brand" href="app-campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+              <nav class="dp-nav" aria-label="Main, empty-state frame">
+                <a class="dp-nav__item" href="app-campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a>
+                <a class="dp-nav__item dp-nav__item--new" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a>
+                <a class="dp-nav__item" href="app-system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">System</span></a>
+              </nav>
+              <p class="dp-rail__foot">Composer 0.1</p>
+            </aside>
+            <div class="dp-topbar">
+              <div class="dp-topbar__lead"><div class="dp-crumbs"><ol><li><span>Campaigns</span></li></ol></div></div>
+              <div class="dp-topbar__meta">
+                <span class="dp-env"><b>DEMO</b><span>providers mocked · nothing reaches a real person</span></span>
+                <span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span>
+                <span class="dp-avatar" role="img" aria-label="Elif K.">EK</span>
+              </div>
+            </div>
+            <div class="dp-main">
+              <div class="dp-pagehead"><div><p class="dp-pagehead__title">Campaigns</p><p class="dp-pagehead__sub">Nothing sent yet. Services are up.</p></div></div>
+              <div class="dp-empty">
+                <div class="dp-empty__art" aria-hidden="true"><i></i><i></i><i></i></div>
+                <p class="dp-empty__title">No campaigns yet</p>
+                <p class="dp-empty__text">Write one sentence about who should hear from you and why. Claude drafts the audience, the SMS and the email; you decide what goes out.</p>
+                <a class="dp-btn dp-btn--primary" href="app-compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</a>
+                <p class="dp-help">Or start from an example</p>
+                <div class="pg-starts">
+                  <a class="dp-voice-text" href="app-compose.html#cart" lang="tr">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder.</a>
+                  <a class="dp-voice-text" href="app-compose.html#ankara" lang="tr">Son 90 günde 3'ten fazla alışveriş yapan Ankara'daki müşterilere teşekkür et, kargo bedava olsun.</a>
+                  <a class="dp-voice-text" href="app-compose.html#birthday" lang="tr">Doğum günü bu ay olan müşterilere %15 hediye çeki gönder, sıcak bir dille.</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<footer class="dp-foot">Final mock · Daylight Press · Campaigns · static prototype, not the working app</footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var fmt = DP.format;
+
+  /* ---------- Filters and search ---------- */
+  var F = { f: 'all', q: '' };
+  function fold(s) { return s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i'); }
+  function apply() {
+    var shown = 0;
+    $$('#rows tr[data-g]').forEach(function (tr) {
+      var ok = (F.f === 'all' || tr.getAttribute('data-g') === F.f) && (!F.q || fold(tr.textContent).indexOf(fold(F.q)) >= 0);
+      tr.hidden = !ok;
+      if (ok) shown++;
+    });
+    $('#none').hidden = shown > 0;
+  }
+  function counts() {
+    var c = { all: 0 };
+    $$('#rows tr[data-g]').forEach(function (tr) { var g = tr.getAttribute('data-g'); c[g] = (c[g] || 0) + 1; c.all++; });
+    $$('#filter button').forEach(function (b) { $('b', b).textContent = c[b.getAttribute('data-f')] || 0; });
+  }
+  $('#filter').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    $$('#filter button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    F.f = b.getAttribute('data-f');
+    apply();
+  });
+  $('#q').addEventListener('input', function (e) { F.q = e.target.value.trim(); apply(); });
+  $('#show-all').addEventListener('click', function () { F.q = ''; $('#q').value = ''; $('#filter button[data-f="all"]').click(); });
+
+  /* ---------- The live row: real time, 100 messages a second per channel ---------- */
+  // Snapshot at 62%: SMS 683 / 1,102 and email 600 / 968 at 14:02:13. Delivery callbacks trail the sends.
+  // The run ends like the report: 3 SMS skipped (consent withdrawn after approval), 2,067 sent, 2,033 delivered.
+  var L = { sms0: 683, email0: 600, smsT: 1102, emailT: 968, skipT: 3, del0: 1201, delT: 2033, week0: 8553, sent0: 1283 };
+  var run = { raf: 0, t0: null, id: 0 };
+  var row = $('#live');
+  function pct(v) { return (Math.round(v * 1000) / 10).toFixed(1) + '%'; }
+  function paint(t, done) {
+    var sms = Math.min(L.smsT, Math.floor(L.sms0 + 100 * t)), email = Math.min(L.emailT, Math.floor(L.email0 + 100 * t));
+    var skipped = Math.floor(L.skipT * (sms - L.sms0) / (L.smsT - L.sms0));
+    var sent = sms - skipped + email, drain = (L.smsT - L.sms0) / 100;
+    var del = done ? L.delT : Math.round(L.del0 + (L.delT - L.del0) * Math.max(0, Math.min(1, (t - 0.3) / (drain + 0.5))));
+    $('#live-p-sms').style.setProperty('--p', (sms / L.smsT).toFixed(3));
+    $('#live-p-email').style.setProperty('--p', (email / L.emailT).toFixed(3));
+    $('#live-v-sms').textContent = fmt(sms) + ' / 1,102';
+    $('#live-v-email').textContent = fmt(email) + ' / 968';
+    DP.flap($('#live-sent'), sent);
+    DP.flap($('#live-del'), del);
+    // Delivery callbacks trail the sends, so a running rate would mislead; show it once settled.
+    $('#live-rate').textContent = done ? pct(del / sent) : 'callbacks arriving';
+    DP.flap($('#live-clock'), '14:02:' + String(13 + Math.min(5, Math.floor(t))).padStart(2, '0'));
+    DP.flap($('#t-week'), L.week0 + sent - L.sent0);
+  }
+  function complete() {
+    paint(99, true);
+    $('#live-status').className = 'dp-status dp-status--completed';
+    $('#live-status').textContent = 'completed';
+    $('#live-link').setAttribute('href', 'app-report.html');
+    $('#live-when').innerHTML = '<span class="pg-note">just now</span>';
+    row.classList.remove('is-live');
+    row.setAttribute('data-g', 'completed');
+    DP.flap($('#t-now'), 0);
+    $('#t-now-sub').textContent = 'nothing sending';
+    $('#lede').textContent = 'Nothing is sending right now. The cart reminder just finished: 2,067 sent, 3 skipped (consent withdrawn), duplicates 0.';
+    DP.circle($('#live-dup'));
+    if (row.animate && !DP.reduced()) $$('td', row).forEach(function (td) { td.animate([{ backgroundColor: 'rgba(30,158,90,.2)' }, { backgroundColor: 'rgba(30,158,90,0)' }], { duration: 900, easing: 'steps(4, end)' }); });
+    $('#announce').textContent = 'Sepet hatırlatma completed: 2,067 sent, 3 skipped, 2,033 delivered, duplicates 0.';
+    counts(); apply();
+  }
+  function start() {
+    cancelAnimationFrame(run.raf);
+    var id = ++run.id;
+    // Back to the 62% snapshot.
+    row.classList.add('is-live');
+    row.setAttribute('data-g', 'sending');
+    $('#live-status').className = 'dp-status dp-status--sending';
+    $('#live-status').textContent = 'sending';
+    $('#live-link').setAttribute('href', 'app-live.html');
+    $('#live-when').innerHTML = '<i aria-hidden="true"></i><span>live · <span class="dp-flap dp-flap--xs dp-flap--plain" id="live-clock">14:02:13</span></span>';
+    DP.flap($('#live-clock'), '14:02:13', { cut: false });
+    $('#live-dup').className = '';
+    $('#live-dup').innerHTML = '<span class="dp-flap dp-flap--xs dp-flap--plain dp-flap--leaf">0</span>';
+    DP.flap($('#live-dup .dp-flap'), 0, { cut: false });
+    DP.flap($('#t-now'), 1); $('#t-now-sub').textContent = 'Sepet hatırlatma · %30';
+    $('#lede').textContent = 'One campaign is sending right now. Its row updates live.';
+    paint(0, false);
+    counts(); apply();
+    var limit = Math.max(L.smsT - L.sms0, L.emailT - L.email0) / 100 + 0.8;
+    run.t0 = null; run.last = -1;
+    function frame(ts) {
+      if (id !== run.id) return;
+      if (run.t0 === null) run.t0 = ts;
+      var t = (ts - run.t0) / 1000;
+      if (t >= limit) { complete(); return; }
+      // Reduced motion: the numbers still update, but once a second rather than every frame.
+      if (!DP.reduced() || Math.floor(t) !== run.last) { run.last = Math.floor(t); paint(t, false); }
+      run.raf = requestAnimationFrame(frame);
+    }
+    // A short beat first, so the first frame reads as a calm snapshot.
+    setTimeout(function () { if (id === run.id) run.raf = requestAnimationFrame(frame); }, 700);
+  }
+  $('#replay').addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>

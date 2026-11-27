@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Composer · Write one sentence</title>
+<meta name="description" content="Composer: write one sentence, Claude drafts the audience, the SMS and the email, a person signs the proof, and every message leaves paced and exactly once. Final landing mock in Daylight Press.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="motion.js"></script>
+<script>
+/* Pick the layout before first paint, so the pinned stage never flashes as a stack.
+   The page script re-checks on every media change (gsap.matchMedia). */
+(function () {
+  var d = document.documentElement, mq = window.matchMedia;
+  if (!mq || !window.gsap || !window.ScrollTrigger) return;
+  if (mq('(prefers-reduced-motion: reduce)').matches) return;
+  if (mq('(min-width: 960px) and (min-height: 620px)').matches) d.classList.add('lp-cine');
+})();
+</script>
+<style>
+/* ==========================================================================
+   Landing only. Tokens, components and motion come from system.css and motion.js.
+   Two layouts share one DOM:
+     html.lp-cine  pinned stage, scroll-scrubbed (>= 960 x 620, motion allowed, GSAP loaded)
+     default       the scenes stack; each plays once on entering, or rests final
+                   under reduced motion.
+   ========================================================================== */
+:root {
+  --lp-hdr: 60px;
+  --lp-pad: max(var(--dp-gutter), calc((100% - 1320px) / 2));
+}
+body { background: #F1F5F6; }
+
+/* ---------- Header ---------- */
+.lp-top {
+  position: sticky; top: 0; z-index: 60; height: var(--lp-hdr);
+  display: flex; align-items: center; gap: 8px 22px; padding-inline: var(--lp-pad);
+  border-bottom: 1px solid var(--dp-line);
+  background: rgba(241, 245, 246, .76);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+}
+.lp-top .dp-brand { padding-left: 0; }
+.lp-nav { display: flex; gap: 4px 22px; margin-left: auto; }
+.lp-nav a { color: var(--dp-ink-2); text-decoration: none; font-size: 14px; font-weight: 500; }
+.lp-nav a:hover { color: var(--dp-ink); }
+@media (max-width: 760px) { .lp-nav { display: none; } .lp-top > .dp-btn { margin-left: auto; } }
+
+/* ---------- Story type ---------- */
+.lp-hero { margin-top: 14px; font-size: clamp(2.5rem, 5.3vw, 5.1rem); max-width: 11em; }
+.lp-h2 {
+  margin-top: 10px; max-width: 15ch;
+  font-family: var(--dp-font-display); font-weight: 600; font-stretch: 78%;
+  font-size: clamp(2rem, 3.5vw, 3.3rem); line-height: .98; letter-spacing: -.02em; text-wrap: balance;
+}
+.lp-lede { margin-top: 16px; max-width: 34rem; color: var(--dp-ink-2); font-size: clamp(15px, 1.15vw, 17.5px); line-height: 1.55; }
+.lp-no { color: var(--dp-signal-ink); margin-right: 8px; }
+.lp-ctas { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 26px; }
+
+/* ---------- Story: shared parts ---------- */
+.lp-story { position: relative; }
+.lp-stage { position: relative; }
+.lp-field, .lp-haze, .lp-rail, .lp-cue, .lp-crowd { display: none; }
+.lp-scene {
+  position: relative; display: grid; gap: 32px 56px; align-items: start;
+  padding: clamp(56px, 8vw, 104px) var(--lp-pad);
+  border-top: 1px solid var(--dp-line); scroll-margin-top: var(--lp-hdr);
+}
+.lp-cap { position: relative; min-width: 0; }
+
+/* Scene 1: hero and the brief on frosted glass */
+.lp-s1 { border-top: 0; overflow: hidden; isolation: isolate; background: var(--dp-haze-grad), var(--dp-sky-grad); padding-top: clamp(28px, 6vw, 88px); }
+.lp-plane {
+  position: absolute; left: -30%; right: -30%; bottom: -12%; height: 52%; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle, rgba(62, 90, 102, .5) 1.1px, rgba(62, 90, 102, 0) 1.7px);
+  background-size: 17px 17px;
+  transform: perspective(520px) rotateX(64deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0), #000 55%); mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0), #000 55%);
+}
+.lp-brief { border-radius: var(--dp-radius-xl); padding: 20px 24px 16px; max-width: 37rem; }
+.lp-brief::before {
+  content: ""; position: absolute; inset: -22% -12%; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0));
+}
+.lp-brief__cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-bottom: 10px; font-size: 13px; color: var(--dp-ink-2); }
+.lp-brief__cap b { color: var(--dp-ink); font-weight: 600; }
+.lp-brief__text { font-size: clamp(1.3rem, 2vw, 1.8rem); color: var(--dp-ink); }
+.lp-caret { display: inline-block; width: 2px; height: 1em; margin: 0 -2px -.13em 3px; background: var(--dp-signal); animation: lp-blink 1.05s steps(1) infinite; }
+@keyframes lp-blink { 50% { opacity: 0; } }
+.lp-brief__gloss { margin-top: 12px; font-size: 14px; color: var(--dp-ink-2); }
+.lp-brief__foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 14px; padding-top: 10px;
+  border-top: 1px dashed var(--dp-line-2); font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3);
+}
+.lp-brief__to { display: inline-flex; align-items: center; gap: 6px; color: var(--dp-signal-ink); }
+
+/* Scene 2: phrases, die-cut chips, routing slip, the audience */
+.lp-strip { margin-top: 18px; max-width: 32rem; font-size: clamp(1.1rem, 1.45vw, 1.32rem); color: var(--dp-ink-2); line-height: 1.42; }
+.lp-strip mark {
+  background: none; color: inherit; border-radius: 4px; padding: 0 .1em;
+  transition: color .24s steps(2, end), background-color .24s steps(2, end), box-shadow .24s steps(2, end);
+}
+.lp-strip mark.is-lit { color: var(--dp-signal-ink); background: var(--dp-signal-tint); box-shadow: inset 0 -2px 0 var(--dp-signal-line); }
+.lp-mk {
+  display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 4px; vertical-align: .45em;
+  font-family: var(--dp-font-mono); font-style: normal; font-size: 10px; font-weight: 600; line-height: 1.5;
+  background: rgba(15, 37, 48, .06); color: var(--dp-ink-3);
+}
+mark.is-lit .lp-mk { background: var(--dp-signal-tint); color: var(--dp-signal-ink); }
+ul.lp-dies { margin-top: 26px; }
+.lp-slip { margin-top: 22px; max-width: 30rem; }
+/* In a narrow slip the system moves the stamp to the top right; drop the time to the bottom so they don't overlap. */
+@container (max-width: 420px) { .lp-slip .dp-slip__time { align-self: end; } }
+.lp-hud { display: grid; gap: 4px; justify-items: start; padding: 10px 14px 12px; border-radius: 14px; background: rgba(255, 255, 255, .74); box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), var(--dp-shadow-2); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.lp-hud__of { font-size: 13px; color: var(--dp-ink-2); }
+.lp-hud__split { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--dp-ink-2); }
+.lp-hud:not(.is-split) .lp-hud__split { visibility: hidden; }
+.lp-legend { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .74); width: max-content; max-width: 100%; }
+.lp-const .dp-constellation__canvas { cursor: default; }
+
+/* Scene 3: copy prints into frosted panels */
+ul.lp-checks { display: grid; gap: 8px; margin-top: 18px; max-width: 28rem; font-size: 14px; color: var(--dp-ink-2); }
+.lp-checks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+.lp-checks .dp-check { margin-top: 1px; }
+.lp-checks b { color: var(--dp-ink); font-family: var(--dp-font-mono); font-weight: 500; font-size: 13px; }
+.lp-panels { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 24px; padding: clamp(20px, 4vw, 44px); min-width: 0; }
+.lp-pnl { width: max-content; max-width: 100%; padding: 14px 16px 16px; }
+.lp-pnl .dp-receipt-unit { display: flex; }
+.lp-ctr { display: inline-flex; align-items: baseline; gap: 6px; font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink-2); }
+.lp-pnl__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-2); }
+.lp-enc { color: var(--dp-cobalt-ink); }
+.lp-enc.is-pending { visibility: hidden; }
+/* The token is what makes the counts honest, so it carries a soft Signal glow. */
+.lp-pnl .dp-var { box-shadow: 0 0 0 3px rgba(242, 90, 29, .1), 0 0 14px rgba(242, 90, 29, .26); }
+.lp-pnl .dp-var.is-glow { animation: lp-glow 1.5s var(--dp-ease-human) 2; }
+@keyframes lp-glow {
+  40% { box-shadow: 0 0 0 6px rgba(242, 90, 29, .16), 0 0 26px rgba(242, 90, 29, .55); }
+}
+
+/* Scene 4: sign-off */
+ol.lp-s4__log { margin-top: 22px; max-width: 30rem; }
+.lp-s4__sheet { min-width: 0; }
+
+/* Scene 5: the send */
+.lp-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; font-size: 13px; color: var(--dp-ink-2); }
+.lp-s5__meter .dp-tally__value { font-size: 28px; }
+.lp-dup { display: inline-block; }
+.lp-s5__machine { min-width: 0; }
+.lp-belts { display: grid; gap: 10px; min-width: 0; }
+.lp-s5__note { display: grid; gap: 12px; justify-items: start; font-size: 14px; color: var(--dp-ink-2); max-width: 36rem; }
+.lp-s5__foot { display: grid; gap: 20px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+
+/* ---------- Stacked layout (default) ---------- */
+@media (min-width: 900px) {
+  .lp-s1 { grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); align-items: center; min-height: calc(100svh - var(--lp-hdr)); }
+  .lp-s2 { grid-template-columns: minmax(0, 27rem) minmax(0, 1fr); }
+  .lp-s3 { grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); }
+  .lp-s4 { grid-template-columns: minmax(0, 1fr) minmax(0, 35rem); }
+  .lp-s5 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "cap meter" "machine machine" "foot foot"; }
+  .lp-s5__cap { grid-area: cap; } .lp-s5__meter { grid-area: meter; } .lp-s5__machine { grid-area: machine; } .lp-s5__foot { grid-area: foot; }
+}
+.lp-s2__viz { min-width: 0; }
+.lp-s5 { background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 60%); }
+
+/* ---------- Pinned stage (html.lp-cine) ---------- */
+html.lp-cine .lp-story { height: 640vh; }
+html.lp-cine .lp-stage {
+  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate;
+  background: var(--dp-haze-grad), var(--dp-sky-grad);
+}
+html.lp-cine .lp-stage::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(130% 100% at 50% 42%, rgba(255, 255, 255, 0) 58%, rgba(150, 178, 190, .26) 100%);
+}
+html.lp-cine .lp-field { display: block; position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; z-index: 0; }
+html.lp-cine .lp-haze { display: block; position: absolute; inset: -12% -5%; z-index: 0; pointer-events: none; }
+.lp-haze--a { background: radial-gradient(34% 30% at 80% 14%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 70%); }
+.lp-haze--b {
+  background:
+    radial-gradient(48% 9% at 22% 30%, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(40% 7% at 66% 40%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(36% 6% at 12% 47%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 72%);
+}
+html.lp-cine .lp-scene {
+  position: absolute; inset: 0; z-index: 2; border: 0; background: none; overflow: visible;
+  padding: calc(var(--lp-hdr) + clamp(18px, 4vh, 44px)) var(--lp-pad) calc(74px + env(safe-area-inset-bottom));
+  grid-template-rows: minmax(0, 1fr); gap: 24px clamp(28px, 3.4vw, 56px); min-height: 0;
+}
+html.lp-cine .lp-scene:not(.lp-s1) { visibility: hidden; }
+html.lp-cine .lp-plane { display: none; }
+html.lp-cine .lp-crowd { display: block; position: relative; }
+
+html.lp-cine .lp-s1 { grid-template-columns: minmax(0, 1fr) min(35rem, 41vw); align-items: center; }
+html.lp-cine .lp-s1__copy::before {
+  content: ""; position: absolute; inset: -16% -12% -22% -30%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(241, 245, 246, .8), rgba(241, 245, 246, 0));
+}
+html.lp-cine .lp-brief { margin-top: 12vh; }
+
+html.lp-cine .lp-s2 { grid-template-columns: min(30rem, 40vw) minmax(0, 1fr); }
+html.lp-cine .lp-s2__viz { height: 100%; }
+html.lp-cine .lp-const { height: 100%; min-height: 0; aspect-ratio: auto; overflow: visible; background: none; box-shadow: none; border-radius: 0; }
+html.lp-cine .lp-const .dp-constellation__canvas { display: none; }
+html.lp-cine .lp-const .dp-constellation__hud { left: auto; right: 0; top: 0; }
+html.lp-cine .lp-const .dp-constellation__legend { left: auto; right: 0; bottom: 0; display: flex; justify-content: flex-end; }
+
+html.lp-cine .lp-s3 { grid-template-columns: min(26rem, 27vw) minmax(0, 1fr); align-items: center; }
+html.lp-cine .lp-panels { padding: 0; gap: 18px 22px; flex-wrap: nowrap; background: none; border-radius: 0; overflow: visible; perspective: 1400px; }
+html.lp-cine .lp-panels::after { display: none; }
+html.lp-cine .lp-pnl { flex: none; }
+html.lp-cine .lp-pnl--email { margin-top: 7vh; }
+
+html.lp-cine .lp-s4 { grid-template-columns: minmax(0, 1fr) min(34rem, 46vw); }
+html.lp-cine .lp-s4__cap { display: flex; flex-direction: column; height: 100%; }
+html.lp-cine .lp-crowd--s4 { flex: 1 1 auto; min-height: 110px; margin-top: 8px; }
+
+html.lp-cine .lp-s5 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "cap meter" "machine machine" "foot foot";
+}
+html.lp-cine .lp-s5__cap { grid-area: cap; } html.lp-cine .lp-s5__meter { grid-area: meter; }
+html.lp-cine .lp-s5__machine { grid-area: machine; align-self: center; display: grid; grid-template-columns: minmax(150px, 24%) minmax(0, 1fr); align-items: stretch; }
+html.lp-cine .lp-s5__foot { grid-area: foot; }
+html.lp-cine .lp-s5__meter .dp-tally__value { font-size: 26px; }
+.lp-crowd--s5 { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); }
+.lp-crowd__q { position: absolute; left: 0; bottom: -2px; display: inline-flex; align-items: center; gap: 6px; }
+.lp-crowd__gate { position: absolute; right: 4px; top: -4px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Rail: the five scenes as an ordered, clickable index. */
+html.lp-cine .lp-rail {
+  display: block; position: absolute; z-index: 5; left: var(--lp-pad); bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(540px, calc(100% - 2 * var(--dp-gutter)));
+}
+.lp-rail__track { position: relative; height: 1px; margin-bottom: 8px; overflow: hidden; background: rgba(15, 37, 48, .18); }
+.lp-rail__fill { position: absolute; inset: 0; background: var(--dp-signal); transform-origin: 0 50%; transform: scaleX(0); }
+.lp-rail ol { display: flex; justify-content: space-between; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lp-rail button {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; background: none;
+  font-size: 13px; color: var(--dp-ink-2);
+}
+.lp-rail button span { font-family: var(--dp-font-mono); font-size: 11px; }
+.lp-rail button:hover { color: var(--dp-ink); }
+.lp-rail button[aria-current="step"] { color: var(--dp-ink); font-weight: 600; }
+.lp-rail button[aria-current="step"] span { color: var(--dp-signal-ink); }
+html.lp-cine .lp-cue {
+  display: flex; align-items: center; gap: 12px; position: absolute; z-index: 3; right: var(--lp-pad); bottom: 22px;
+  font-size: 13px; color: var(--dp-ink-2);
+}
+.lp-cue::after { content: ""; width: 1px; height: 34px; background: linear-gradient(var(--dp-signal), rgba(242, 90, 29, 0)); transform-origin: top; animation: lp-cue 2.4s ease-in-out infinite; }
+@keyframes lp-cue { 0%, 100% { transform: scaleY(.35); opacity: .5; } 50% { transform: scaleY(1); opacity: 1; } }
+
+/* Short or narrow desktops: drop the optional ledes, keep every number. */
+@media (max-height: 820px) { html.lp-cine .lp-lede--opt { display: none; } }
+@media (max-height: 720px) { html.lp-cine .lp-s1 .lp-lede { display: none; } html.lp-cine .lp-s4 .lp-lede { display: none; } }
+@media (max-width: 1199px) { html.lp-cine .lp-s1 .lp-lede { font-size: 15px; } html.lp-cine .lp-pnl { padding: 12px 12px 14px; } html.lp-cine .lp-panels { gap: 14px; } }
+/* Below 1100 px the two tapes sit side by side only with slightly smaller tape type (page-local fit). */
+@media (max-width: 1099px) { html.lp-cine .lp-pnl .dp-receipt__paper { font-size: 12.5px; } }
+
+/* ---------- After the stage ---------- */
+.lp-sec { padding: clamp(64px, 9vw, 120px) var(--lp-pad); border-top: 1px solid var(--dp-line); }
+.lp-sec__head { display: grid; gap: 12px; max-width: 64ch; margin-bottom: clamp(28px, 4vw, 52px); }
+.lp-sec__head p:not(.dp-eyebrow) { color: var(--dp-ink-2); font-size: clamp(15px, 1.15vw, 17px); }
+.lp-sec__head .lp-h2 { max-width: 20ch; }
+
+/* Guarantees: a spec sheet, one ruled row per rule. */
+.lp-g { counter-reset: g; }
+.lp-g__row {
+  display: grid; gap: 14px 40px; align-items: start; padding: 28px 0;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) minmax(0, 21rem);
+  border-top: 1px solid var(--dp-line-2);
+}
+.lp-g__row:last-child { border-bottom: 1px solid var(--dp-line-2); }
+.lp-g__id { display: grid; gap: 10px; justify-items: start; }
+.lp-g__n { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lp-g__title { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 80%; font-size: clamp(22px, 2.1vw, 29px); line-height: 1.04; letter-spacing: -.012em; }
+.lp-g__body { color: var(--dp-ink-2); max-width: 48ch; font-size: 15px; }
+.lp-g__body .dp-mono { color: var(--dp-ink); font-size: 13px; }
+.lp-art { display: grid; gap: 12px; min-width: 0; }
+.lp-art__note { font-size: 12.5px; color: var(--dp-ink-3); }
+.lp-spark { display: block; width: 100%; max-width: 21rem; height: auto; overflow: visible; }
+.lp-spark__limit { stroke: var(--dp-ink-3); stroke-width: 1; stroke-dasharray: 3 4; }
+.lp-spark__base { stroke: var(--dp-line-2); stroke-width: 1; }
+.lp-spark__line { fill: none; stroke: var(--dp-sms-line); stroke-width: 2; stroke-linejoin: round; }
+.lp-spark text { font-family: var(--dp-font-mono); font-size: 9.5px; fill: var(--dp-ink-3); }
+.lp-spark .lp-spark__alarm { fill: var(--dp-alarm-ink); font-weight: 600; }
+.lp-key { display: block; overflow-wrap: anywhere; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink); }
+.lp-dupline { display: flex; align-items: baseline; gap: 14px; font-size: 13px; color: var(--dp-ink-2); }
+.lp-jam { grid-area: auto; position: relative; height: 64px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--dp-line-card); }
+.lp-jam .dp-ticket { position: absolute; right: 14px; top: 50%; margin-top: -21px; }
+.lp-jam .dp-conveyor__gate { background: var(--dp-alarm); box-shadow: 0 0 0 4px rgba(208, 33, 60, .14); }
+.lp-states { display: grid; gap: 8px; font-size: 13px; color: var(--dp-ink-2); }
+.lp-states li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lp-fix { gap: 8px; }
+@media (max-width: 1080px) {
+  .lp-g__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lp-g__id { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) { .lp-g__row { grid-template-columns: minmax(0, 1fr); } }
+
+/* How it works: five stations, then the architecture strip. */
+.lp-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+.lp-flow__step { position: relative; display: grid; gap: 8px; align-content: start; padding: 18px 22px 4px 0; border-top: 1.5px solid var(--dp-line-2); }
+.lp-flow__step::after {
+  content: ""; position: absolute; right: 14px; top: -5px; width: 8px; height: 8px;
+  border-top: 1.5px solid var(--dp-ink-3); border-right: 1.5px solid var(--dp-ink-3); transform: rotate(45deg);
+}
+.lp-flow__step:last-child::after { display: none; }
+.lp-flow__step--human { border-top-color: var(--dp-signal); }
+.lp-flow__no { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
+.lp-flow__step--human .lp-flow__no { color: var(--dp-signal-ink); }
+.lp-flow__name { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 82%; font-size: 25px; line-height: 1.05; }
+.lp-flow__step p { font-size: 14px; color: var(--dp-ink-2); }
+.lp-flow__voice { font-size: 17px; color: var(--dp-ink); }
+.lp-flow__step > .dp-tag, .lp-flow__step > .dp-llm { justify-self: start; }
+@media (max-width: 980px) {
+  .lp-flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lp-flow__step { grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; padding: 14px 0; }
+  .lp-flow__step > :not(.lp-flow__no) { grid-column: 2; }
+  .lp-flow__no { grid-row: 1 / span 4; }
+  .lp-flow__step::after { display: none; }
+}
+.lp-arch { margin-top: clamp(32px, 5vw, 56px); padding: clamp(18px, 3vw, 30px); display: grid; gap: 18px; }
+.lp-arch__row { display: grid; grid-template-columns: minmax(0, 1.35fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.lp-arch__grp { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 12px; border-radius: var(--dp-radius-lg); }
+.lp-arch__lab { font-family: var(--dp-font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-ink-2); }
+.lp-arch__nodes { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.lp-node {
+  display: grid; gap: 3px; align-content: start; min-width: 0; padding: 9px 11px; border-radius: 10px;
+  background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1);
+}
+.lp-node b { font-family: var(--dp-font-mono); font-size: 12.5px; font-weight: 600; color: var(--dp-ink); }
+.lp-node span { font-size: 12px; line-height: 1.4; color: var(--dp-ink-2); }
+.lp-node .dp-health { justify-self: start; margin-top: 4px; }
+.lp-node--ai { border-color: var(--dp-signal-line); }
+.lp-arch__arrow { align-self: center; justify-self: center; color: var(--dp-ink-3); }
+.lp-arch__back {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 14px; border-radius: 10px;
+  border: 1px dashed var(--dp-cobalt-line); background: rgba(255, 255, 255, .6); font-size: 13px; color: var(--dp-ink-2);
+}
+.lp-arch__back .dp-ico { color: var(--dp-cobalt); transform: scaleX(-1); }
+.lp-arch__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 12.5px; color: var(--dp-ink-3); }
+@media (max-width: 980px) {
+  .lp-arch__row { grid-template-columns: minmax(0, 1fr); }
+  .lp-arch__arrow { transform: rotate(90deg); }
+}
+
+/* CTA */
+.lp-cta { padding: clamp(48px, 7vw, 96px) var(--lp-pad); border-top: 1px solid var(--dp-line); }
+.lp-cta__in { display: grid; gap: 22px 40px; align-items: end; padding: clamp(28px, 5vw, 64px); grid-template-columns: minmax(0, 1fr) auto; }
+.lp-cta__in p:not(.dp-eyebrow) { margin-top: 14px; max-width: 46ch; color: var(--dp-ink-2); }
+.lp-cta__in .lp-ctas { margin-top: 24px; }
+@media (max-width: 760px) { .lp-cta__in { grid-template-columns: minmax(0, 1fr); } }
+.lp-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-inline: var(--lp-pad); }
+.lp-foot p:first-child { color: var(--dp-ink); }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the content</a>
+
+<header class="lp-top">
+  <a class="dp-brand" href="#main"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+  <nav class="lp-nav" aria-label="Page">
+    <a href="#story">The story</a>
+    <a href="#guarantees">Guarantees</a>
+    <a href="#how">How it works</a>
+  </nav>
+  <a class="dp-btn dp-btn--primary dp-btn--sm" href="app-campaigns.html">Open the app<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+</header>
+
+<main id="main">
+<section class="lp-story" id="story" aria-label="How Composer runs one campaign, in five scenes">
+  <div class="lp-stage">
+    <div class="lp-haze lp-haze--b" aria-hidden="true"></div>
+    <div class="lp-haze lp-haze--a" aria-hidden="true"></div>
+    <canvas class="lp-field" aria-hidden="true"></canvas>
+
+    <!-- 01 BRIEF -->
+    <article class="lp-scene lp-s1" id="s1" data-scene="1" aria-labelledby="h-s1">
+      <div class="lp-plane" aria-hidden="true"></div>
+      <div class="lp-cap lp-s1__copy">
+        <p class="dp-eyebrow">Composer · SMS and email campaigns</p>
+        <h1 class="dp-display lp-hero" id="h-s1">You write one sentence. Composer drafts the campaign.</h1>
+        <p class="lp-lede">Brief it the way you'd brief a colleague. Claude proposes the audience and writes the SMS and the email inside their limits. You sign the proof. Then every message leaves at a steady pace, exactly once.</p>
+        <div class="lp-ctas">
+          <a class="dp-btn dp-btn--primary dp-btn--lg" href="app-campaigns.html">Open the app<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></a>
+          <a class="dp-btn dp-btn--secondary dp-btn--lg" href="#s2" data-go="0.92">Watch it run</a>
+        </div>
+      </div>
+      <figure class="lp-brief dp-panel">
+        <figcaption class="lp-brief__cap"><span><b>Brief</b> · Elif K., CRM marketing</span><span class="dp-mono">13:58</span></figcaption>
+        <blockquote class="lp-brief__text dp-voice-text" lang="tr">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.<span class="lp-caret" aria-hidden="true"></span></blockquote>
+        <p class="lp-brief__gloss">Remind İstanbul shoppers who added to cart in the last 30 days but didn't buy: 30% off. Friendly but short.</p>
+        <p class="lp-brief__foot"><span>137 characters · one sentence</span><span class="lp-brief__to">to Claude<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></span></p>
+      </figure>
+      <p class="lp-cue" aria-hidden="true">Scroll to run it</p>
+    </article>
+
+    <!-- 02 AUDIENCE -->
+    <article class="lp-scene lp-s2" id="s2" data-scene="2" aria-labelledby="h-s2">
+      <div class="lp-cap">
+        <p class="dp-eyebrow"><span class="lp-no">02</span>Audience</p>
+        <h2 class="lp-h2" id="h-s2">Every phrase becomes a rule you can check.</h2>
+        <p class="lp-lede lp-lede--opt">Claude reads the schema and writes a segment rule. Go checks it against an allow-list and compiles it to parameterised SQL. Claude's output never runs as SQL.</p>
+        <p class="lp-strip dp-voice-text" lang="tr"><mark data-n="2" class="is-lit">Son 30 günde sepetine ürün ekleyip<span class="lp-mk" aria-hidden="true">2</span></mark> <mark data-n="3" class="is-lit">alışveriş yapmayan<span class="lp-mk" aria-hidden="true">3</span></mark> <mark data-n="1" class="is-lit">İstanbul'daki<span class="lp-mk" aria-hidden="true">1</span></mark> kullanıcılara %30 indirim hatırlatması gönder.</p>
+        <ul class="dp-dies lp-dies" aria-label="Segment rule">
+          <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:-1.5deg"><span class="dp-chip__no" aria-hidden="true">1</span><span class="dp-chip__text" lang="tr">city = İstanbul</span></span></li>
+          <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:1.2deg"><span class="dp-chip__no" aria-hidden="true">2</span><span class="dp-chip__text">cart_add in last 30 days</span></span></li>
+          <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:-.8deg"><span class="dp-chip__no" aria-hidden="true">3</span><span class="dp-chip__text">no purchase in last 30 days</span></span></li>
+          <li class="dp-die"><span class="dp-chip dp-chip--sys" style="--dp-chip-r:1.6deg"><span class="dp-chip__no" aria-hidden="true">SYS</span><span class="dp-chip__text">consent: SMS / email</span><span class="dp-chip__lock" aria-hidden="true"></span></span></li>
+        </ul>
+        <div class="dp-slip lp-slip dp-cq">
+          <p class="dp-slip__head"><span>Claude · routing slip</span><span>tool calls 1–3</span></p>
+          <ol class="dp-slip__rows" aria-label="Claude's tool calls">
+            <li class="dp-slip__row" data-state="done" data-time="300 ms"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">get_schema</code><span class="dp-slip__label">Read the audience schema</span></span><span class="dp-slip__time">300 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+            <li class="dp-slip__row" data-state="done" data-time="200 ms"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">count_audience</code><span class="dp-slip__label">Count audience: 1,284</span></span><span class="dp-slip__time">200 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+            <li class="dp-slip__row" data-state="done" data-time="200 ms"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">sample_customers</code><span class="dp-slip__label">Sample 5 customers</span></span><span class="dp-slip__time">200 ms</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="lp-s2__viz dp-cq">
+        <div class="dp-constellation lp-const">
+          <canvas class="dp-constellation__canvas" aria-hidden="true"></canvas>
+          <div class="dp-constellation__hud lp-hud is-split">
+            <span class="dp-flap dp-flap--xl" id="lp-count" data-dp-flap data-pad="4">1,284</span>
+            <p class="lp-hud__of" id="lp-count-of">people match, of 5,000 customers</p>
+            <p class="lp-hud__split"><span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>SMS consent <b>1,102</b></span><span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>Email consent <b>968</b></span></p>
+          </div>
+          <div class="dp-constellation__legend"><div class="dp-legend lp-legend" id="lp-legend">
+            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--both"></i>Both <b>786</b></span>
+            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>SMS only <b>316</b></span>
+            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>Email only <b>182</b></span>
+            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--ground"></i>Not in audience <b>3,716</b></span>
+          </div></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 03 COPY -->
+    <article class="lp-scene lp-s3" id="s3" data-scene="3" aria-labelledby="h-s3">
+      <div class="lp-cap">
+        <p class="dp-eyebrow"><span class="lp-no">03</span>Copy</p>
+        <h2 class="lp-h2" id="h-s3">The copy prints inside its limits.</h2>
+        <p class="lp-lede lp-lede--opt">Claude returns the SMS and the email as one structured proposal, streamed as it writes. Limits are counted after <span class="dp-var">{{first_name}}</span> becomes a real name, and only known variables pass.</p>
+        <div class="dp-slip lp-slip dp-cq">
+          <ol class="dp-slip__rows" aria-label="Claude's last tool call">
+            <li class="dp-slip__row" data-state="done" data-time="6.1 s"><span class="dp-slip__hole" aria-hidden="true"></span><span class="dp-slip__body"><code class="dp-slip__tool">propose_campaign</code><span class="dp-slip__label">Propose campaign</span></span><span class="dp-slip__time">6.1 s</span><span class="dp-slip__stamp" aria-hidden="true">valid</span></li>
+          </ol>
+        </div>
+        <ul class="lp-checks" aria-label="Checks on Claude's output, in Go">
+          <li><span class="dp-check" role="img" aria-label="passed"></span><span>JSON matches the campaign schema</span></li>
+          <li><span class="dp-check" role="img" aria-label="passed"></span><span>SMS ≤ 160 after personalisation: <b>116</b>, worst case <b>121</b> for Gülşahnur</span></li>
+          <li><span class="dp-check" role="img" aria-label="passed"></span><span>Subject ≤ 80 after personalisation: <b>48</b></span></li>
+          <li><span class="dp-check" role="img" aria-label="passed"></span><span>Only known variables: <span class="dp-var">{{first_name}}</span></span></li>
+        </ul>
+      </div>
+      <div class="lp-panels dp-stage">
+        <section class="dp-panel dp-panel--tilt lp-pnl lp-pnl--sms" aria-label="SMS draft, rendered for Elif">
+          <header class="dp-panel__head"><span class="dp-panel__title">SMS</span><span class="dp-panel__aside lp-ctr"><span class="dp-flap dp-flap--md" id="lp-sms-n" data-dp-flap data-pad="3">116</span><span>/ 160</span></span></header>
+          <div class="dp-receipt-unit">
+            <div class="dp-receipt"><div class="dp-receipt__paper" id="lp-tape-sms" lang="tr">
+              <span class="dp-receipt__row dp-receipt__head" lang="en">SMS · tape 01 · TR</span>
+              <span class="dp-receipt__row">Selam <span class="dp-var" data-value="Elif">{{first_name}}</span>,</span>
+              <span class="dp-receipt__row">sepetindeki ürünler seni</span>
+              <span class="dp-receipt__row">bekliyor! Bugüne özel %30</span>
+              <span class="dp-receipt__row">indirim kodun: SEPET30.</span>
+              <span class="dp-receipt__row">Kaçırma, gece yarısı bitiyor.</span>
+              <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+            </div></div>
+            <div class="dp-slot" aria-hidden="true"><span>sms</span><i class="dp-slot__led"></i></div>
+          </div>
+          <p class="lp-pnl__meta"><span>Rendered for Elif</span><span class="lp-enc" id="lp-enc">UCS-2 (contains ı) · 2 SMS parts</span></p>
+        </section>
+        <section class="dp-panel dp-panel--tilt-r lp-pnl lp-pnl--email" aria-label="Email draft, rendered for Elif">
+          <header class="dp-panel__head"><span class="dp-panel__title">Email</span><span class="dp-panel__aside lp-ctr"><span>subject</span><span class="dp-flap dp-flap--md" id="lp-subj-n" data-dp-flap data-pad="2">48</span><span>/ 80</span></span></header>
+          <div class="dp-receipt-unit">
+            <div class="dp-receipt"><div class="dp-receipt__paper" id="lp-tape-email" lang="tr">
+              <span class="dp-receipt__row dp-receipt__head" lang="en">Email · tape 02 · TR</span>
+              <span class="dp-receipt__row dp-receipt__lab" lang="en">Subject</span>
+              <span class="dp-receipt__row"><span class="dp-var" data-value="Elif">{{first_name}}</span>, sepetin seni</span>
+              <span class="dp-receipt__row">bekliyor: %30 indirim içeride</span>
+              <span class="dp-receipt__row dp-receipt__lab" lang="en">Body</span>
+              <span class="dp-receipt__row" data-dp-nocount>Merhaba <span class="dp-var" data-value="Elif">{{first_name}}</span>,</span>
+              <span class="dp-receipt__row" data-dp-nocount>sepetine eklediğin ürünleri</span>
+              <span class="dp-receipt__row" data-dp-nocount>unutmadık. Bugün gece yarısına</span>
+              <span class="dp-receipt__row" data-dp-nocount>kadar SEPET30 koduyla %30</span>
+              <span class="dp-receipt__row" data-dp-nocount>indirimli tamamlayabilirsin.</span>
+              <span class="dp-receipt__row" data-dp-nocount>Keyifli alışverişler!</span>
+              <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+            </div></div>
+            <div class="dp-slot" aria-hidden="true"><span>email</span><i class="dp-slot__led"></i></div>
+          </div>
+          <p class="lp-pnl__meta"><span>Rendered for Elif</span><span>body has no limit</span></p>
+        </section>
+      </div>
+    </article>
+
+    <!-- 04 APPROVE -->
+    <article class="lp-scene lp-s4" id="s4" data-scene="4" aria-labelledby="h-s4">
+      <div class="lp-cap lp-s4__cap">
+        <p class="dp-eyebrow"><span class="lp-no">04</span>Approve</p>
+        <h2 class="lp-h2" id="h-s4">Claude drafts. A person decides.</h2>
+        <p class="lp-lede">Nothing is queued until a marketer signs the proof. It shows what goes out, to whom, and how long each message is once the names are filled in. Edits pass the same checks before the signature counts.</p>
+        <ol class="dp-log lp-s4__log" aria-label="Approval" aria-live="polite">
+          <li class="dp-log__item dp-log__item--human" id="lp-approved"><time>14:02:05</time><span>campaign approved by Elif K. · 2,070 messages queued</span></li>
+        </ol>
+        <div class="lp-crowd lp-crowd--s4" aria-hidden="true"></div>
+      </div>
+      <div class="lp-s4__sheet dp-cq">
+        <article class="dp-signoff" aria-label="Proof sign-off">
+          <header class="dp-signoff__head"><span>Proof sign-off · <span lang="tr">Sepet hatırlatma · %30</span></span><span>example data</span></header>
+          <dl class="dp-signoff__rows">
+            <div class="dp-signoff__row"><dt>Audience</dt><dd>1,284 people<small>Rule checked, compiled to parameterised SQL</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            <div class="dp-signoff__row"><dt>SMS</dt><dd>1,102 recipients · 116 / 160<small>Worst case 121 (Gülşahnur) · UCS-2 · 2 parts</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            <div class="dp-signoff__row"><dt>Email</dt><dd>968 recipients · subject 48 / 80</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            <div class="dp-signoff__row"><dt>Variables</dt><dd><span class="dp-var">{{first_name}}</span> only</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            <div class="dp-signoff__row"><dt>Consent</dt><dd>Re-checked right before each send</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            <div class="dp-signoff__row"><dt>Pacing</dt><dd>SMS 1,102 at 100/s ≈ 11 s<small>Email 968 at 100/s ≈ 10 s</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          </dl>
+          <div class="dp-signoff__foot">
+            <div class="dp-signoff__sign">
+              <div class="dp-signoff__line"><svg class="dp-sig" id="lp-sig" viewBox="0 0 240 92" aria-hidden="true"><path d="M30 34 C16 24 4 40 18 46 C4 50 4 68 22 66 C34 65 40 58 46 52 C54 42 62 18 55 15 C47 13 46 42 50 60 C52 68 58 66 63 58 C65 54 67 50 69 47 C69 56 68 63 73 63 C78 63 80 57 82 52 C86 40 94 12 87 11 C78 10 80 52 82 79 C83 87 77 85 80 76 C84 62 92 58 100 56 C110 54 118 50 124 44 C122 54 120 64 117 73 C120 62 130 52 143 41 C134 53 132 61 147 70 C162 78 192 66 228 58"/></svg></div>
+              <p class="dp-signoff__name">Elif K. · CRM marketing · 14:02</p>
+            </div>
+            <div class="dp-signoff__slot" data-label="stamp">
+              <div class="dp-stamp" id="lp-stamp" role="img" aria-label="Approved by Elif K. at 14:02"><span class="dp-stamp__big">Approved</span><span class="dp-stamp__small">Elif K. · 14:02</span></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </article>
+
+    <!-- 05 SEND -->
+    <article class="lp-scene lp-s5" id="s5" data-scene="5" aria-labelledby="h-s5">
+      <div class="lp-cap lp-s5__cap">
+        <p class="dp-eyebrow"><span class="lp-no">05</span>Send</p>
+        <h2 class="lp-h2" id="h-s5">Then it leaves at a steady pulse.</h2>
+        <p class="lp-lede lp-lede--opt">100 messages a second per channel. When the SMS provider answers 429, the whole channel waits out Retry-After, then carries on where it stopped.</p>
+      </div>
+      <div class="lp-s5__meter">
+        <p class="lp-clock"><i class="dp-ico dp-ico--clock dp-ico--sm" aria-hidden="true"></i><span class="dp-flap dp-flap--sm dp-flap--ink" id="lp-clock" data-dp-flap>14:02:18</span><span>send clock · started 14:02:06</span></p>
+        <dl class="dp-tally" aria-label="SMS outcome">
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Delivered</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="lp-t-del" data-dp-flap>1,079</span></dd></div>
+          <div class="dp-tally__item"><dt class="dp-tally__label">Undelivered</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="lp-t-und" data-dp-flap>14</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--alarm"><dt class="dp-tally__label">Failed</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="lp-t-fail" data-dp-flap>9</span><span class="dp-tally__sub">invalid number</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--sms"><dt class="dp-tally__label">Retried</dt><dd class="dp-tally__value"><span class="dp-flap dp-flap--plain" id="lp-t-retry" data-dp-flap>37</span><span class="dp-tally__sub">429 / 5xx</span></dd></div>
+          <div class="dp-tally__item dp-tally__item--leaf"><dt class="dp-tally__label">Duplicates</dt><dd class="dp-tally__value"><span class="lp-dup" id="lp-dup"><span class="dp-flap dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span></dd></div>
+        </dl>
+      </div>
+      <div class="lp-s5__machine dp-cq">
+        <div class="lp-crowd lp-crowd--s5" aria-hidden="true"><span class="lp-crowd__gate">rate gate</span><span class="lp-crowd__q">in queue <span class="dp-flap dp-flap--xs" id="lp-queue" data-dp-flap>0</span></span></div>
+        <div class="lp-belts">
+          <div class="dp-conveyor" data-channel="sms" id="lp-belt-sms">
+            <div class="dp-conveyor__slot"><b>SMS</b><span>queue → sms-service</span></div>
+            <div class="dp-conveyor__track" id="lp-track-sms"></div>
+            <div class="dp-conveyor__meter">
+              <p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="lp-sent-sms" data-dp-flap data-pad="4">1,102</span><span>/ 1,102 sent</span></p>
+              <p class="dp-conveyor__rate"><span class="dp-state dp-state--delivered" id="lp-rate-sms">done</span><span class="dp-tag dp-tag--alarm lp-tag" id="lp-tag-429">429 · paused 1 s</span></p>
+            </div>
+          </div>
+          <div class="dp-conveyor" data-channel="email" id="lp-belt-email">
+            <div class="dp-conveyor__slot"><b>Email</b><span>queue → email-service</span></div>
+            <div class="dp-conveyor__track" id="lp-track-email"></div>
+            <div class="dp-conveyor__meter">
+              <p class="dp-conveyor__count"><span class="dp-flap dp-flap--sm" id="lp-sent-email" data-dp-flap data-pad="3">968</span><span>/ 968 sent</span></p>
+              <p class="dp-conveyor__rate"><span class="dp-state dp-state--delivered" id="lp-rate-email">done</span><span class="dp-tag lp-tag" id="lp-tag-503">1 retry · 503</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="lp-s5__foot">
+        <div class="lp-s5__note">
+          <p>Each ticket is one send. Its idempotency key is <span class="dp-mono">uuid5(campaign · recipient · channel)</span>, so a retry reuses the key and nobody gets the same message twice.</p>
+          <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" id="lp-replay"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay the send · about 12 s</button>
+        </div>
+        <ol class="dp-log" id="lp-log" aria-label="Event log, newest first" aria-live="polite">
+          <li class="dp-log__item dp-log__item--ok"><time>14:02:12</time><span>sms · resumed</span></li>
+          <li class="dp-log__item dp-log__item--err"><time>14:02:11</time><span>sms · 429 Too Many Requests · channel paused 1 s</span></li>
+          <li class="dp-log__item dp-log__item--err"><time>14:02:09</time><span>email · 503 · retry 2/5 in 0.8 s</span></li>
+          <li class="dp-log__item dp-log__item--human"><time>14:02:05</time><span>campaign approved by Elif K. · 2,070 messages queued</span></li>
+        </ol>
+      </div>
+    </article>
+
+    <nav class="lp-rail" aria-label="Story scenes">
+      <div class="lp-rail__track" aria-hidden="true"><span class="lp-rail__fill"></span></div>
+      <ol>
+        <li><button type="button" data-go="0.2"><span>01</span>Brief</button></li>
+        <li><button type="button" data-go="1.62"><span>02</span>Audience</button></li>
+        <li><button type="button" data-go="2.72"><span>03</span>Copy</button></li>
+        <li><button type="button" data-go="3.62"><span>04</span>Approve</button></li>
+        <li><button type="button" data-go="4.2"><span>05</span>Send</button></li>
+      </ol>
+    </nav>
+  </div>
+</section>
+
+<!-- GUARANTEES -->
+<section class="lp-sec" id="guarantees" aria-labelledby="h-g">
+  <header class="lp-sec__head">
+    <p class="dp-eyebrow">Guarantees</p>
+    <h2 class="lp-h2" id="h-g">Reliability lives in the backend, not in the prompt.</h2>
+    <p>Five rules hold for every campaign, at any size. Each one is enforced in Go, where a test can hold it to account.</p>
+  </header>
+  <ol class="lp-g">
+    <li class="lp-g__row">
+      <div class="lp-g__id"><span class="dp-tag dp-tag--signal">S1 · pacing</span><h3 class="lp-g__title">At most 100 messages a second, per channel.</h3></div>
+      <p class="lp-g__body">A rate limiter in the send path meters SMS and email separately. 1,102 SMS take about 11 seconds however fast the queue fills, and the limit is configuration, not a hope.</p>
+      <figure class="lp-art">
+        <svg class="lp-spark" viewBox="0 0 260 92" role="img" aria-label="SMS send rate over 13 seconds: flat at the 100 per second limit, zero for one second after the 429, then flat again until done.">
+          <line class="lp-spark__limit" x1="0" y1="20" x2="260" y2="20"/>
+          <text x="0" y="13">limit 100/s</text>
+          <line class="lp-spark__base" x1="0" y1="74" x2="260" y2="74"/>
+          <path class="lp-spark__line" d="M2 74 L8 20 L100 20 L102 72 L120 72 L122 20 L238 20 L242 74"/>
+          <text class="lp-spark__alarm" x="104" y="64">429</text>
+          <text x="0" y="88">14:02:06</text>
+          <text x="260" y="88" text-anchor="end">14:02:18</text>
+        </svg>
+        <figcaption class="lp-art__note">SMS rate during the example run. The dip is the 429.</figcaption>
+      </figure>
+    </li>
+    <li class="lp-g__row">
+      <div class="lp-g__id"><span class="dp-tag dp-tag--signal">S2 · once per person</span><h3 class="lp-g__title">One message per person, per channel. Even across retries.</h3></div>
+      <p class="lp-g__body">Every send carries an idempotency key built from the campaign, the recipient and the channel. A retry reuses it, and a repeated key gets the original <span class="dp-mono">202</span> back with nothing sent again.</p>
+      <div class="lp-art">
+        <div class="dp-row"><span class="dp-ticket dp-ticket--sms dp-ticket--retry"><b>#0417</b><i>503 ↻ 1/5</i></span><i class="dp-ico dp-ico--arrow" aria-hidden="true"></i><span class="dp-ticket dp-ticket--sms dp-ticket--delivered"><b>#0417</b><i>202 · 2/5</i></span></div>
+        <code class="lp-key">Idempotency-Key: uuid5(campaign · recipient · channel)</code>
+        <p class="lp-dupline">Duplicates <span class="lp-dup" data-dp-circle><span class="dp-flap dp-flap--md dp-flap--plain dp-flap--leaf" data-dp-flap>0</span></span></p>
+      </div>
+    </li>
+    <li class="lp-g__row">
+      <div class="lp-g__id"><span class="dp-tag dp-tag--alarm">429 · channel pause</span><h3 class="lp-g__title">A 429 pauses the whole channel.</h3></div>
+      <p class="lp-g__body">When a provider answers 429, every worker on that channel waits out Retry-After, then the channel resumes where it stopped. 5xx and timeouts retry with backoff and jitter; a 422 fails at once.</p>
+      <div class="lp-art">
+        <div class="dp-conveyor__track lp-jam"><span class="dp-conveyor__gate" aria-hidden="true"></span><span class="dp-ticket dp-ticket--sms dp-ticket--held"><b>#0501</b><i>429 · hold</i></span><p class="dp-conveyor__jam">PAUSED · Retry-After 1s</p></div>
+        <ol class="dp-log" aria-label="Example events">
+          <li class="dp-log__item dp-log__item--ok"><time>14:02:12</time><span>sms · resumed</span></li>
+          <li class="dp-log__item dp-log__item--err"><time>14:02:11</time><span>sms · 429 · channel paused 1 s</span></li>
+        </ol>
+      </div>
+    </li>
+    <li class="lp-g__row">
+      <div class="lp-g__id"><span class="dp-tag dp-tag--cobalt">A2 · consent at send</span><h3 class="lp-g__title">Consent is checked again at send time.</h3></div>
+      <p class="lp-g__body">Consent filters the audience when it is built, and the worker checks it again, in batches, right before the provider call. Withdrawn after approval means skipped, not sent.</p>
+      <div class="lp-art">
+        <ul class="lp-states">
+          <li><span class="dp-state dp-state--delivered">delivered</span><span>consent present at send</span></li>
+          <li><span class="dp-state dp-state--skipped">skipped</span><span>consent withdrawn after approval</span></li>
+        </ul>
+        <p class="lp-art__note">Example: 3 SMS skipped. Not sent, not retried.</p>
+      </div>
+    </li>
+    <li class="lp-g__row">
+      <div class="lp-g__id"><span class="dp-tag dp-tag--leaf">A1 · no SQL from Claude</span><h3 class="lp-g__title">Claude's rule never runs as SQL.</h3></div>
+      <p class="lp-g__body">Claude proposes the audience in a small, allow-listed rule format. Go checks every field and value, normalises what it safely can, rejects the rest, and compiles the rule to parameterised SQL itself.</p>
+      <div class="lp-art">
+        <div class="dp-row lp-fix"><span class="dp-chip dp-chip--invalid dp-chip--flat"><span class="dp-chip__text">city = Istanbull</span></span><i class="dp-ico dp-ico--arrow" aria-hidden="true"></i><span class="dp-chip dp-chip--flat"><span class="dp-chip__text" lang="tr">city = İstanbul</span></span></div>
+        <code class="dp-code"><span class="k">WHERE</span> city = $1   <span class="n">-- $1 = 'İstanbul'</span>
+  <span class="k">AND</span> consent_sms <span class="k">OR</span> consent_email</code>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="lp-sec" id="how" aria-labelledby="h-how">
+  <header class="lp-sec__head">
+    <p class="dp-eyebrow">How it works</p>
+    <h2 class="lp-h2" id="h-how">Five stations, one direction.</h2>
+    <p>Claude and the marketer work on a draft. Nothing reaches the queue until a person signs it, and nothing leaves the queue faster than the channel allows.</p>
+  </header>
+  <ol class="lp-flow">
+    <li class="lp-flow__step"><span class="lp-flow__no">01</span><h3 class="lp-flow__name">Brief</h3><p>You write what you want, in your own words.</p><p class="lp-flow__voice dp-voice-text" lang="tr">“…%30 indirim hatırlatması gönder.”</p></li>
+    <li class="lp-flow__step"><span class="lp-flow__no">02</span><h3 class="lp-flow__name">Claude</h3><p>Reads the schema, counts, samples, proposes. Output is JSON, checked in Go and repaired at most twice.</p><span class="dp-llm"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>claude-opus-5-5</span></li>
+    <li class="lp-flow__step lp-flow__step--human"><span class="lp-flow__no">03</span><h3 class="lp-flow__name">You</h3><p>Preview for any recipient, edit, sign. Edits pass the same checks as the draft.</p><span class="dp-tag dp-tag--signal">human decision</span></li>
+    <li class="lp-flow__step"><span class="lp-flow__no">04</span><h3 class="lp-flow__name">Queue</h3><p>River on Postgres. Messages and jobs land in one transaction; workers pace each channel at 100/s.</p><span class="dp-tag">retries · backoff · jitter</span></li>
+    <li class="lp-flow__step"><span class="lp-flow__no">05</span><h3 class="lp-flow__name">Providers</h3><p>Our sms-service and email-service. Mock in the demo; Twilio and Resend in prod.</p><span class="dp-tag dp-tag--cobalt">signed status callbacks</span></li>
+  </ol>
+
+  <div class="lp-arch dp-stage" role="group" aria-label="Architecture strip">
+    <div class="lp-arch__row">
+      <div class="lp-arch__grp dp-glass">
+        <p class="lp-arch__lab">Draft</p>
+        <ul class="lp-arch__nodes">
+          <li class="lp-node"><b>web</b><span>Vue 3 · the marketer's screens</span></li>
+          <li class="lp-node"><b>api</b><span>Go · owns Claude's tool loop</span></li>
+          <li class="lp-node lp-node--ai"><b>Claude</b><span>Messages API · tool use, JSON out</span></li>
+          <li class="lp-node"><b>crm</b><span>own database · read-only tools</span></li>
+        </ul>
+      </div>
+      <i class="dp-ico dp-ico--arrow dp-ico--lg lp-arch__arrow" aria-hidden="true"></i>
+      <div class="lp-arch__grp dp-glass">
+        <p class="lp-arch__lab">Queue</p>
+        <ul class="lp-arch__nodes">
+          <li class="lp-node"><b>postgres</b><span>River jobs, committed with the messages</span></li>
+          <li class="lp-node"><b>worker</b><span>100/s per channel · consent re-check</span></li>
+        </ul>
+      </div>
+      <i class="dp-ico dp-ico--arrow dp-ico--lg lp-arch__arrow" aria-hidden="true"></i>
+      <div class="lp-arch__grp dp-glass">
+        <p class="lp-arch__lab">Send</p>
+        <ul class="lp-arch__nodes">
+          <li class="lp-node"><b>sms-service</b><span>Twilio in prod</span><span class="dp-health dp-health--mock">mode <b>mock</b></span></li>
+          <li class="lp-node"><b>email-service</b><span>Resend in prod</span><span class="dp-health dp-health--mock">mode <b>mock</b></span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="lp-arch__back"><i class="dp-ico dp-ico--arrow" aria-hidden="true"></i><span><b>Status comes back</b> as signed callbacks: HMAC-checked, each event applied once, states only move forward. The live dashboard reads them.</span></p>
+    <p class="lp-arch__foot"><span class="dp-env"><b>DEMO</b>providers mocked · nothing reaches a real person</span><span>No service reads another service's database.</span></p>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="lp-cta" aria-labelledby="h-cta">
+  <div class="lp-cta__in dp-stage">
+    <div>
+      <p class="dp-eyebrow">Inside the app</p>
+      <h2 class="lp-h2" id="h-cta">Run this campaign yourself.</h2>
+      <p>The app plays the same story on real screens: compose, review, approve, watch it send. Example data; nothing reaches a real person.</p>
+      <div class="lp-ctas">
+        <a class="dp-btn dp-btn--primary dp-btn--lg" href="app-campaigns.html">Open the app<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></a>
+        <a class="dp-btn dp-btn--ghost dp-btn--lg" href="gallery.html">The design system</a>
+      </div>
+    </div>
+    <span class="dp-llm dp-llm--mock"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>mock LLM when no API key is set</span>
+  </div>
+</section>
+</main>
+
+<footer class="dp-foot lp-foot">
+  <p>Final mock · Daylight Press · Landing · static prototype, not the working app</p>
+  <p>Example data. Names, numbers and customers are invented.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement, doc = document;
+  function $(s, c) { return (c || doc).querySelector(s); }
+  function $$(s, c) { return Array.prototype.slice.call((c || doc).querySelectorAll(s)); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function ss(v) { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+  function now() { return window.performance ? performance.now() : Date.now(); }
+  var fmt = DP.format;
+  var story = $('#story'), stage = $('.lp-stage', story);
+  var field = null, constel = null;
+
+  // Tiny mechanical accent (the slip's "done" stamp, a check landing). Skipped under reduced motion.
+  function accent(el, frames, ms) {
+    if (!el || !el.animate || DP.reduced()) return;
+    try { el.animate(frames, { duration: ms || 140, easing: 'steps(2, end)' }); } catch (e) { /* optional */ }
+  }
+  function slipRow(li, state) {
+    li.setAttribute('data-state', state);
+    var t = $('.dp-slip__time', li);
+    if (t) t.textContent = state === 'done' ? li.getAttribute('data-time') : '';
+    if (state === 'done') accent($('.dp-slip__stamp', li), [{ scale: '1.7', opacity: 0 }, { scale: '1', opacity: 0.9 }]);
+  }
+
+  /* ---------- Scene 2: phrases, chips, the count ---------- */
+  var LEVELS = [5000, 2300, 1702, 1381, 1284];
+  var OF = ['customers in the CRM', 'match so far, of 5,000', 'match so far, of 5,000', 'match so far, of 5,000', 'people match, of 5,000 customers'];
+  var S2 = {
+    chips: $$('.lp-s2 .dp-chip'), marks: $$('.lp-s2 mark[data-n]'), rows: $$('.lp-s2 .dp-slip__row'),
+    count: $('#lp-count'), of: $('#lp-count-of'), hud: $('.lp-hud'), legend: $('#lp-legend')
+  };
+  function key(cls, label, n) { return '<span class="dp-legend__item"><i class="dp-legend__key' + (cls ? ' dp-legend__key--' + cls : '') + '"></i>' + label + ' <b>' + fmt(n) + '</b></span>'; }
+  function legend(n) {
+    if (n >= 4) return key('both', 'Both', 786) + key('sms', 'SMS only', 316) + key('email', 'Email only', 182) + key('ground', 'Not in audience', 3716);
+    if (n === 0) return key('ground', 'All customers', 5000);
+    return key('', 'Match so far', LEVELS[n]) + key('ground', 'Not in audience', 5000 - LEVELS[n]);
+  }
+  function level(n, instant) {
+    S2.chips.forEach(function (c, i) {
+      if (i < n) { if (instant || c.classList.contains('is-out')) DP.punch(c, { instant: !!instant }); return; }
+      DP.punch(c, { instant: true });
+      c.classList.add('is-out');
+    });
+    S2.marks.forEach(function (m) { m.classList.toggle('is-lit', +m.getAttribute('data-n') <= n); });
+    DP.flap(S2.count, LEVELS[n], { duration: instant ? 0 : 0.5, cut: !instant });
+    S2.of.textContent = OF[n];
+    S2.hud.classList.toggle('is-split', n >= 4);
+    S2.legend.innerHTML = legend(n);
+    var lit = n ? LEVELS[n] : 0;
+    if (field) field.level(lit, n >= 4, !!instant);
+    if (constel) constel.setLit(lit, n >= 4 ? { sms: 1102, email: 968 } : { sms: 0, email: 0 }, { instant: !!instant });
+  }
+  function prime2() { level(0, true); S2.rows.forEach(function (r) { slipRow(r, 'pending'); }); }
+  function settle2() { level(4, true); S2.rows.forEach(function (r) { r.setAttribute('data-state', 'done'); $('.dp-slip__time', r).textContent = r.getAttribute('data-time'); }); }
+
+  /* ---------- Scene 3: tape, counters, checks ---------- */
+  var S3 = {
+    sms: $('#lp-tape-sms'), email: $('#lp-tape-email'), smsN: $('#lp-sms-n'), subjN: $('#lp-subj-n'),
+    enc: $('#lp-enc'), row: $('.lp-s3 .dp-slip__row'), checks: $$('.lp-checks .dp-check')
+  };
+  function hidePaper(p) { p.style.clipPath = 'inset(0 0 100% 0)'; p.style.webkitClipPath = 'inset(0 0 100% 0)'; }
+  function glow(p) { $$('.dp-var', p).forEach(function (v) { v.classList.remove('is-glow'); void v.offsetWidth; v.classList.add('is-glow'); }); }
+  function check(i, on) {
+    var c = S3.checks[i];
+    c.classList.toggle('dp-check--pending', !on);
+    c.setAttribute('aria-label', on ? 'passed' : 'pending');
+    if (on) accent(c, [{ scale: '1.5' }, { scale: '1' }]);
+  }
+  function prime3() {
+    // A print still running from an earlier pass is finished off, then hidden again.
+    [S3.sms, S3.email].forEach(function (p) { DP.tape(p, { lineDuration: 0 }).then(function (ok) { if (ok) hidePaper(p); }); hidePaper(p); });
+    DP.flap(S3.smsN, 0, { cut: false }); DP.flap(S3.subjN, 0, { cut: false });
+    S3.enc.classList.add('is-pending');
+    slipRow(S3.row, 'pending');
+    S3.checks.forEach(function (c, i) { check(i, false); });
+  }
+  function printSms() {
+    slipRow(S3.row, 'running');
+    DP.tape(S3.sms, { lineDuration: 0.17, onProgress: function (n) { DP.flap(S3.smsN, n); } }).then(function (ok) {
+      if (!ok) return;
+      S3.enc.classList.remove('is-pending');
+      glow(S3.sms);
+    });
+  }
+  function printEmail() {
+    DP.tape(S3.email, { lineDuration: 0.12, onProgress: function (n) { DP.flap(S3.subjN, n); } }).then(function (ok) { if (ok) glow(S3.email); });
+  }
+  function settle3() {
+    [S3.sms, S3.email].forEach(function (p) { DP.tape(p, { lineDuration: 0 }); });
+    DP.flap(S3.smsN, 116, { cut: false }); DP.flap(S3.subjN, 48, { cut: false });
+    S3.enc.classList.remove('is-pending');
+    S3.row.setAttribute('data-state', 'done'); $('.dp-slip__time', S3.row).textContent = S3.row.getAttribute('data-time');
+    S3.checks.forEach(function (c) { c.classList.remove('dp-check--pending'); c.setAttribute('aria-label', 'passed'); });
+  }
+
+  /* ---------- Scene 4: signature, then the stamp ---------- */
+  var S4 = { sig: $('#lp-sig'), stamp: $('#lp-stamp'), log: $('#lp-approved') };
+  function hideSig() {
+    $$('path', S4.sig).forEach(function (p) { var L = p.getTotalLength(); p.style.strokeDasharray = L + ' ' + (L + 2); p.style.strokeDashoffset = String(L); });
+  }
+  function approved(on) {
+    S4.log.className = 'dp-log__item' + (on ? ' dp-log__item--human' : '');
+    S4.log.innerHTML = on ? '<time>14:02:05</time><span>campaign approved by Elif K. · 2,070 messages queued</span>' : '<time>14:02:04</time><span>proof ready · waiting for a signature</span>';
+  }
+  function prime4() {
+    DP.signature(S4.sig, { duration: 0 }).then(function (ok) { if (ok) hideSig(); });
+    hideSig();
+    DP.stamp(S4.stamp, { duration: 0, sheet: null }).then(function (ok) { if (ok) S4.stamp.classList.add('is-pending'); });
+    S4.stamp.classList.add('is-pending');
+    approved(false);
+    if (field) field.ring(false);
+  }
+  function sign() {
+    S4.stamp.classList.add('is-pending');
+    if (field) field.ring(true, 1.3);
+    // The person: one smooth stroke. Then the stamp lands, and the sheet takes the hit.
+    DP.signature(S4.sig, { duration: 1.3 }).then(function (ok) {
+      if (!ok) return;
+      DP.stamp(S4.stamp, { delay: 0.12 }).then(function (ok2) {
+        if (!ok2) return;
+        approved(true);
+        S4.log.classList.add('dp-log__item--new');
+        if (field) field.flash();
+      });
+    });
+  }
+  function settle4() {
+    DP.signature(S4.sig, { duration: 0 });
+    DP.stamp(S4.stamp, { duration: 0, sheet: null });
+    approved(true);
+    if (field) field.ring(true, 0);
+  }
+
+  /* ---------- Scene 5: conveyors, tallies, the 429, the circled zero ---------- */
+  var S5 = {
+    trackSms: $('#lp-track-sms'), trackEmail: $('#lp-track-email'), sentSms: $('#lp-sent-sms'), sentEmail: $('#lp-sent-email'),
+    rateSms: $('#lp-rate-sms'), rateEmail: $('#lp-rate-email'), tag429: $('#lp-tag-429'), tag503: $('#lp-tag-503'),
+    clock: $('#lp-clock'), queue: $('#lp-queue'), dup: $('#lp-dup'), log: $('#lp-log'),
+    del: $('#lp-t-del'), und: $('#lp-t-und'), fail: $('#lp-t-fail'), retry: $('#lp-t-retry'),
+    live: false, belts: { sms: null, email: null }, sent: { sms: 1102, email: 968 }, mailLogged: true
+  };
+  var LOG = [
+    ['14:02:12', 'sms · resumed', 'ok'],
+    ['14:02:11', 'sms · 429 Too Many Requests · channel paused 1 s', 'err'],
+    ['14:02:09', 'email · 503 · retry 2/5 in 0.8 s', 'err'],
+    ['14:02:05', 'campaign approved by Elif K. · 2,070 messages queued', 'human']
+  ];
+  function logItem(l, isNew) {
+    var li = doc.createElement('li');
+    li.className = 'dp-log__item dp-log__item--' + l[2] + (isNew ? ' dp-log__item--new' : '');
+    var t = doc.createElement('time'); t.textContent = l[0];
+    var s = doc.createElement('span'); s.textContent = l[1];
+    li.appendChild(t); li.appendChild(s);
+    return li;
+  }
+  function logReset(full) { S5.log.textContent = ''; (full ? LOG : LOG.slice(3)).forEach(function (l) { S5.log.appendChild(logItem(l, false)); }); }
+  function logLine(i) { if (S5.live) S5.log.insertBefore(logItem(LOG[i], true), S5.log.firstChild); }
+  function rate(el, text, kind) { el.textContent = text; el.className = 'dp-state dp-state--' + kind; }
+  function queueFlap() { DP.flap(S5.queue, (1102 - S5.sent.sms) + (968 - S5.sent.email)); }
+  function smsTick(sent, info) {
+    S5.sent.sms = sent;
+    DP.flap(S5.sentSms, sent);
+    DP.flap(S5.clock, '14:02:' + pad2(6 + Math.min(12, Math.floor(info.t))));
+    var f = sent / 1102, t = info.t;
+    DP.flap(S5.del, Math.round(1079 * Math.max(0, f - 0.04) / 0.96));
+    DP.flap(S5.und, Math.round(14 * f));
+    DP.flap(S5.fail, Math.round(9 * f));
+    DP.flap(S5.retry, t < 5 ? Math.floor(t * 1.6) : t < 6 ? 8 + Math.floor((t - 5) * 20) : Math.min(37, 28 + Math.floor((t - 6) * 1.5)));
+    if (S5.live && t >= 3 && !S5.mailLogged) { S5.mailLogged = true; logLine(2); S5.tag503.hidden = false; }
+    if (S5.live && !info.paused && sent > 0 && sent < 1102) rate(S5.rateSms, '100/s', 'sending');
+    queueFlap();
+  }
+  function smsEvent(name) {
+    if (name === 'pause') { logLine(1); rate(S5.rateSms, '0/s · 429', 'failed'); S5.tag429.hidden = false; }
+    if (name === 'resume') logLine(0);
+    if (name === 'done') {
+      S5.live = false;
+      rate(S5.rateSms, 'done', 'delivered');
+      DP.flap(S5.del, 1079); DP.flap(S5.retry, 37); DP.flap(S5.clock, '14:02:18');
+      DP.circle(S5.dup);
+    }
+  }
+  function emailTick(sent) {
+    S5.sent.email = sent;
+    DP.flap(S5.sentEmail, sent);
+    if (S5.live && sent > 0 && sent < 968) rate(S5.rateEmail, '100/s', 'sending');
+    queueFlap();
+  }
+  function emailEvent(name) { if (name === 'done') rate(S5.rateEmail, 'done', 'delivered'); }
+  function buildBelts(initial) {
+    if (S5.belts.sms) S5.belts.sms.destroy();
+    if (S5.belts.email) S5.belts.email.destroy();
+    S5.belts.sms = DP.conveyor(S5.trackSms, {
+      total: 1102, ratePerSec: 100, pauseAt: 5, pauseFor: 1, initial: initial,
+      retryTickets: [{ seq: 21, label: '503 ↻ 2/5' }, { seq: 70, label: '429 ↻ 2/5' }],
+      onTick: smsTick, onEvent: smsEvent
+    });
+    S5.belts.email = DP.conveyor(S5.trackEmail, {
+      total: 968, ratePerSec: 100, initial: initial,
+      retryTickets: [{ seq: 24, label: '503 ↻ 2/5' }],
+      onTick: emailTick, onEvent: emailEvent
+    });
+  }
+  function prime5() {
+    S5.live = false;
+    S5.mailLogged = false;
+    buildBelts('empty');
+    S5.tag429.hidden = true; S5.tag503.hidden = true;
+    rate(S5.rateSms, 'queued', 'queued'); rate(S5.rateEmail, 'queued', 'queued');
+    DP.circle(S5.dup, { instant: true });
+    var ring = $('.dp-circle__ring', S5.dup); if (ring) ring.remove();
+    logReset(false);
+    if (field) field.run('reset');
+  }
+  function runSend() {
+    if (S5.ran) prime5();
+    S5.ran = true;
+    S5.live = true;
+    rate(S5.rateSms, '100/s', 'sending'); rate(S5.rateEmail, '100/s', 'sending');
+    S5.belts.sms.run(); S5.belts.email.run();
+    if (field) field.run('start');
+  }
+  function settle5() {
+    S5.live = false;
+    S5.mailLogged = true;
+    if (S5.belts.sms) { S5.belts.sms.finish(); S5.belts.email.finish(); } else buildBelts('final');
+    S5.tag429.hidden = false; S5.tag503.hidden = false;
+    rate(S5.rateSms, 'done', 'delivered'); rate(S5.rateEmail, 'done', 'delivered');
+    DP.flap(S5.clock, '14:02:18');
+    DP.circle(S5.dup, { instant: true });
+    logReset(true);
+    if (field) field.run('finish');
+  }
+  $('#lp-replay').addEventListener('click', function () { S5.ran = false; prime5(); runSend(); });
+
+  /* ---------- Scene timing. at: scroll position in scenes (pinned stage). t: seconds after entering (stacked). ---------- */
+  var SC = [
+    { start: 0.78, prime: prime2, settle: settle2, ev: [
+      { at: 0.86, t: 0.1, fn: function () { slipRow(S2.rows[0], 'running'); } },
+      { at: 0.95, t: 0.45, fn: function () { slipRow(S2.rows[0], 'done'); slipRow(S2.rows[1], 'running'); } },
+      { at: 1.02, t: 0.8, fn: function () { level(1); } },
+      { at: 1.14, t: 1.3, fn: function () { level(2); } },
+      { at: 1.26, t: 1.8, fn: function () { level(3); } },
+      { at: 1.38, t: 2.3, fn: function () { level(4); slipRow(S2.rows[1], 'done'); } },
+      { at: 1.47, t: 2.8, fn: function () { slipRow(S2.rows[2], 'running'); } },
+      { at: 1.55, t: 3.15, fn: function () { slipRow(S2.rows[2], 'done'); } }
+    ] },
+    { start: 1.96, prime: prime3, settle: settle3, ev: [
+      { at: 2.08, t: 0.15, fn: printSms },
+      { at: 2.17, t: 0.6, fn: printEmail },
+      { at: 2.42, t: 2.2, fn: function () { check(0, true); } },
+      { at: 2.48, t: 2.45, fn: function () { check(1, true); } },
+      { at: 2.54, t: 2.7, fn: function () { check(2, true); } },
+      { at: 2.6, t: 2.95, fn: function () { check(3, true); slipRow(S3.row, 'done'); } }
+    ] },
+    { start: 3.0, prime: prime4, settle: settle4, ev: [
+      { at: 3.2, t: 0.35, fn: sign }
+    ] },
+    { start: 3.94, prime: prime5, settle: settle5, ev: [
+      { at: 4.07, t: 0.35, fn: runSend }
+    ] }
+  ];
+  function settleAll() {
+    SC.forEach(function (sc) { sc.settle(); sc.primed = false; sc.dirty = false; sc.ev.forEach(function (e) { e.done = false; }); });
+  }
+  // Forward past a threshold fires its event once; scrolling back above a scene re-arms it.
+  function syncEvents(S) {
+    SC.forEach(function (sc) {
+      if (S < sc.start - 0.02) {
+        if (sc.dirty || !sc.primed) { sc.prime(); sc.primed = true; sc.dirty = false; sc.ev.forEach(function (e) { e.done = false; }); }
+        return;
+      }
+      if (!sc.primed) { sc.prime(); sc.primed = true; }
+      sc.ev.forEach(function (e) { if (!e.done && S >= e.at) { e.done = true; sc.dirty = true; e.fn(); } });
+    });
+  }
+
+  /* ---------- The daylight field: 5,000 customers on a plane (pinned stage only) ---------- */
+  function mulberry(seed) {
+    return function () {
+      seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // The same point sprites as DP.constellation: an ink edge lifts Signal orange off the daylight ground.
+  function sprite(fill, edge, ring) {
+    var c = doc.createElement('canvas'); c.width = c.height = 64;
+    var g = c.getContext('2d'), r = ring ? 16 : 26;
+    if (ring) {
+      g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fillStyle = ring; g.fill();
+      g.beginPath(); g.arc(32, 32, 20.5, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill();
+    }
+    g.beginPath(); g.arc(32, 32, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill();
+    g.lineWidth = ring ? 3 : 4; g.strokeStyle = edge; g.stroke();
+    var hl = g.createRadialGradient(27, 25, 0, 27, 25, r);
+    hl.addColorStop(0, 'rgba(255,255,255,.38)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.beginPath(); g.arc(32, 32, r, 0, Math.PI * 2); g.fillStyle = hl; g.fill();
+    return c;
+  }
+  function spiral(n) {
+    var pts = [];
+    for (var j = 0; j < n; j++) { var a = j * 2.39996323, r = Math.sqrt((j + 0.5) / n); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    pts.sort(function (p, q) { return q[0] - p[0]; }); // rightmost first: the queue drains from the side facing the gate
+    return pts;
+  }
+  // Offsets inside the stage, ignoring transforms, so canvas anchors stay put while GSAP moves captions.
+  function rel(el) {
+    var x = 0, y = 0, n = el;
+    while (n && n !== stage) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    return { x: x, y: y, w: el.offsetWidth, h: el.offsetHeight };
+  }
+  // Send model, identical to the conveyors: 100/s per channel; SMS holds 1 s at t = 5 for the 429.
+  function smsSent(T) { return T <= 0 ? 0 : T < 5 ? 100 * T : T < 6 ? 500 : Math.min(1102, 500 + 100 * (T - 6)); }
+  function mailSent(T) { return T <= 0 ? 0 : Math.min(968, 100 * T); }
+  function smsDepart(m) { return m < 500 ? Math.floor(m / 10) * 0.1 : 6 + Math.floor((m - 500) / 10) * 0.1; }
+  function mailDepart(m) { return Math.floor(m / 10) * 0.1; }
+
+  function makeField(canvas) {
+    var N = 5000, FOC = [0.16, 0.3], FINAL = 1284, MAXLIT = 2300, D0 = 2.75, Q = 90;
+    var rnd = mulberry(20261125), i;
+    var X = new Float32Array(N), Z = new Float32Array(N), U = new Float32Array(N), DIST = new Float32Array(N), KEY = new Float32Array(N), JIT = new Float32Array(N);
+    for (i = 0; i < N; i++) {
+      var a = i * 2.39996323 + (rnd() - 0.5) * 0.35, r = Math.sqrt((i + 0.5) / N) * (0.96 + rnd() * 0.06);
+      X[i] = Math.cos(a) * r; Z[i] = Math.sin(a) * r;
+      var dx = X[i] - FOC[0], dz = Z[i] - FOC[1];
+      DIST[i] = Math.sqrt(dx * dx + dz * dz);
+      KEY[i] = DIST[i] * 0.7 + rnd() * 0.62;
+      U[i] = rnd(); JIT[i] = rnd() * 2 - 1;
+    }
+    var order = [];
+    for (i = 0; i < N; i++) order.push(i);
+    order.sort(function (p, q) { return KEY[p] - KEY[q]; });
+    // The final audience: 786 both, 316 SMS only, 182 email only. A customer keeps its channel.
+    var FCLS = new Uint8Array(N), smsM = new Int16Array(N), emM = new Int16Array(N), ns = 0, ne = 0;
+    smsM.fill(-1); emM.fill(-1);
+    order.slice(0, FINAL).sort(function (p, q) { return U[p] - U[q]; }).forEach(function (id, k) {
+      FCLS[id] = k < 786 ? 3 : k < 1102 ? 1 : 2;
+      if (FCLS[id] !== 2) smsM[id] = ns++;
+      if (FCLS[id] !== 1) emM[id] = ne++;
+    });
+    var SLOT_S = spiral(ns), SLOT_E = spiral(ne);
+
+    var A0 = new Float32Array(N), A1 = new Float32Array(N), C0 = new Uint8Array(N), C1 = new Uint8Array(N), DL = new Float32Array(N);
+    var GX = new Float32Array(N), GY = new Float32Array(N), KN = new Float32Array(N);
+    var tStart = 0, animating = false, DUR = 0.6;
+    var ctx = canvas.getContext('2d'), W = 0, H = 0, dpr = 1, boxes = {}, LS = null, LE = null;
+    var SPR = [null, sprite('#F25A1D', '#B43C08'), sprite('#2A5BD7', '#2148B8'), sprite('#F25A1D', '#B43C08', '#2A5BD7'), sprite('#46606A', '#0F2530')];
+    var ringT0 = null, ringDur = 1.3, flashT = null, runT0 = null, spin = 0, lastTs = null;
+    var o = { x: 0, y: 0, a: 1 };
+
+    function prog(id, tn) {
+      if (!animating) return 1;
+      var v = (tn - tStart) / 1000 - DL[id];
+      return v <= 0 ? 0 : v >= DUR ? 1 : DP.ease.inOut(v / DUR);
+    }
+    function assign(count, coloured, instant) {
+      var tn = now(), tA = new Uint8Array(N), tC = new Uint8Array(N), k, id;
+      for (k = 0; k < count; k++) { id = order[k]; tA[id] = 1; tC[id] = coloured ? FCLS[id] : 4; }
+      for (id = 0; id < N; id++) {
+        if (instant) { A0[id] = A1[id] = tA[id]; C0[id] = C1[id] = tC[id]; continue; }
+        var e = prog(id, tn);
+        A0[id] = A0[id] + (A1[id] - A0[id]) * e;
+        C0[id] = e < 0.5 ? C0[id] : C1[id];
+        A1[id] = tA[id]; C1[id] = tC[id];
+        DL[id] = DIST[id] * 0.35 + U[id] * 0.06;
+      }
+      animating = !instant; tStart = tn;
+    }
+    function plane(b) {
+      var top = b.y + b.h * 0.17, bottom = b.y + b.h * 0.84, K = (bottom - top) / (1 / 1.75 - 1 / 3.75);
+      return { cx: b.x + b.w / 2, K: K, HY: top - K / 3.75, SX: Math.min(b.w * 0.4, (bottom - top) * 1.9), lift: Math.max(6, b.h * 0.036), top: top, h: b.h, gs: clamp(b.h / 420, 0.85, 1.7), ls: clamp(b.h / 520, 0.85, 1.25) };
+    }
+    // Camera keyframes along the story: [scroll S, box, plane dim].
+    var KF = [[0, 'b1', 1], [0.6, 'b1', 1], [0.88, 'b2', 1], [1.86, 'b2', 1], [2.02, 'b3', 0.5], [2.86, 'b3', 0.5], [3.02, 'b4', 0.95], [3.8, 'b4', 0.95], [3.98, 'b5', 0.4], [5, 'b5', 0.4]];
+    function cam(S) {
+      var k = 0;
+      while (k < KF.length - 2 && S > KF[k + 1][0]) k++;
+      var A = KF[k], B = KF[k + 1], u = ss((S - A[0]) / (B[0] - A[0])), p = boxes[A[1]], q = boxes[B[1]];
+      return { x: lerp(p.x, q.x, u), y: lerp(p.y, q.y, u), w: lerp(p.w, q.w, u), h: lerp(p.h, q.h, u), dim: lerp(A[2], B[2], u) };
+    }
+    function lane(belt, slots, sms, cr, beltsX) {
+      var b = rel(belt), y = b.y + b.h / 2;
+      var rx = Math.min(cr.w * 0.27, 72), cx = cr.x + Math.max(rx + 6, cr.w * 0.34), gx = cr.x + cr.w - 16;
+      return { y: y, cx: cx, rx: rx, ry: Math.min(b.h * 0.42, 32), gx: gx, slotX: beltsX, ql: Math.max(20, gx - 6 - (cx + rx * 0.85)), slots: slots, sms: sms };
+    }
+    function measure() {
+      W = stage.clientWidth; H = stage.clientHeight;
+      if (!W || !H) return false;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      boxes.b1 = { x: 0, y: 0.35 * H, w: 1.25 * W, h: H };
+      boxes.b2 = rel($('.lp-s2 .lp-const'));
+      boxes.b3 = { x: 0.2 * W, y: 0.52 * H, w: 0.82 * W, h: 0.62 * H };
+      var c4 = rel($('.lp-crowd--s4'));
+      boxes.b4 = c4.h > 90 ? { x: c4.x - c4.w * 0.1, y: c4.y - c4.h * 0.12, w: c4.w * 1.2, h: c4.h * 1.25 } : { x: 0, y: 0.58 * H, w: 0.45 * W, h: 0.42 * H };
+      boxes.b5 = { x: 0.05 * W, y: 0.68 * H, w: 0.9 * W, h: 0.5 * H };
+      var cr = rel($('.lp-crowd--s5')), bx = rel($('.lp-belts')).x;
+      LS = lane($('#lp-belt-sms'), SLOT_S, true, cr, bx);
+      LE = lane($('#lp-belt-email'), SLOT_E, false, cr, bx);
+      return true;
+    }
+    function project(P, c, s, x, z) {
+      var xr = x * c - z * s, zr = x * s + z * c, d = D0 - zr, k = D0 / d;
+      o.x = P.cx + xr * P.SX * k; o.y = P.HY + P.K / d; o.a = k;
+    }
+    function rimPath(P, c, s, ox, oz, R, from, to, gat, fx, fy) {
+      ctx.beginPath();
+      var steps = Math.max(2, Math.round(72 * (to - from) / (Math.PI * 2)));
+      for (var k = 0; k <= steps; k++) {
+        var t = from + (to - from) * k / steps;
+        project(P, c, s, ox + Math.cos(t) * R, oz + Math.sin(t) * R);
+        var px = o.x, py = o.y;
+        if (gat) { py -= P.lift * (1 + 0.9 * gat); px += (fx - px) * gat * 0.3; py += (fy - py) * gat * 0.3; }
+        if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+    }
+    function dot(img, x, y, rr, alpha, ringed) {
+      if (alpha <= 0.01 || !img) return;
+      var size = ringed ? rr * 3.2 : rr * 64 / 26;
+      ctx.globalAlpha = alpha > 1 ? 1 : alpha;
+      ctx.drawImage(img, x - size / 2, y - size / 2, size, size);
+    }
+    function bloom(x, y, r, rgb, a) {
+      if (a <= 0.005 || r <= 0) return;
+      var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // Where message m of a channel is at send time T: in its cluster, in the queue, through the gate, or gone into the slot.
+    function place(m, L, T) {
+      var total = L.sms ? 1102 : 968, sent = L.sms ? smsSent(T) : mailSent(T), step = sent >= total ? total : Math.floor(sent / 10) * 10;
+      if (m < step) {
+        var age = T - (L.sms ? smsDepart(m) : mailDepart(m));
+        if (age < 0.24) { o.x = L.gx + (L.slotX + 4 - L.gx) * clamp(age / 0.24, 0, 1); o.y = L.y + ((m % 10) - 4.5) * 1.3; o.a = 1; }
+        else o.a = 0;
+        return;
+      }
+      var q = m - step, sl = L.slots[m], sx = L.cx + sl[0] * L.rx, sy = L.y + sl[1] * L.ry;
+      o.a = 1;
+      if (q >= Q) { o.x = sx; o.y = sy; return; }
+      var f = q / Q, fx = L.gx - 5 - f * L.ql, fy = L.y + JIT[m % N] * L.ry * 0.7 * Math.pow(f, 0.7);
+      if (f > 0.6) { var w = ss((f - 0.6) / 0.4); fx = lerp(fx, sx, w); fy = lerp(fy, sy, w); }
+      o.x = fx; o.y = fy;
+    }
+    function gate(L, colour, a) {
+      if (a <= 0.01) return;
+      ctx.globalAlpha = a; ctx.strokeStyle = colour; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(L.gx, L.y - 20); ctx.lineTo(L.gx, L.y + 20); ctx.stroke();
+    }
+
+    function draw(S, tn, ts) {
+      if (!W) return;
+      if (lastTs !== null) spin += Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      var C = cam(S), P = plane(C);
+      var th = -0.5 + Math.sin(spin * 0.16) * 0.26 + S * 0.06, c = Math.cos(th), s = Math.sin(th);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, W, H);
+      // The plane: a faint rim and an inner ring, so the points read as standing on a surface.
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = C.dim;
+      ctx.strokeStyle = 'rgba(15,37,48,.12)';
+      rimPath(P, c, s, 0, 0, 1.05, 0, Math.PI * 2, 0); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(15,37,48,.06)';
+      rimPath(P, c, s, 0, 0, 0.55, 0, Math.PI * 2, 0); ctx.stroke();
+      // Ground: every customer, in three depth classes, one fill each.
+      var paths = [new Path2D(), new Path2D(), new Path2D()], id, k;
+      for (id = 0; id < N; id++) {
+        var xr = X[id] * c - Z[id] * s, zr = X[id] * s + Z[id] * c, d = D0 - zr, kk = D0 / d, kn = (kk - 0.733) / 0.838;
+        GX[id] = P.cx + xr * P.SX * kk; GY[id] = P.HY + P.K / d; KN[id] = kn;
+        if (GY[id] > H + 4 || GX[id] < -4 || GX[id] > W + 4) continue;
+        var gs = (0.9 + 0.9 * kn) * P.gs;
+        paths[kn < 0.33 ? 0 : kn < 0.66 ? 1 : 2].rect(GX[id] - gs / 2, GY[id] - gs / 2, gs, gs);
+      }
+      ctx.fillStyle = '#3E5A66';
+      var al = [0.16, 0.27, 0.4];
+      for (k = 0; k < 3; k++) { ctx.globalAlpha = al[k] * C.dim; ctx.fill(paths[k]); }
+      // Aerial perspective: mist over the far rows, under the lit points so they stay crisp.
+      ctx.globalAlpha = 1;
+      var m0 = P.top - P.h * 0.08, mist = ctx.createLinearGradient(0, m0, 0, P.top + P.h * 0.2);
+      mist.addColorStop(0, 'rgba(236,243,246,.9)'); mist.addColorStop(1, 'rgba(236,243,246,0)');
+      ctx.fillStyle = mist; ctx.fillRect(0, m0, W, P.h * 0.28);
+
+      var g = S < 1.42 ? 0 : ss((S - 1.44) / 0.32);
+      var sp = ss((S - 3.84) / 0.2);
+      project(P, c, s, FOC[0], FOC[1]);
+      var fx = o.x, fy = o.y - P.lift * 2;
+      var T = runT0 === null ? 0 : (tn - runT0) / 1000;
+
+      // Scene 4: the audience is enclosed, smoothly, while Elif signs; the stamp flashes it.
+      if (ringT0 !== null && sp < 1) {
+        var rp = DP.ease.human(clamp((tn - ringT0) / 1000 / ringDur, 0, 1)), rf = (1 - ss((S - 3.78) / 0.14)) * (1 - sp);
+        if (rp > 0 && rf > 0.01) {
+          ctx.globalAlpha = rf; ctx.strokeStyle = '#F25A1D'; ctx.lineWidth = 2;
+          ctx.shadowColor = 'rgba(242,90,29,.45)'; ctx.shadowBlur = 10;
+          rimPath(P, c, s, FOC[0], FOC[1], 0.62, -Math.PI / 2, -Math.PI / 2 + rp * Math.PI * 2, Math.max(g, 0.6), fx, fy);
+          ctx.stroke(); ctx.shadowBlur = 0;
+        }
+        if (flashT !== null) { var fa = 1 - (tn - flashT) / 700; if (fa > 0) bloom(fx, fy, P.SX * 0.55, '242,90,29', 0.22 * fa * rf); }
+      }
+
+      // Scene 5: two lanes and their rate gates. SMS turns red while it waits out Retry-After.
+      if (sp > 0 && LS) {
+        var running = runT0 !== null && T < 12.1, tick = running ? Math.pow(1 - ((T * 10) % 1), 3) : 0, paused = T >= 5 && T < 6;
+        ctx.setLineDash([2, 6]); ctx.lineWidth = 1; ctx.strokeStyle = '#0F2530';
+        [LS, LE].forEach(function (L) { ctx.globalAlpha = 0.2 * sp; ctx.beginPath(); ctx.moveTo(L.cx + L.rx, L.y); ctx.lineTo(L.slotX, L.y); ctx.stroke(); });
+        ctx.setLineDash([]);
+        if (paused) bloom(LS.gx, LS.y, 46, '208,33,60', 0.24 * sp * (0.75 + 0.25 * Math.sin(tn / 80)));
+        gate(LS, paused ? '#D0213C' : '#F25A1D', sp * (paused ? 0.95 : 0.45 + 0.55 * tick));
+        gate(LE, '#2A5BD7', sp * (0.45 + 0.55 * (T < 9.7 ? tick : 0)));
+      }
+
+      // The audience: lit points rise off the plane, gather, then leave through the gates.
+      var still = true;
+      for (k = 0; k < MAXLIT; k++) {
+        id = order[k];
+        if (A0[id] === 0 && A1[id] === 0) continue;
+        var e = prog(id, tn);
+        if (e < 1) still = false;
+        var lv = A0[id] + (A1[id] - A0[id]) * e, depthK = 0.733 + KN[id] * 0.838;
+        var bx = GX[id], by = GY[id] - lv * P.lift * depthK * (1 + 0.9 * g);
+        if (g > 0) { bx += (fx - bx) * g * 0.3; by += (fy - by) * g * 0.3; }
+        var rr = (1.9 + 1.5 * KN[id]) * P.ls, depth = (0.72 + 0.28 * KN[id]) * (0.5 + 0.5 * C.dim);
+        if (sp <= 0.01 || !LS) {
+          if (C0[id] === C1[id] || e >= 1 || e <= 0) {
+            var cc = e >= 0.5 ? C1[id] : C0[id], aa = C0[id] === C1[id] ? lv : (e >= 0.5 ? A1[id] : A0[id]);
+            dot(SPR[cc], bx, by, rr, aa * depth, cc === 3);
+          } else {
+            dot(SPR[C0[id]], bx, by, rr, A0[id] * (1 - e) * depth, C0[id] === 3);
+            dot(SPR[C1[id]], bx, by, rr, A1[id] * e * depth, C1[id] === 3);
+          }
+          continue;
+        }
+        if (lv < 0.5) continue;
+        if (smsM[id] >= 0) { place(smsM[id], LS, T); dot(SPR[1], lerp(bx, o.x, sp), lerp(by, o.y, sp), lerp(rr, 1.6, sp), o.a * lerp(depth, 0.95, sp), false); }
+        if (emM[id] >= 0) { place(emM[id], LE, T); dot(SPR[2], lerp(bx, o.x, sp), lerp(by, o.y, sp), lerp(rr, 1.6, sp), o.a * lerp(depth, 0.95, sp), false); }
+      }
+      if (animating && still && (tn - tStart) / 1000 > 1.3) animating = false;
+      ctx.globalAlpha = 1;
+    }
+
+    assign(0, false, true);
+    measure();
+    return {
+      measure: measure,
+      draw: draw,
+      level: function (count, coloured, instant) { assign(count, coloured, instant); },
+      ring: function (on, seconds) { ringT0 = on ? now() - (seconds === 0 ? 1e5 : 0) : null; ringDur = seconds || 1.3; if (!on) flashT = null; },
+      flash: function () { flashT = now(); },
+      run: function (what) { runT0 = what === 'start' ? now() : what === 'finish' ? now() - 6e4 : null; }
+    };
+  }
+
+  /* ---------- Pinned, scrubbed stage ---------- */
+  function setupCine() {
+    root.classList.add('lp-cine');
+    var proxy = { s: 0 }, lastS = -1, raf = 0, running = false, inView = true;
+    field = makeField($('.lp-field'));
+    settleAll();
+    SC.forEach(function (sc) { sc.primed = false; });
+
+    var tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: story, start: 'top top', end: 'bottom bottom', scrub: 0.6, invalidateOnRefresh: true } });
+    tl.to(proxy, { s: 5, duration: 5 }, 0);
+    function L(i) { return $('.lp-s' + i, stage); }
+    function layer(i, tin, tout) {
+      var el = L(i), cap = $('.lp-cap', el);
+      if (tin !== null) {
+        tl.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.16 }, tin);
+        tl.fromTo(cap, { y: 44 }, { y: 0, duration: 0.3, ease: 'power2.out' }, tin);
+      }
+      if (tout !== null) {
+        tl.to(el, { autoAlpha: 0, duration: 0.16 }, tout);
+        tl.to(cap, { y: -44, duration: 0.24, ease: 'power1.in' }, tout - 0.04);
+      }
+    }
+    layer(1, null, 0.64);
+    layer(2, 0.78, 1.84);
+    layer(3, 1.96, 2.86);
+    layer(4, 3.0, 3.82);
+    layer(5, 3.94, null);
+    tl.to($('.lp-brief', stage), { y: -70, scale: 0.97, duration: 0.3, ease: 'power1.in' }, 0.5);
+    tl.to($('.lp-cue', stage), { autoAlpha: 0, duration: 0.1 }, 0.05);
+    // Copy panels rise out of the haze like screens tilting up, settle leaning back, then fall away.
+    var pS = $('.lp-pnl--sms'), pE = $('.lp-pnl--email');
+    tl.fromTo(pS, { rotationX: 62, rotationY: -16, y: 190, z: -320, autoAlpha: 0, transformPerspective: 1400 }, { rotationX: 2, rotationY: -6, y: 0, z: 0, autoAlpha: 1, duration: 0.32, ease: 'power2.out' }, 1.98);
+    tl.fromTo(pE, { rotationX: 62, rotationY: 14, y: 230, z: -380, autoAlpha: 0, transformPerspective: 1400 }, { rotationX: 2, rotationY: 5, y: 0, z: 0, autoAlpha: 1, duration: 0.34, ease: 'power2.out' }, 2.04);
+    tl.to(pS, { rotationX: -28, y: -90, z: -220, duration: 0.24, ease: 'power1.in' }, 2.82);
+    tl.to(pE, { rotationX: -28, y: -60, z: -260, duration: 0.24, ease: 'power1.in' }, 2.84);
+    tl.fromTo($('.lp-s4__sheet'), { y: 70, rotationX: 10, transformPerspective: 1200 }, { y: 0, rotationX: 0, duration: 0.3, ease: 'power2.out' }, 3.0);
+    tl.fromTo($('.lp-s5__meter'), { y: 40 }, { y: 0, duration: 0.3, ease: 'power2.out' }, 3.94);
+    tl.fromTo($('.lp-haze--a'), { yPercent: 0 }, { yPercent: -9, duration: 5 }, 0);
+    tl.fromTo($('.lp-haze--b'), { yPercent: 0, xPercent: 0 }, { yPercent: 7, xPercent: -4, duration: 5 }, 0);
+
+    var railBtns = $$('.lp-rail button'), fill = $('.lp-rail__fill');
+    function syncRail(S) {
+      var idx = S < 0.7 ? 0 : S < 1.9 ? 1 : S < 2.93 ? 2 : S < 3.88 ? 3 : 4;
+      railBtns.forEach(function (b, i) { if (i === idx) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+      fill.style.transform = 'scaleX(' + (S / 5).toFixed(4) + ')';
+    }
+    function go(e) {
+      var b = e.target.closest('[data-go]');
+      if (!b || !story.contains(b)) return;
+      e.preventDefault();
+      var st = tl.scrollTrigger, target = parseFloat(b.getAttribute('data-go'));
+      window.scrollTo({ top: st.start + (target / 5) * (st.end - st.start), behavior: 'smooth' });
+    }
+    story.addEventListener('click', go);
+
+    function loop(ts) {
+      raf = requestAnimationFrame(loop);
+      var S = proxy.s;
+      if (S !== lastS) { lastS = S; syncEvents(S); syncRail(S); }
+      field.draw(S, now(), ts);
+    }
+    function start() { if (!running && inView && !doc.hidden) { running = true; raf = requestAnimationFrame(loop); } }
+    function stop() { running = false; cancelAnimationFrame(raf); }
+    var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; if (inView) start(); else stop(); }) : null;
+    if (io) io.observe(story);
+    function onVis() { if (doc.hidden) stop(); else start(); }
+    doc.addEventListener('visibilitychange', onVis);
+    var rsT = 0;
+    function onResize() { clearTimeout(rsT); rsT = setTimeout(function () { if (field) field.measure(); }, 120); }
+    window.addEventListener('resize', onResize);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { if (field) { field.measure(); ScrollTrigger.refresh(); } });
+    syncEvents(0);
+    syncRail(0);
+    start();
+
+    return function () {
+      stop();
+      if (io) io.disconnect();
+      doc.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('resize', onResize);
+      story.removeEventListener('click', go);
+      railBtns.forEach(function (b) { b.removeAttribute('aria-current'); });
+      field = null;
+      root.classList.remove('lp-cine');
+      settleAll();
+    };
+  }
+
+  /* ---------- Stacked scenes: final at rest; each plays once as it comes into view ---------- */
+  function setupStack(motion) {
+    root.classList.remove('lp-cine');
+    constel = DP.constellation($('.lp-const .dp-constellation__canvas'), { lit: 1284, sms: 1102, email: 968, seed: 20261125, focus: [0.16, 0.3] });
+    settleAll();
+    var timers = [], io = null;
+    if (motion && 'IntersectionObserver' in window) {
+      var targets = [[SC[0], $('.lp-s2 .lp-dies')], [SC[1], $('.lp-s3 .lp-panels')], [SC[2], $('.lp-s4 .dp-signoff')], [SC[3], $('.lp-s5 .lp-belts')]];
+      io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          io.unobserve(en.target);
+          var sc = en.target._lpScene;
+          sc.prime();
+          sc.ev.forEach(function (e) { timers.push(setTimeout(e.fn, e.t * 1000)); });
+        });
+      }, { rootMargin: '0px 0px -22% 0px' });
+      targets.forEach(function (p) { p[1]._lpScene = p[0]; io.observe(p[1]); });
+    }
+    return function () {
+      if (io) io.disconnect();
+      timers.forEach(clearTimeout);
+      if (constel) { constel.destroy(); constel = null; }
+    };
+  }
+
+  // Conveyors show their finished run until a scene plays them.
+  buildBelts('final');
+
+  if (window.gsap && window.ScrollTrigger) {
+    gsap.registerPlugin(ScrollTrigger);
+    // 'any' always matches: GSAP only calls the setup when at least one condition does.
+    gsap.matchMedia().add({ big: '(min-width: 960px) and (min-height: 620px)', reduce: '(prefers-reduced-motion: reduce)', any: 'all' }, function (ctx) {
+      var c = ctx.conditions;
+      if (c.big && !c.reduce) {
+        try { return setupCine(); } catch (err) {
+          root.classList.remove('lp-cine');
+          if (window.console) console.error(err);
+          return setupStack(true);
+        }
+      }
+      return setupStack(!c.reduce);
+    });
+  } else {
+    setupStack(!DP.reduced());
+  }
+})();
+</script>
+</body>
+</html>
