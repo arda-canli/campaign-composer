@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T13 (insight endpoints), FE2b (components + Go SMS parts fix), T9b (Anthropic client) — git worktrees. Next: FE2c (stream-driven components), FE3 |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T9b (Anthropic client), FE2c (stream-driven components) — git worktrees. Next: FE3b (campaigns + system), FE3a (sign-in, after approval), FE4 compose |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,28 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T13 and FE2b merged; FE2c started.**
+  - **T13 (insight endpoints):**
+    - funnel: prefix + leave-one-out, ≤4 CRM counts in flight, `narrowest` = a condition index (0-based; the UI shows `steps[narrowest+1]`)
+    - sample `{rule_version, customers}`, seeded by `campaign:version`
+    - stats in one repeatable-read snapshot: reasons with labels, attempts/retries, latency percentiles, a per-second series and its 1 s peak
+    - the provider's `max_in_any_second` (a sliding window)
+    - `/v1/system` + postgres/worker probes, River queue depth, pacer state
+  - **T13 catches:**
+    - `GREATEST(0, NULL)` = 0 had counted never-accepted messages as instant.
+    - `date_part` instead of numeric `extract(epoch)` (327 → 83 ms).
+  - **T13 at 100k messages:** stats 152 ms, system 20 ms, provider stats 210 ms; no index needed. `latencies` spills a 5.5 MB sort at 1M rows: T12 re-measures.
+  - **Orchestrator fix in review (test-first):** a saved rule the CRM refuses → 409 "edit the rule", not 503. Compose gained `WORKER_URL`.
+  - **Smoke on main after T13:** PASS; all 6 services up. The provider's `max_in_any_second` was 93 SMS / 96 email (cap 100; aligned peak 89/91).
+    - Reasons were labelled (`30005` "Unknown or inactive phone number" ×9, …).
+    - The funnel: 5,000 → İstanbul 1,685 → cart 30 d 1,398 → no purchase 1,147.
+  - **FE2b:**
+    - 22 components with gallery markup; a dev-only gallery route, checked absent from the build
+    - motion fixes: slip without `ms`; the conveyor after `destroy`
+    - 821 web tests; 54 mutants killed; a headless Chrome check of the interactions
+  - **The Go `AnalyzeSMS` now packs parts greedily (handset billing) and empty = 0 parts.** This supersedes the T3a note "Parts=1 for empty text accepted". The Go-written golden file (83 cases) agrees with the browser counter on everything.
+  - **FE3 split:** FE3a sign-in (after Gate A approval of `app-signin.html`) and FE3b campaigns + system.
 
 - **2026-11-27 — T10b merged: one `docker compose up`, nginx `web`, smoke test (DL2). FE2b parity tripwire fired.**
   - **T10b:**
@@ -577,7 +599,7 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
       - its own advisory lock around goose
       - `prod` mode accepted but behaving like mock until T11
   - **T3a** brought signing and content (mutation-checked).
-    - Its open questions are answered: the decomposed-İ pair it chose is the correct one; `PerPart` and `Parts=1` for empty text are accepted.
+    - Its open questions are answered: the decomposed-İ pair it chose is the correct one; `PerPart` is accepted. (`Parts=1` for empty text was accepted then and superseded on 2026-11-27: empty = 0 parts.)
     - The "Merhaba" fallback reads oddly ("Selam Merhaba"). It's moot while `first_name` is NOT NULL in crm; revisit if names can be missing.
   - **T3b** brought the segment DSL. A review fix changed the attribute contradiction check to the logical rule: an allowed set that ends up empty, rather than a literal overlap.
   - **Docker gotcha:** the old Docker Desktop (20.10) hangs on `docker pull`. The T2 implementer fetched the base images by hand and ran `docker load`. Recommend the user update Docker Desktop.
