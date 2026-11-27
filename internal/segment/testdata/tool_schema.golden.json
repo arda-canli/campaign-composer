@@ -1,0 +1,170 @@
+{
+  "additionalProperties": false,
+  "description": "Audience rule: every condition must hold (AND). There is no OR; to match any of several values, use one attribute condition with op in and several values.",
+  "properties": {
+    "conditions": {
+      "description": "1 to 10 conditions, all of which must hold.",
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "description": "Match a text attribute: the customer's value is one of the listed values (op in) or none of them (op not_in).",
+            "properties": {
+              "field": {
+                "description": "Attribute to match. city (City of residence; known values: İstanbul, Ankara, İzmir, Şanlıurfa, Bartın; up to 10 values of at most 40 characters); language (Preferred language code; known values: tr, en; up to 2 values of at most 5 characters).",
+                "enum": [
+                  "city",
+                  "language"
+                ],
+                "type": "string"
+              },
+              "op": {
+                "description": "in: the value is one of values. not_in: the value is none of values.",
+                "enum": [
+                  "in",
+                  "not_in"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "attribute",
+                "type": "string"
+              },
+              "values": {
+                "description": "At least 1 value. Where the field has known values, copy them exactly as listed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "type",
+              "field",
+              "op",
+              "values"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Compare a whole-number attribute with a bound.",
+            "properties": {
+              "field": {
+                "description": "Number to compare. age (Age of the customer, 13 to 120 years).",
+                "enum": [
+                  "age"
+                ],
+                "type": "string"
+              },
+              "op": {
+                "description": "gte: at least value. lte: at most value.",
+                "enum": [
+                  "gte",
+                  "lte"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "number",
+                "type": "string"
+              },
+              "value": {
+                "description": "Whole number inside the field's range.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "field",
+              "op",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Match customers by what they did, or did not do, in the last N days.",
+            "properties": {
+              "days": {
+                "description": "Window length in whole days, 1 to 365, counted back from now.",
+                "type": "integer"
+              },
+              "event": {
+                "description": "Event to look for. cart_add (The customer added a product to their cart); purchase (The customer completed a purchase); product_view (The customer viewed a product page).",
+                "enum": [
+                  "cart_add",
+                  "purchase",
+                  "product_view"
+                ],
+                "type": "string"
+              },
+              "min_count": {
+                "description": "Whole number, 1 to 1000: how many times the event must have happened. Only counts with occurred_within_days; with not_occurred_within_days send 1.",
+                "type": "integer"
+              },
+              "op": {
+                "description": "occurred_within_days: it happened at least min_count times in the window. not_occurred_within_days: it did not happen at all in the window.",
+                "enum": [
+                  "occurred_within_days",
+                  "not_occurred_within_days"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "event",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event",
+              "op",
+              "days",
+              "min_count"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Compare the customer's spend with a bound: total purchase amount in TRY within the last N days.",
+            "properties": {
+              "amount": {
+                "description": "Amount in TRY, 0 to 10,000,000.",
+                "type": "number"
+              },
+              "days": {
+                "description": "Window length in whole days, 1 to 365, counted back from now.",
+                "type": "integer"
+              },
+              "op": {
+                "description": "gte: spent at least amount. lte: spent at most amount.",
+                "enum": [
+                  "gte",
+                  "lte"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "spend",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "op",
+              "amount",
+              "days"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "conditions"
+  ],
+  "type": "object"
+}

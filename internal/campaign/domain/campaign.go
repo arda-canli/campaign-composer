@@ -1,0 +1,100 @@
+package domain
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/arda-canli/campaign-composer/internal/segment"
+)
+
+// Campaign is a marketer's campaign: the brief, what Claude proposed, and
+// where sending stands. Text fields that are not set yet are empty strings;
+// the store maps them to SQL NULL.
+type Campaign struct {
+	// ID is a UUIDv7, so IDs sort by creation time.
+	ID     uuid.UUID
+	Name   string
+	Brief  string
+	Status CampaignStatus
+
+	// Rule is the normalised audience rule, nil until one is proposed.
+	Rule            *segment.Rule
+	RuleDescription string
+
+	SMSBody      string
+	EmailSubject string
+	EmailBody    string
+
+	// Audience is the last count shown to the marketer, nil until counted.
+	Audience *Audience
+
+	ApprovedBy string
+	ApprovedAt *time.Time
+
+	// MaterializeCursor is owned by the materialise job: its progress per
+	// channel, as JSON. It is never nil after a read.
+	MaterializeCursor json.RawMessage
+	MaterializedAt    *time.Time
+	CompletedAt       *time.Time
+	FailureReason     string
+
+	// Version is bumped by every draft edit and every status change, so an
+	// editor holding a stale copy is refused instead of overwriting.
+	Version   int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Audience is the size of the audience at the moment it was counted.
+type Audience struct {
+	Total int `json:"total"`
+	SMS   int `json:"sms"`
+	Email int `json:"email"`
+	// MaxFirstNameLen is the longest first name in the audience per channel,
+	// which the worst-case length check (C1) needs.
+	MaxFirstNameLen ChannelInts `json:"max_first_name_len"`
+}
+
+// ChannelInts holds one number per channel.
+type ChannelInts struct {
+	SMS   int `json:"sms"`
+	Email int `json:"email"`
+}
+
+// CampaignSummary is the list view of a campaign.
+type CampaignSummary struct {
+	ID        uuid.UUID
+	Name      string
+	Status    CampaignStatus
+	Audience  *Audience
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Draft is what an edit of a draft campaign may change. UpdateDraft replaces
+// all of these at once, so a caller edits by reading the campaign, changing
+// the fields it means to and writing the whole draft back; the version check
+// makes that read-modify-write safe.
+type Draft struct {
+	Name            string
+	Rule            *segment.Rule
+	RuleDescription string
+	SMSBody         string
+	EmailSubject    string
+	EmailBody       string
+	Audience        *Audience
+}
+
+// CampaignPatch is what a status transition may set along the way. A nil or
+// empty field leaves the stored value alone.
+type CampaignPatch struct {
+	ApprovedBy        *string
+	ApprovedAt        *time.Time
+	Audience          *Audience
+	MaterializeCursor json.RawMessage
+	MaterializedAt    *time.Time
+	CompletedAt       *time.Time
+	FailureReason     *string
+}

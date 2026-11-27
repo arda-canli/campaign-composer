@@ -1,0 +1,37 @@
+# Throwaway Postgres for `make test`. Deliberately separate from
+# docker-compose.yml: it is tuned for speed, not durability, and it publishes
+# a host port so `go test` on the host can reach it.
+name: campaign-composer-test
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    ports:
+      - "55432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    # The official image keeps PGDATA under /var/lib/postgresql from 18 on.
+    tmpfs:
+      - /var/lib/postgresql
+    # Safe only because the data is disposable: no fsync, no WAL
+    # full-page writes. Integration tests each create their own database, so
+    # the connection limit is raised well above the default 100.
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - max_connections=300
+    healthcheck:
+      # -h 127.0.0.1 matters: during first start the image runs a temporary
+      # server that listens on the unix socket only, and a socket check would
+      # report healthy before the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 30

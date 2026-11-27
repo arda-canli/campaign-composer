@@ -1,0 +1,599 @@
+<title>Campaign Composer Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: single reading column (max ~1180px); the system diagram spans full width in its own scroll box, details follow as stacked sections */
+:root {
+  --bg: #EEF1F4;
+  --surface: #FFFFFF;
+  --ink: #17202A;
+  --muted: #5A6675;
+  --line: #C9D1DA;
+  --edge: #46525F;
+  --app: #3B4CCA;
+  --sms: #0B7A84;
+  --email: #B4541E;
+  --ok: #2F7D3B;
+  --bad: #B83227;
+  --zone-browser: #E5E9EE;
+  --zone-app: #E4E7FA;
+  --zone-svc: #DFEDEE;
+  --step-bg: #17202A;
+  --step-fg: #FFFFFF;
+  --code-bg: #F6F8FA;
+  --note-bg: #FFF4E2;
+  --note-ink: #6E4500;
+  --f-sans: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1419; --surface: #171E26; --ink: #E3E9EF; --muted: #93A0AE; --line: #2E3946;
+    --edge: #A9B5C1; --app: #8E9BFF; --sms: #45C4CE; --email: #F2955E; --ok: #6CC57A; --bad: #F07B70;
+    --zone-browser: #161C22; --zone-app: #191F3A; --zone-svc: #12272A;
+    --step-bg: #E3E9EF; --step-fg: #0F1419; --code-bg: #121920; --note-bg: #2A2112; --note-ink: #F2C271;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1419; --surface: #171E26; --ink: #E3E9EF; --muted: #93A0AE; --line: #2E3946;
+  --edge: #A9B5C1; --app: #8E9BFF; --sms: #45C4CE; --email: #F2955E; --ok: #6CC57A; --bad: #F07B70;
+  --zone-browser: #161C22; --zone-app: #191F3A; --zone-svc: #12272A;
+  --step-bg: #E3E9EF; --step-fg: #0F1419; --code-bg: #121920; --note-bg: #2A2112; --note-ink: #F2C271;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-sans); font-size: 16px; line-height: 1.6;
+  padding-inline: 20px; padding-block: 0 72px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 40px; }
+header.top { padding-block: 40px 0; display: grid; gap: 12px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+h2 { margin: 0 0 14px; font-size: 24px; line-height: 1.2; letter-spacing: -.01em; font-weight: 650; text-wrap: balance; }
+h3 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+p { margin: 0 0 12px; max-width: 72ch; }
+.lede { font-size: 18px; color: var(--ink); max-width: 70ch; margin: 0; }
+.status {
+  display: inline-flex; gap: 8px; align-items: center; justify-self: start;
+  font-size: 13.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+  background: var(--note-bg); color: var(--note-ink);
+}
+code, pre { font-family: var(--f-mono); }
+code { font-size: .86em; background: var(--code-bg); border: 1px solid var(--line); padding: 0 5px; border-radius: 4px; }
+pre {
+  margin: 0; font-size: 12.5px; line-height: 1.6; background: var(--code-bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto;
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+pre .c { color: var(--muted); }
+
+/* environment switch */
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 3px; gap: 2px; }
+.seg button {
+  font: 600 14px var(--f-sans); color: var(--muted); background: none; border: 0;
+  padding: 7px 14px; border-radius: 7px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--app); outline-offset: 2px; }
+.env-desc { margin: 0; font-size: 15px; color: var(--ink); max-width: 80ch; min-width: 0; flex: 1 1 380px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend svg { flex: none; }
+
+figure { margin: 0; }
+.diagram-box {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  overflow-x: auto; padding: 8px;
+}
+.diagram-box svg { display: block; width: 100%; height: auto; min-width: 980px; }
+.state-box svg { min-width: 760px; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; max-width: 90ch; }
+
+/* SVG styling */
+.dia text { font-family: var(--f-sans); }
+.zone { stroke: none; }
+.zone-browser { fill: var(--zone-browser); }
+.zone-app { fill: var(--zone-app); }
+.zone-svc { fill: var(--zone-svc); }
+.zone-ext { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 6 5; }
+.t-zone { font-family: var(--f-mono) !important; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; fill: var(--muted); }
+.t-zsub { font-size: 11px; fill: var(--muted); }
+.b { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.b-app { stroke: var(--app); stroke-width: 1.6; }
+.b-sms { stroke: var(--sms); stroke-width: 1.6; }
+.b-email { stroke: var(--email); stroke-width: 1.6; }
+.b-svc { stroke: var(--edge); stroke-width: 1.4; }
+.b-store { stroke: var(--edge); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.b-ext { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.b-ok { stroke: var(--ok); stroke-width: 1.6; }
+.b-bad { stroke: var(--bad); stroke-width: 1.6; }
+.t-title { font-size: 13.5px; font-weight: 650; fill: var(--ink); }
+.t-row { font-size: 11.5px; fill: var(--ink); }
+.t-row .k { font-weight: 650; }
+.t-muted { font-size: 11px; fill: var(--muted); }
+.t-edge { font-family: var(--f-mono) !important; font-size: 10.5px; fill: var(--muted); }
+.divider { stroke: var(--line); stroke-width: 1; }
+.e { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+.e-sms { stroke: var(--sms); }
+.e-email { stroke: var(--email); }
+.e-async { stroke-dasharray: 5 4; }
+.halo { fill: none; stroke: var(--surface); stroke-width: 8; }
+.ah { fill: var(--edge); }
+.ah-sms { fill: var(--sms); }
+.ah-email { fill: var(--email); }
+.step circle { fill: var(--step-bg); }
+.step text { fill: var(--step-fg); font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+.pill rect { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.pill text { font-family: var(--f-mono) !important; font-size: 10.5px; fill: var(--muted); text-anchor: middle; }
+.pill.on.sms rect { fill: var(--sms); stroke: var(--sms); }
+.pill.on.email rect { fill: var(--email); stroke: var(--email); }
+.pill.on text { fill: var(--surface); font-weight: 600; }
+#grp-twilio, #grp-resend { transition: opacity .25s ease; }
+#arch[data-env="demo"] #grp-twilio,
+#arch[data-env="demo"] #grp-resend,
+#arch[data-env="uat"] #grp-twilio { opacity: .18; }
+@media (prefers-reduced-motion: reduce) { #grp-twilio, #grp-resend { transition: none; } }
+
+/* content sections */
+section { display: grid; gap: 14px; min-width: 0; }
+.cols { display: grid; gap: 20px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.cols > * { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.panel ul, .panel ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: s; }
+.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; }
+.steps li::before {
+  counter-increment: s; content: counter(s);
+  display: grid; place-items: center; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%;
+  background: var(--step-bg); color: var(--step-fg); font-size: 12px; font-weight: 700;
+}
+.steps b { font-weight: 650; }
+.table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td .tag { font-family: var(--f-mono); font-size: 12.5px; white-space: nowrap; }
+.mode { font-family: var(--f-mono); font-size: 12.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.mode.mock { color: var(--muted); }
+.mode.prod-sms { color: var(--sms); }
+.mode.prod-email { color: var(--email); }
+.decide { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+.decide li::marker { font-weight: 700; color: var(--muted); }
+.rec { font-size: 12px; font-weight: 600; color: var(--app); white-space: nowrap; }
+.advisor { background: var(--note-bg); color: var(--note-ink); border-radius: 10px; padding: 14px 18px; font-size: 15px; }
+.advisor p { margin: 0; max-width: none; }
+footer { color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Composer · architecture proposal · 2026-11-22</div>
+    <h1>Campaign Composer Architecture</h1>
+    <p class="lede">How our Go app, our three services and the outside APIs talk to each other. SMS and email are our own services. Each runs in <b>mock</b> mode, which simulates the provider and logs every send, or in <b>prod</b> mode, which calls Twilio or Resend. The app can't tell the difference.</p>
+    <span class="status">Proposal · waiting for your approval</span>
+  </header>
+
+  <section aria-labelledby="sys">
+    <h2 id="sys">System</h2>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Environment">
+        <button type="button" data-env="demo" aria-pressed="true">Demo</button>
+        <button type="button" data-env="uat" aria-pressed="false">UAT</button>
+        <button type="button" data-env="prod" aria-pressed="false">Prod (later)</button>
+      </div>
+      <p class="env-desc" id="env-desc"><code>docker compose up</code>. Both services run in mock mode. They log each send, answer the way Twilio and Resend would (including latency, 5xx and 429) and report delivery back. Only the calls to Claude leave the machine.</p>
+    </div>
+    <ul class="legend">
+      <li><svg width="34" height="10" aria-hidden="true"><line x1="1" y1="5" x2="33" y2="5" stroke="currentColor" stroke-width="1.5"/></svg>request</li>
+      <li><svg width="34" height="10" aria-hidden="true"><line x1="1" y1="5" x2="33" y2="5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/></svg>callback or webhook (async)</li>
+      <li><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="currentColor"/></svg>step in the flow below</li>
+      <li><svg width="22" height="12" aria-hidden="true"><rect x="1" y="1" width="20" height="10" rx="2" fill="none" stroke="currentColor" stroke-dasharray="4 3"/></svg>outside our network</li>
+      <li>Faded: not used in the selected environment</li>
+    </ul>
+
+    <figure id="arch" data-env="demo">
+      <div class="diagram-box">
+        <svg class="dia" viewBox="0 0 1260 660" role="img" aria-label="Architecture. The marketer uses the Web UI, which talks to the api role of our Go app over REST and SSE. The api runs a Claude tool-use loop, calls the crm service for audience data, and writes messages and queue jobs to Postgres in one transaction. The worker role takes jobs, paces each channel, re-checks consent with crm, and calls sms-service or email-service. Each of those runs in mock mode or in prod mode, where it calls Twilio or Resend, and posts signed status callbacks back to the api.">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="ah-sms" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-sms" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="ah-email" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-email" d="M0 0 L10 5 L0 10 z"/></marker>
+          </defs>
+
+          <!-- zones -->
+          <rect class="zone zone-browser" x="16" y="16" width="170" height="628" rx="14"/>
+          <text class="t-zone" x="32" y="40">BROWSER</text>
+          <rect class="zone zone-app" x="226" y="16" width="380" height="628" rx="14"/>
+          <text class="t-zone" x="242" y="40">OUR APP</text>
+          <text class="t-zsub" x="590" y="40" text-anchor="end">one Go binary · two roles</text>
+          <rect class="zone zone-svc" x="726" y="124" width="236" height="520" rx="14"/>
+          <text class="t-zone" x="742" y="148">OUR SERVICES</text>
+          <text class="t-zsub" x="742" y="164">internal network only</text>
+          <rect class="zone zone-ext" x="1022" y="16" width="222" height="628" rx="14"/>
+          <text class="t-zone" x="1038" y="40">INTERNET</text>
+
+          <!-- browser -->
+          <rect class="b" x="32" y="60" width="138" height="40" rx="8"/>
+          <text class="t-title" x="101" y="85" text-anchor="middle">Marketer</text>
+          <line class="e" x1="101" y1="100" x2="101" y2="150" marker-end="url(#ah)"/>
+          <text class="t-edge" x="109" y="129">brief</text>
+          <rect class="b b-app" x="32" y="150" width="138" height="100" rx="8"/>
+          <text class="t-title" x="101" y="177" text-anchor="middle">Web UI</text>
+          <text class="t-muted" x="101" y="195" text-anchor="middle">Vue 3</text>
+          <text class="t-row" x="101" y="217" text-anchor="middle">compose · review</text>
+          <text class="t-row" x="101" y="235" text-anchor="middle">live dashboard</text>
+
+          <!-- browser <-> api -->
+          <line class="e" x1="170" y1="180" x2="244" y2="180" marker-end="url(#ah)"/>
+          <text class="t-edge" x="207" y="173" text-anchor="middle">REST</text>
+          <g class="step"><circle cx="207" cy="153" r="8"/><text x="207" y="156.5">1</text></g>
+          <line class="e" x1="244" y1="226" x2="170" y2="226" marker-end="url(#ah)"/>
+          <text class="t-edge" x="207" y="242" text-anchor="middle">SSE</text>
+          <g class="step"><circle cx="207" cy="257" r="8"/><text x="207" y="260.5">3</text></g>
+
+          <!-- api -->
+          <rect class="b b-app" x="244" y="56" width="344" height="228" rx="10"/>
+          <text class="t-title" x="262" y="82">api</text>
+          <text class="t-muted" x="572" y="82" text-anchor="end">role=api</text>
+          <line class="divider" x1="262" y1="94" x2="570" y2="94"/>
+          <text class="t-row" x="262" y="118"><tspan class="k">Composer</tspan> · Claude tool-use loop over our tools</text>
+          <text class="t-row" x="262" y="142"><tspan class="k">Validate</tspan> · rule DSL, ≤160 / ≤80 chars, variables</text>
+          <text class="t-row" x="262" y="166"><tspan class="k">Approve</tspan> · message rows + jobs in one transaction</text>
+          <text class="t-row" x="262" y="190"><tspan class="k">Status intake</tspan> · verify signature, apply once</text>
+          <text class="t-row" x="262" y="214"><tspan class="k">Live</tspan> · SSE for drafts and counters</text>
+          <text class="t-muted" x="262" y="266">/metrics · /healthz · /readyz</text>
+
+          <!-- api <-> campaign-db -->
+          <line class="e" x1="320" y1="284" x2="320" y2="318" marker-end="url(#ah)"/>
+          <text class="t-edge" x="330" y="305">writes · 1 tx</text>
+          <g class="step"><circle cx="304" cy="301" r="8"/><text x="304" y="304.5">4</text></g>
+          <line class="e" x1="500" y1="318" x2="500" y2="284" marker-end="url(#ah)"/>
+          <text class="t-edge" x="510" y="305">NOTIFY</text>
+
+          <!-- campaign-db -->
+          <rect class="b b-store" x="244" y="318" width="344" height="80" rx="10"/>
+          <text class="t-title" x="262" y="342">campaign-db</text>
+          <text class="t-muted" x="572" y="342" text-anchor="end">Postgres</text>
+          <text class="t-row" x="262" y="366">campaigns · messages with a state machine</text>
+          <text class="t-row" x="262" y="386"><tspan class="k">River jobs</tspan> = the queue · retries · DLQ</text>
+
+          <!-- campaign-db <-> worker -->
+          <line class="e" x1="320" y1="398" x2="320" y2="428" marker-end="url(#ah)"/>
+          <text class="t-edge" x="330" y="418">claims job</text>
+          <line class="e" x1="500" y1="428" x2="500" y2="398" marker-end="url(#ah)"/>
+          <text class="t-edge" x="510" y="418">state</text>
+
+          <!-- worker -->
+          <rect class="b b-app" x="244" y="428" width="344" height="200" rx="10"/>
+          <text class="t-title" x="262" y="452">worker</text>
+          <text class="t-muted" x="572" y="452" text-anchor="end">role=worker</text>
+          <line class="divider" x1="262" y1="464" x2="570" y2="464"/>
+          <text class="t-row" x="262" y="486"><tspan class="k">Pace</tspan> · token bucket, 100/s per channel</text>
+          <text class="t-row" x="262" y="508"><tspan class="k">Pause</tspan> · whole channel on 429 until Retry-After</text>
+          <text class="t-row" x="262" y="530"><tspan class="k">Consent</tspan> · batch re-check with crm</text>
+          <text class="t-row" x="262" y="552"><tspan class="k">Render</tspan> · {{first_name}}, limits checked again</text>
+          <text class="t-row" x="262" y="574"><tspan class="k">Dedupe</tspan> · Idempotency-Key = message id</text>
+          <text class="t-row" x="262" y="596"><tspan class="k">Retry</tspan> · 5xx/timeout with backoff; 4xx → failed</text>
+          <text class="t-muted" x="262" y="617">/metrics · /healthz</text>
+
+          <!-- api <-> Claude -->
+          <line class="e" x1="588" y1="88" x2="1038" y2="88" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <text class="t-edge" x="830" y="80" text-anchor="middle">tool-use loop · HTTPS · streaming</text>
+          <g class="step"><circle cx="634" cy="88" r="8"/><text x="634" y="91.5">2</text></g>
+
+          <!-- api -> crm -->
+          <line class="e" x1="588" y1="214" x2="742" y2="214" marker-end="url(#ah)"/>
+          <text class="t-edge" x="684" y="206" text-anchor="middle">tool calls</text>
+          <text class="t-edge" x="684" y="236" text-anchor="middle">recipients</text>
+          <g class="step"><circle cx="612" cy="214" r="8"/><text x="612" y="217.5">2</text></g>
+          <g class="step"><circle cx="630" cy="232" r="8"/><text x="630" y="235.5">4</text></g>
+
+          <!-- worker -> crm (consent re-check) -->
+          <polyline class="e" points="588,444 716,444 716,244 742,244" marker-end="url(#ah)"/>
+          <text class="t-edge" x="708" y="344" text-anchor="middle" transform="rotate(-90 708 344)">consent re-check</text>
+
+          <!-- worker -> services -->
+          <line class="e e-sms" x1="588" y1="474" x2="742" y2="474" marker-end="url(#ah-sms)"/>
+          <text class="t-edge" x="705" y="466" text-anchor="middle">send</text>
+          <g class="step"><circle cx="612" cy="474" r="8"/><text x="612" y="477.5">5</text></g>
+          <line class="e e-email" x1="588" y1="582" x2="742" y2="582" marker-end="url(#ah-email)"/>
+          <text class="t-edge" x="705" y="574" text-anchor="middle">send</text>
+          <g class="step"><circle cx="612" cy="582" r="8"/><text x="612" y="585.5">5</text></g>
+
+          <!-- status callbacks (drawn over the edges they cross) -->
+          <path class="halo" d="M668 600 V270"/>
+          <path class="e e-async" d="M742 500 H668 M742 608 H668 V262 H588" marker-end="url(#ah)"/>
+          <text class="t-edge" x="660" y="350" text-anchor="middle" transform="rotate(-90 660 350)">signed status callbacks</text>
+          <g class="step"><circle cx="628" cy="262" r="8"/><text x="628" y="265.5">7</text></g>
+
+          <!-- crm -->
+          <rect class="b b-svc" x="742" y="180" width="204" height="80" rx="10"/>
+          <text class="t-title" x="758" y="204">crm</text>
+          <text class="t-muted" x="930" y="204" text-anchor="end">~5k seeded users</text>
+          <text class="t-row" x="758" y="228">rule DSL → parameterized SQL</text>
+          <text class="t-row" x="758" y="248">count · sample · find · consent</text>
+          <line class="divider" x1="844" y1="260" x2="844" y2="272"/>
+          <rect class="b b-store" x="742" y="272" width="204" height="34" rx="8"/>
+          <text class="t-row" x="758" y="294">crm-db · its own database</text>
+
+          <!-- sms-service -->
+          <rect class="b b-sms" x="742" y="428" width="204" height="92" rx="10"/>
+          <text class="t-title" x="758" y="452">sms-service</text>
+          <g class="pill sms on" id="pill-sms-mock"><rect x="758" y="462" width="52" height="20" rx="10"/><text x="784" y="476">mock</text></g>
+          <g class="pill sms" id="pill-sms-prod"><rect x="816" y="462" width="52" height="20" rx="10"/><text x="842" y="476">prod</text></g>
+          <text class="t-muted" x="758" y="505" id="sms-note">Twilio-like · logs every send</text>
+          <g class="step"><circle cx="946" cy="428" r="8"/><text x="946" y="431.5">6</text></g>
+
+          <!-- email-service -->
+          <rect class="b b-email" x="742" y="536" width="204" height="92" rx="10"/>
+          <text class="t-title" x="758" y="560">email-service</text>
+          <g class="pill email on" id="pill-email-mock"><rect x="758" y="570" width="52" height="20" rx="10"/><text x="784" y="584">mock</text></g>
+          <g class="pill email" id="pill-email-prod"><rect x="816" y="570" width="52" height="20" rx="10"/><text x="842" y="584">prod</text></g>
+          <text class="t-muted" x="758" y="613" id="email-note">Resend-like · logs every send</text>
+          <g class="step"><circle cx="946" cy="536" r="8"/><text x="946" y="539.5">6</text></g>
+
+          <!-- Claude -->
+          <rect class="b b-ext" x="1038" y="56" width="190" height="66" rx="10"/>
+          <text class="t-title" x="1054" y="82">Claude API</text>
+          <text class="t-muted" x="1054" y="104">Messages · tools · stream</text>
+
+          <!-- Twilio -->
+          <g id="grp-twilio">
+            <line class="e e-sms" x1="946" y1="452" x2="1038" y2="452" marker-end="url(#ah-sms)"/>
+            <text class="t-edge" x="992" y="444" text-anchor="middle">REST</text>
+            <line class="e e-sms e-async" x1="1038" y1="496" x2="946" y2="496" marker-end="url(#ah-sms)"/>
+            <text class="t-edge" x="992" y="512" text-anchor="middle">webhook</text>
+            <rect class="b b-ext" x="1038" y="428" width="190" height="92" rx="10"/>
+            <text class="t-title" x="1054" y="452">Twilio</text>
+            <text class="t-muted" x="1054" y="474">SMS · prod mode only</text>
+            <text class="t-muted" x="1054" y="494">X-Twilio-Signature</text>
+          </g>
+
+          <!-- Resend -->
+          <g id="grp-resend">
+            <line class="e e-email" x1="946" y1="560" x2="1038" y2="560" marker-end="url(#ah-email)"/>
+            <text class="t-edge" x="992" y="552" text-anchor="middle">REST</text>
+            <line class="e e-email e-async" x1="1038" y1="604" x2="946" y2="604" marker-end="url(#ah-email)"/>
+            <text class="t-edge" x="992" y="620" text-anchor="middle">webhook</text>
+            <rect class="b b-ext" x="1038" y="536" width="190" height="92" rx="10"/>
+            <text class="t-title" x="1054" y="560">Resend</text>
+            <text class="t-muted" x="1054" y="582">email · prod mode only</text>
+            <text class="t-muted" x="1054" y="602">Svix signature</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Each box is a container. api and worker run the same Go binary in two roles, and sms-service and email-service run one binary twice. Every database lives on one Postgres server, one database per owner, and no service reads another's database. Use the switch above to see what each environment turns on.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="flow">
+    <h2 id="flow">How a campaign moves</h2>
+    <ol class="steps">
+      <li><div><b>Brief.</b> The marketer types a brief in the Web UI. It reaches api over REST.</div></li>
+      <li><div><b>Compose.</b> api runs the Claude tool-use loop. Claude asks for tools: audience schema, count, sample and customer lookup. api checks each tool's arguments, runs it against crm and returns the result. Claude finishes by calling a strict <code>propose_campaign</code> tool with a segment rule, SMS and email. api validates the proposal against the rule DSL, the ≤160 / ≤80 character limits and the known variables. If it fails, api returns the errors to Claude for a bounded number of repair attempts.</div></li>
+      <li><div><b>Review.</b> The proposal streams to the UI over SSE as Claude writes it. The marketer edits it (each edit is validated again) and approves.</div></li>
+      <li><div><b>Approve.</b> api asks crm for the recipients who consented on each channel. In one transaction it writes a message row for each recipient × channel, plus that row's River job. The row's unique key makes a second approval harmless.</div></li>
+      <li><div><b>Send.</b> worker claims jobs, paces each channel at 100 per second and re-checks consent in batches. It renders <code>{{first_name}}</code>, then calls sms-service or email-service once per message with an <code>Idempotency-Key</code>.</div></li>
+      <li><div><b>Deliver.</b> In mock mode the service simulates the provider: it logs the send, answers 202, 429 or 5xx with realistic latency, then plays out the delivery. In prod mode it calls Twilio or Resend and checks the signature on their webhooks.</div></li>
+      <li><div><b>Track.</b> The service posts a signed status callback to api. api applies it once and updates the counters, and Postgres <code>NOTIFY</code> pushes the change to the dashboard over SSE.</div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="states">
+    <h2 id="states">Message states</h2>
+    <figure>
+      <div class="diagram-box state-box">
+        <svg class="dia" viewBox="0 0 960 205" role="img" aria-label="Message state machine. queued goes to sending when the worker claims the job. sending goes to accepted on a 202, back to queued on 429, 5xx or timeout, or to failed on a 4xx or after the last attempt. accepted goes to delivered or undelivered when the provider's callback arrives.">
+          <defs>
+            <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+          </defs>
+          <rect class="b b-svc" x="30" y="80" width="120" height="40" rx="20"/>
+          <text class="t-title" x="90" y="105" text-anchor="middle">queued</text>
+          <rect class="b b-svc" x="250" y="80" width="120" height="40" rx="20"/>
+          <text class="t-title" x="310" y="105" text-anchor="middle">sending</text>
+          <rect class="b b-svc" x="470" y="80" width="120" height="40" rx="20"/>
+          <text class="t-title" x="530" y="105" text-anchor="middle">accepted</text>
+          <rect class="b b-ok" x="760" y="40" width="140" height="40" rx="20"/>
+          <text class="t-title" x="830" y="65" text-anchor="middle">delivered</text>
+          <rect class="b b-bad" x="760" y="120" width="140" height="40" rx="20"/>
+          <text class="t-title" x="830" y="145" text-anchor="middle">undelivered</text>
+          <rect class="b b-bad" x="250" y="155" width="120" height="40" rx="20"/>
+          <text class="t-title" x="310" y="180" text-anchor="middle">failed</text>
+
+          <line class="e" x1="150" y1="100" x2="250" y2="100" marker-end="url(#ah2)"/>
+          <text class="t-edge" x="200" y="92" text-anchor="middle">claimed</text>
+          <line class="e" x1="370" y1="100" x2="470" y2="100" marker-end="url(#ah2)"/>
+          <text class="t-edge" x="420" y="92" text-anchor="middle">202</text>
+          <polyline class="e e-async" points="590,100 670,100 670,60 760,60" marker-end="url(#ah2)"/>
+          <polyline class="e e-async" points="670,100 670,140 760,140" marker-end="url(#ah2)"/>
+          <text class="t-edge" x="630" y="92" text-anchor="middle">callback</text>
+          <line class="e" x1="310" y1="120" x2="310" y2="155" marker-end="url(#ah2)"/>
+          <text class="t-edge" x="320" y="142">4xx or last attempt</text>
+          <path class="e" d="M290 80 C 290 30, 110 30, 110 80" marker-end="url(#ah2)"/>
+          <text class="t-edge" x="200" y="32" text-anchor="middle">429 · 5xx · timeout → retry later</text>
+        </svg>
+      </div>
+      <figcaption>States only move forward, so a late "sent" callback can't overwrite "delivered". The worker marks a message <i>sending</i> before it calls the service. If it crashes, River hands the job out again. The retry reuses the same Idempotency-Key, so the service answers with its original 202 instead of sending twice. An email bounce counts as undelivered.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="contract">
+    <h2 id="contract">App ↔ service contract</h2>
+    <p>The same contract serves both modes and both channels; email adds <code>subject</code>, <code>html</code> and <code>text</code>. It follows the providers' own conventions: an API key going in, signed webhooks coming out.</p>
+    <div class="cols">
+      <pre><code><span class="c"># worker → sms-service</span>
+POST /v1/messages
+Authorization: Bearer ${SMS_SERVICE_TOKEN}
+Idempotency-Key: 3f2b9c1e-…   <span class="c"># uuid5(campaign, recipient, channel)</span>
+Content-Type: application/json
+
+{"to": "+90 5xx xxx xx xx",
+ "body": "Merhaba Ayşe, sepetindekiler seni bekliyor. Bugüne özel %30 indirim!"}
+
+<span class="c"># responses</span>
+202  {"id": "sms_01JD…", "status": "accepted"}
+202  same body again for a repeated Idempotency-Key
+429  Retry-After: 1      <span class="c"># worker pauses the whole SMS channel</span>
+503  or timeout          <span class="c"># retry with backoff + jitter</span>
+422  {"code": "invalid_number"}   <span class="c"># failed, no retry</span></code></pre>
+      <pre><code><span class="c"># sms-service → api</span>
+POST /internal/delivery-events
+X-Signature: t=1795366991,v1=9c1f…
+             <span class="c"># HMAC-SHA256(secret, t + "." + body)</span>
+
+{"event_id": "evt_01JD…",
+ "message_id": "3f2b9c1e-…",
+ "status": "delivered",
+ "occurred_at": "2026-11-22T17:03:11Z"}
+
+<span class="c"># api: reject a bad signature or a t older than 5 min,</span>
+<span class="c"># insert event_id once (ON CONFLICT DO NOTHING),</span>
+<span class="c"># move the message state forward only.</span></code></pre>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h3>Secure</h3>
+        <ul>
+          <li>Only the Web UI and api publish ports. crm, the two services and Postgres sit on an internal Docker network.</li>
+          <li>Every call into a service carries that service's bearer token, the way Twilio and Resend authenticate callers. Any other token gets a 401.</li>
+          <li>Callbacks are signed with HMAC-SHA256 over a timestamp and the body. A replayed or stale callback is rejected.</li>
+          <li>In prod mode a service trusts a provider webhook only after verifying <code>X-Twilio-Signature</code> or Resend's Svix signature.</li>
+          <li>In prod mode a service refuses any recipient that isn't on its allowlist. In UAT that list holds only your own inbox.</li>
+          <li>Secrets come from <code>.env</code>. Phone numbers and emails are masked in logs. Request bodies are size-limited and validated (E.164 numbers, email syntax, content limits).</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Efficient</h3>
+        <ul>
+          <li>One message per request over keep-alive connections. 100 requests a second per channel is cheap, and each message keeps its own idempotency and 429 result.</li>
+          <li>A send returns <code>202</code> straight away and status arrives by callback, so no request waits for delivery.</li>
+          <li>Both sides enforce limits. The worker paces itself, and the service answers 429 with Retry-After. A 429 pauses the whole channel, so jobs don't retry one by one.</li>
+          <li>Jobs are inserted in the same transaction as the message rows, so approval and enqueue can't drift apart.</li>
+          <li>Consent is re-checked in batches of up to 100 recipients, not one call per message.</li>
+          <li>Worker concurrency is bounded. <code>/metrics</code> has histograms for provider latency and rate-limit wait.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>What mock mode does</h3>
+      <p>Mock mode is the spec's "mock provider that imitates a real service". The services stay simple on purpose. All retry and rate-limit logic lives in the worker, where it can be seen and tested.</p>
+      <ul>
+        <li>Logs every request it receives (with the recipient masked) and keeps it for inspection.</li>
+        <li>Enforces a real limit (for example 120 messages a second), and also injects random 429s with Retry-After, 5xx errors and latency at rates set in config. The randomness is seeded so tests are reproducible.</li>
+        <li>Answers a repeated Idempotency-Key with the original 202 and doesn't send again.</li>
+        <li>Plays out the lifecycle the real provider would report (accepted → delivered, or undelivered) and retries its callback up to 3 times.</li>
+        <li>Has "magic" recipients that always fail in a known way, for tests.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="envs">
+    <h2 id="envs">Environments</h2>
+    <div class="table-box">
+      <table>
+        <thead><tr><th></th><th>Demo · <code>docker compose up</code></th><th>UAT</th><th>Tests · <code>make test</code></th><th>Prod (later)</th></tr></thead>
+        <tbody>
+          <tr><td>Claude</td><td>real, key from <code>.env</code></td><td>real</td><td>mock LLM</td><td>real</td></tr>
+          <tr><td>sms-service</td><td><span class="mode mock">mock</span></td><td><span class="mode mock">mock</span></td><td><span class="mode mock">mock</span></td><td><span class="mode prod-sms">prod → Twilio</span></td></tr>
+          <tr><td>email-service</td><td><span class="mode mock">mock</span></td><td><span class="mode prod-email">prod → Resend</span> allowlist</td><td><span class="mode mock">mock</span></td><td><span class="mode prod-email">prod → Resend</span></td></tr>
+          <tr><td>Real messages</td><td>none</td><td>email to your own inbox</td><td>none</td><td>yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="reqs">
+    <h2 id="reqs">Where each case requirement lives</h2>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>Part</th><th>Requirements</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>api · composer and validation</td><td class="tag">F1 F2 F3 A1 C1 C2 AI1 AI2</td><td>Tool-use loop, strict proposal, backend validation, LLM behind an interface so tests use a mock.</td></tr>
+          <tr><td>crm</td><td class="tag">A1 A2 RS2</td><td>The rule DSL compiles to parameterized SQL. Consent per channel. Seeded users and events.</td></tr>
+          <tr><td>campaign-db + River</td><td class="tag">F4 S2</td><td>Unique key per campaign × recipient × channel. Jobs enqueued in the same transaction.</td></tr>
+          <tr><td>worker</td><td class="tag">S1 S2 A2</td><td>Pacing, channel pause on 429, retries, idempotency key, consent re-check.</td></tr>
+          <tr><td>sms-service / email-service, mock mode</td><td class="tag">RS3 F6</td><td>Imitates Twilio and Resend, with injected errors, latency and 429s. Nothing real is sent.</td></tr>
+          <tr><td>api · status intake and SSE</td><td class="tag">F5 T1</td><td>Signed callbacks applied once, live counters.</td></tr>
+          <tr><td>every service</td><td class="tag">T1</td><td><code>/metrics</code>, <code>/healthz</code>, <code>/readyz</code> (checks the database and the queue).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="decide">
+    <h2 id="decide">Decide next</h2>
+    <div class="advisor"><p>The Fable advisor reviewed this proposal before you saw it. I adopted its points on the River queue, three binaries, one message per request, bearer tokens with signed callbacks, the channel-wide 429 pause, the deterministic idempotency key, batched consent checks, the state machine and NOTIFY-driven SSE. I didn't adopt two of its suggestions. It wanted to drop the customer-lookup tool, but your single-customer example needs it. It wanted to drop the Twilio driver, which is your call (item 6).</p></div>
+    <ol class="decide">
+      <li><b>Three binaries, six containers.</b> <code>app</code> (api and worker roles), <code>provider</code> (run twice: SMS and email), <code>crm</code>, plus the Web UI and one Postgres. Every boundary stays visible without five codebases. <span class="rec">Recommended</span></li>
+      <li><b>Queue: River on Postgres.</b> Jobs go in with the message rows in one transaction, so no outbox relay is needed. River has delayed retries, unique jobs and a discarded state for the DLQ built in. 200 messages a second in total is light work for Postgres. The alternatives, NATS JetStream and RabbitMQ, each add a second system to run. <span class="rec">Recommended</span></li>
+      <li><b>One message per request, no batch endpoint.</b> Twilio has no batch send, and per-message idempotency and 429 handling stay simple. <span class="rec">Recommended</span></li>
+      <li><b>Auth:</b> a bearer token per service for calls in, and HMAC-signed callbacks out. mTLS is the production upgrade. <span class="rec">Recommended</span></li>
+      <li><b>Data:</b> one Postgres server with one database per owner: campaign, crm and messaging. <span class="rec">Recommended</span></li>
+      <li><b>Twilio driver.</b> You want prod mode to call Twilio, but UAT SMS stays in mock mode, so the driver would only ever run against a fake Twilio in tests. The advisor suggests a stub to save time. I suggest building it thin, after the core works.</li>
+      <li><b>Demo without an API key:</b> fall back to the mock LLM and show a visible "mock LLM" banner, so <code>docker compose up</code> always works for reviewers. <span class="rec">Recommended</span></li>
+      <li><b>Delivery status in UAT:</b> Resend's webhooks can't reach a laptop without a tunnel, so in prod mode email-service polls Resend for status instead. <span class="rec">Recommended</span></li>
+      <li><b>Mailpit:</b> left out. Mock emails show up in the service's log and in the dashboard preview.</li>
+    </ol>
+  </section>
+
+  <footer>Requirement IDs (F1, A1, S2, …) refer to <code>rules.md</code> §1. Approved decisions live in <code>DECISIONS.md</code>; provider research is in <code>docs/research/01-messaging-providers.md</code>.</footer>
+</div>
+
+<script>
+(function () {
+  var ENV = {
+    demo: {
+      sms: 'mock', email: 'mock',
+      smsNote: 'Twilio-like · logs every send',
+      emailNote: 'Resend-like · logs every send',
+      desc: '<code>docker compose up</code>. Both services run in mock mode. They log each send, answer the way Twilio and Resend would (including latency, 5xx and 429) and report delivery back. Only the calls to Claude leave the machine.'
+    },
+    uat: {
+      sms: 'mock', email: 'prod',
+      smsNote: 'Twilio-like · logs every send',
+      emailNote: 'calls Resend · allowlist on',
+      desc: 'Email goes out for real through Resend. Without a domain, Resend delivers only to the account owner’s inbox, and email-service refuses anyone not on the allowlist. SMS stays in mock mode.'
+    },
+    prod: {
+      sms: 'prod', email: 'prod',
+      smsNote: 'calls the Twilio API',
+      emailNote: 'calls the Resend API',
+      desc: 'Later. Both services call the real providers. Twilio can’t reach Turkish numbers without a company-registered sender ID, so a launch in Turkey would add a driver for a local SMS provider.'
+    }
+  };
+  var fig = document.getElementById('arch');
+  var desc = document.getElementById('env-desc');
+  var buttons = document.querySelectorAll('.seg button');
+
+  function setEnv(name) {
+    var cfg = ENV[name];
+    if (!cfg) return;
+    fig.setAttribute('data-env', name);
+    ['sms', 'email'].forEach(function (ch) {
+      document.getElementById('pill-' + ch + '-mock').classList.toggle('on', cfg[ch] === 'mock');
+      document.getElementById('pill-' + ch + '-prod').classList.toggle('on', cfg[ch] === 'prod');
+    });
+    document.getElementById('sms-note').textContent = cfg.smsNote;
+    document.getElementById('email-note').textContent = cfg.emailNote;
+    desc.innerHTML = cfg.desc;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.env === name)); });
+    try { localStorage.setItem('arch-env', name); } catch (e) {}
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { setEnv(b.dataset.env); });
+  });
+
+  var saved = null;
+  try { saved = localStorage.getItem('arch-env'); } catch (e) {}
+  if (saved && ENV[saved]) setEnv(saved);
+})();
+</script>

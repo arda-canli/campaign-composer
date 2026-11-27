@@ -1,0 +1,131 @@
+<title>Composer Design Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Archivo:wdth,wght@125,900&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, then three equal direction cards that stack on phones. Light only (U10). */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #15171c; --muted: #5b616e; --line: #dde1e8; --accent: #2b4bd6;
+  --f-body: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 var(--f-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 64px; display: grid; gap: 36px; }
+header { display: grid; gap: 12px; max-width: 68ch; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; font-weight: 700; }
+p { margin: 0; }
+.lede { color: var(--muted); font-size: 17px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.prev { aspect-ratio: 16 / 10; max-width: 100%; position: relative; overflow: hidden; }
+.body { padding: 18px 20px 20px; display: grid; gap: 12px; align-content: start; }
+.body h2 { margin: 0; font-size: 20px; }
+.tag { font: 500 12px/1 var(--f-mono); color: var(--muted); }
+.body ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); font-size: 15px; }
+.open { justify-self: start; display: inline-flex; gap: 8px; align-items: center; padding: 9px 14px; border-radius: 8px; background: var(--accent); color: var(--surface); font-weight: 600; text-decoration: none; }
+.open:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.notes { display: grid; gap: 10px; max-width: 72ch; border-top: 1px solid var(--line); padding-top: 24px; }
+.notes h2 { font-size: 18px; margin: 0; }
+.notes li { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .92em; }
+
+/* Mini previews: each one paints its own direction, so its colors are fixed by design and set explicitly. */
+.pa { background: #ffffff; color: #0b0b0b; border-bottom: 3px solid #0b0b0b; }
+.pa .tk { position: absolute; left: 7%; top: 14%; right: 22%; bottom: 16%; border: 3px solid #0b0b0b; background: #ffd400; box-shadow: 7px 7px 0 #0b0b0b; padding: 10px 12px; display: grid; align-content: space-between; }
+.pa .tk b { font: 900 clamp(18px, 3vw, 26px)/0.95 "Archivo", "Arial Black", sans-serif; font-stretch: 125%; text-transform: uppercase; }
+.pa .tk span { font: 500 11px/1.2 var(--f-mono); }
+.pa .st { position: absolute; right: 6%; top: 46%; transform: rotate(-12deg); border: 3px solid #1f3bff; color: #1f3bff; padding: 4px 8px; font: 900 13px/1 "Archivo", "Arial Black", sans-serif; letter-spacing: .06em; background: #ffffff; }
+.pb { background: #fbfbfa; color: #111316; border-bottom: 1px solid #dcdcd8; }
+.pb .gridl { position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(17,19,22,.07) 1px, transparent 1px); background-size: calc(100% / 12) 100%; }
+.pb .num { position: absolute; left: 8%; top: 18%; font: 300 clamp(40px, 7vw, 64px)/1 "Hanken Grotesk", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.pb .num small { font-size: .38em; color: #6b6f76; }
+.pb .rule { position: absolute; left: 8%; right: 8%; bottom: 22%; height: 14px; background-image: linear-gradient(to right, #111316 1px, transparent 1px); background-size: 8px 100%; opacity: .55; }
+.pb .fill { position: absolute; left: 8%; width: 60%; bottom: 22%; height: 14px; background-image: linear-gradient(to right, #e4322b 1px, transparent 1px); background-size: 8px 100%; }
+.pb .lbl { position: absolute; left: 8%; bottom: 10%; font: 500 11px/1 var(--f-mono); color: #6b6f76; }
+.pc { background: linear-gradient(180deg, #C6DCE6 0%, #DAE8EE 40%, #EFF5F6 62%, #D4E0E4 100%); color: #0F2530; border-bottom: 1px solid #D8E2E5; }
+.pc .dots { position: absolute; inset: 0; background-image: radial-gradient(circle at 58% 42%, rgba(242,90,29,.95) 0 2.5px, transparent 3.5px), radial-gradient(circle at 63% 50%, rgba(242,90,29,.9) 0 2.5px, transparent 3.5px), radial-gradient(circle at 54% 52%, rgba(242,90,29,.85) 0 2px, transparent 3px), radial-gradient(circle at 70% 46%, rgba(42,91,215,.9) 0 2px, transparent 3px), radial-gradient(circle at 66% 58%, rgba(42,91,215,.85) 0 2px, transparent 3px), radial-gradient(circle, rgba(62,90,102,.22) 0 1px, transparent 1.5px); background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 18px 18px; background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 62%; }
+.pc .glow { position: absolute; left: 44%; top: 22%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(242,90,29,.22), rgba(242,90,29,0) 70%); }
+.pc .panel { position: absolute; right: 7%; top: 14%; width: 30%; height: 26%; border-radius: 10px; background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 18px 30px -18px rgba(20,50,65,.45); transform: perspective(400px) rotateY(-10deg); }
+.pc b { position: absolute; left: 8%; bottom: 16%; font: 600 clamp(17px, 2.8vw, 24px)/1.05 "Bricolage Grotesque", "Arial Narrow", sans-serif; letter-spacing: -.01em; }
+.pc span { position: absolute; left: 8%; bottom: 8%; font: 400 11px/1 var(--f-mono); color: #46606A; }
+@media (prefers-reduced-motion: no-preference) { .open { transition: transform .15s ease; } .open:hover { transform: translateY(-1px); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Gate A · pick a design language</span>
+    <h1>Three directions for Composer</h1>
+    <p class="lede">Each mock is a scroll-driven landing page that tells the same story (brief → audience → copy → approve → paced send), followed by the composer screen, the live send dashboard and a token sheet in the same language. The content is identical across the three, so you're only comparing the design.</p>
+  </header>
+
+  <section class="grid" aria-label="Design directions">
+    <article class="card">
+      <div class="prev pa" role="img" aria-label="Preview of direction A: a yellow work-order ticket with a thick black border and a blue APPROVED stamp">
+        <div class="tk"><b>Work<br>order</b><span>JOB 0142 · SMS 1,102 · EMAIL 968</span></div>
+        <div class="st">APPROVED</div>
+      </div>
+      <div class="body">
+        <span class="tag">A · neo-brutalism</span>
+        <h2>Work Order</h2>
+        <p>A campaign as a print job: thick ink borders, hard shadows, two print inks, mechanical motion.</p>
+        <ul>
+          <li>Rule chips punch out like die-cut labels</li>
+          <li>Copy prints out like receipt tape</li>
+          <li>A rubber stamp marks the human approval</li>
+        </ul>
+        <a class="open" href="a-work-order.html">Open mock A</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="prev pb" role="img" aria-label="Preview of direction B: a large 116 of 160 character count over a fine grid with a ruler gauge">
+        <div class="gridl"></div>
+        <div class="num">116<small> / 160</small></div>
+        <div class="rule"></div><div class="fill"></div>
+        <div class="lbl">SMS · UCS-2 · 2 parts</div>
+      </div>
+      <div class="body">
+        <span class="tag">B · Swiss minimalism</span>
+        <h2>Instrument</h2>
+        <p>A precision instrument: strict grid, hairlines, big tabular numbers, one accent, quiet exact motion.</p>
+        <ul>
+          <li>Lines reveal through masks; numbers count up</li>
+          <li>Gauges fill along a ruler</li>
+          <li>A metronomic grid shows the 100/s cadence</li>
+        </ul>
+        <a class="open" href="b-instrument.html">Open mock B</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="prev pc" role="img" aria-label="Preview of direction C: orange and cobalt points gathering over a pale daylight plane, with a frosted panel">
+        <div class="dots"></div><div class="glow"></div><div class="panel"></div>
+        <b>Daylight Signal</b><span>1,284 points on a daylight plane</span>
+      </div>
+      <div class="body">
+        <span class="tag">C · cinematic, spatial (light)</span>
+        <h2>Daylight Signal</h2>
+        <p>Messages as points of ink on a bright, misty plane. A particle field gathers the audience, splits it by channel and meters it through a gate. Closest to your digitalpanda reference, in daylight.</p>
+        <ul>
+          <li>Canvas particles driven by scroll, with depth and haze</li>
+          <li>Frosted copy panels rise in 3D</li>
+          <li>Would move to three.js in the real app</li>
+        </ul>
+        <a class="open" href="c-daylight-signal.html">Open mock C</a>
+      </div>
+    </article>
+  </section>
+
+  <section class="notes" aria-labelledby="how">
+    <h2 id="how">How to choose</h2>
+    <ul>
+      <li>Open each mock on a laptop and scroll slowly. The landing scenes are pinned and scrubbed by scroll. Phones get a simpler version.</li>
+      <li>Judge the landing page and the app screens separately. The app is what marketers use all day, so it needs to be calm and legible. A mix is fine, for example "C's landing with B's app".</li>
+      <li>Reply with a letter (or a mix) and anything you'd change. The chosen mock becomes the spec for the Vue build.</li>
+      <li>The mocks use GSAP ScrollTrigger and Canvas 2D. For the production landing page, direction C would move to three.js with a baked 3D scene.</li>
+    </ul>
+  </section>
+</div>

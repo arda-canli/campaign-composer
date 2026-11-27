@@ -1,0 +1,88 @@
+version: "2"
+
+run:
+  go: "1.27"
+  timeout: 5m
+
+linters:
+  # "standard" is errcheck, govet, ineffassign, staticcheck and unused.
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell # default locale on purpose: the project docs use British spelling
+    - nilerr
+    - noctx
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - usestdlibvars
+  settings:
+    errcheck:
+      check-type-assertions: true
+    gosec:
+      excludes:
+        # errcheck (enabled via "standard") already reports unchecked errors,
+        # so G104 would only duplicate it.
+        - G104
+    govet:
+      enable-all: true
+      disable:
+        # Struct field ordering is a micro-optimisation that hurts readability.
+        - fieldalignment
+        # Shadowing err in an inner scope is idiomatic Go.
+        - shadow
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: exported
+        - name: increment-decrement
+        - name: var-naming
+        - name: var-declaration
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: indent-error-flow
+        - name: errorf
+        - name: empty-block
+        - name: superfluous-else
+        - name: unused-parameter
+        - name: unreachable-code
+        - name: redefines-builtin-id
+  exclusions:
+    generated: lax
+    # The "comments" preset is deliberately not used: it would silence the
+    # missing-doc-comment findings that the task requires on every export.
+    presets:
+      - std-error-handling
+    rules:
+      # Tests drive handlers with httptest and throwaway servers; the
+      # security linters (G104/G107/G114-style findings) and unused-parameter
+      # on test doubles are noise there, not signal.
+      - path: _test\.go
+        linters:
+          - gosec
+      - path: _test\.go
+        text: "unused-parameter"
+        linters:
+          - revive
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/arda-canli/campaign-composer

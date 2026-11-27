@@ -1,0 +1,424 @@
+# ledger.md — project knowledge & experience log
+
+This is the project's working memory: what we know, what we've learned, and what's still open. Read it at the start of every session and update it at the end of every task.
+
+Conventions:
+- Every entry is dated (YYYY-MM-DD).
+- External facts carry a source.
+- Log entries go newest first.
+- Approved decisions live in `DECISIONS.md`. This file only points to them.
+
+---
+
+## Status
+
+| | |
+|---|---|
+| **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
+| **Deadline** | Tracked by the user, not in this file |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | — (blocked on Gate B: composer design + browser auth; Gate A: final mockups) |
+| **Gate B pending** | Composer design v2 (`docs/plan/composer-design.md`, 5 decisions); browser auth for the campaign API |
+| **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N); OK for local commits (parallel worktrees) |
+| **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
+
+---
+
+## Requirements status
+
+IDs and full wording are in `rules.md` §1, which is the single source of truth. Tick an item only when a test proves it.
+
+| Group | IDs | Status |
+|---|---|---|
+| User flow | F1 F2 F3 F4 F5 F6 | not started |
+| Functional | A1 A2 C1 C2 S1 S2 T1 | not started |
+| AI | AI1 AI2 | not started |
+| Resources | RS1 RS2 RS3 | not started |
+| Deliverables | DL1 DL2 DL3 DL4 DL5 DL6 | DL5 started (`DECISIONS.md`) |
+| Extra | B1 B2 B3 B4 | not started (only after the core) |
+| User's own | U1–U9 | U2, U3, U9 in place (rules, research) |
+
+**Example brief from the case:** "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+
+That is: users in Istanbul who added something to their cart in the last 30 days but didn't buy; send a 30% discount reminder; friendly but short. So the seed data needs:
+- a city per user
+- timestamped events: `cart_add`, `purchase`
+- per-channel consent flags
+
+**From the project notes:**
+- For questions or extra time, reply to the project notes.
+- Scrub API keys and personal data from session exports.
+
+---
+
+## Environment
+
+Checked 2026-11-22.
+
+- **Host:** macOS 26.6.2 on Apple Silicon (arm64), Homebrew 6.0.21.
+- **Docker:**
+  - Docker Desktop is installed, but the **daemon was not running**.
+  - CLI 20.10.23 and Compose v2.15.1, both from early 2023. That Compose version lacks newer features (e.g. `include`, `develop.watch`).
+  - Either upgrade Docker Desktop or stay within v2.15 features. Reviewers will likely run a recent Docker.
+- **Go:** 1.27.4, installed with brew on 2026-11-25. golangci-lint 2.15.0 is also installed (brew).
+- **Node:** 22.14.0, npm 10.9.2.
+- **Git:** `git init` done on 2026-11-25; **no commits yet** (the user hasn't authorized any). GitHub CLI is logged in as `arda-canli`.
+  - Reviewed work is *staged* (`git add`) as the review baseline, so `git diff` shows only unreviewed changes. Staging is not committing.
+  - Until commits are allowed, parallel tasks run in plain copies of the tree under the scratchpad, and the orchestrator merges them back by hand.
+- **Docker:** started on 2026-11-25; the engine is still 20.10.23 / Compose v2.15.1 (no `start_interval` on healthchecks).
+- **Go module cache gotcha (2026-11-25):** `GOPATH` is `~/Documents/goworkspace`, and `~/Documents` is synced to iCloud Drive (a file-provider domain). Tooling hangs intermittently: `go list`, `golangci-lint` and `go test -cover` block in read syscalls.
+  - Workaround: every session and subagent exports `GOMODCACHE` to the session scratchpad (`<scratchpad>/gomodcache`). With that, lint runs in about 4 s.
+  - Permanent fix: the user's call, e.g. `go env -w GOMODCACHE=$HOME/.cache/go-mod`.
+
+---
+
+## Domain knowledge
+
+Each fact carries a date and a source.
+
+The full comparison and its sources are in `docs/research/01-messaging-providers.md` (2026-11-22). The facts most likely to matter later:
+
+**Turkey SMS**
+- International routes to +90 carry only pre-registered alphanumeric sender IDs, and registration needs company documents.
+- Twilio's TR guideline blocks unregistered senders from 2026-11-18.
+- Since 2026-04-01 (BTK), sender IDs are 3–11 characters and not digits-only, and foreign-origin A2P SMS containing URLs isn't carried.
+- An individual's only free way to put our own text on a +90 phone is their own SIM, through an Android gateway app.
+- **iletiMerkezi's free `APITEST` sender sends a fixed test text**, not our content, and only to the account's own phone.
+
+**SMS encoding**
+- GSM-7 fits 160 characters per SMS (153 per part). UCS-2 fits 70 (67 per part).
+- ç, ğ, Ğ, ı, İ, ş, Ş are not in GSM-7. Any one of them makes the whole SMS UCS-2.
+- Turkish operators reserve 5 characters, so the effective limits are 155 (GSM-7) and 65 (UCS-2).
+- No maintained Go library does this (`warthog618/sms` is archived). Write our own small counter if we need one.
+
+**İYS** (Law 6563 and its regulation)
+- Commercial messages need prior consent recorded in İYS, and a platform must check consent before starting a send.
+- Every message needs a free opt-out on the same channel, honoured within 3 business days.
+- Purely transactional notices are exempt.
+- Design consequence: re-check consent right before sending, not only at approval.
+
+**Email bulk-sender rules**
+- Gmail (≈5k/day): SPF, DKIM and aligned DMARC; RFC 8058 one-click unsubscribe; spam rate under 0.10%.
+- Outlook.com (> 5k/day): SPF/DKIM/DMARC must pass since 2025-05-05.
+- Add the `List-Unsubscribe` and `List-Unsubscribe-Post` headers from day one.
+
+**Providers differ in how they signal throttling**
+
+| Provider | Signal |
+|---|---|
+| Resend, Netgsm, Bird | 429 + `Retry-After` |
+| Twilio | 429 with code `20429`; `Retry-After` only "if present" |
+| Mailgun | `X-RateLimit-Reset` in Unix milliseconds |
+| Vonage SMS API | in-body status `"1"` |
+| AWS | HTTP **400** `ThrottlingException` |
+
+Adapters must normalise these, and our mock should exercise several of them.
+
+**Idempotency**
+- Only Resend (`Idempotency-Key`, 24 h), Telnyx and Bird have a real idempotency key; Brevo has a short-TTL key in the body.
+- Everyone else needs our own dedupe.
+- Store the provider's message ID at send time so incoming delivery reports can be matched to the right message.
+
+**Tooling**
+- Mailpit's webhook allows 1 call/s by default (excess is dropped); set `MP_WEBHOOK_LIMIT=0`.
+- Mailpit keeps 500 messages by default (`MP_MAX_MESSAGES`), and its chaos feature only injects SMTP errors.
+- LocalStack needs an auth token since 2026.03.0, so it's unfit for an offline compose.
+
+**Free tiers** (verified 2026-11-22)
+- Resend: 100/day and 3,000/month; without a domain it sends only to your own account inbox.
+- SendGrid: the free plan was retired in May 2025 (now a 60-day trial).
+- SES: no free tier. The sandbox sends only to verified recipients, 200/day.
+
+---
+
+## Claude API notes
+
+Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against the skill before writing code (rules §7).
+
+- **Go SDK:** `github.com/anthropics/anthropic-sdk-go`. Go also has a beta Tool Runner (`client.Beta.Messages.NewToolRunner`), but we own the loop (rules §7).
+- **Default model `claude-opus-5-5`** ($4 / $20 per MTok):
+  - Thinking can't be disabled.
+  - The effort default is **`medium`**, so set it explicitly.
+  - Forced `tool_choice` (`any`/`tool`) returns **400**. Use `auto` plus `strict: true` tools, or structured outputs.
+  - Assistant prefill isn't supported.
+  - Handle `stop_reason: "refusal"` (with `stop_details`). The server-side `fallbacks` option exists (beta).
+- **Structured outputs:** use `output_config.format`; the old `output_format` is deprecated. Strict tools need `strict: true`, plus `additionalProperties: false` and `required` in the schema.
+- **Streaming with client tools:** set `eager_input_streaming: true` on each tool. Validate partial and final tool input ourselves.
+- **SDK retries:** 408/409/429/5xx are retried twice by default. Configure timeouts with `option.WithRequestTimeout`.
+
+---
+
+## Open questions
+
+- **Q2 (design):** How do we stream structured content to the UI and still validate it? Advisor's suggestion: a strict `propose_campaign` tool with `eager_input_streaming: true`; stream its input to the UI, then validate the final JSON in Go. Verify against the `claude-api` skill before building.
+- **Q3 (design):** Is "SMS ≤ 160 characters" counted in characters or GSM-7 septets? The Turkish letters ş, ğ and ı aren't in GSM-7. Current plan: enforce 160 characters as the spec says, and show the encoding and segment count as extra information.
+- **Q4 (user, later):** Which inbox goes on the UAT allowlist? Without a domain, Resend can only deliver to the Resend account owner's address anyway.
+- **Resolved 2026-11-22:**
+  - Deadline: the user tracks it.
+  - Domain: none for now (Resend's own-inbox mode).
+  - UAT SMS: stays mock, so no Android gateway is needed.
+
+---
+
+## Lessons & experiences
+
+- **2026-11-22: Research agents are thorough but slow.** Three broad research prompts took 64, 72 and 109 minutes and about 1.27M subagent tokens in total.
+  - Next time: narrower scopes (fewer providers per agent) and a word cap per section.
+- **2026-11-22: Spot-checks pay off.** All six decision-critical claims held up, but one material catch was missed: iletiMerkezi's free sender delivers a *fixed* test text, not ours.
+  - Lesson: for anything a recommendation rests on, ask the agent what the end user actually *gets or sees*, not only the feature name.
+- **2026-11-22: Confirm the user's mental model before designing.** I proposed a separate fake-provider server copying Twilio's and Resend's APIs. The user meant something different: our own SMS and email services, each with a mock mode and a prod mode.
+  - Lesson: when an option label names a vendor ("Twilio + Resend"), spell out whether we *use* it or *imitate* it.
+- **2026-11-22: The advisor earns its keep on topology.** The Fable review took 2 minutes and changed the design: River instead of a separate broker plus outbox relay, three binaries instead of five, and no batch endpoint.
+  - Two of its points conflicted with the user's explicit requirements (dropping the customer-lookup tool, dropping the Twilio driver). They went to the user instead of being adopted silently.
+- **2026-11-25: The advisor's second pass caught real defects in the plan, not just matters of taste.** It took 5.5 minutes. The findings:
+  - The pacer would have burned slots on messages later skipped for consent.
+  - Slots reserved before a 429 would have fired into a paused provider.
+  - Sleeping until an absolute DB timestamp would have broken under clock skew.
+  - River-based mock lifecycle jobs would have doubled the write load of the system under test.
+  - "±2% at 100/s" with random 429s was an assertion that couldn't hold.
+  - "A unique index proves no duplicates" proves nothing about the sender.
+
+  All adopted (plan revised 2026-11-25). The lesson: ask the advisor specifically *what a skeptical reviewer would reject*.
+- **2026-11-22: The rule stays.** Research goes to Sonnet subagents with a mandatory source URL per fact and an UNVERIFIED flag for the rest. The orchestrator re-checks the facts a decision depends on and records the checks in a verification log.
+
+---
+
+## Log
+
+- **2026-11-27 — T8c merged (lost-callback reconciler).** Full suite (`-race`), vet, lint and compose were clean.
+  - **What it does:**
+    - A leader-only periodic job (30 s) asks the provider about messages stuck in `accepted` (more than 2 min, partial index) and applies the answer through `ApplyDeliveryEvent` with event IDs `reconcile:<id>:<status>`.
+    - **Fix loop:**
+      - rotation via `messages.reconcile_checked_at`, so permanently stuck messages can't starve newer ones
+      - give up after 24 h (`RECONCILE_GIVE_UP_AFTER`) → `undelivered` / `status_unknown`, so a campaign can always complete; never on an unavailable provider
+      - 401/403 stop the channel with one ERROR, since they mean a config problem
+  - **The backend's sending side is complete:** CRM, approval/materialise, paced idempotent send worker, mock providers, callbacks, completion, reconciler, live feed.
+  - **Still to do:** the campaign HTTP API (T6b), the composer (T9a/T9b), `cmd/app` mounting of the live hub and callbacks, the Vue frontend, the walking skeleton (T10), UAT (T11), load tests (T12). All except T12 wait on Gate A/B answers.
+
+- **2026-11-27 — README drafted; T8c (lost-callback reconciler) started.**
+  - `README.md` covers run, test, architecture, a requirement → mechanism → proof table, how AI output was verified, and "Not done yet". It states only what is true today, and is updated as each part lands (DL4).
+  - **T8c:** a leader-only periodic job polls the provider for messages stuck in `accepted` and applies the answer exactly once, using synthetic event IDs `reconcile:<id>:<status>`. Without it, one lost callback keeps a campaign `sending` forever.
+
+- **2026-11-27 — T8b merged (live status hub + SSE).** Full suite (`-race`, `goleak`) and lint were green on the merged tree.
+  - **What it does:**
+    - One LISTEN connection per api process. On loss it is closed and replaced with backoff, and every watched campaign is re-read.
+    - A 250 ms debounce with one shared read per campaign per tick.
+    - A 2 s heartbeat for `approving` and `sending` campaigns, covering the worker's silent transitions.
+    - A latest-wins buffer per subscriber.
+    - An SSE handler that extends its write deadline per write.
+  - **The one real-time wait in the tests** (300 ms, an SSE write deadline past `WriteTimeout`) is accepted: deadlines are wall-clock moments, and the wait can only make the test pass more surely.
+  - **To carry into T6b:**
+    - mount `live.RoutePattern` on the api's main server
+    - run `hub.Run` on the root ctx
+    - `DB_MAX_CONNS` +1 for the held LISTEN connection
+    - `EventSource` can't send `Authorization` (relevant to the auth decision)
+    - the 503s carry `Retry-After`
+  - **Next steps for the README:** no ping on the LISTEN connection, so a half-open TCP connection is detected only by OS keepalive (the heartbeat still covers active campaigns). Identical heartbeat snapshots are not suppressed.
+
+- **2026-11-27 — T4b merged (mock realism); T8b (live hub + SSE) started.** Full suite (`-race`) and lint were green on the merged tree.
+  - **What the mock now does:**
+    - its own GCRA rate limit (default 120/s; burst = limit/10; a replay skips the limiter)
+    - seeded faults: latency 20–120 ms, a random 429 at 0.2%, 5xx at 1%, ack-lost at 0.5% (stored, then 503)
+    - `MOCK_FAULTS=off` for clean runs
+    - recipient-level counters: `GET /v1/stats?campaign_id=` returns duplicate recipients and replays after ack-lost, index-backed
+    - a test drives the app's real `providerclient` against it
+  - **Fix loop:** the seed's `+90555%07d` numbers collided with the magic suffixes (about 10 per 100k customers). Magic SMS now requires the reserved `+90500` prefix. A test generates the real 100k seed and proves none of it is magic.
+  - **Orchestrator config change:** compose passes `MOCK_*` to both provider services through an `x-mock-env` anchor, and `.env.example` documents the knobs and the magic recipients.
+  - **To mention in the README:**
+    - The unfiltered `/v1/stats` is a scan by nature; load harnesses pass `campaign_id`.
+    - Some counters (`rejected`, `rate_limited`, `5xx`) are in-memory since process start and not per campaign.
+
+- **2026-11-27 — T6d merged (a failed campaign stops its queued sends; the pacer is wired in; sizing).** Full suite (`-race`), vet, lint and compose were clean.
+  - `store.FailQueuedMessages` runs in the same transaction as the campaign's failure. A real defect was shown red first: the sender had called the provider twice for messages of a failed campaign.
+  - The worker role builds the pacer from `SMS_RATE_PER_SEC`, `EMAIL_RATE_PER_SEC` (100), `PACER_HEADROOM` (default 0.10) and `PACER_HORIZON` (500 ms). The wiring test asserts that a send took a pacer slot.
+  - Workers default to 64 per queue. The compose worker has `DB_MAX_CONNS` 160 and `DB_MIN_CONNS` 64 (new; validated ≤ max).
+  - **T4b (mock realism)** is in its fix loop. The seed's `+90555%07d` numbers collide with the magic suffixes (about 1 in 10k), so magic SMS numbers move to a reserved `+90500` prefix.
+
+- **2026-11-27 — T6c (approve + materialise + worker wiring) and T7b (pacer) merged; T6d follow-up running.** Full suite (`-race`), vet, lint, `docker compose config` and `go mod tidy` were all clean on the merged tree.
+  - **T6c:**
+    - `approval.Service.Approve`: a fresh count, worst-case C1 over the enabled channels only, and one transaction with the in-tx version re-check.
+    - A materialise chain of one-page jobs: the row lock makes the "all channels done" decision safe; idempotent re-runs; the render guard; zero-send completion; a failed campaign on the last attempt.
+    - `TransitionCampaign` sends NOTIFY.
+    - The worker role is complete: materialise, send and the completion sweep; an insert-only client for enqueueing; shutdown order River → batcher → pool.
+    - Rows 5–9 were red by mutation, not stub-first. That's disclosed and accepted; each mutation failed on its assertions.
+  - **T7b:** the default headroom is 0.10 and the 429 pause has a 250 ms floor. The cap held in every end-to-end run (busiest second 93–95).
+  - **T6d (follow-up, the same implementer):**
+    1. A failed campaign moves its still-`queued` messages to `failed`/`campaign_failed`. This was T6c's open question 1: otherwise a campaign that fails partway would keep sending.
+    2. Wire the pacer into the worker role.
+    3. Sizing: 64 workers per queue; `DB_MAX_CONNS` 160; a new `DB_MIN_CONNS` (64 for the worker).
+- **2026-11-26 — T7b (pacer) reviewed; small fix loop running.**
+  - **Real defect found in the approved plan's §3.3 SQL.** In one statement with a data-modifying CTE, the outer `SELECT` reads the snapshot from *before* the statement. So a request refused after waiting on the row lock reported a stale `next_slot`: a 5 ms snooze instead of about 500 ms, which means snooze churn. Reproduced deterministically and fixed: acquire returns `(slot, clock)`, and a refusal reads the state in a second statement.
+  - **Headroom.** It was measured end to end through River with 50 workers per queue. At 5% (target 95/s) the busiest second reached 101–103 under load; at 10% it was 92–95.
+    - Decision: default headroom **0.10** (target 90/s for the 100/s cap), because S1 is a hard cap.
+    - Also: floor the 429 pause at 250 ms.
+  - **To carry into wiring (T6b/T10):**
+    - 64 workers per queue (≈ rate × horizon + job time).
+    - Warm and size the pool: pgxpool `MinConns`, `DB_MAX_CONNS` ≈ 2 × workers + 10. A worker woken for its slot must not queue for a connection.
+    - Env: `SMS_RATE_PER_SEC`, `EMAIL_RATE_PER_SEC`, `PACER_HEADROOM`, `PACER_HORIZON`.
+  - **Lesson:** "approved in the plan" isn't "correct". Implementer tests that reproduce concurrency deterministically (an open transaction holding a booking) catch what review of SQL text doesn't.
+- **2026-11-26 — T7a done (the send worker, without the pacer); T6c started.** Two review passes, plus one fix loop. The orchestrator merged it and re-ran the full suite (all `ok`, `-race`), lint (0 issues) and `go mod tidy` (clean).
+  - **What it does:**
+    - dedupe on the message state
+    - a micro-batched consent re-check that fails closed
+    - a tries cap
+    - render plus the C1 check
+    - the pacer seam (`NoPacer` until T7b)
+    - mark `sending`, then send with key = message ID
+    - outcomes: 202/replay → `accepted`; 429 → requeue + jittered snooze (≥250 ms); 4xx → `failed` + `JobCancel`; 5xx → requeue + `NextRetry` backoff; last attempt → `failed`
+  - **End to end:** 200 messages through real River with injected 503s and lost acks → every key accepted exactly once. 31 mutants were killed.
+  - **Fix loop.** On shutdown, River gives the attempt back only if the returned error wraps `context.Canceled` (`isSoftStopCancelError`, verified in River's source). A 503 at the moment of shutdown, on the last attempt, would have been discarded and left a ghost `queued` message, so the campaign would never complete. Fixed test-first: the worker wraps `ctx.Err()`.
+  - **Accepted:**
+    - The reordered steps: dedupe, consent, tries, render, pacer, mark sending. Nothing that won't be sent takes a slot. `backend-plan.md` §3.2/§3.3 updated.
+    - `consent_unavailable` / `pacer_unavailable` failures on the last attempt.
+    - Bookkeeping on a context that outlives the job.
+    - The `waiters` counters, read only by tests to synchronise without sleeps.
+  - **TDD note:** the sender package's red was at compile level, with all tests written before the code but not one by one. The mutation run (31/31 killed) stands in as behavioural evidence. Ask implementers for assertion-level red per behaviour in future specs.
+  - **T6c additions:** finish the worker role. That means `queue.Options` `PeriodicJobs` + completed-job retention; the completer; `DB_MAX_CONNS=150`; Postgres `max_connections=300`; the shutdown order River → batcher → pool.
+- **2026-11-26 — T8a done (signed callbacks applied once + the completion sweep).** Both review passes are clean; the orchestrator merged it and re-ran the full suite (all `ok`, `-race`) and lint (0 issues).
+  - **What it proves:**
+    - Exactly once under concurrency: 50 parallel copies of one event give 1 applied, 49 duplicates, 1 notification and 1 write, counted by an audit trigger.
+    - Forward-only: delivered and undelivered raced give one winner and one stale.
+    - The provider's real `Dispatcher` interoperates with the handler.
+    - The sweep runs on River's leader with nobody inserting a job.
+    - Thorough mutation checks.
+  - **Accepted deviations:**
+    - A `campaigntest` helper package.
+    - The migration test counts migration files instead of a hard-coded 2.
+    - The extra metric `callback_signature_failures_total{reason}`.
+    - 415 for a non-JSON content type.
+    - Per-callback logs at Debug; Warn for `ignored`.
+    - The completer cancels (not fails) on error, because the next tick is the retry.
+    - A 1 s floor on the sweep interval (River's minimum unique period).
+  - **To carry into T6b (wiring):**
+    - The api role needs `SMS_CALLBACK_SECRET` / `EMAIL_CALLBACK_SECRET` (+ `_NEXT`) and mounts `callbacks.RoutePattern`.
+    - The worker role needs `PeriodicJobs: [completer.PeriodicJob(COMPLETER_INTERVAL)]`, which means adding `PeriodicJobs` to `queue.Options`, plus `completer.NewWorker` in the workers bundle.
+    - Set River's `CompletedJobRetentionPeriod` to about 1 min, so a 2 s periodic job doesn't leave ~43k rows a day.
+  - **Next steps for the README:**
+    - `delivery_events` has no retention job.
+    - NOTIFY costs about 17% of callback throughput on a non-durable test Postgres; T12 re-measures on a durable one.
+    - The callback route is on the published api port, protected by HMAC; move it to the internal port in T10.
+- **2026-11-26 — Composer design v2 (Gate B, awaiting the user): `docs/plan/composer-design.md`.**
+  - **The advisor's review** (Fable, 5.6 min) found real defects, all adopted after I verified the API claims in the claude-api skill:
+    1. **The draft would have 400'd on refine.** On Opus 5.5, a thinking signature binds `system`, `tools` and every earlier message, and new accounts are enforced.
+       - Fix: freeze the system prompt; put dynamic facts in `messages`; store assistant turns as raw JSON; keep a fingerprint per conversation; send `drop_block` + beta `thinking-binding-controls-2026-08-01`.
+    2. **Unparseable eager tool input** must not be appended; re-issue the request instead.
+    3. **Every `tool_use` in the final turn must be answered,** including `ask_marketer`. The marketer's reply is its `tool_result`.
+    4. **`find_customer` can't reach anyone,** because the DSL has no identity condition. This went to the user as decision 5.
+    5. **A Postgres lease for runs.** crm being down fails the run instead of going back to Claude as `is_error`.
+    6. **Caching:** an explicit 1h marker on the system prompt plus top-level automatic caching.
+    7. **The mock records requests,** so the API's invariants can be tested.
+    8. **A live mini-eval and a recorded cassette** as "how we verify AI output".
+  - **Lesson:** ask the advisor to check API claims against the skill docs. Its biggest catch (preserved thinking) was an API rule I hadn't read, in `model-migration.md`, not in the tool-use docs.
+- **2026-11-26 — T5b done (crm HTTP API + `crmclient`); T8a started.**
+  - **Review:** both passes clean. The orchestrator read all production code, merged it, and re-ran the full suite (all `ok`, `-race`), lint (0 issues) and `docker compose config`.
+  - **Accepted deviations:**
+    - `internal/crm/contract`, a shared wire package that mirrors `messaging/contract`.
+    - `internal/crm/apitest`, a test server helper.
+    - json tags on `segment.Catalog`.
+    - Split serve/seed config: `crm seed` needs no token.
+    - `store.CustomerCount`.
+    - The export `next` can lead to one final empty page.
+    - A PATCH of both channels isn't atomic, but withdrawals are applied first, so a partial failure leaves the customer opted out (A2).
+    - The client unwraps `*url.Error`: the lookup URL holds the search term.
+  - **Privacy check:** the access log records only the route pattern, never the query string, and the privacy test drives every route through the full chain.
+  - **Its open questions, answered:**
+    - `today` stays UTC, consistent with the seed.
+    - The contract duplicates the store's limits; that's fine, since a test pins them equal.
+    - An atomic multi-channel consent update isn't needed now.
+    - `CRM_URL` / `CRM_API_TOKEN` are already in compose for api and worker; T6c reads them.
+  - **The rule shape on the wire** is `{"conditions":[{"type":"attribute","field":"city","op":"in","values":[…]}]}`.
+  - **T8 split so it can run alongside T7a with disjoint files:**
+    - T8a: callback intake + completion sweep, new files only.
+    - T8b: live hub + SSE.
+    - T8c: the reconciler for lost callbacks.
+    - `cmd/app` wiring → T6b; `TransitionCampaign` NOTIFY → T6c.
+    - T6c waits for T7a, because both edit `domain.go` and `queue/args.go`.
+- **2026-11-26 — Final mockups published for Gate A; T4c, T5a, T6a merged; T5b and T7a started.**
+  - **Final mockups** (D-014, Daylight Press): https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N, with sources in `docs/design/final/` (unstaged until approved).
+    - The set: landing, campaigns, compose, review, approve, live, message inspector, report, system, edge states, the design-system gallery, and a hub page in flow order.
+    - Before publishing I read every file in full. I also fixed the system page's ports to match compose, and the approve→live hand-off (`app-live.html#play`).
+    - **For the Vue build:** the gallery's "rule checked" JSON is illustrative (nested `all`/`not`). The real UI must render `internal/segment`'s flat AND-list.
+  - **Merged:** T4c (default `CALLBACK_MAX_ATTEMPTS` raised to 8, about 2 min of retries), T5a and T6a.
+    - The orchestrator re-ran the whole suite on the merged tree: every package `ok` with `-race`, lint 0 issues.
+  - **T6a's open points, and where each went:**
+    - The `approving → completed` edge, `GetCampaignForUpdate`, `MergeMaterializeCursor` and inserting through an insert-only client → T6c spec ("Additions after T6a").
+    - River refuses to insert a job kind that has no registered worker (`UnknownJobKindError`), so T6c inserts jobs through the api-role client.
+    - `sending → skipped`, `SendArgs.MaxAttempts` 6 and `DB_MAX_CONNS` → T7a.
+    - `cmd/app` wiring of both workers → T6c.
+  - **T7a design note:**
+    - An attempt whose ack was lost, followed by a consent revocation before the retry, ends `skipped` or `failed` even if the provider accepted it. Nobody gets the message twice; only the reported state can be wrong.
+    - The T8 reconciler should cover it, and the README should mention it.
+  - **Parallelism:** T5b and T7a share no packages. T7a reaches crm through a consumer-side `ConsentSource` interface, so it doesn't need `crmclient` yet.
+- **2026-11-26 — T4a done (provider send API, idempotency, contract, client).** Accepted after review; the orchestrator re-ran `make test` and `make lint`.
+  - **Orchestrator fix, test-first:** the client now treats 408 as retryable `UnavailableError`.
+  - **Decisions on its open questions:**
+    - `PROVIDER_MODE=prod` keeps starting with a WARN until T11. Demo and test never use prod.
+    - The app reads `SMS_SERVICE_TOKEN` / `EMAIL_SERVICE_TOKEN` (plus `*_URL`).
+    - The worker adds its own floor and jitter to `Retry-After: 0` (T7b).
+  - **River v0.51.2 facts, verified in its source:**
+    - `JobSnooze` does not count as an attempt.
+    - `RescueStuckJobsAfter` must be ≥ `JobTimeout`.
+    - `InsertManyFastTx` exists, and workers can override `NextRetry` and `Timeout`.
+  - **Materialisation redesigned as a chain of one-page jobs (T6c),** so no job runs long and a crash costs one idempotent page.
+- **2026-11-26 — T2, T3a, T3b done and merged.** The orchestrator re-ran `make test` (real Postgres, all packages) and `make lint` (0 issues).
+  - **T2** brought the postgres package, pgtest, the three binaries, Docker and compose; all 6 services are healthy and role isolation is verified.
+    - Accepted deviations:
+      - a shared `internal/platform/service` bootstrap
+      - its own advisory lock around goose
+      - `prod` mode accepted but behaving like mock until T11
+  - **T3a** brought signing and content (mutation-checked).
+    - Its open questions are answered: the decomposed-İ pair it chose is the correct one; `PerPart` and `Parts=1` for empty text are accepted.
+    - The "Merhaba" fallback reads oddly ("Selam Merhaba"). It's moot while `first_name` is NOT NULL in crm; revisit if names can be missing.
+  - **T3b** brought the segment DSL. A review fix changed the attribute contradiction check to the logical rule: an allowed set that ends up empty, rather than a literal overlap.
+  - **Docker gotcha:** the old Docker Desktop (20.10) hangs on `docker pull`. The T2 implementer fetched the base images by hand and ran `docker load`. Recommend the user update Docker Desktop.
+  - **Follow-ups:**
+    - Probe routes log at Debug (added to T4a).
+    - `/metrics` is served on the published api port; move ops endpoints to an internal admin port in T10.
+    - UAT needs an egress network (T11).
+- **2026-11-25 — Design direction chosen (D-014): C's look + A's motion, whole app end to end.**
+  - The user pointed out that the round-1 mocks centred on the landing page. The app must cover the whole case flow (F1–F6 plus T1) and be creative in its animations and flows.
+  - Brief: `docs/design/final/brief.md`.
+  - Build order:
+    1. Phase 1: shared `system.css` + `motion.js` + gallery (Opus).
+    2. Phase 2: landing, create flow and run flow pages, in parallel.
+- **2026-11-25 — T1 done; design mocks published.**
+  - **T1 (platform packages).** Accepted after both review passes; the orchestrator re-ran `make test` and `make lint` (both green, 98.4% coverage). The implementer mutation-checked the riskiest behaviours.
+    - Accepted deviations: `httpx.Observe`/`Observation`, route capture inside `Chain`, extra `Secret` redaction methods, method-label folding.
+    - Follow-ups carried into later specs:
+      - SSE handlers must extend `WriteTimeout` and watch for shutdown (T8).
+      - Add a `WriteDecodeError` helper (T4a).
+      - `Recover` logs the panic value unmasked (accepted, noted).
+  - **Mocks.** A Work Order, B Instrument and C Daylight Signal published as one artifact: https://claude.ai/artifact/R8VxXdKGwLADGP6J1pMd47. Waiting on the user's pick (Gate A).
+- **2026-11-25 — Architecture approved; backend started; design mocks in progress.**
+  - The user approved the architecture as updated after the advisor review. It is recorded as D-005…D-012, plus D-013 for the Go libraries (open to veto). Q1 is resolved by D-010.
+  - **The user's emphasis:** the reviewers care most about how the send service works under load. So the plan ends with load, stress and chaos tests (`docs/plan/backend-plan.md` §6).
+  - **Frontend:**
+    - Three design-language mocks (Gate A), each with a landing page that changes as you scroll (the user's reference: digitalpanda.com). Shared brief: `docs/design/mock-brief.md`.
+    - The mocks are built by Opus subagents, because design mocks are orchestrator-level work (rules §2).
+  - **Strict tool schemas** can't be recursive or set min/max (claude-api skill, structured outputs). So the segment DSL is a flat AND-list, and all bounds are checked in Go.
+  - **Started:** T1 (platform packages), Sonnet. In parallel, the Fable advisor is reviewing the backend plan.
+  - **User rule: light only (U10).** No dark theme, no theme toggle, no dark design direction.
+    - Added to `rules.md` (U10 and Gate A) and to the mock brief.
+    - Mock B was told to drop its dark theme.
+    - Mock C (dark "Night Signal") was redirected to a light cinematic direction.
+    - The chooser page is now light-only.
+
+- **2026-11-22 — Provider decisions approved; architecture proposal drafted.**
+  - The user chose:
+    - mock APIs that imitate Twilio and Resend
+    - no real SMS in UAT
+    - Resend with no domain for UAT email
+  - The user clarified that SMS and email are our own services with mock and prod modes. Recorded as D-002…D-004 in the new `DECISIONS.md`.
+  - `rules.md` §1 is now the numbered requirements source of truth (case IDs F/A/C/S/T/AI/RS/TE/DL/B, plus the user's U1–U9).
+  - The Fable advisor reviewed the topology. Wrote `docs/architecture/architecture.html` (no code yet), with an open "Decide next" list awaiting approval.
+- **2026-11-22 — Messaging research done.**
+  - Wrote `docs/research/01-messaging-providers.md` and re-checked 6 decision-critical claims.
+  - **Recommendation:**
+    - Demo: our own Go `mock-provider` with Twilio- and Resend-compatible APIs, plus Mailpit for viewing emails.
+    - UAT: an Android SMS gateway (backup: iletiMerkezi) and Resend (backup: Gmail SMTP).
+    - Scale: SES plus a second email provider; two Turkish aggregators, plus Infobip or Twilio for other countries.
+  - Waiting on Gate B.
+- **2026-11-22 — Kickoff.**
+  - Read the spec page and the project notes.
+  - Wrote `rules.md`, `ledger.md` and `CLAUDE.md` (which imports both).
+  - Started the messaging research with three Sonnet agents in parallel: email providers, SMS providers, and mock/dev tooling.

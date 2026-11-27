@@ -1,0 +1,270 @@
+# DECISIONS.md
+
+The important decisions in this project and the reasons behind them.
+
+Each entry follows the same shape: context → options → decision → why → consequences.
+
+Entries are numbered in the order they were made.
+
+---
+
+## D-001 — How we work: an orchestrator, implementers, and TDD (2026-11-22)
+
+**Context.** The case encourages AI tools but grades how we verify their output.
+
+**Decision.**
+- A planning model (Claude Opus) decides, writes the specs and reviews the work.
+- Cheaper models (Claude Sonnet) implement one scoped task at a time, test-first.
+- A stronger model (Claude Fable) is consulted as an advisor and never writes code.
+- Designs are mocked first and architecture choices are approved by the user before any implementation.
+
+The full process is in `rules.md` §2–§5.
+
+**Why.**
+- Separating deciding from doing keeps each task small enough to review.
+- Writing the test first turns every claim into something we can check.
+
+**Consequences.**
+- Each task gets two review passes: one against the spec, one for code quality.
+- The orchestrator re-runs the tests itself instead of trusting a report.
+
+---
+
+## D-002 — SMS and email are our own services with `mock` and `prod` modes (2026-11-22)
+
+**Context.**
+- The spec asks for a mock SMS/email provider that we write ourselves (RS3). It must imitate a real service and sometimes return errors, latency and 429.
+- The user wants SMS and email to be modular services the app calls (U5).
+
+**Options considered.**
+1. A separate fake-provider server that copies Twilio's and Resend's HTTP APIs, with our engines calling it through adapters.
+2. Off-the-shelf mocks: WireMock, Mockoon, Prism, or LocalStack.
+3. Our own SMS service and email service, each able to run in a mock mode and a prod mode.
+
+**Decision: option 3.** The app calls our sms-service and email-service through one internal contract.
+- **Mock mode** simulates the send. It logs the record, returns a realistic response (latency, 5xx, 429 with `Retry-After`), and reports delivery status the way the real provider would.
+- **Prod mode** sends through the real provider.
+
+**Why.**
+- No existing tool combines 429 + `Retry-After`, random faults and asynchronous delivery callbacks (`docs/research/01-messaging-providers.md` §3). LocalStack now also needs an account token.
+- One contract means the app never knows which mode a service is in.
+- The real integration lives in the same codebase as the mock.
+
+**Consequences.**
+- Mock mode has to imitate real provider behaviour closely enough to exercise our retry and rate-limit logic.
+- The same contract tests run against both modes. Prod mode is tested against a fake of the provider's HTTP API, with no network.
+
+---
+
+## D-003 — Real providers: Twilio for SMS, Resend for email (2026-11-22)
+
+**Context.**
+- We compared 12 email providers and 10 SMS providers, plus free and self-hosted options.
+- The research is in `docs/research/01-messaging-providers.md`, which also records the claims we double-checked.
+
+**Decision.**
+- Prod mode uses **Twilio** for SMS and **Resend** for email.
+- Mock modes imitate their status lifecycles, error codes and rate-limit signals.
+
+**Why.**
+- These are the best-known APIs in each channel.
+- Both document their 429 behaviour and sign their webhooks.
+- Resend has a usable free tier (100 emails a day, 3,000 a month) and a real `Idempotency-Key`.
+
+**Consequences.**
+- Twilio can't reach Turkish numbers without a sender ID registered with company documents. Since 2026-11-18 it blocks unregistered sender IDs on Turkish networks. A launch in Turkey would add a driver for a local SMS provider such as Netgsm.
+- Resend without a domain only delivers to the account owner's own inbox.
+
+---
+
+## D-004 — Environments (2026-11-22)
+
+**Decision.**
+
+| Environment | SMS | Email | Real messages |
+|---|---|---|---|
+| **demo** (`docker compose up`) | mock | mock | none |
+| **UAT** | mock | prod (Resend, no domain) | only to the account owner's inbox |
+| **test** (`make test`) | mock | mock | none, and a mock LLM; no network, no API keys |
+
+In prod mode the services refuse any recipient that isn't on the allowlist.
+
+**Why.**
+- The spec requires that nothing real is sent in the delivered setup (F6).
+- The user wants a UAT setup that sends for real, without the cost or paperwork of real SMS.
+
+**Consequences.**
+- The Twilio driver never runs outside tests unless a prod environment is added later.
+- Delivery status in UAT needs either a tunnel for Resend's webhooks or polling (see the pending list).
+
+---
+
+## D-005 — Architecture approved: three binaries, six containers (2026-11-25)
+
+**Context.** The proposal is in `docs/architecture/architecture.html`. The Fable advisor reviewed it before the user did. On 2026-11-25 the user approved it as updated ("we will use the architecture that has been updated").
+
+**Options considered.**
+1. One binary per box, which means five codebases.
+2. A modular monolith with no service boundaries.
+3. Three binaries.
+
+**Decision: option 3.**
+- `app` runs in two roles, `api` and `worker`.
+- `provider` runs twice, once as sms-service and once as email-service.
+- `crm` is its own binary.
+- With the Web UI and one Postgres, that makes six containers.
+
+**Why.**
+- Every boundary the case cares about stays visible: CRM, SMS, email, queue and API.
+- One Go module, one CI and one image recipe.
+
+**Consequences.**
+- The api and the worker scale independently, because they're the same image started with different roles.
+- No service reads another service's database.
+
+---
+
+## D-006 — Queue: River on Postgres (2026-11-25)
+
+**Options considered.**
+1. River, a job queue that lives in Postgres.
+2. NATS JetStream.
+3. RabbitMQ.
+4. A Postgres outbox plus a separate broker.
+
+**Decision: River.**
+- Message rows and their jobs are inserted in **one transaction**, so approval and enqueue can't drift apart and no outbox relay is needed.
+- River gives us delayed retries, unique jobs, snoozing and a discarded state (our dead-letter queue).
+
+**Why.**
+- The ceiling is 100 messages a second per channel, 200 a second in total. That is light work for Postgres.
+- Every alternative adds a second stateful system to run, back up and monitor.
+
+**Consequences.**
+- Throughput is bounded by Postgres. The load tests (planned in `docs/plan/backend-plan.md`) measure how far past 200 a second the pipeline goes.
+- If we outgrow Postgres, the queue sits behind our own interfaces and can be swapped.
+
+---
+
+## D-007 — App ↔ service contract (2026-11-25)
+
+**Decision.**
+- **Sending.** One message per request, over keep-alive connections, to `POST /v1/messages`.
+  - Every request carries an `Idempotency-Key`: a uuid5 of campaign × recipient × channel, which is also the message ID.
+  - The service answers `202` at once. A repeated key gets the original `202` back and nothing is sent again.
+  - The other responses are `429` with `Retry-After`, `5xx` or a timeout (both retried), and `422` (fails with no retry).
+- **Status.** Delivery status comes back as signed callbacks to `POST /internal/delivery-events`.
+  - The signature is `X-Signature: t=<unix>,v1=<HMAC-SHA256(secret, t + "." + body)>`.
+  - Callbacks older than 5 minutes or with a bad signature are rejected.
+  - Each `event_id` is applied once. Message states only move forward.
+- **Auth.** Calls into a service carry that service's bearer token. mTLS is the production upgrade.
+- **Network.** Only the Web UI and the api publish ports.
+
+**Why.**
+- Twilio has no batch send.
+- Handling idempotency and 429 per message is simpler and easier to test.
+- 100 requests a second over keep-alive is cheap.
+
+**Consequences.**
+- A 429 pauses the whole channel until `Retry-After`; jobs don't retry one by one.
+- The worker re-checks consent in batches of up to 100.
+
+---
+
+## D-008 — Data: one Postgres server, one database per owner (2026-11-25)
+
+**Decision.** One Postgres server with three databases:
+- `campaign`: the app and River
+- `crm`
+- `messaging`: the two provider services
+
+**Why.**
+- One container to run.
+- Ownership stays enforced: each service connects only to its own database, with its own role.
+
+**Consequences.** Splitting onto separate servers later only changes connection strings.
+
+---
+
+## D-009 — Twilio driver: thin, after the core works (2026-11-25)
+
+**Context.** UAT keeps SMS in mock mode (D-004), so the Twilio driver only ever runs against a fake Twilio in tests. The advisor suggested a stub.
+
+**Decision.** Build the Twilio driver thin, after the core flow works.
+- It covers the send call, mapping Twilio's statuses to ours, and verifying `X-Twilio-Signature` on its webhooks.
+- Contract tests run it against a fake Twilio.
+
+**Why.**
+- The user asked for a prod mode that really calls Twilio.
+- Building it after the core flow keeps it off the critical path.
+
+---
+
+## D-010 — Demo without an API key falls back to the mock LLM (2026-11-25)
+
+**Decision.**
+- If `ANTHROPIC_API_KEY` is empty, the app uses the scripted mock LLM and the UI shows a visible "mock LLM" banner.
+- With a key, it uses the Claude Messages API.
+
+**Why.** `docker compose up` must work for every reviewer (DL2), with or without a key.
+
+---
+
+## D-011 — UAT email status by polling Resend (2026-11-25)
+
+**Decision.** In prod mode, email-service polls Resend for each message's status instead of waiting for webhooks. It then forwards changes to the app through the same signed callback.
+
+**Why.** Resend's webhooks can't reach a laptop without a tunnel.
+
+**Consequences.**
+- Webhook verification (Svix signatures) is still built and tested for a deployed prod.
+- Polling stays within Resend's rate limit.
+
+---
+
+## D-012 — No Mailpit (2026-11-25)
+
+**Decision.** Mailpit stays out. Mock emails show up in email-service's log and in the dashboard preview.
+
+**Why.** One container fewer, and our own mock already plays out the delivery lifecycle that Mailpit can't.
+
+---
+
+## D-013 — Go libraries (2026-11-25, chosen under D-005–D-012, open to the user's veto)
+
+| Need | Choice | Why |
+|---|---|---|
+| HTTP routing | standard library `net/http` (Go 1.22+ method patterns) | Stdlib first; no framework needed |
+| Postgres | `jackc/pgx/v5` + `pgxpool` | The standard driver, and River requires it |
+| Queue | `riverqueue/river` + `riverpgxv5` | D-006 |
+| Migrations | `pressly/goose/v3`, SQL files embedded in the binary | Plain SQL, runs at startup, no extra tool |
+| Metrics | `prometheus/client_golang` | The de facto standard `/metrics` format |
+| IDs | `google/uuid` | uuid5 for idempotency keys, uuid7 for sortable IDs |
+| Claude | `anthropics/anthropic-sdk-go` | rules §7 |
+| Tests | standard `testing` + `google/go-cmp`; a real Postgres from `compose.test.yml` | No assertion framework to learn; integration tests hit real Postgres |
+| Lint | `golangci-lint` v2 | rules §8 |
+| Load tests | k6 (run from its Docker image) plus a Go harness for end-to-end runs | Repeatable scripts and HTML-ready summaries |
+
+Logging uses `log/slog` (JSON), and config is read from environment variables by a small typed loader. Neither needs a dependency.
+
+---
+
+## D-014 — Design language: "Daylight Press" (2026-11-25)
+
+**Context.**
+- Gate A, round 1: three light design-language mocks (`docs/design/mocks/`, published at https://claude.ai/artifact/R8VxXdKGwLADGP6J1pMd47).
+  - A, "Work Order" (neo-brutalist)
+  - B, "Instrument" (Swiss minimal)
+  - C, "Daylight Signal" (cinematic, spatial)
+- The user also set a standing rule: light only (U10).
+
+**Decision (user).**
+- The look comes from **C**: daylight palette, condensed display face, a serif italic for the marketer's voice, frosted panels, the point field.
+- Motion and visualisation come from **A**: die-cut chips, split-flap counters, receipt-tape printing, routing slip, rubber stamp, ticket conveyor with the 429 jam, circled zero.
+- The final mockups cover **the whole app end to end**, not just the landing page.
+
+**Why.** In the user's words, C "looks clean" and A "has better animations and visualizations".
+
+**Consequences.**
+- System actions animate mechanically and human actions smoothly. That contrast carries the product's idea: the machine drafts and sends, a person decides.
+- Final mockups (`docs/design/final/`) become the spec for the Vue build once approved.

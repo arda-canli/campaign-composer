@@ -1,0 +1,400 @@
+package sender
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+	"unicode/utf8"
+
+	"github.com/riverqueue/river"
+
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/campaign/queue"
+	"github.com/arda-canli/campaign-composer/internal/messaging/contract"
+	"github.com/arda-canli/campaign-composer/internal/platform/logging"
+	"github.com/arda-canli/campaign-composer/internal/platform/retry"
+	"github.com/arda-canli/campaign-composer/internal/providerclient"
+)
+
+// run is one execution of one send job: the message as loaded, and what has
+// been learned about it since.
+type run struct {
+	w   *Worker
+	job *river.Job[queue.SendArgs]
+	msg domain.Message
+	// attempts is the message's attempt count as the database now has it.
+	attempts int
+	// markedSending is true once this run has moved the message to sending.
+	markedSending bool
+	log           *slog.Logger
+}
+
+func (w *Worker) newRun(job *river.Job[queue.SendArgs], msg domain.Message) *run {
+	return &run{
+		w: w, job: job, msg: msg, attempts: msg.Attempts,
+		// Every line a run logs carries the same identifiers, and the address
+		// only ever masked.
+		log: w.log.With(
+			slog.String("campaign_id", msg.CampaignID.String()),
+			slog.String("message_id", msg.ID.String()),
+			slog.String("channel", string(msg.Channel)),
+			slog.String("to", maskAddress(msg.Channel, msg.Address)),
+		),
+	}
+}
+
+func maskAddress(ch domain.Channel, addr string) string {
+	if ch == domain.ChannelSMS {
+		return logging.MaskPhone(addr)
+	}
+	return logging.MaskEmail(addr)
+}
+
+// lastAttempt reports whether River will discard the job if this run fails.
+func (r *run) lastAttempt() bool { return r.job.Attempt >= r.job.MaxAttempts }
+
+// finish counts the outcome and logs one line for it.
+func (r *run) finish(ctx context.Context, level slog.Level, outcome, msg string, attrs ...any) {
+	r.w.m.jobs.WithLabelValues(string(r.msg.Channel), outcome).Inc()
+	attrs = append([]any{
+		slog.String("outcome", outcome),
+		slog.Int("attempt", r.attempts),
+		slog.Int("job_attempt", r.job.Attempt),
+	}, attrs...)
+	r.log.Log(ctx, level, msg, attrs...)
+}
+
+func (r *run) execute(ctx context.Context) error {
+	m := r.msg
+
+	// 1. Dedupe. Only a message still waiting to be sent, or one a crashed
+	// attempt left in sending, needs this job. In particular a message that is
+	// sending is not skipped here: the Idempotency-Key makes sending it again
+	// safe, and skipping it would stall it until a rescue.
+	if m.State != domain.StateQueued && m.State != domain.StateSending {
+		r.finish(ctx, slog.LevelDebug, outcomeAlreadyDone, "message is already past sending", slog.String("state", string(m.State)))
+		return nil
+	}
+
+	// 2. Consent. A failed check is not "no": the job retries instead of
+	// sending without an answer (fail closed).
+	consented, err := r.w.consent.Consented(ctx, m.Channel, m.CustomerID)
+	if err != nil {
+		return r.retryOrGiveUp(ctx, codeConsentUnavailable, fmt.Errorf("consent check: %w", err))
+	}
+	if !consented {
+		return r.skip(ctx)
+	}
+
+	// 3. Tries. Every provider call counts, so a provider that keeps
+	// answering 429 cannot keep one message alive for ever.
+	if m.Attempts >= r.w.maxTries {
+		return r.failFinally(ctx, outcomeFailedFinal, codeTooManyTries,
+			fmt.Sprintf("gave up after %d tries", m.Attempts), nil)
+	}
+
+	// 4. Render. Defence in depth for C1: approval already checked the worst
+	// case, but what is sent is the text rendered for this recipient, so that
+	// is what is checked.
+	req, ok, err := r.render(ctx)
+	if !ok {
+		return err
+	}
+
+	// 5. Pacing. It comes after every check that can decide not to send, so
+	// a message that will not be sent never takes a slot of the channel's rate.
+	snooze, err := r.w.pacer.Wait(ctx, m.Channel)
+	if err != nil {
+		return r.retryOrGiveUp(ctx, codePacerUnavailable, fmt.Errorf("pacer: %w", err))
+	}
+	if snooze > 0 {
+		r.finish(ctx, slog.LevelDebug, outcomeSnoozedPacer, "held back by the pacer", slog.Duration("snooze", snooze))
+		return river.JobSnooze(snooze)
+	}
+
+	// 6. Mark sending, counting the attempt before the call so a crash during
+	// it still shows that one was made.
+	changed, err := r.w.store.TransitionMessage(ctx, m.ID, domain.StateSending, domain.ActorWorker,
+		domain.MessagePatch{IncrementAttempts: true})
+	if err != nil {
+		return fmt.Errorf("mark message sending: %w", err)
+	}
+	if !changed {
+		// The worker may move queued and sending messages only, so a refusal
+		// means a delivery report finished the message since it was read.
+		cur, err := r.w.store.GetMessage(ctx, m.ID)
+		if err != nil {
+			return fmt.Errorf("re-read message: %w", err)
+		}
+		if cur.State == domain.StateQueued || cur.State == domain.StateSending {
+			return fmt.Errorf("message %s refused the move to sending while %s", m.ID, cur.State)
+		}
+		r.attempts = cur.Attempts
+		r.finish(ctx, slog.LevelDebug, outcomeAlreadyDone, "message finished while the job was starting", slog.String("state", string(cur.State)))
+		return nil
+	}
+	r.attempts++
+	r.markedSending = true
+
+	// 7. Send.
+	start := r.w.clock.Now()
+	res, sendErr := r.w.senders[m.Channel].Send(ctx, m.ID.String(), req)
+	took := r.w.clock.Now().Sub(start)
+	return r.settle(ctx, res, sendErr, took)
+}
+
+// render builds the request for the message. When ok is false the message
+// cannot be sent and the job is over: err is what the job returns (nil, or a
+// cancel), after the message has been failed.
+func (r *run) render(ctx context.Context) (req contract.SendRequest, ok bool, err error) {
+	m := r.msg
+	set, err := r.w.templates.get(ctx, m.CampaignID)
+	if errors.Is(err, errInvalidTemplate) {
+		return req, false, r.failFinally(ctx, outcomeFailedFinal, codeInvalidTemplate, truncate(err.Error(), maxDetailBytes), river.JobCancel)
+	}
+	if err != nil {
+		return req, false, fmt.Errorf("load templates: %w", err)
+	}
+
+	req = contract.SendRequest{To: m.Address, Tags: map[string]string{"campaign_id": m.CampaignID.String()}}
+	var over string
+	switch m.Channel {
+	case domain.ChannelSMS:
+		req.Body = set.sms.Render(m.Vars)
+		if n := utf8.RuneCountInString(req.Body); n > r.w.limits.SMSBody {
+			over = fmt.Sprintf("sms body is %d characters, over the limit of %d", n, r.w.limits.SMSBody)
+		}
+	default:
+		req.Subject = set.subject.Render(m.Vars)
+		req.Text = set.body.Render(m.Vars)
+		if n := utf8.RuneCountInString(req.Subject); n > r.w.limits.EmailSubject {
+			over = fmt.Sprintf("email subject is %d characters, over the limit of %d", n, r.w.limits.EmailSubject)
+		} else if n := utf8.RuneCountInString(req.Text); n > r.w.limits.EmailBody {
+			over = fmt.Sprintf("email body is %d characters, over the limit of %d", n, r.w.limits.EmailBody)
+		}
+	}
+	if over != "" {
+		return req, false, r.failFinally(ctx, outcomeTooLong, codeTooLongAfterRender, over, river.JobCancel)
+	}
+	return req, true, nil
+}
+
+// settle records what the provider answered and says what the job does next.
+//
+// The job's context may be over by now (shutdown, or the job timeout) while
+// the answer is known, so the bookkeeping runs on a context that is not
+// cancelled with it. Dropping a 202 on the floor would not double-send (the
+// retry is a replay), but it would leave the message sending for no reason.
+func (r *run) settle(ctx context.Context, res providerclient.Result, sendErr error, took time.Duration) error {
+	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
+	defer cancel()
+	ch := string(r.msg.Channel)
+	observe := func(result string) { r.w.m.provider.WithLabelValues(ch, result).Observe(took.Seconds()) }
+
+	var (
+		limited  *providerclient.RateLimitedError
+		rejected *providerclient.RejectedError
+	)
+	switch {
+	case sendErr == nil:
+		return r.accepted(bctx, res, observe)
+
+	case errors.As(sendErr, &limited):
+		observe("rate_limited")
+		return r.rateLimited(bctx, limited.RetryAfter)
+
+	case errors.As(sendErr, &rejected):
+		observe("rejected")
+		return r.rejected(bctx, rejected)
+
+	default:
+		// A 5xx, a timeout, a network error, or anything else we did not
+		// expect: the outcome is unknown, so the retry reuses the key.
+		observe("unavailable")
+		return r.retryOrGiveUp(ctx, codeProviderUnavail, fmt.Errorf("send to provider: %w", sendErr))
+	}
+}
+
+func (r *run) accepted(ctx context.Context, res providerclient.Result, observe func(string)) error {
+	patch := domain.MessagePatch{ProviderMessageID: &res.ID}
+	if !res.AcceptedAt.IsZero() {
+		at := res.AcceptedAt.UTC()
+		patch.AcceptedAt = &at
+	}
+	// changed=false is fine: a delivery report got there first, and terminal
+	// states are final.
+	changed, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateAccepted, domain.ActorWorker, patch)
+	if err != nil {
+		// The provider has the message. Return the error so the job retries:
+		// the retry sends with the same key, gets a replay, and records it.
+		return fmt.Errorf("record acceptance: %w", err)
+	}
+	outcome := outcomeAccepted
+	if res.Replayed {
+		outcome = outcomeReplayed
+	}
+	observe(outcome)
+	r.finish(ctx, slog.LevelDebug, outcome, "message accepted by the service",
+		slog.String("provider_message_id", res.ID), slog.Bool("recorded", changed))
+	return nil
+}
+
+// rateLimited holds the whole channel for the provider's Retry-After, puts the
+// message back in the queue and snoozes the job. A snooze does not use up a
+// River attempt; MaxTries bounds the loop.
+//
+// The pause has the same floor as the snooze. A provider that answers 429 with
+// "Retry-After: 0", or with no header (the client then reports a default), has
+// still said "too many", so the other jobs of the channel must back off too
+// rather than keep hitting it while only this one waits.
+//
+// The pause comes first, and a failure to record it is logged rather than
+// fatal: this message is handled either way, and the other jobs of the channel
+// would then find out the hard way, with a 429 of their own.
+func (r *run) rateLimited(ctx context.Context, retryAfter time.Duration) error {
+	ch := string(r.msg.Channel)
+	if err := r.w.pacer.Pause(ctx, r.msg.Channel, max(retryAfter, minSnooze)); err != nil {
+		r.log.WarnContext(ctx, "could not pause the channel after a rate limit", slog.String("error", err.Error()))
+	} else {
+		r.w.m.paused.WithLabelValues(ch).Inc()
+	}
+	// A failed write leaves the message sending, which the retry handles the
+	// same way, so it is logged rather than turned into a second failure.
+	if _, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{}); err != nil {
+		r.log.WarnContext(ctx, "could not put a rate-limited message back in the queue", slog.String("error", err.Error()))
+	}
+	snooze := r.snoozeFor(retryAfter)
+	r.finish(ctx, slog.LevelInfo, outcomeRateLimited, "the service rate limited the message",
+		slog.Duration("retry_after", retryAfter), slog.Duration("snooze", snooze))
+	return river.JobSnooze(snooze)
+}
+
+// snoozeFor is how long a job waits after a 429: Retry-After, at least
+// minSnooze, plus jitter of up to half of that so a channel's jobs do not all
+// come back in the same instant. The jitter draws from the retry policy's
+// injectable randomness.
+func (r *run) snoozeFor(retryAfter time.Duration) time.Duration {
+	base := max(retryAfter, minSnooze)
+	jitter := retry.Policy{Base: base / 2, Multiplier: 1, Jitter: retry.FullJitter, Rand: r.w.retry.Rand}.Delay(1)
+	return base + jitter
+}
+
+// rejected fails the message for good: the service said the request itself is
+// wrong, so no retry can help.
+func (r *run) rejected(ctx context.Context, rej *providerclient.RejectedError) error {
+	code := rej.Code
+	if code == "" {
+		code = fmt.Sprintf("http_%d", rej.Status)
+	}
+	if err := r.transitionFailed(ctx, code, truncate(rej.Detail, maxDetailBytes)); err != nil {
+		return err
+	}
+	r.finish(ctx, slog.LevelInfo, outcomeRejected, "the service rejected the message",
+		slog.Int("status", rej.Status), slog.String("error_code", code))
+	// The error carries neither the provider's detail nor the address: River
+	// logs and stores it, and providers sometimes echo the number back.
+	return river.JobCancel(fmt.Errorf("provider rejected the message: HTTP %d %s", rej.Status, code))
+}
+
+// retryOrGiveUp handles an outcome that is unknown or a dependency that is
+// down: the message goes back to the queue and the job errors, so River
+// retries it at NextRetry. On the last attempt the message fails with code
+// instead, and the error still goes up so River discards the job (our
+// dead-letter queue). While the process is shutting down nothing is failed:
+// River runs the job again without using an attempt, so the message can still
+// be sent. A job that merely timed out is not shutdown; it fails.
+//
+// River only treats a job as stopped by a shutdown (interrupted, attempt given
+// back) if its context was cancelled for it and the error returned wraps
+// context.Canceled. A real 503 or a crm error that happened to arrive at that
+// instant does not, so the cancellation is added to the error here; without
+// it, River would count the attempt and, on the last one, discard a job whose
+// message this function has just put back in the queue, leaving it with
+// nothing to send it.
+//
+// Known edge: if an earlier attempt's answer was lost, the provider may have
+// accepted the message, and consent may be revoked before the retry. The retry
+// then skips (or, on the last attempt, fails) a message that was in fact sent
+// while consent was valid. Nobody is messaged twice and the send itself was
+// legitimate; only the reported state can be off, and a late delivery report
+// is ignored because terminal states are final. The reconciler (T8) closes
+// this gap.
+func (r *run) retryOrGiveUp(ctx context.Context, code string, err error) error {
+	bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
+	defer cancel()
+
+	shuttingDown := errors.Is(ctx.Err(), context.Canceled)
+	if shuttingDown && !errors.Is(err, context.Canceled) {
+		err = fmt.Errorf("%w (%w)", err, ctx.Err())
+	}
+	if r.lastAttempt() && !shuttingDown {
+		if werr := r.transitionFailed(bctx, code, truncate(err.Error(), maxDetailBytes)); werr != nil {
+			r.log.ErrorContext(ctx, "could not record the final failure", slog.String("error", werr.Error()))
+		}
+		r.finish(ctx, slog.LevelWarn, outcomeFailedFinal, "giving up on the message after the last attempt",
+			slog.String("error_code", code), slog.String("error", err.Error()))
+		return err
+	}
+	if r.markedSending {
+		// Show the message waiting rather than in flight. A failed write is
+		// harmless: the retry finds it sending and carries on.
+		_, werr := r.w.store.TransitionMessage(bctx, r.msg.ID, domain.StateQueued, domain.ActorWorker, domain.MessagePatch{})
+		if werr != nil {
+			r.log.WarnContext(ctx, "could not put the message back in the queue", slog.String("error", werr.Error()))
+		}
+	}
+	r.finish(ctx, slog.LevelWarn, outcomeUnavailable, "will retry the message", slog.String("error", err.Error()))
+	return err
+}
+
+// skip ends a message whose recipient no longer consents.
+func (r *run) skip(ctx context.Context) error {
+	_, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateSkipped, domain.ActorWorker,
+		domain.MessagePatch{ErrorCode: strPtr(codeConsentRevoked)})
+	if err != nil {
+		return fmt.Errorf("skip message: %w", err)
+	}
+	r.finish(ctx, slog.LevelInfo, outcomeSkippedConsent, "consent was revoked; the message is skipped")
+	return nil
+}
+
+// failFinally fails the message and ends the job. wrap is nil to complete the
+// job normally, or river.JobCancel to cancel it, which keeps the job visible
+// as a failure in River's own counts.
+func (r *run) failFinally(ctx context.Context, outcome, code, detail string, wrap func(error) error) error {
+	if err := r.transitionFailed(ctx, code, detail); err != nil {
+		return err
+	}
+	r.finish(ctx, slog.LevelWarn, outcome, "the message failed", slog.String("error_code", code), slog.String("detail", detail))
+	if wrap != nil {
+		return wrap(fmt.Errorf("message failed: %s", code))
+	}
+	return nil
+}
+
+// transitionFailed moves the message to failed from queued or sending, the
+// two states a running job can find it in.
+func (r *run) transitionFailed(ctx context.Context, code, detail string) error {
+	_, err := r.w.store.TransitionMessage(ctx, r.msg.ID, domain.StateFailed, domain.ActorWorker,
+		domain.MessagePatch{ErrorCode: &code, ErrorDetail: &detail})
+	if err != nil {
+		return fmt.Errorf("fail message (%s): %w", code, err)
+	}
+	return nil
+}
+
+func strPtr(s string) *string { return &s }
+
+// truncate cuts s to at most n bytes without splitting a character.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	cut := n
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
+}

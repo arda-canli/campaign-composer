@@ -1,0 +1,212 @@
+# Demo stack: everything runs in mock mode and nothing leaves the machine.
+#
+#   docker compose up --build
+#
+# Needs Compose v2.15 or newer. Secrets come from .env (see .env.example); the
+# ${VAR:-default} fallbacks below are public demo values, not secrets.
+name: campaign-composer
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 10
+  # The images are distroless (no shell, no curl), so each binary probes
+  # itself with its own `healthcheck` subcommand.
+  start_period: 10s
+
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+
+# Mock-provider realism (T4b), shared by sms-service and email-service. Every
+# value can be overridden from .env; MOCK_FAULTS=off gives a clean load run
+# (no latency, no random faults; the provider's own rate limit stays).
+x-mock-env: &mock-env
+  MOCK_RATE_LIMIT: ${MOCK_RATE_LIMIT:-120}
+  MOCK_LATENCY_MIN: ${MOCK_LATENCY_MIN:-20ms}
+  MOCK_LATENCY_MAX: ${MOCK_LATENCY_MAX:-120ms}
+  MOCK_FAULTS: ${MOCK_FAULTS:-on}
+  MOCK_FAULT_SEED: ${MOCK_FAULT_SEED:-1}
+  MOCK_FAULT_429_RATE: ${MOCK_FAULT_429_RATE:-0.002}
+  MOCK_FAULT_5XX_RATE: ${MOCK_FAULT_5XX_RATE:-0.01}
+  MOCK_FAULT_ACK_LOST_RATE: ${MOCK_FAULT_ACK_LOST_RATE:-0.005}
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:18-alpine
+    # The default of 100 connections is less than the app pools add up to: the
+    # worker alone keeps up to 160 (DB_MAX_CONNS below), the other services 10
+    # each. 300 leaves headroom for a second worker replica.
+    command: ["postgres", "-c", "max_connections=300"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_demo}
+      CAMPAIGN_DB_PASSWORD: ${CAMPAIGN_DB_PASSWORD:-campaign_demo}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD:-crm_demo}
+      MESSAGING_DB_PASSWORD: ${MESSAGING_DB_PASSWORD:-messaging_demo}
+    volumes:
+      # Creates the three databases and their roles on first start.
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+      # PGDATA lives under this directory from Postgres 18 on.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      <<: *healthcheck
+      # -h 127.0.0.1: the image first runs a temporary server that listens on
+      # the unix socket only; a socket check would pass before the real
+      # server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+
+  crm:
+    <<: *service
+    build: { context: ., target: crm }
+    image: campaign-composer/crm:dev
+    environment:
+      HTTP_ADDR: ":8070"
+      DATABASE_URL: postgres://crm_app:${CRM_DB_PASSWORD:-crm_demo}@postgres:5432/crm?sslmode=disable
+      # Bearer token every caller of the CRM API must present; the api and
+      # worker services get the same value.
+      CRM_API_TOKEN: ${CRM_API_TOKEN:-crm_api_demo_token}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/crm", "healthcheck"]
+
+  sms-service:
+    <<: *service
+    build: { context: ., target: provider }
+    image: campaign-composer/provider:dev
+    environment:
+      <<: *mock-env
+      PROVIDER_CHANNEL: sms
+      PROVIDER_MODE: mock
+      # One token per service: a leaked sms token cannot call email-service.
+      PROVIDER_API_TOKEN: ${SMS_SERVICE_TOKEN:-sms_service_demo_token}
+      # Delivery-status callbacks go to the app, signed with this channel's own
+      # secret (the app verifies with the same value).
+      CALLBACK_URL: http://api:8080/internal/delivery-events/sms
+      CALLBACK_SECRET: ${SMS_CALLBACK_SECRET:-sms_callback_demo_secret_0123456789ab}
+      HTTP_ADDR: ":8090"
+      DATABASE_URL: postgres://messaging_app:${MESSAGING_DB_PASSWORD:-messaging_demo}@postgres:5432/messaging?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/provider", "healthcheck"]
+
+  email-service:
+    <<: *service
+    build: { context: ., target: provider }
+    image: campaign-composer/provider:dev
+    environment:
+      <<: *mock-env
+      PROVIDER_CHANNEL: email
+      PROVIDER_MODE: mock
+      PROVIDER_API_TOKEN: ${EMAIL_SERVICE_TOKEN:-email_service_demo_token}
+      CALLBACK_URL: http://api:8080/internal/delivery-events/email
+      CALLBACK_SECRET: ${EMAIL_CALLBACK_SECRET:-email_callback_demo_secret_0123456789}
+      HTTP_ADDR: ":8090"
+      DATABASE_URL: postgres://messaging_app:${MESSAGING_DB_PASSWORD:-messaging_demo}@postgres:5432/messaging?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/provider", "healthcheck"]
+
+  api:
+    <<: *service
+    build: { context: ., target: app }
+    image: campaign-composer/app:dev
+    environment:
+      APP_ROLE: api
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://campaign_app:${CAMPAIGN_DB_PASSWORD:-campaign_demo}@postgres:5432/campaign?sslmode=disable
+      CRM_URL: http://crm:8070
+      CRM_API_TOKEN: ${CRM_API_TOKEN:-crm_api_demo_token}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      postgres: { condition: service_healthy }
+      crm: { condition: service_healthy }
+      sms-service: { condition: service_healthy }
+      email-service: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/app", "healthcheck"]
+    # The only service that is reachable from the host; everything else stays
+    # on the internal network.
+    ports:
+      - "8080:8080"
+    networks: [backend, public]
+
+  worker:
+    <<: *service
+    build: { context: ., target: app }
+    image: campaign-composer/app:dev
+    environment:
+      APP_ROLE: worker
+      WORKER_HTTP_ADDR: ":8081"
+      DATABASE_URL: postgres://campaign_app:${CAMPAIGN_DB_PASSWORD:-campaign_demo}@postgres:5432/campaign?sslmode=disable
+      # Up to 64 + 64 send jobs plus the materialise jobs and River's own
+      # bookkeeping hold a connection each; the default pool of 10 would starve
+      # them. 64 of them are kept open: a worker woken for its pacer slot must
+      # not queue for a new connection, and every such wait comes straight out
+      # of the pacer's headroom (see internal/campaign/pacer).
+      DB_MAX_CONNS: "160"
+      DB_MIN_CONNS: "64"
+      CRM_URL: http://crm:8070
+      CRM_API_TOKEN: ${CRM_API_TOKEN:-crm_api_demo_token}
+      # The messaging services the send jobs call, each with its own token.
+      SMS_SERVICE_URL: http://sms-service:8090
+      SMS_SERVICE_TOKEN: ${SMS_SERVICE_TOKEN:-sms_service_demo_token}
+      EMAIL_SERVICE_URL: http://email-service:8090
+      EMAIL_SERVICE_TOKEN: ${EMAIL_SERVICE_TOKEN:-email_service_demo_token}
+      # Queue concurrency and timeouts; RESCUE_STUCK_AFTER must not be shorter
+      # than JOB_TIMEOUT (the worker refuses to start otherwise).
+      SMS_WORKERS: ${SMS_WORKERS:-64}
+      EMAIL_WORKERS: ${EMAIL_WORKERS:-64}
+      JOB_TIMEOUT: ${JOB_TIMEOUT:-45s}
+      RESCUE_STUCK_AFTER: ${RESCUE_STUCK_AFTER:-60s}
+      # The send caps (S1) and the pacer's tuning; an empty headroom or horizon
+      # is the pacer's own default (10% and 500ms).
+      SMS_RATE_PER_SEC: ${SMS_RATE_PER_SEC:-100}
+      EMAIL_RATE_PER_SEC: ${EMAIL_RATE_PER_SEC:-100}
+      PACER_HEADROOM: ${PACER_HEADROOM:-}
+      PACER_HORIZON: ${PACER_HORIZON:-}
+      # Recovery of messages whose delivery report was lost: how often the
+      # reconciler looks (at least 1s), how long a message may stay accepted
+      # before it is asked about (at least 10s), and how long before one the
+      # provider cannot resolve is failed as undelivered (not shorter than the
+      # stuck-after time). Empty is the default: 30s, 2m and 24h.
+      RECONCILE_INTERVAL: ${RECONCILE_INTERVAL:-}
+      RECONCILE_STUCK_AFTER: ${RECONCILE_STUCK_AFTER:-}
+      RECONCILE_GIVE_UP_AFTER: ${RECONCILE_GIVE_UP_AFTER:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      postgres: { condition: service_healthy }
+      crm: { condition: service_healthy }
+      sms-service: { condition: service_healthy }
+      email-service: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/app", "healthcheck"]
+
+networks:
+  # No route to the outside world: the demo cannot send anything real. A UAT
+  # override will give email-service egress to the real provider.
+  backend:
+    internal: true
+  # Exists only so `api` can publish a port; nothing else joins it.
+  public: {}
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,21 @@
+# Keep the build context to what the Go build reads: go.mod, go.sum, cmd/ and
+# internal/. Everything else only slows the context upload or leaks into layers.
+.git
+.github
+.env
+.env.*
+bin
+coverage.*
+docs
+web
+node_modules
+deploy
+loadtest
+ai-sessions
+*.md
+*.test
+*.out
+compose*.yml
+docker-compose*.yml
+Dockerfile
+.dockerignore
