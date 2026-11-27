@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,9 +31,14 @@ type summaryJSON struct {
 	UpdatedAt string           `json:"updated_at"`
 	Totals    map[string]int   `json:"totals"`
 	Composing bool             `json:"composing"`
+	// The facts the screens used to guess (T14).
+	FailureReason *string  `json:"failure_reason"`
+	Channels      []string `json:"channels"`
+	HasRule       bool     `json:"has_rule"`
 }
 
-var summaryKeys = sorted("id", "name", "status", "audience", "created_at", "updated_at", "totals", "composing")
+var summaryKeys = sorted("id", "name", "status", "audience", "created_at", "updated_at", "totals", "composing",
+	"failure_reason", "channels", "has_rule")
 
 // seedMessages gives campaign c n messages on ch in state, for customers
 // numbered from first.
@@ -173,6 +179,71 @@ func TestList_SummaryCarriesTheAudienceAndTheStatus(t *testing.T) {
 	}
 	if diff := cmp.Diff(&aud, got.Audience); diff != "" {
 		t.Errorf("audience (-want +got):\n%s", diff)
+	}
+}
+
+// T14 row 1: the list says why a campaign failed, which channels it uses (the
+// rule of the detail view's channels) and whether it has a rule.
+func TestList_SummaryCarriesTheFailureReasonTheChannelsAndHasRule(t *testing.T) {
+	f := newFixture(t)
+	rule := istanbul("İstanbul")
+	f.seed(1, nil)
+	f.seed(2, func(c *domain.Campaign) { c.Rule, c.SMSBody = &rule, "Merhaba {{first_name}}" })
+	failed := f.seed(3, func(c *domain.Campaign) { c.Rule, c.EmailSubject, c.EmailBody = &rule, "Konu", "Gövde" })
+	done := f.seed(4, func(c *domain.Campaign) {
+		c.Rule, c.SMSBody, c.EmailSubject, c.EmailBody = &rule, "Merhaba", "Konu", "Gövde"
+	})
+	reason := "audience could not be materialised"
+	move := func(id uuid.UUID, patch domain.CampaignPatch, steps ...domain.CampaignStatus) {
+		from := domain.StatusDraft
+		for i, to := range steps {
+			p := domain.CampaignPatch{}
+			if i == len(steps)-1 {
+				p = patch
+			}
+			if err := f.env.Store.InTx(t.Context(), func(tx pgx.Tx) error {
+				return f.env.Store.TransitionCampaign(t.Context(), tx, id, from, to, p)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			from = to
+		}
+	}
+	move(failed.ID, domain.CampaignPatch{FailureReason: &reason}, domain.StatusApproving, domain.StatusFailed)
+	move(done.ID, domain.CampaignPatch{}, domain.StatusApproving, domain.StatusSending, domain.StatusCompleted)
+
+	rec := f.do(http.MethodGet, "/v1/campaigns", nil)
+
+	got := decode[listJSON](t, rec).Campaigns
+	type facts struct {
+		Status        string
+		FailureReason *string
+		Channels      []string
+		HasRule       bool
+	}
+	var have []facts
+	for _, c := range got {
+		have = append(have, facts{c.Status, c.FailureReason, c.Channels, c.HasRule})
+	}
+	want := []facts{
+		{"completed", nil, []string{"sms", "email"}, true},
+		{"failed", &reason, []string{"email"}, true},
+		{"draft", nil, []string{"sms"}, true},
+		{"draft", nil, []string{}, false},
+	}
+	if diff := cmp.Diff(want, have); diff != "" {
+		t.Errorf("failure_reason, channels and has_rule, newest first (-want +got):\n%s", diff)
+	}
+	// An empty channel list is [], not null, and no failure is null: the same
+	// shape rules as the detail view.
+	if body := rec.Body.String(); !strings.Contains(body, `"channels":[]`) || !strings.Contains(body, `"failure_reason":null`) {
+		t.Errorf("body = %s, want an empty channels array and a null failure_reason", body)
+	}
+	// None of the copy, the brief or the rule travels in the list.
+	for _, leak := range []string{"Merhaba", "Gövde", "Konu", "brief of", `"rule"`, `"sms_body"`} {
+		if strings.Contains(rec.Body.String(), leak) {
+			t.Errorf("the list carries %q: it must hold neither the copy, the brief nor the rule", leak)
+		}
 	}
 }
 

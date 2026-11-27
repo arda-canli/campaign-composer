@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"math"
 	"net/http"
 
@@ -63,6 +64,10 @@ type appView struct {
 	User        userView   `json:"user"`
 	Version     string     `json:"version"`
 	Pacing      pacingView `json:"pacing"`
+	// Customers is the size of the CRM as the catalog cache last read it, so
+	// the compose screen can draw the population before any rule is saved. Null
+	// until the first reading.
+	Customers *int `json:"customers"`
 }
 
 // pacingView is the send pacing with the rate the pacer actually aims at, so
@@ -116,5 +121,21 @@ func (a *API) appInfo(w http.ResponseWriter, r *http.Request) {
 		User:        userView{Username: user.Username, DisplayName: user.DisplayName},
 		Version:     a.app.Version,
 		Pacing:      newPacingView(a.app.Pacing),
+		Customers:   a.customerCount(r.Context()),
 	})
+}
+
+// customerCount is the CRM's size from the same source as the funnel's first
+// step, or nil when there is none yet. An error is not this route's failure: the
+// page works without the figure, and the cache that answers fails only before
+// its first reading.
+func (a *API) customerCount(ctx context.Context) *int {
+	if a.customers == nil {
+		return nil
+	}
+	n, err := a.customers(ctx)
+	if err != nil {
+		return nil
+	}
+	return &n
 }

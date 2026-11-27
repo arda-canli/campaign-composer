@@ -77,6 +77,33 @@ func (s *Store) GetCampaign(ctx context.Context, id uuid.UUID) (domain.Campaign,
 	return c, nil
 }
 
+// blankCopy is what strings.TrimSpace removes, as the inside of a regex
+// bracket: the detail view decides "has text" with TrimSpace, and the list has
+// to agree with it. Spelled out, because a locale's own idea of a space (or
+// btrim's, which knows only the plain one) would differ on the no-break and
+// the typographic spaces.
+const blankCopy = `\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000`
+
+// hasText is the SQL test that a copy column holds a character that is not
+// blank. A NULL column gives NULL, which the callers read as false.
+func hasText(column string) string { return column + ` ~ '[^` + blankCopy + `]'` }
+
+// listCampaignsQuery is the list statement: $1 is the limit and, when paging,
+// $2 the cursor. It answers the channels and whether there is a rule as
+// booleans, so that no copy text, brief or rule leaves the database for a list.
+func listCampaignsQuery(before bool) string {
+	query := `SELECT id, name, status, audience, compose_lease_until, failure_reason,
+	       rule IS NOT NULL AS has_rule,
+	       coalesce(` + hasText("sms_body") + `, false) AS has_sms,
+	       coalesce(` + hasText("email_subject") + ` OR ` + hasText("email_body") + `, false) AS has_email,
+	       created_at, updated_at
+	  FROM campaigns`
+	if before {
+		query += ` WHERE id < $2`
+	}
+	return query + ` ORDER BY id DESC LIMIT $1`
+}
+
 // ListCampaigns returns up to limit campaigns, newest first. Pass the last id
 // of the previous page as before to get the next one: ids are UUIDv7, so
 // ordering by id is ordering by creation time, and a keyset on the primary key
@@ -89,15 +116,12 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 	case limit > MaxListLimit:
 		limit = MaxListLimit
 	}
-	query := `SELECT id, name, status, audience, compose_lease_until, created_at, updated_at FROM campaigns`
 	args := []any{limit}
 	if before != nil {
-		query += ` WHERE id < $2`
 		args = append(args, *before)
 	}
-	query += ` ORDER BY id DESC LIMIT $1`
 
-	rows, err := s.pool.Query(ctx, query, args...)
+	rows, err := s.pool.Query(ctx, listCampaignsQuery(before != nil), args...)
 	if err != nil {
 		return nil, fmt.Errorf("list campaigns: %w", err)
 	}
@@ -105,12 +129,25 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 
 	var out []domain.CampaignSummary
 	for rows.Next() {
-		var c domain.CampaignSummary
-		var status string
-		if err := rows.Scan(&c.ID, &c.Name, &status, &c.Audience, &c.ComposeLeaseUntil, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		var (
+			c                domain.CampaignSummary
+			status           string
+			failureReason    *string
+			hasSMS, hasEmail bool
+		)
+		if err := rows.Scan(&c.ID, &c.Name, &status, &c.Audience, &c.ComposeLeaseUntil, &failureReason, &c.HasRule,
+			&hasSMS, &hasEmail, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("list campaigns: %w", err)
 		}
 		c.Status = domain.CampaignStatus(status)
+		c.FailureReason = orEmpty(failureReason)
+		c.Channels = []domain.Channel{}
+		if hasSMS {
+			c.Channels = append(c.Channels, domain.ChannelSMS)
+		}
+		if hasEmail {
+			c.Channels = append(c.Channels, domain.ChannelEmail)
+		}
 		c.ComposeLeaseUntil = utcPtr(c.ComposeLeaseUntil)
 		c.CreatedAt, c.UpdatedAt = utc(c.CreatedAt), utc(c.UpdatedAt)
 		out = append(out, c)

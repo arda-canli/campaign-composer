@@ -114,6 +114,12 @@ export interface CampaignSummary {
   updated_at: string
   /** Message counts per state, summed over both channels. */
   totals: StateCounts
+  /** Why a failed campaign failed; null for any other. */
+  failure_reason: string | null
+  /** The channels whose copy is non-empty, as on the full campaign; never null. */
+  channels: Channel[]
+  /** Whether an audience rule is saved: `audience` is its count, which can be null for a rule never counted. */
+  has_rule: boolean
 }
 
 export interface CampaignList {
@@ -259,6 +265,8 @@ export interface AppInfo {
   user: { username: string; display_name: string }
   version: string
   pacing: Pacing
+  /** The CRM's size as the catalog cache last read it; null until the first reading. */
+  customers: number | null
 }
 
 export interface ServiceStatus {
@@ -379,6 +387,13 @@ export interface RunStats {
 
 // --- Live status (SSE, event "status") ---------------------------------------
 
+/** One channel's throttle at the time of a snapshot. A pause that has ended is not a pause. */
+export interface ChannelPacing {
+  paused: boolean
+  /** When the pause ends; null unless paused. */
+  paused_until: string | null
+}
+
 export interface Snapshot {
   campaign_id: string
   status: CampaignStatus
@@ -389,6 +404,12 @@ export interface Snapshot {
   materialized_at: string | null
   completed_at: string | null
   failure_reason?: string
+  /**
+   * The throttle of each channel the campaign sends on: the conveyor's jam. Present only while the
+   * campaign is approving or sending; null otherwise, and when the throttle could not be read (the
+   * counts are still good).
+   */
+  pacing: Partial<Record<Channel, ChannelPacing>> | null
   /** When this snapshot was read: the numbers are fresh as of then. */
   at: string
 }
@@ -445,6 +466,12 @@ export interface RunEvent {
 export interface StepEvent {
   type: 'step'
   turn: number
+  /**
+   * The number of the tool call within the run, from 1 and across turns. A call's start and its
+   * done or error event share it, so a row can be keyed on it: turn and tool collide when a turn
+   * calls one tool twice. The next run of a conversation starts again at 1.
+   */
+  seq: number
   tool: string
   phase: StepPhase
   ms: number
@@ -532,3 +559,11 @@ export type ComposeEvent =
   | DoneEvent
 
 export type ComposeEventType = ComposeEvent['type']
+
+/**
+ * The answer to stopping a compose run (202). The run then ends on its own stream as `done` with
+ * `end: "canceled"`, the draft unchanged and the campaign free to compose again.
+ */
+export interface ComposeCancel {
+  run_id: string
+}

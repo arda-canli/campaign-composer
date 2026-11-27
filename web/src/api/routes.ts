@@ -4,6 +4,7 @@ import type {
   Campaign,
   CampaignList,
   Check,
+  ComposeCancel,
   DraftPatch,
   DraftSave,
   Funnel,
@@ -54,6 +55,10 @@ export const checkCampaign = (id: string, edit: DraftPatch, signal?: AbortSignal
 
 export const approveCampaign = (id: string, version: number) =>
   request<Campaign>(`${campaignPath(id)}/approve`, { method: 'POST', body: { version } })
+
+// The Stop button of the compose screen. The run is started with composeStream (compose.ts); this
+// stops it, and it answers 409 `conflict` when no run of this campaign is live on the server.
+export const cancelCompose = (id: string) => request<ComposeCancel>(`${campaignPath(id)}/compose/cancel`, { method: 'POST' })
 
 // Messages.
 export const listMessages = (id: string, q: MessageQuery = {}, signal?: AbortSignal) =>

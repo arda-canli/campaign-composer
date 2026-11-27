@@ -380,6 +380,13 @@ func (g *gate) let(t testing.TB) {
 // store's own transitions, with one queued sms message.
 func (e *env) campaignIn(n uint, status domain.CampaignStatus) domain.Campaign {
 	e.t.Helper()
+	return e.campaignWithCopyIn(n, status)
+}
+
+// campaignWithCopyIn is campaignIn for a campaign that has copy for the given
+// channels, which is what makes them its enabled channels.
+func (e *env) campaignWithCopyIn(n uint, status domain.CampaignStatus, channels ...domain.Channel) domain.Campaign {
+	e.t.Helper()
 	path := map[domain.CampaignStatus][]domain.CampaignStatus{
 		domain.StatusDraft:     {},
 		domain.StatusApproving: {domain.StatusApproving},
@@ -388,6 +395,13 @@ func (e *env) campaignIn(n uint, status domain.CampaignStatus) domain.Campaign {
 		domain.StatusFailed:    {domain.StatusApproving, domain.StatusFailed},
 	}[status]
 	c := domain.Campaign{ID: campaigntest.SeqID(n), Name: "campaign", Brief: "a brief"}
+	for _, ch := range channels {
+		if ch == sms {
+			c.SMSBody = "Hi {{first_name}}"
+		} else {
+			c.EmailSubject, c.EmailBody = "Subject", "Body"
+		}
+	}
 	if err := e.Store.CreateCampaign(e.t.Context(), c); err != nil {
 		e.t.Fatalf("CreateCampaign: %v", err)
 	}

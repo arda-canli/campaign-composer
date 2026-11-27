@@ -2,8 +2,9 @@ package runner
 
 import "github.com/prometheus/client_golang/prometheus"
 
-// The reasons a request is turned away (composer_runner_rejected_total). The
-// lease refusals use the store's reasons (composing, not_draft, run_limit).
+// The reasons a request is turned away (composer_runner_rejected_total), a
+// cancel request with no run to stop (no_run) included. The lease refusals use
+// the store's reasons (composing, not_draft, run_limit).
 // A label value comes from this fixed set and never from a request.
 const (
 	reasonBusy            = "busy"
@@ -12,6 +13,7 @@ const (
 	reasonUnauthenticated = "unauthenticated"
 	reasonNotFound        = "not_found"
 	reasonState           = "state"
+	reasonNoRun           = "no_run"
 	reasonInternal        = "internal"
 )
 

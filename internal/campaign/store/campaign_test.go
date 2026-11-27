@@ -3,6 +3,7 @@ package store_test
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -149,9 +150,133 @@ func TestListCampaigns_SummaryCarriesTheListFields(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []domain.CampaignSummary{{ID: c.ID, Name: "renamed", Status: domain.StatusDraft, Audience: sampleAudience(), CreatedAt: epoch, UpdatedAt: epoch}}
+	want := []domain.CampaignSummary{{ID: c.ID, Name: "renamed", Status: domain.StatusDraft, Audience: sampleAudience(), Channels: []domain.Channel{}, CreatedAt: epoch, UpdatedAt: epoch}}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("summary (-want +got):\n%s", diff)
+	}
+}
+
+// T14 row 1: the list says why a campaign failed, which channels it uses and
+// whether it has a rule, which the screens had been guessing from other fields.
+func TestListCampaigns_SummaryCarriesTheFailureTheChannelsAndWhetherThereIsARule(t *testing.T) {
+	e := newEnv(t)
+	noRule := e.createDraft(t, 1)
+
+	smsOnly := e.createDraft(t, 2)
+	if _, err := e.store.UpdateDraft(t.Context(), smsOnly.ID, smsOnly.Version,
+		domain.Draft{Name: "sms only", Rule: sampleRule(), SMSBody: "Hi {{first_name}}"}); err != nil {
+		t.Fatal(err)
+	}
+
+	failed := e.createDraft(t, 3)
+	if _, err := e.store.UpdateDraft(t.Context(), failed.ID, failed.Version,
+		domain.Draft{Name: "failed", Rule: sampleRule(), EmailSubject: "Subject", EmailBody: "Body"}); err != nil {
+		t.Fatal(err)
+	}
+	reason := "audience could not be materialised"
+	e.transition(t, failed.ID, domain.CampaignPatch{FailureReason: &reason}, domain.StatusApproving, domain.StatusFailed)
+
+	done := e.createDraft(t, 4)
+	if _, err := e.store.UpdateDraft(t.Context(), done.ID, done.Version,
+		domain.Draft{Name: "done", Rule: sampleRule(), SMSBody: "Hi", EmailSubject: "Subject", EmailBody: "Body"}); err != nil {
+		t.Fatal(err)
+	}
+	e.transition(t, done.ID, domain.CampaignPatch{}, domain.StatusApproving, domain.StatusSending, domain.StatusCompleted)
+
+	got, err := e.store.ListCampaigns(t.Context(), 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type facts struct {
+		ID      uuid.UUID
+		Status  domain.CampaignStatus
+		Failure string
+		Chans   []domain.Channel
+		HasRule bool
+	}
+	var have []facts
+	for _, c := range got {
+		have = append(have, facts{c.ID, c.Status, c.FailureReason, c.Channels, c.HasRule})
+	}
+	want := []facts{
+		{done.ID, domain.StatusCompleted, "", []domain.Channel{domain.ChannelSMS, domain.ChannelEmail}, true},
+		{failed.ID, domain.StatusFailed, reason, []domain.Channel{domain.ChannelEmail}, true},
+		{smsOnly.ID, domain.StatusDraft, "", []domain.Channel{domain.ChannelSMS}, true},
+		{noRule.ID, domain.StatusDraft, "", []domain.Channel{}, false},
+	}
+	if diff := cmp.Diff(want, have); diff != "" {
+		t.Errorf("failure, channels and rule per campaign, newest first (-want +got):\n%s", diff)
+	}
+}
+
+// A channel is on when its copy has text, and the API decides that with
+// strings.TrimSpace on the detail view. The list decides it in SQL, so the two
+// must agree on what counts as blank, including the Unicode spaces a plain
+// btrim would keep.
+func TestListCampaigns_AChannelIsOnExactlyWhenItsCopyHasTextByGosTrimSpace(t *testing.T) {
+	copies := []string{
+		"Merhaba", "  Merhaba  ", " ", "\t\r\n", "\v\f",
+		"\u00a0", "\u0085", "\u1680", "\u2003", "\u2028", "\u202f", "\u205f", "\u3000",
+		// Not White_Space for Go, so text: a zero-width space and a BOM.
+		"\u200b", "\ufeff",
+	}
+	e := newEnv(t)
+	var drafts []domain.Campaign
+	for i, text := range copies {
+		c := e.createDraft(t, i+1)
+		if _, err := e.store.UpdateDraft(t.Context(), c.ID, c.Version, domain.Draft{Name: "n", SMSBody: text}); err != nil {
+			t.Fatal(err)
+		}
+		drafts = append(drafts, c)
+	}
+
+	got, err := e.store.ListCampaigns(t.Context(), len(copies), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	byID := map[uuid.UUID]domain.CampaignSummary{}
+	for _, c := range got {
+		byID[c.ID] = c
+	}
+	for i, text := range copies {
+		want := []domain.Channel{}
+		if strings.TrimSpace(text) != "" {
+			want = []domain.Channel{domain.ChannelSMS}
+		}
+		if diff := cmp.Diff(want, byID[drafts[i].ID].Channels); diff != "" {
+			t.Errorf("channels for sms copy %q (-want +got):\n%s", text, diff)
+		}
+	}
+}
+
+// The list is read for every page of the campaigns screen, so it must not
+// carry the copy: the booleans are worked out in SQL and the texts, the brief
+// and the rule stay in the table. The columns of the answer are what the
+// client receives, so they are what this pins.
+func TestListCampaigns_TheStatementReturnsNoCopyBriefOrRule(t *testing.T) {
+	e := newEnv(t)
+	for _, before := range []bool{false, true} {
+		args := []any{10}
+		if before {
+			args = append(args, seqID(9))
+		}
+
+		rows, err := e.pool.Query(t.Context(), store.ListCampaignsQuery(before), args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cols []string
+		for _, f := range rows.FieldDescriptions() {
+			cols = append(cols, f.Name)
+		}
+		rows.Close()
+
+		want := []string{"id", "name", "status", "audience", "compose_lease_until", "failure_reason", "has_rule", "has_sms", "has_email", "created_at", "updated_at"}
+		if diff := cmp.Diff(want, cols); diff != "" {
+			t.Errorf("columns of the list statement (before cursor %v) (-want +got):\n%s", before, diff)
+		}
 	}
 }
 

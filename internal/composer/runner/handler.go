@@ -135,11 +135,53 @@ func (r *Runner) serve(w http.ResponseWriter, req *http.Request) {
 	out := make(chan composer.Event, streamBuffer)
 	gone := make(chan struct{})
 	giveUp := sync.OnceFunc(func() { close(gone) })
-	started = true
 	// The run lives on a context of its own: the request's values (the
 	// request id for the logs) but not its cancellation.
-	go r.execute(context.WithoutCancel(ctx), j, out, gone)
+	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.o.WallClock+runMargin)
+	r.track(j.campaignID, j.runID, cancel)
+	started = true
+	go r.execute(runCtx, cancel, j, out, gone)
 	r.stream(w, req, j.runID, out, giveUp)
+}
+
+// cancelAnswer is the answer to a cancel that found its run.
+type cancelAnswer struct {
+	RunID string `json:"run_id"`
+}
+
+// serveCancel stops the live run of a campaign (the compose screen's Stop
+// button). The run is not stopped here: its context is canceled, and the run
+// ends the way a shutdown cancel does, persisting as canceled with the draft
+// untouched and the lease released, and its stream says so. Hence 202.
+func (r *Runner) serveCancel(w http.ResponseWriter, req *http.Request) {
+	if _, ok := auth.UserFrom(req.Context()); !ok {
+		r.refuse(w, req, &refusal{status: http.StatusUnauthorized, code: "unauthenticated", detail: "sign in first", reason: reasonUnauthenticated})
+		return
+	}
+	raw := req.PathValue("id")
+	id, err := uuid.Parse(raw)
+	if err != nil || len(raw) != 36 {
+		r.refuse(w, req, notFound())
+		return
+	}
+	if runID, ok := r.cancelRun(id); ok {
+		httpx.WriteJSON(w, http.StatusAccepted, cancelAnswer{RunID: runID.String()})
+		return
+	}
+	// Nothing live: either there is no such campaign or it is idle.
+	if _, err := r.o.Store.GetCampaign(req.Context(), id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			r.refuse(w, req, notFound())
+			return
+		}
+		r.logFailure(req.Context(), "compose: reading the campaign for a cancel failed", id, uuid.UUID{}, err)
+		r.refuse(w, req, internalError())
+		return
+	}
+	r.refuse(w, req, &refusal{
+		status: http.StatusConflict, code: "conflict", reason: reasonNoRun,
+		detail: "no compose run is in progress for this campaign",
+	})
 }
 
 func notFound() *refusal {

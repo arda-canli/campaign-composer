@@ -23,3 +23,7 @@ const (
 	StatsSeriesSQL  = statsSeriesSQL
 	StatsPeakSQL    = statsPeakSQL
 )
+
+// ListCampaignsQuery lets the test read the columns of the exact statement
+// ListCampaigns runs, with and without a paging cursor.
+func ListCampaignsQuery(before bool) string { return listCampaignsQuery(before) }

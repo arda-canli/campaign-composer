@@ -45,6 +45,8 @@ const cases: Array<{ name: string; call: () => Promise<unknown>; method: string;
   { name: 'getSample', call: () => api.getSample(CAMPAIGN, 8), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/sample?limit=8` },
   { name: 'getSample without a limit', call: () => api.getSample(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/sample` },
   { name: 'getCampaignStats', call: () => api.getCampaignStats(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/stats` },
+  // The Stop button of the compose screen (T14). The run itself is started with composeStream; this stops it.
+  { name: 'cancelCompose', call: () => api.cancelCompose(CAMPAIGN), method: 'POST', url: `/v1/campaigns/${CAMPAIGN}/compose/cancel` },
 ]
 
 describe('routes (row 4: one function per route)', () => {
@@ -56,6 +58,18 @@ describe('routes (row 4: one function per route)', () => {
     expect(sent.init.method ?? 'GET').toBe(method)
     if (body === undefined) expect(sent.init.body).toBeUndefined()
     else expect(JSON.parse(String(sent.init.body))).toEqual(body)
+  })
+
+  it('cancelCompose gives back the id of the run it stopped', async () => {
+    stubFetch(jsonResponse({ run_id: 'run-1' }, 202))
+
+    await expect(api.cancelCompose(CAMPAIGN)).resolves.toEqual({ run_id: 'run-1' })
+  })
+
+  it('cancelCompose escapes the id like every other route', async () => {
+    const fetchMock = stubFetch(jsonResponse({ run_id: 'x' }, 202))
+    await api.cancelCompose('../system')
+    expect(callOf(fetchMock).url).toBe('/v1/campaigns/..%2Fsystem/compose/cancel')
   })
 
   it('escapes ids so a value cannot climb out of its path segment', async () => {

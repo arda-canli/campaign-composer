@@ -169,7 +169,12 @@ function typed(field: string, text: string, from: number, o: TypedOptions = {}):
 }
 
 function buildComposeScript(): Array<Timed<ComposeScriptEvent>> {
-  const step = (at: number, tool: string, phase: StepEvent['phase'], ms: number, summary: string): Timed<StepEvent> => ({ at, event: { type: 'step', turn: 1, tool, phase, ms, summary } })
+  // A call's start and its end share a seq, as on the real stream.
+  let seq = 0
+  const step = (at: number, tool: string, phase: StepEvent['phase'], ms: number, summary: string): Timed<StepEvent> => {
+    if (phase === 'start') seq++
+    return { at, event: { type: 'step', turn: 1, seq, tool, phase, ms, summary } }
+  }
   const first = typed('sms_body', FIRST_SMS, 2150)
   // The validator measures the first SMS against the longest name and sends it back; Claude writes the field again.
   const validation: Timed<ValidationEvent> = {

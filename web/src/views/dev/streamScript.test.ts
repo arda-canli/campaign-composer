@@ -110,7 +110,7 @@ describe('ScriptPlayer: the scripted events, on the frame clock (row 6)', () => 
 })
 
 describe('compose view: what the slip, the tapes and the constellation are given (row 6)', () => {
-  const step = (phase: 'start' | 'done' | 'error', over: Record<string, unknown> = {}) => ({ type: 'step' as const, turn: 1, tool: 'count_audience', phase, ms: phase === 'start' ? 0 : 200, summary: 'Count audience: 1,284', ...over })
+  const step = (phase: 'start' | 'done' | 'error', over: Record<string, unknown> = {}) => ({ type: 'step' as const, turn: 1, seq: 1, tool: 'count_audience', phase, ms: phase === 'start' ? 0 : 200, summary: 'Count audience: 1,284', ...over })
 
   it('a step start adds a running row; its done event settles it, with the real ms and summary', () => {
     const v = newComposeView()
@@ -132,7 +132,7 @@ describe('compose view: what the slip, the tapes and the constellation are given
     const v = newComposeView()
     applyComposeEvent(v, step('start'))
     applyComposeEvent(v, step('done'))
-    applyComposeEvent(v, step('start', { turn: 2 }))
+    applyComposeEvent(v, step('start', { turn: 2, seq: 2 }))
     expect(v.rows.map((r) => r.key)).toEqual(['1:count_audience', '2:count_audience'])
   })
 

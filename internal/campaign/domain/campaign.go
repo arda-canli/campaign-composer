@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -64,6 +65,25 @@ func (s CampaignSummary) Composing(now time.Time) bool { return leaseLive(s.Comp
 
 func leaseLive(until *time.Time, now time.Time) bool { return until != nil && !until.Before(now) }
 
+// EnabledChannels lists the channels that have copy, SMS first. A channel is on
+// as soon as any of its fields has text, which is how approval decides too, so
+// a half-written email is an unfinished email that approval reports and not a
+// campaign quietly sent on SMS alone. The list is never nil: JSON null would
+// force every consumer to guard it.
+//
+// The campaign list works out the same rule in SQL (store.listCampaignsQuery),
+// and a store test pins the two to agree.
+func EnabledChannels(smsBody, emailSubject, emailBody string) []Channel {
+	out := []Channel{}
+	if strings.TrimSpace(smsBody) != "" {
+		out = append(out, ChannelSMS)
+	}
+	if strings.TrimSpace(emailSubject) != "" || strings.TrimSpace(emailBody) != "" {
+		out = append(out, ChannelEmail)
+	}
+	return out
+}
+
 // Audience is the size of the audience at the moment it was counted.
 type Audience struct {
 	Total int `json:"total"`
@@ -86,6 +106,14 @@ type CampaignSummary struct {
 	Name     string
 	Status   CampaignStatus
 	Audience *Audience
+	// FailureReason is as on Campaign.
+	FailureReason string
+	// Channels are the channels with copy (SMS first), worked out where the
+	// copy is stored so the list never carries the texts. Never nil.
+	Channels []Channel
+	// HasRule says an audience rule is saved. Audience is the count of it, and
+	// says nothing about a rule that was never counted.
+	HasRule bool
 	// ComposeLeaseUntil is as on Campaign.
 	ComposeLeaseUntil *time.Time
 	CreatedAt         time.Time
