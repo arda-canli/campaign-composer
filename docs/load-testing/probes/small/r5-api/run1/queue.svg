@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-label="R5 chaos: kill api run 1: send jobs waiting in the queue (River, state available)" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, sans-serif" font-size="12">
+<rect width="960" height="380" fill="#ffffff"/>
+<text x="64" y="22" font-size="15" font-weight="600" fill="#1f2328">R5 chaos: kill api run 1: send jobs waiting in the queue (River, state available)</text>
+<line x1="64" y1="328.0" x2="936" y2="328.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="332.0" text-anchor="end" fill="#1f2328">0</text>
+<line x1="64" y1="271.2" x2="936" y2="271.2" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="275.2" text-anchor="end" fill="#1f2328">400</text>
+<line x1="64" y1="214.4" x2="936" y2="214.4" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="218.4" text-anchor="end" fill="#1f2328">800</text>
+<line x1="64" y1="157.6" x2="936" y2="157.6" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="161.6" text-anchor="end" fill="#1f2328">1200</text>
+<line x1="64" y1="100.8" x2="936" y2="100.8" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="104.8" text-anchor="end" fill="#1f2328">1600</text>
+<line x1="64" y1="44.0" x2="936" y2="44.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="48.0" text-anchor="end" fill="#1f2328">2000</text>
+<text x="64.0" y="346" text-anchor="middle" fill="#1f2328">-3</text>
+<text x="209.3" y="346" text-anchor="middle" fill="#1f2328">2</text>
+<text x="354.7" y="346" text-anchor="middle" fill="#1f2328">8</text>
+<text x="500.0" y="346" text-anchor="middle" fill="#1f2328">13</text>
+<text x="645.3" y="346" text-anchor="middle" fill="#1f2328">18</text>
+<text x="790.7" y="346" text-anchor="middle" fill="#1f2328">23</text>
+<text x="936.0" y="346" text-anchor="middle" fill="#1f2328">28</text>
+<text x="500" y="370" text-anchor="middle" fill="#1f2328">seconds since approval</text>
+<text transform="translate(16 186) rotate(-90)" text-anchor="middle" fill="#1f2328">jobs</text>
+<line x1="266.5" y1="44" x2="266.5" y2="328" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="270.5" y="56" fill="#6e7781" font-size="11">consent withdrawn (201 customers)</text>
+<line x1="299.1" y1="44" x2="299.1" y2="328" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="303.1" y="56" fill="#6e7781" font-size="11">kill api</text>
+<line x1="650.8" y1="44" x2="650.8" y2="328" stroke="#6e7781" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="654.8" y="56" fill="#6e7781" font-size="11">api restarted</text>
+<polyline fill="none" stroke="#1f6feb" stroke-width="1.6" stroke-linejoin="round" points="64.0,328.0 101.1,328.0 143.0,328.0 184.5,189.4 226.6,208.4 268.2,224.1 309.7,238.5 351.5,275.2 393.2,300.7 434.9,320.0 476.7,325.9 518.6,328.0 560.2,328.0 601.9,328.0 643.7,328.0 685.7,328.0 727.2,328.0 769.0,328.0 810.7,328.0 852.4,328.0 894.2,328.0 936.0,328.0"/>
+<polyline fill="none" stroke="#d9730d" stroke-width="1.6" stroke-linejoin="round" points="64.0,328.0 101.1,328.0 143.0,328.0 184.5,203.9 226.6,219.7 268.2,242.8 309.7,252.6 351.5,290.1 393.2,314.4 434.9,328.0 476.7,328.0 518.6,328.0 560.2,328.0 601.9,328.0 643.7,328.0 685.7,328.0 727.2,328.0 769.0,328.0 810.7,328.0 852.4,328.0 894.2,328.0 936.0,328.0"/>
+<polyline fill="none" stroke="#1a9e6b" stroke-width="1.6" stroke-linejoin="round" points="64.0,328.0 101.1,328.0 143.0,328.0 184.5,311.5 226.6,311.5 268.2,314.8 309.7,321.8 351.5,321.2 393.2,312.2 434.9,312.1 476.7,325.4 518.6,328.0 560.2,328.0 601.9,328.0 643.7,328.0 685.7,328.0 727.2,328.0 769.0,328.0 810.7,328.0 852.4,328.0 894.2,328.0 936.0,328.0"/>
+<polyline fill="none" stroke="#8250df" stroke-width="1.6" stroke-linejoin="round" points="64.0,328.0 101.1,328.0 143.0,328.0 184.5,311.5 226.6,314.9 268.2,310.7 309.7,321.6 351.5,320.0 393.2,312.2 434.9,317.8 476.7,328.0 518.6,328.0 560.2,328.0 601.9,328.0 643.7,328.0 685.7,328.0 727.2,328.0 769.0,328.0 810.7,328.0 852.4,328.0 894.2,328.0 936.0,328.0"/>
+<line x1="64" y1="40" x2="82" y2="40" stroke="#1f6feb" stroke-width="3"/>
+<text x="88" y="44" fill="#1f2328">SMS available</text>
+<line x1="195" y1="40" x2="213" y2="40" stroke="#d9730d" stroke-width="3"/>
+<text x="219" y="44" fill="#1f2328">email available</text>
+<line x1="340" y1="40" x2="358" y2="40" stroke="#1a9e6b" stroke-width="3"/>
+<text x="364" y="44" fill="#1f2328">SMS running</text>
+<line x1="457" y1="40" x2="475" y2="40" stroke="#8250df" stroke-width="3"/>
+<text x="481" y="44" fill="#1f2328">email running</text>
+</svg>

@@ -1,0 +1,168 @@
+[
+ {
+  "name": "untagged",
+  "what_was_done": "a message posted to the SMS service without the campaign tag",
+  "checks_that_must_fail": [
+   "S2.sum.sms"
+  ],
+  "checks_that_failed": [
+   "S2.sum.sms"
+  ],
+  "detector_tripped": true,
+  "failed_check_details": [
+   {
+    "id": "S2.sum.sms",
+    "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
+    "pass": false,
+    "detail": "channel-wide 2340, sum over 2 campaigns 2339"
+   }
+  ]
+ },
+ {
+  "name": "duplicate",
+  "what_was_done": "one extra Idempotency-Key posted by hand to the SMS service, for a recipient the campaign had already messaged, with the campaign tag",
+  "checks_that_must_fail": [
+   "S2.duplicates.sms",
+   "S2.reconcile.sms"
+  ],
+  "checks_that_failed": [
+   "S2.duplicates.sms",
+   "S2.reconcile.sms",
+   "S2.exact.sms",
+   "S2.sum.sms"
+  ],
+  "detector_tripped": true,
+  "failed_check_details": [
+   {
+    "id": "S2.duplicates.sms",
+    "claim": "sms: the provider reports no recipient messaged twice (and has rows to report on)",
+    "pass": false,
+    "detail": "accepted 1155, duplicate_recipients 1, max_per_recipient 2"
+   },
+   {
+    "id": "S2.reconcile.sms",
+    "claim": "sms: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
+    "pass": false,
+    "detail": "provider rows 1155 (stats say 1155); matched 1153; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 1"
+   },
+   {
+    "id": "S2.exact.sms",
+    "claim": "sms: the provider's accepted count equals the app's accepted-or-beyond count exactly",
+    "pass": false,
+    "detail": "app 1154, provider 1155"
+   },
+   {
+    "id": "S2.sum.sms",
+    "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
+    "pass": false,
+    "detail": "channel-wide 2341, sum over 2 campaigns 2340"
+   }
+  ]
+ },
+ {
+  "name": "wrong-campaign-id",
+  "what_was_done": "the provider asked about a campaign id that does not exist (every count is 0)",
+  "checks_that_must_fail": [
+   "S2.duplicates.sms",
+   "S2.reconcile.sms",
+   "S2.reconcile.email",
+   "S1.provider.campaign.sms"
+  ],
+  "checks_that_failed": [
+   "S1.provider.campaign.sms",
+   "S2.duplicates.sms",
+   "S2.reconcile.sms",
+   "S2.exact.sms",
+   "S1.provider.campaign.email",
+   "S2.duplicates.email",
+   "S2.reconcile.email",
+   "S2.exact.email",
+   "S2.sum.sms",
+   "A2.withdrawn.sms",
+   "A2.withdrawn.email",
+   "A2.approval.sms",
+   "A2.approval.email"
+  ],
+  "detector_tripped": true,
+  "failed_check_details": [
+   {
+    "id": "S1.provider.campaign.sms",
+    "claim": "sms: the provider's own statistic for this campaign is within the cap, and the harness's recomputation agrees with it (the detector is the same one)",
+    "pass": false,
+    "detail": "provider 0 (cap 100), recomputed 0, on 0 rows"
+   },
+   {
+    "id": "S2.duplicates.sms",
+    "claim": "sms: the provider reports no recipient messaged twice (and has rows to report on)",
+    "pass": false,
+    "detail": "accepted 0, duplicate_recipients 0, max_per_recipient 0"
+   },
+   {
+    "id": "S2.reconcile.sms",
+    "claim": "sms: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
+    "pass": false,
+    "detail": "provider rows 0 (stats say 0); matched 0; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 1154, duplicates 0"
+   },
+   {
+    "id": "S2.exact.sms",
+    "claim": "sms: the provider's accepted count equals the app's accepted-or-beyond count exactly",
+    "pass": false,
+    "detail": "app 1154, provider 0"
+   },
+   {
+    "id": "S1.provider.campaign.email",
+    "claim": "email: the provider's own statistic for this campaign is within the cap, and the harness's recomputation agrees with it (the detector is the same one)",
+    "pass": false,
+    "detail": "provider 0 (cap 100), recomputed 0, on 0 rows"
+   },
+   {
+    "id": "S2.duplicates.email",
+    "claim": "email: the provider reports no recipient messaged twice (and has rows to report on)",
+    "pass": false,
+    "detail": "accepted 0, duplicate_recipients 0, max_per_recipient 0"
+   },
+   {
+    "id": "S2.reconcile.email",
+    "claim": "email: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
+    "pass": false,
+    "detail": "provider rows 0 (stats say 0); matched 0; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 1011, duplicates 0"
+   },
+   {
+    "id": "S2.exact.email",
+    "claim": "email: the provider's accepted count equals the app's accepted-or-beyond count exactly",
+    "pass": false,
+    "detail": "app 1011, provider 0"
+   },
+   {
+    "id": "S2.sum.sms",
+    "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
+    "pass": false,
+    "detail": "channel-wide 2341, sum over 2 campaigns 2340"
+   },
+   {
+    "id": "A2.withdrawn.sms",
+    "claim": "sms: every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
+    "pass": false,
+    "detail": "59 withdrawn on this channel: map[app_sent_no_row:28 skipped_clean:31]; max lag after the withdrawal 0 ms (G = 1000 ms)"
+   },
+   {
+    "id": "A2.withdrawn.email",
+    "claim": "email: every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
+    "pass": false,
+    "detail": "58 withdrawn on this channel: map[app_sent_no_row:28 skipped_clean:30]; max lag after the withdrawal 0 ms (G = 1000 ms)"
+   },
+   {
+    "id": "A2.approval.sms",
+    "claim": "sms: every provider row was for a recipient who consented to the channel at approval (joined to the CRM's consent flag; the withdrawn subset had it until the withdrawal)",
+    "pass": false,
+    "detail": "0 rows checked, 0 without consent []"
+   },
+   {
+    "id": "A2.approval.email",
+    "claim": "email: every provider row was for a recipient who consented to the channel at approval (joined to the CRM's consent flag; the withdrawn subset had it until the withdrawal)",
+    "pass": false,
+    "detail": "0 rows checked, 0 without consent []"
+   }
+  ]
+ }
+]

@@ -1,0 +1,623 @@
+{
+ "scenario": "r3",
+ "label": "R3 faults",
+ "run": 1,
+ "campaign_id": "01a21ef0-7113-7f36-9933-a4d4f8fa1fe0",
+ "rule_cities": "Muğla",
+ "cap_asserted_per_channel_per_second": 100,
+ "env": [
+  "MOCK_FAULTS=on",
+  "MOCK_LATENCY_MIN=50ms",
+  "MOCK_LATENCY_MAX=50ms",
+  "MOCK_FAULT_SEED=1",
+  "MOCK_FAULT_5XX_RATE=0.03",
+  "MOCK_FAULT_ACK_LOST_RATE=0.01",
+  "MOCK_FAULT_429_RATE=0.002",
+  "MOCK_RATE_LIMIT=10000",
+  "SMS_MOCK_RATE_LIMIT=85"
+ ],
+ "approved_at_vm": "2026-11-27T21:36:44.718904Z",
+ "pass": true,
+ "checks": [
+  {
+   "id": "F4.completed",
+   "claim": "the campaign reached `completed` (not failed, not stuck)",
+   "pass": true,
+   "detail": "status \"completed\""
+  },
+  {
+   "id": "F4.terminal.sms",
+   "claim": "sms: every message is in a final state and the states add up to the audience",
+   "pass": true,
+   "detail": "audience 1185, states map[delivered:959 skipped:218 undelivered:8], in flight 0"
+  },
+  {
+   "id": "S1.provider.channel.sms",
+   "claim": "sms: the provider's own busiest-second count for the whole channel (all campaigns, since the stack started) is within the cap",
+   "pass": true,
+   "detail": "max_in_any_second 91 (cap 100, margin 9), over 2152 stored messages"
+  },
+  {
+   "id": "S1.provider.recomputed.sms",
+   "claim": "sms: recomputed by the harness from the provider's accepted_at, no sliding 1 s window of this run holds more than the cap",
+   "pass": true,
+   "detail": "0 of 967 sliding windows over 100; busiest 91 (margin 9)"
+  },
+  {
+   "id": "S1.provider.campaign.sms",
+   "claim": "sms: the harness's recomputation agrees with the provider's per-campaign statistic (the detector is the same one)",
+   "pass": true,
+   "detail": "recomputed 91, provider 91, on 967 rows"
+  },
+  {
+   "id": "S1.attempts.sms",
+   "claim": "sms: at the sending side too (message_attempts.started_at, which counts requests including 429s, 5xx and replays), no sliding second holds more than the cap",
+   "pass": true,
+   "detail": "0 of 1007 sliding windows over 100; busiest 92 (margin 8)"
+  },
+  {
+   "id": "S2.duplicates.sms",
+   "claim": "sms: the provider reports no recipient messaged twice (and has rows to report on)",
+   "pass": true,
+   "detail": "accepted 967, duplicate_recipients 0, max_per_recipient 1"
+  },
+  {
+   "id": "S2.reconcile.sms",
+   "claim": "sms: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
+   "pass": true,
+   "detail": "provider rows 967 (stats say 967); matched 967; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0"
+  },
+  {
+   "id": "F4.terminal.email",
+   "claim": "email: every message is in a final state and the states add up to the audience",
+   "pass": true,
+   "detail": "audience 1041, states map[delivered:887 skipped:143 undelivered:11], in flight 0"
+  },
+  {
+   "id": "S1.provider.channel.email",
+   "claim": "email: the provider's own busiest-second count for the whole channel (all campaigns, since the stack started) is within the cap",
+   "pass": true,
+   "detail": "max_in_any_second 91 (cap 100, margin 9), over 1940 stored messages"
+  },
+  {
+   "id": "S1.provider.recomputed.email",
+   "claim": "email: recomputed by the harness from the provider's accepted_at, no sliding 1 s window of this run holds more than the cap",
+   "pass": true,
+   "detail": "0 of 899 sliding windows over 100; busiest 91 (margin 9)"
+  },
+  {
+   "id": "S1.provider.campaign.email",
+   "claim": "email: the harness's recomputation agrees with the provider's per-campaign statistic (the detector is the same one)",
+   "pass": true,
+   "detail": "recomputed 91, provider 91, on 899 rows"
+  },
+  {
+   "id": "S1.attempts.email",
+   "claim": "email: at the sending side too (message_attempts.started_at, which counts requests including 429s, 5xx and replays), no sliding second holds more than the cap",
+   "pass": true,
+   "detail": "0 of 924 sliding windows over 100; busiest 93 (margin 7)"
+  },
+  {
+   "id": "S2.duplicates.email",
+   "claim": "email: the provider reports no recipient messaged twice (and has rows to report on)",
+   "pass": true,
+   "detail": "accepted 899, duplicate_recipients 0, max_per_recipient 1"
+  },
+  {
+   "id": "S2.reconcile.email",
+   "claim": "email: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
+   "pass": true,
+   "detail": "provider rows 899 (stats say 899); matched 898; provider-has-it-but-app-says-not-sent 1 map[skipped/consent_revoked:1]; orphans 0, phantoms 0, duplicates 0"
+  },
+  {
+   "id": "S2.sum.sms",
+   "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
+   "pass": true,
+   "detail": "channel-wide 2152, sum over 2 campaigns 2152"
+  },
+  {
+   "id": "S2.sum.email",
+   "claim": "email: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
+   "pass": true,
+   "detail": "channel-wide 1940, sum over 2 campaigns 1940"
+  },
+  {
+   "id": "A2.withdrawn.sms",
+   "claim": "sms: every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
+   "pass": true,
+   "detail": "261 withdrawn on this channel: map[sent_before_withdrawal:36 sent_within_g_after_withdrawal:7 skipped_clean:218]; max lag after the withdrawal 535 ms (G = 800 ms)"
+  },
+  {
+   "id": "A2.withdrawn.email",
+   "claim": "email: every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
+   "pass": true,
+   "detail": "253 withdrawn on this channel: map[ack_lost_edge:1 sent_before_withdrawal:95 sent_within_g_after_withdrawal:15 skipped_clean:142]; max lag after the withdrawal 477 ms (G = 800 ms)"
+  },
+  {
+   "id": "A2.withdrawn.all",
+   "claim": "all withdrawals were accepted by the CRM and read back as withdrawn",
+   "pass": true,
+   "detail": "282 patched, 0 failed, read back withdrawn: true"
+  },
+  {
+   "id": "A2.untouched",
+   "claim": "no consent outside the withdrawn subset changed during the run",
+   "pass": true,
+   "detail": "0 other consent rows changed since the approval"
+  },
+  {
+   "id": "A2.approval.sms",
+   "claim": "sms: every provider row was for a recipient who consented to the channel at approval (joined to the CRM's consent flag; the withdrawn subset had it until the withdrawal)",
+   "pass": true,
+   "detail": "967 rows checked, 0 without consent []"
+  },
+  {
+   "id": "A2.approval.email",
+   "claim": "email: every provider row was for a recipient who consented to the channel at approval (joined to the CRM's consent flag; the withdrawn subset had it until the withdrawal)",
+   "pass": true,
+   "detail": "899 rows checked, 0 without consent []"
+  }
+ ],
+ "channels": {
+  "email": {
+   "channel": "email",
+   "audience": 1041,
+   "states": {
+    "delivered": 887,
+    "skipped": 143,
+    "undelivered": 11
+   },
+   "reasons_failed_skipped_undelivered": {
+    "skipped/consent_revoked": 143,
+    "undelivered/bounced": 11
+   },
+   "provider_campaign": {
+    "accepted": 899,
+    "replays": {
+     "idempotent": 0,
+     "after_ack_lost": 0
+    },
+    "rejected": {},
+    "rate_limited": {
+     "limiter": 0,
+     "random": 5
+    },
+    "faults": {
+     "5xx": 62,
+     "ack_lost": 9
+    },
+    "duplicate_recipients": 0,
+    "max_per_recipient": 1,
+    "max_in_any_second": 91
+   },
+   "provider_channel_wide": {
+    "accepted": 1940,
+    "replays": {
+     "idempotent": 0,
+     "after_ack_lost": 1
+    },
+    "rejected": {},
+    "rate_limited": {
+     "limiter": 0,
+     "random": 5
+    },
+    "faults": {
+     "5xx": 62,
+     "ack_lost": 24
+    },
+    "duplicate_recipients": 0,
+    "max_per_recipient": 1,
+    "max_in_any_second": 91
+   },
+   "window_provider_channel_recomputed": {
+    "max": 91,
+    "at": "2026-11-27T21:36:46.59506Z",
+    "windows": 899,
+    "over": 0
+   },
+   "window_provider_campaign_recomputed": {
+    "max": 91,
+    "at": "2026-11-27T21:36:46.59506Z",
+    "windows": 899,
+    "over": 0
+   },
+   "window_attempts_started_at": {
+    "max": 93,
+    "at": "2026-11-27T21:36:52.192572Z",
+    "windows": 924,
+    "over": 0
+   },
+   "calendar_second_peak_provider": 88,
+   "throughput_provider": {
+    "steady_seconds": 10,
+    "mean_per_s": 64.6,
+    "median_per_s": 82.5,
+    "p5_per_s": 9,
+    "min_per_s": 9,
+    "max_per_s": 88
+   },
+   "drain": {
+    "approve_to_first_accepted_s": 0.243447,
+    "approve_to_last_accepted_s": 14.889405,
+    "approve_to_completed_s": 26.05705,
+    "last_accepted_to_completed_s": 11.167645,
+    "accepted_per_s_over_the_drain": 61.38212331347666,
+    "approve_to_materialized_s": 0.322812
+   },
+   "attempts": {
+    "attempt_rows": 924,
+    "by_outcome": {
+     "accepted": 890,
+     "rate_limited": 2,
+     "unavailable": 32
+    },
+    "messages_by_attempt_count": {
+     "0": 139,
+     "1": 880,
+     "2": 22
+    },
+    "provider_call_ms_p50": 51,
+    "provider_call_ms_p95": 56,
+    "provider_call_ms_p99": 66
+   },
+   "reconcile_app_vs_provider": {
+    "matched": 898,
+    "row_but_not_sent": {
+     "skipped/consent_revoked": 1
+    }
+   },
+   "paused_seconds_sampled": 0,
+   "rate_limited_attempts": 2,
+   "pauses_after_merging_overlaps": 2,
+   "paused_seconds_rebuilt_from_429s": 2,
+   "accepted_per_s_while_not_paused": 71.08990872814854,
+   "queue_max": {
+    "available": 936,
+    "retryable": 0,
+    "running": 66,
+    "scheduled": 0
+   }
+  },
+  "sms": {
+   "channel": "sms",
+   "audience": 1185,
+   "states": {
+    "delivered": 959,
+    "skipped": 218,
+    "undelivered": 8
+   },
+   "reasons_failed_skipped_undelivered": {
+    "skipped/consent_revoked": 218,
+    "undelivered/30003": 3,
+    "undelivered/30005": 5
+   },
+   "provider_campaign": {
+    "accepted": 967,
+    "replays": {
+     "idempotent": 0,
+     "after_ack_lost": 2
+    },
+    "rejected": {},
+    "rate_limited": {
+     "limiter": 14,
+     "random": 5
+    },
+    "faults": {
+     "5xx": 73,
+     "ack_lost": 9
+    },
+    "duplicate_recipients": 0,
+    "max_per_recipient": 1,
+    "max_in_any_second": 91
+   },
+   "provider_channel_wide": {
+    "accepted": 2152,
+    "replays": {
+     "idempotent": 0,
+     "after_ack_lost": 5
+    },
+    "rejected": {},
+    "rate_limited": {
+     "limiter": 14,
+     "random": 5
+    },
+    "faults": {
+     "5xx": 73,
+     "ack_lost": 25
+    },
+    "duplicate_recipients": 0,
+    "max_per_recipient": 1,
+    "max_in_any_second": 91
+   },
+   "window_provider_channel_recomputed": {
+    "max": 91,
+    "at": "2026-11-27T21:36:49.987039Z",
+    "windows": 967,
+    "over": 0
+   },
+   "window_provider_campaign_recomputed": {
+    "max": 91,
+    "at": "2026-11-27T21:36:49.987039Z",
+    "windows": 967,
+    "over": 0
+   },
+   "window_attempts_started_at": {
+    "max": 92,
+    "at": "2026-11-27T21:36:52.346629Z",
+    "windows": 1007,
+    "over": 0
+   },
+   "calendar_second_peak_provider": 90,
+   "throughput_provider": {
+    "steady_seconds": 16,
+    "mean_per_s": 46.6875,
+    "median_per_s": 54,
+    "p5_per_s": 0,
+    "min_per_s": 0,
+    "max_per_s": 90
+   },
+   "drain": {
+    "approve_to_first_accepted_s": 0.318779,
+    "approve_to_last_accepted_s": 21.935581,
+    "approve_to_completed_s": 26.05705,
+    "last_accepted_to_completed_s": 4.121469,
+    "accepted_per_s_over_the_drain": 44.73372148202125,
+    "approve_to_materialized_s": 0.322812
+   },
+   "attempts": {
+    "attempt_rows": 1007,
+    "by_outcome": {
+     "accepted": 958,
+     "rate_limited": 8,
+     "replayed": 2,
+     "unavailable": 39
+    },
+    "messages_by_attempt_count": {
+     "0": 215,
+     "1": 935,
+     "2": 33,
+     "3": 2
+    },
+    "provider_call_ms_p50": 51,
+    "provider_call_ms_p95": 53,
+    "provider_call_ms_p99": 56
+   },
+   "reconcile_app_vs_provider": {
+    "matched": 967,
+    "row_but_not_sent": {}
+   },
+   "paused_seconds_sampled": 9,
+   "rate_limited_attempts": 8,
+   "pauses_after_merging_overlaps": 8,
+   "paused_seconds_rebuilt_from_429s": 8,
+   "accepted_per_s_while_not_paused": 71.01520606674019,
+   "queue_max": {
+    "available": 1043,
+    "retryable": 0,
+    "running": 67,
+    "scheduled": 0
+   }
+  }
+ },
+ "consent": {
+  "customers_withdrawn": 282,
+  "from_the_head_of_the_queue": 281,
+  "random_still_queued": 1,
+  "grace_g_ms": 800,
+  "per_channel": {
+   "email": {
+    "total": 253,
+    "counts": {
+     "ack_lost_edge": 1,
+     "sent_before_withdrawal": 95,
+     "sent_within_g_after_withdrawal": 15,
+     "skipped_clean": 142
+    },
+    "max_lag_ns": 477054000
+   },
+   "sms": {
+    "total": 261,
+    "counts": {
+     "sent_before_withdrawal": 36,
+     "sent_within_g_after_withdrawal": 7,
+     "skipped_clean": 218
+    },
+    "max_lag_ns": 534545000
+   }
+  },
+  "max_lag_after_withdrawal_ms": {
+   "email": 477.054,
+   "sms": 534.545
+  },
+  "withdrawal_took_s": 0.345780224,
+  "provider_rows_without_consent_at_approval": {
+   "email": 0,
+   "sms": 0
+  },
+  "other_consents_untouched": "0 other consent rows changed since the approval"
+ },
+ "metric_deltas": {
+  "api": {
+   "callback_apply_seconds_count{channel=\"email\"}": 899,
+   "callback_apply_seconds_count{channel=\"sms\"}": 967,
+   "callback_apply_seconds_sum{channel=\"email\"}": 4.820611006000015,
+   "callback_apply_seconds_sum{channel=\"sms\"}": 4.142935372000005,
+   "callbacks_total{channel=\"email\",result=\"applied\"}": 898,
+   "callbacks_total{channel=\"email\",result=\"stale\"}": 1,
+   "callbacks_total{channel=\"sms\",result=\"applied\"}": 967,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"api\"}": 6,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"api\"}": 1,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /v1/campaigns/{id}\",service=\"api\"}": 14,
+   "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /internal/delivery-events/{channel}\",service=\"api\"}": 1866,
+   "http_requests_total{code=\"202\",method=\"POST\",route=\"POST /v1/campaigns/{id}/approve\",service=\"api\"}": 1,
+   "live_notifications_total{watched=\"false\"}": 1868,
+   "process_cpu_seconds_total": 1.1099999999999999,
+   "process_resident_memory_bytes": 1171456
+  },
+  "crm": {
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 5,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"http\"}": 1,
+   "http_requests_total{code=\"200\",method=\"PATCH\",route=\"PATCH /v1/customers/{id}/consents\",service=\"http\"}": 282,
+   "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/audience/count\",service=\"http\"}": 1,
+   "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/audience/export\",service=\"http\"}": 4,
+   "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/consents/check\",service=\"http\"}": 283,
+   "process_cpu_seconds_total": 0.48999999999999994,
+   "process_resident_memory_bytes": 1200128
+  },
+  "email-service": {
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 6,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"http\"}": 1,
+   "http_requests_total{code=\"202\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 890,
+   "http_requests_total{code=\"429\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 2,
+   "http_requests_total{code=\"503\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 32,
+   "process_cpu_seconds_total": 1.21,
+   "process_resident_memory_bytes": 372736,
+   "provider_callback_duration_seconds_count{channel=\"email\"}": 899,
+   "provider_callback_duration_seconds_sum{channel=\"email\"}": 5.356854744999982,
+   "provider_callbacks_total{channel=\"email\",result=\"delivered\"}": 899,
+   "provider_faults_injected_total{channel=\"email\",kind=\"429\"}": 2,
+   "provider_faults_injected_total{channel=\"email\",kind=\"5xx\"}": 23,
+   "provider_faults_injected_total{channel=\"email\",kind=\"ack_lost\"}": 9,
+   "provider_faults_injected_total{channel=\"email\",kind=\"latency\"}": 924,
+   "provider_lifecycle_lag_seconds_count{channel=\"email\"}": 899,
+   "provider_lifecycle_lag_seconds_sum{channel=\"email\"}": 46.75653600000004,
+   "provider_lifecycle_transitions_total{channel=\"email\",status=\"delivered\"}": 888,
+   "provider_lifecycle_transitions_total{channel=\"email\",status=\"undelivered\"}": 11,
+   "provider_rate_limited_total{channel=\"email\",source=\"random\"}": 2,
+   "provider_request_duration_seconds_count{channel=\"email\"}": 924,
+   "provider_request_duration_seconds_sum{channel=\"email\"}": 48.178149586000046,
+   "provider_requests_total{channel=\"email\",code=\"202\",mode=\"mock\"}": 890,
+   "provider_requests_total{channel=\"email\",code=\"429\",mode=\"mock\"}": 2,
+   "provider_requests_total{channel=\"email\",code=\"503\",mode=\"mock\"}": 32
+  },
+  "sms-service": {
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 6,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"http\"}": 1,
+   "http_requests_total{code=\"202\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 960,
+   "http_requests_total{code=\"429\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 8,
+   "http_requests_total{code=\"503\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 39,
+   "process_cpu_seconds_total": 1.29,
+   "process_resident_memory_bytes": 811008,
+   "provider_callback_duration_seconds_count{channel=\"sms\"}": 967,
+   "provider_callback_duration_seconds_sum{channel=\"sms\"}": 4.666469817999987,
+   "provider_callbacks_total{channel=\"sms\",result=\"delivered\"}": 967,
+   "provider_faults_injected_total{channel=\"sms\",kind=\"429\"}": 2,
+   "provider_faults_injected_total{channel=\"sms\",kind=\"5xx\"}": 30,
+   "provider_faults_injected_total{channel=\"sms\",kind=\"ack_lost\"}": 9,
+   "provider_faults_injected_total{channel=\"sms\",kind=\"latency\"}": 1007,
+   "provider_idempotent_replays_total{channel=\"sms\"}": 2,
+   "provider_lifecycle_lag_seconds_count{channel=\"sms\"}": 967,
+   "provider_lifecycle_lag_seconds_sum{channel=\"sms\"}": 48.72967199999975,
+   "provider_lifecycle_transitions_total{channel=\"sms\",status=\"delivered\"}": 959,
+   "provider_lifecycle_transitions_total{channel=\"sms\",status=\"undelivered\"}": 8,
+   "provider_rate_limited_total{channel=\"sms\",source=\"limiter\"}": 6,
+   "provider_rate_limited_total{channel=\"sms\",source=\"random\"}": 2,
+   "provider_request_duration_seconds_count{channel=\"sms\"}": 1007,
+   "provider_request_duration_seconds_sum{channel=\"sms\"}": 51.991120320999926,
+   "provider_requests_total{channel=\"sms\",code=\"202\",mode=\"mock\"}": 960,
+   "provider_requests_total{channel=\"sms\",code=\"429\",mode=\"mock\"}": 8,
+   "provider_requests_total{channel=\"sms\",code=\"503\",mode=\"mock\"}": 39
+  },
+  "worker": {
+   "consent_batch_size_count{channel=\"email\"}": 113,
+   "consent_batch_size_count{channel=\"sms\"}": 170,
+   "consent_batch_size_sum{channel=\"email\"}": 2597,
+   "consent_batch_size_sum{channel=\"sms\"}": 4929,
+   "consent_calls_total{channel=\"email\",result=\"ok\"}": 113,
+   "consent_calls_total{channel=\"sms\",result=\"ok\"}": 170,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"worker\"}": 6,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"worker\"}": 1,
+   "materialize_messages_total{channel=\"email\",state=\"queued\"}": 1041,
+   "materialize_messages_total{channel=\"sms\",state=\"queued\"}": 1185,
+   "materialize_pages_total{channel=\"email\",outcome=\"written\"}": 2,
+   "materialize_pages_total{channel=\"sms\",outcome=\"written\"}": 2,
+   "pacer_late_seconds_count{channel=\"email\"}": 946,
+   "pacer_late_seconds_count{channel=\"sms\"}": 1070,
+   "pacer_late_seconds_sum{channel=\"email\"}": 6.019893999999996,
+   "pacer_late_seconds_sum{channel=\"sms\"}": 7.542729999999974,
+   "pacer_late_slots_total{channel=\"email\"}": 21,
+   "pacer_late_slots_total{channel=\"sms\"}": 63,
+   "pacer_slots_total{channel=\"email\"}": 1031,
+   "pacer_slots_total{channel=\"sms\"}": 1360,
+   "pacer_snoozes_total{channel=\"email\",reason=\"horizon\"}": 249,
+   "pacer_snoozes_total{channel=\"email\",reason=\"paused\"}": 1280,
+   "pacer_snoozes_total{channel=\"sms\",reason=\"horizon\"}": 529,
+   "pacer_snoozes_total{channel=\"sms\",reason=\"paused\"}": 3175,
+   "pacer_wait_seconds_count{channel=\"email\"}": 1031,
+   "pacer_wait_seconds_count{channel=\"sms\"}": 1360,
+   "pacer_wait_seconds_sum{channel=\"email\"}": 430.0728199999992,
+   "pacer_wait_seconds_sum{channel=\"sms\"}": 565.6984979999993,
+   "process_cpu_seconds_total": 3.9000000000000004,
+   "process_resident_memory_bytes": 50814976,
+   "sender_channel_paused_total{channel=\"email\"}": 2,
+   "sender_channel_paused_total{channel=\"sms\"}": 8,
+   "sender_jobs_total{channel=\"email\",outcome=\"accepted\"}": 890,
+   "sender_jobs_total{channel=\"email\",outcome=\"already_done\"}": 8,
+   "sender_jobs_total{channel=\"email\",outcome=\"rate_limited\"}": 2,
+   "sender_jobs_total{channel=\"email\",outcome=\"skipped_consent\"}": 143,
+   "sender_jobs_total{channel=\"email\",outcome=\"snoozed_pacer\"}": 1529,
+   "sender_jobs_total{channel=\"email\",outcome=\"unavailable\"}": 32,
+   "sender_jobs_total{channel=\"sms\",outcome=\"accepted\"}": 958,
+   "sender_jobs_total{channel=\"sms\",outcome=\"already_done\"}": 7,
+   "sender_jobs_total{channel=\"sms\",outcome=\"rate_limited\"}": 8,
+   "sender_jobs_total{channel=\"sms\",outcome=\"replayed\"}": 2,
+   "sender_jobs_total{channel=\"sms\",outcome=\"skipped_consent\"}": 218,
+   "sender_jobs_total{channel=\"sms\",outcome=\"snoozed_pacer\"}": 3704,
+   "sender_jobs_total{channel=\"sms\",outcome=\"unavailable\"}": 39,
+   "sender_provider_seconds_count{channel=\"email\",result=\"accepted\"}": 890,
+   "sender_provider_seconds_count{channel=\"email\",result=\"rate_limited\"}": 2,
+   "sender_provider_seconds_count{channel=\"email\",result=\"unavailable\"}": 32,
+   "sender_provider_seconds_count{channel=\"sms\",result=\"accepted\"}": 958,
+   "sender_provider_seconds_count{channel=\"sms\",result=\"rate_limited\"}": 8,
+   "sender_provider_seconds_count{channel=\"sms\",result=\"replayed\"}": 2,
+   "sender_provider_seconds_count{channel=\"sms\",result=\"unavailable\"}": 39,
+   "sender_provider_seconds_sum{channel=\"email\",result=\"accepted\"}": 46.790469180999935,
+   "sender_provider_seconds_sum{channel=\"email\",result=\"rate_limited\"}": 0.10272145900000001,
+   "sender_provider_seconds_sum{channel=\"email\",result=\"unavailable\"}": 1.6559870410000008,
+   "sender_provider_seconds_sum{channel=\"sms\",result=\"accepted\"}": 49.780862554999835,
+   "sender_provider_seconds_sum{channel=\"sms\",result=\"rate_limited\"}": 0.40802266899999995,
+   "sender_provider_seconds_sum{channel=\"sms\",result=\"replayed\"}": 0.10491445799999999,
+   "sender_provider_seconds_sum{channel=\"sms\",result=\"unavailable\"}": 2.0013812500000006
+  }
+ },
+ "metric_series_reset_by_restart": {
+  "worker": [
+   "process_resident_memory_bytes"
+  ]
+ },
+ "host": {
+  "load1_start": 7.57,
+  "load1_end": 7.41,
+  "load1_max": 7.57,
+  "container_cpu_percent_mean": {
+   "api": 5.300000000000001,
+   "crm": 1.1749999999999998,
+   "email-service": 3.5949999999999998,
+   "postgres": 45.834999999999994,
+   "sms-service": 4.225,
+   "web": 1.2349999999999999,
+   "worker": 18.425
+  },
+  "container_cpu_percent_max": {
+   "api": 7.19,
+   "crm": 1.63,
+   "email-service": 5.84,
+   "postgres": 64.82,
+   "sms-service": 4.56,
+   "web": 1.34,
+   "worker": 24.57
+  },
+  "other_projects_cpu_percent_mean": 9.704999999999998,
+  "other_projects_cpu_percent_max": 11.129999999999999,
+  "docker_stats_samples": 2
+ },
+ "postgres": {
+  "active_max": 32,
+  "active_mean": 2.8095238095238093,
+  "connections_max": 141,
+  "connections_mean": 137.42857142857142,
+  "cpu_percent_max": 64.82,
+  "cpu_percent_mean": 45.834999999999994,
+  "sampler_query_ms_max": 261
+ }
+}

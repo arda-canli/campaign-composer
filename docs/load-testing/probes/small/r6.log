@@ -1,0 +1,44 @@
+00:37:20 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+00:38:34 reset: up in 1m12s
+00:38:35 clock: VM minus host = 54ms (best round trip 158ms)
+00:38:40 warmup-r6 run 1: campaign 01a21ef2-3677-7312-aaf8-45b263a5c393, audience 1473 customers, 1185 by SMS, 1041 by email
+00:38:40 warmup-r6 run 1: approved
+00:39:05 warm-up campaign 01a21ef2-3677-7312-aaf8-45b263a5c393 done
+00:39:19 R6: compose burst: {Runs:20 OK:20 Shed503:16 OtherErrors:[] RunMSP50:4447 RunMSP95:4798 RunMSMax:4838 WallMSP95:14206 RetryAfterSec:5}
+00:39:19 r6 run 1: campaign 01a21ef2-d06d-766b-8153-946aa25463ce, audience 1473 customers, 1185 by SMS, 1041 by email
+00:39:35 R6: 990 viewers subscribed after 12.102s
+00:39:35 r6 run 1: approved
+00:39:42 r6 run 1: consent withdrawn for 300 customers (300 head of the queue, 0 random) in 332ms; failures 0
+00:40:05   ok   F4.completed                       status "completed"
+00:40:05   ok   F4.terminal.sms                    audience 1185, states map[delivered:1001 skipped:177 undelivered:7], in flight 0
+00:40:05   ok   S1.provider.channel.sms            max_in_any_second 94 (cap 100, margin 6), over 2193 stored messages
+00:40:05   ok   S1.provider.recomputed.sms         0 of 1008 sliding windows over 100; busiest 94 (margin 6)
+00:40:05   ok   S1.provider.campaign.sms           recomputed 94, provider 94, on 1008 rows
+00:40:05   ok   S1.attempts.sms                    0 of 1008 sliding windows over 100; busiest 93 (margin 7)
+00:40:05   ok   S2.duplicates.sms                  accepted 1008, duplicate_recipients 0, max_per_recipient 1
+00:40:05   ok   S2.reconcile.sms                   provider rows 1008 (stats say 1008); matched 1008; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+00:40:05   ok   S2.exact.sms                       app 1008, provider 1008
+00:40:05   ok   R2.clean.sms                       rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+00:40:05   ok   F4.terminal.email                  audience 1041, states map[delivered:886 skipped:146 undelivered:9], in flight 0
+00:40:05   ok   S1.provider.channel.email          max_in_any_second 94 (cap 100, margin 6), over 1936 stored messages
+00:40:05   ok   S1.provider.recomputed.email       0 of 895 sliding windows over 100; busiest 94 (margin 6)
+00:40:05   ok   S1.provider.campaign.email         recomputed 94, provider 94, on 895 rows
+00:40:05   ok   S1.attempts.email                  0 of 895 sliding windows over 100; busiest 93 (margin 7)
+00:40:05   ok   S2.duplicates.email                accepted 895, duplicate_recipients 0, max_per_recipient 1
+00:40:05   ok   S2.reconcile.email                 provider rows 895 (stats say 895); matched 895; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+00:40:05   ok   S2.exact.email                     app 895, provider 895
+00:40:05   ok   R2.clean.email                     rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+00:40:05   ok   S2.sum.sms                         channel-wide 2193, sum over 22 campaigns 2193
+00:40:05   ok   S2.sum.email                       channel-wide 1936, sum over 22 campaigns 1936
+00:40:05   ok   A2.withdrawn.sms                   283 withdrawn on this channel: map[sent_before_withdrawal:106 skipped_clean:177]; max lag after the withdrawal 0 ms (G = 700 ms)
+00:40:05   ok   A2.withdrawn.email                 276 withdrawn on this channel: map[sent_before_withdrawal:121 sent_within_g_after_withdrawal:9 skipped_clean:146]; max lag after the withdrawal 456 ms (G = 700 ms)
+00:40:05   ok   A2.withdrawn.all                   300 patched, 0 failed, read back withdrawn: true
+00:40:05   ok   A2.untouched                       0 other consent rows changed since the approval
+00:40:05   ok   A2.approval.sms                    1008 rows checked, 0 without consent []
+00:40:05   ok   A2.approval.email                  895 rows checked, 0 without consent []
+00:40:05   ok   F5.viewers.container.final         990 of 990 (final statuses map[completed:990])
+00:40:05   ok   F5.viewers.container.no5xx         refusals seen by viewers map[]; nginx access log 5xx 0, error-log lines 0 (worker_connections 0); 0 of 990 viewers had a refused attempt
+00:40:05   ok   F5.viewers.container.established   peak 990 of 990
+00:40:05   ok   F5.viewers.final                   1 of 1
+00:40:05 r6 run 1: every assertion held
+exit 0

@@ -1,7 +1,7 @@
 # Targets are POSIX-make friendly: no GNU extensions, plain recipes.
 .DEFAULT_GOAL := help
 
-.PHONY: eval record-cassette help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
+.PHONY: load-build load-controls load-r2 load-r3 load-r5 load-r5-provider load-r6 load-down eval record-cassette help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
 
 TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable
 
@@ -21,6 +21,13 @@ help: ## Show this help
 	@echo "  smoke         Start the stack, then drive brief to delivered through nginx. Leaves the stack running"
 	@echo "                so you can open the UI; stop it with 'make down' (or 'make smoke-clean' to wipe the data)"
 	@echo "  smoke-clean   Stop the demo stack and delete its data"
+	@echo "  load-build    Build the load harness's container-side tool (test/load, tag load)"
+	@echo "  load-controls Negative controls: the detectors must trip on a deliberate breach and injected duplicates"
+	@echo "  load-r2       Load proof, clean: 3 x ~110,000 messages at the cap (about 45 min; resets the stack)"
+	@echo "  load-r3       Load proof with injected faults, 429s and channel pauses (2 runs)"
+	@echo "  load-r5       Load proof with crashes: SIGKILL of the worker, then the api, mid-send"
+	@echo "  load-r5-provider  The same for the SMS service (kept apart: it is the run most likely to find a defect)"
+	@echo "  load-r6       Load proof with 990 live viewers and 20 concurrent compose runs"
 	@echo "  eval          Run the live mini-eval against the real Claude API (needs ANTHROPIC_API_KEY; costs money)"
 	@echo "  record-cassette  Record a real streaming response as a test cassette (needs ANTHROPIC_API_KEY)"
 	@echo "  web-install   Install the web app's dependencies (npm ci, only when the lockfile changed)"
@@ -105,3 +112,36 @@ eval: ## Run the live mini-eval against the real Anthropic API
 record-cassette: ## Record real streaming responses as test cassettes
 	@test -n "$$ANTHROPIC_API_KEY" || { echo "make record-cassette: ANTHROPIC_API_KEY is not set" >&2; exit 1; }
 	go run -tags live ./internal/composer/llm/anthropic/cmd/record
+
+# The load proof (T12a). Each target resets the demo stack (docker compose down -v,
+# up with a 100,000-customer seed, see compose.load.yml), drives it through nginx
+# and writes its evidence under docs/load-testing/. None of this is part of make
+# test: it needs Docker, takes tens of minutes, and exits non-zero when an
+# assertion fails. See docs/load-testing.md.
+LOAD_ARCH ?= $(shell docker info --format '{{.Architecture}}' 2>/dev/null | sed 's/aarch64/arm64/; s/x86_64/amd64/')
+LOAD = go run -tags load ./test/load
+
+load-build: ## Build the load harness's container-side tool
+	GOOS=linux GOARCH=$(LOAD_ARCH) CGO_ENABLED=0 go build -tags load -trimpath -o bin/loadtool ./test/load/tool
+
+load-controls: load-build ## Negative controls: the detectors must trip
+	$(LOAD) ctl-breach
+	$(LOAD) ctl-dup
+
+load-r2: load-build ## Load proof, clean
+	$(LOAD) r2
+
+load-r3: load-build ## Load proof with faults
+	$(LOAD) r3
+
+load-r5: load-build ## Load proof with crashes of the worker and the api
+	$(LOAD) r5 -targets worker,api
+
+load-r5-provider: load-build ## Load proof with a crash of the SMS service
+	$(LOAD) r5 -targets sms-service
+
+load-r6: load-build ## Load proof with 990 live viewers
+	$(LOAD) r6
+
+load-down: ## Stop the load stack and delete its data
+	docker compose -f docker-compose.yml -f compose.load.yml down -v

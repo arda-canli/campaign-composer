@@ -1,0 +1,19 @@
+{
+ "what": "S1 broken in a clean run: a 1-second sliding window of the provider's own accepted_at held 102 SMS and 101 emails (cap 100), and the sender's own request starts agree",
+ "run": "R2 clean, run 1, campaign 01a21edd-fee7-7ea4-a6db-09f33f618004, 59,119 SMS and 51,762 emails, MOCK_FAULTS=off, MOCK_RATE_LIMIT=10000, pacer target 90/s (headroom 10%)",
+ "extracted": "straight from the stack's Postgres right after the run ended (queries in docs/load-testing.md section 8); the stack was reset for the next probe afterwards, so the raw rows are not kept",
+ "worst_windows": {
+  "sms": {"provider_accepted_at": {"max": 102, "windows_over_100": 2, "of_windows": 58663, "worst_window_starts": "2026-11-27T21:19:09.972064Z"}, "sender_started_at": {"max": 102, "windows_over_100": 2, "of_windows": 58663, "worst_window_starts": "2026-11-27T21:19:09.971620Z"}},
+  "email": {"provider_accepted_at": {"max": 101, "windows_over_100": 1, "of_windows": 51379, "worst_window_starts": "2026-11-27T21:19:09.975612Z"}, "sender_started_at": {"max": 101, "windows_over_100": 1, "of_windows": 51379, "worst_window_starts": "2026-11-27T21:19:09.974458Z"}}
+ },
+ "calendar_second_peak_at_provider": {"sms": 97, "email": 94, "note": "a per-calendar-second count would have read 97 and 94 and called the run clean; the sliding window is the stricter reading and is what the provider's own max_in_any_second reports"},
+ "distribution_of_sliding_window_counts_provider_sms": "102 x1, 101 x1, 100 x1, 99 x7, 98 x18, 97 x15, 96 x5, 95 x10, 94 x18, 93 x73 (of 58,663 windows; the typical busiest windows are 92-93, the pacer's 90/s target plus jitter)",
+ "distribution_of_sliding_window_counts_provider_email": "101 x1, 100 x1, 99 x1, 98 x27, 97 x12, 96 x7, 95 x14, 94 x25, 93 x71, 92 x782",
+ "mechanism_the_breach_follows_a_stall_of_both_channels_at_once": {
+  "biggest_gaps_between_consecutive_stored_messages_sms_ms": "136 ending 21:19:09.972; 131 ending 21:21:36.305; 121 ending 21:21:14.524; 121 ending 21:25:39.904; 119 ending 21:23:10.000; 108 ending 21:16:47.513",
+  "biggest_gaps_email_ms": "500 ending 21:26:09.703 (the end of the email drain); 130 ending 21:21:14.524; 128 ending 21:19:09.975; 123 ending 21:23:10.044; 105 ending 21:16:47.513; 104 ending 21:24:09.816",
+  "reading": "at 21:19:09.972 SMS and at 21:19:09.975 email both resume after a gap of about 130 ms, and the next 100 ms hold 14 (SMS) and 13 (email) messages instead of 9. The same simultaneous stalls of 105-130 ms in both channels recur at 21:16:47.51, 21:21:14.52 and 21:23:10.0. A stall s followed by a release of everything that waited puts about rate x s extra messages into one window: 90/s x 0.135 s = 12, and 90 + 12 = 102. The pacer's headroom is 10 messages a second, so any stall over about 110 ms can push a window over the cap.",
+  "postgres": "the same Postgres log shows 'checkpoints are occurring too frequently (25 seconds apart)' at the start and a WAL-triggered checkpoint running for the whole run (write=150-167 s each, max_wal_size at its 1 GB default): continuous checkpoint writes on the Docker VM's virtual disk are the likeliest cause of 130 ms commit stalls that hit every service at once (the pacer's slot reservation, the mark-sending write and the provider's insert are all commits in the same Postgres). Not proven here."
+ },
+ "pacer_metrics_of_the_run": {"pacer_late_slots_total_sms": 238, "pacer_late_slots_total_email": 194, "pacer_slots_total_sms": 58901, "pacer_slots_total_email": 51573, "pacer_late_seconds_mean_ms_sms": 4.3, "note": "the late-slot guard works for lateness measured at the pacer (30 ms tolerance); a stall after the slot check (the mark-sending commit, the HTTP call) is the unguarded delay that ledger T7c left for this test"}
+}
