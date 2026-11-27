@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T9a-2 (composer loop), T7c (pacer late-slot guard), T6b-2 (campaign API), T9a-4 (demo LLM) — git worktrees. Next: T9a-3 (composer persistence + lease + SSE endpoint), then T10 walking skeleton |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-4 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T6b-2 (campaign API), T7c (pacer late-slot guard), T9a-3 (composer runner: persistence, lease, SSE) — git worktrees. Next: T10 walking skeleton (wire everything + compose + smoke), then T9b (Anthropic) |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
 | **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
@@ -183,6 +183,23 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T9a-2 (composer loop) and T9a-4 (demo LLM) merged; T9a-3 started.**
+  - **T9a-2:**
+    - the engine, the five tools, verbatim descriptions, ordered propose properties, prompt v1 (golden-tested)
+    - every stop reason and budget handled
+    - a failed run appends nothing (accepted: a partial history could become unreplayable)
+    - 44 mutants killed
+    - every test checks `CheckInvariants`, system-message placement and the event protocol
+  - **T9a-4:**
+    - a stateless, deterministic demo LLM (TR/EN heuristics, cart/general × short/standard/friendly templates)
+    - every proposal passes `proposal.Validate`; the summary says "Demo modu: … Claude değil"
+    - a refine regenerates copy over hand edits (README note)
+  - **Flaky test on `main`:** `sender/TestRate_TheCapHoldsEndToEndThroughRiver` failed once after the T9a-4 merge (email 101 arrivals at load ~28, four suites running) and passed after the T9a-2 merge. T7c (running) is the fix. Until it lands, `main` is "green except a known load-sensitive flake".
+  - **T9a-3 spec additions:**
+    - a failed run → only the run record + lease release
+    - the system-message placement check promoted into `llm.CheckInvariants`
+  - **Running:** T6b-2 (campaign API), T7c (pacer guard), T9a-3 (runner).
 
 - **2026-11-27 — T9a-1 merged (composer foundations); T9a-2 started; the advisor reviewed the prompt.**
   - **T9a-1:**
