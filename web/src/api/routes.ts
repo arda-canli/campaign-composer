@@ -6,10 +6,13 @@ import type {
   Check,
   DraftPatch,
   DraftSave,
+  Funnel,
   MessageDetail,
   MessageList,
   MessageQuery,
   ProviderStats,
+  RunStats,
+  Sample,
   Session,
   SystemStatus,
 } from './types'
@@ -61,3 +64,11 @@ export const getMessage = (id: string, messageId: string, signal?: AbortSignal) 
 
 export const getProviderStats = (id: string, signal?: AbortSignal) =>
   request<ProviderStats>(`${campaignPath(id)}/provider-stats`, { signal })
+
+// The insight routes (T13): where the audience narrows, a few real recipients, and how a run went.
+export const getFunnel = (id: string, signal?: AbortSignal) => request<Funnel>(`${campaignPath(id)}/funnel`, { signal })
+
+export const getSample = (id: string, limit?: number, signal?: AbortSignal) =>
+  request<Sample>(`${campaignPath(id)}/sample`, { query: { limit }, signal })
+
+export const getCampaignStats = (id: string, signal?: AbortSignal) => request<RunStats>(`${campaignPath(id)}/stats`, { signal })

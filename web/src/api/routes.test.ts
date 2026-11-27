@@ -40,6 +40,11 @@ const cases: Array<{ name: string; call: () => Promise<unknown>; method: string;
   },
   { name: 'getMessage', call: () => api.getMessage(CAMPAIGN, MESSAGE), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/messages/${MESSAGE}` },
   { name: 'getProviderStats', call: () => api.getProviderStats(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/provider-stats` },
+  // The insight routes of T13. The funnel is a GET in the backend (internal/campaign/api/api.go), not the POST the plan sketched.
+  { name: 'getFunnel', call: () => api.getFunnel(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/funnel` },
+  { name: 'getSample', call: () => api.getSample(CAMPAIGN, 8), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/sample?limit=8` },
+  { name: 'getSample without a limit', call: () => api.getSample(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/sample` },
+  { name: 'getCampaignStats', call: () => api.getCampaignStats(CAMPAIGN), method: 'GET', url: `/v1/campaigns/${CAMPAIGN}/stats` },
 ]
 
 describe('routes (row 4: one function per route)', () => {

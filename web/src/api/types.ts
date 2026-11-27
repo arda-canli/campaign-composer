@@ -2,6 +2,8 @@
 // contract drift shows up as a type error here and not as a blank screen.
 // Sources:
 //   internal/campaign/api/shapes.go, draft.go, messages.go, system.go   (REST)
+//   internal/campaign/api/funnel.go, sample.go, stats.go, app.go        (insight routes, T13, and /v1/app)
+//   internal/messaging/contract/contract.go                             (what a provider counted)
 //   internal/composer/events.go, runner/                                (compose stream)
 //   internal/campaign/live/hub.go                                       (Snapshot)
 //   internal/auth/auth.go                                               (session)
@@ -225,6 +227,8 @@ export interface ProviderChannelStats {
   /** (campaign, recipient) pairs accepted more than once: S2 broken. Must be 0. */
   duplicate_recipients: number
   max_per_recipient: number
+  /** The most messages accepted within any one second: the send rate as the provider saw it (S1). */
+  max_in_any_second: number
 }
 
 /** A channel whose provider could not be asked is null. */
@@ -239,22 +243,59 @@ export interface ProviderStats {
 export type Environment = 'demo' | 'uat'
 export type LlmMode = 'demo' | 'anthropic'
 
+/** How fast the worker sends, with the rate the pacer really aims at (the cap less its headroom). */
+export interface Pacing {
+  sms_per_sec: number
+  email_per_sec: number
+  /** The share of the cap left unused, 0.1 = 10%. */
+  headroom: number
+  target_sms_per_sec: number
+  target_email_per_sec: number
+}
+
 export interface AppInfo {
   environment: Environment
   llm: { mode: LlmMode; model: string }
   user: { username: string; display_name: string }
   version: string
+  pacing: Pacing
 }
 
 export interface ServiceStatus {
+  /** api, postgres, worker (when the deployment says where it is), crm, sms-service, email-service. */
   name: string
+  /** "" for the services that have none (postgres, worker). */
   mode: string
   status: 'up' | 'down'
   latency_ms: number
 }
 
+/** The depth of one River queue: send_sms, send_email and default. */
+export interface QueueDepth {
+  name: string
+  available: number
+  running: number
+  retryable: number
+  scheduled: number
+}
+
+/** One channel's throttle. */
+export interface PacerState {
+  channel: Channel
+  /** The rate the pacer aims at, messages a second. */
+  target_per_sec: number
+  paused: boolean
+  /** When a 429 pause ends; null while not paused. */
+  paused_until: string | null
+  /** How far ahead the send slots are booked. */
+  reserved_ahead_ms: number
+}
+
+/** `queues` and `pacer` are null when that part could not be read (not empty: empty would claim all is quiet). */
 export interface SystemStatus {
   services: ServiceStatus[]
+  queues: QueueDepth[] | null
+  pacer: PacerState[] | null
   checked_at: string
 }
 
@@ -262,6 +303,78 @@ export interface Session {
   username: string
   display_name: string
   expires_at: string
+}
+
+// --- Insight routes (T13) ------------------------------------------------------
+
+/** One point of the audience funnel; sms and email are null where the CRM was not asked (everyone). */
+export interface FunnelStep {
+  label: string
+  total: number
+  sms: number | null
+  email: number | null
+}
+
+/** The audience of the rule with one condition left out. */
+export interface FunnelWithout extends FunnelStep {
+  index: number
+}
+
+export interface Funnel {
+  /** The campaign version the funnel was built for. */
+  rule_version: number
+  customers: number
+  /** steps[0] is every customer, steps[i] the audience after the first i conditions. */
+  steps: FunnelStep[]
+  without: FunnelWithout[]
+  /** The condition that removes the largest share of those before it; null with no condition. */
+  narrowest: number | null
+}
+
+/** A person of the sample, masked by the CRM. */
+export interface SampleCustomer {
+  first_name: string
+  last_initial: string
+  city: string
+  district: string | null
+  sms_consent: boolean
+  email_consent: boolean
+  email: string
+  phone: string
+}
+
+export interface Sample {
+  rule_version: number
+  customers: SampleCustomer[]
+}
+
+export interface LatencyStat {
+  n: number
+  /** Milliseconds; null while no message has the interval. */
+  p50: number | null
+  p95: number | null
+  max: number | null
+}
+
+export interface RunChannelStats {
+  total: number
+  states: Partial<StateCounts>
+  reasons: Array<{ state: MessageState; code: string; label: string; count: number }>
+  attempts: Array<{ attempts: number; count: number }>
+  retries: number
+  latency_ms: { queue_to_accept: LatencyStat; accept_to_delivered: LatencyStat }
+  rate: {
+    bucket_seconds: number
+    /** At one-second resolution whatever the buckets are, so it can be set against the per-second cap. */
+    peak_per_second: number
+    series: Array<{ t: string; n: number }>
+  }
+}
+
+/** A channel that has sent nothing is null. */
+export interface RunStats {
+  generated_at: string
+  channels: { sms: RunChannelStats | null; email: RunChannelStats | null }
 }
 
 // --- Live status (SSE, event "status") ---------------------------------------

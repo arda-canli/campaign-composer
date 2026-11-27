@@ -1,0 +1,75 @@
+<script setup lang="ts">
+// One row of the Campaigns table (the approved mock's <tr>). The whole row is a target, but the
+// name is the real link: keyboard and screen-reader users get an <a>, and a click anywhere else
+// on the row does the same thing.
+import { computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import type { LiveState } from '@/api'
+import DpFlap from '@/components/ds/DpFlap.vue'
+import DpStatusPill from '@/components/ds/DpStatusPill.vue'
+import { format } from '@/motion'
+import { absoluteTime, clockTime, relativeTime } from '@/utils/time'
+import { deliveredPercent, destination, isInFlight, progressNote, progressOf, sentOf, statusPhrase, totalOf, type Row } from './rows'
+
+const props = defineProps<{ row: Row; now: Date; stream?: LiveState }>()
+const router = useRouter()
+
+const CHANNEL = { sms: 'SMS', email: 'Email', all: 'All' } as const
+
+const inFlight = computed(() => isInFlight(props.row.status))
+const isDraft = computed(() => props.row.status === 'draft')
+const phrase = computed(() => statusPhrase(props.row))
+const to = computed(() => destination(props.row))
+const sent = computed(() => sentOf(props.row.totals))
+const total = computed(() => totalOf(props.row.totals))
+const percent = computed(() => deliveredPercent(props.row.totals))
+// Bars are for a campaign that is moving; a finished one says what happened in words.
+const bars = computed(() => (inFlight.value ? progressOf(props.row) : []))
+const note = computed(() => progressNote(props.row))
+const fraction = (done: number, of: number) => (of > 0 ? (Math.round((done / of) * 1000) / 1000).toFixed(3) : '0')
+
+// The stream is lost: the numbers on the row are the last ones it carried.
+const reconnecting = computed(() => props.stream === 'lost')
+
+function onRowClick(event: MouseEvent) {
+  // A link or button inside the row handles its own click.
+  if ((event.target as HTMLElement).closest('a, button')) return
+  void router.push(to.value)
+}
+</script>
+
+<template>
+  <tr :class="{ 'is-live': inFlight }" :data-id="row.id" :data-status="row.status" @click="onRowClick">
+    <td>
+      <RouterLink class="dp-table__link" :to="to">{{ row.name }}</RouterLink>
+      <span class="pg-sub" :class="{ 'pg-sub--bad': phrase.bad }">{{ phrase.text }}</span>
+    </td>
+    <td data-label="Status"><DpStatusPill :status="row.status" /></td>
+    <td data-label="Progress" class="pg-c-prog">
+      <span v-if="bars.length" class="pg-prog">
+        <span v-for="bar in bars" :key="bar.channel" class="pg-prog__row">
+          <span class="pg-prog__ch">{{ CHANNEL[bar.channel] }}</span>
+          <span class="dp-progress" :class="bar.channel !== 'all' && `dp-progress--${bar.channel}`" :style="{ '--p': fraction(bar.done, bar.total) }"><i></i></span>
+          <span class="pg-prog__val">{{ format(bar.done) }} / {{ format(bar.total) }}</span>
+        </span>
+      </span>
+      <span v-else class="pg-note">{{ note }}</span>
+    </td>
+    <td data-label="Sent" class="is-num">
+      <template v-if="isDraft">–</template>
+      <span v-else-if="inFlight" class="pg-num"><DpFlap size="xs" :value="sent" :duration="0.4" /> <span class="pg-of">/ {{ format(total) }}</span></span>
+      <template v-else>{{ format(sent) }}</template>
+    </td>
+    <td data-label="Delivered" class="is-num">
+      <template v-if="isDraft">–</template>
+      <span v-else-if="inFlight" class="pg-num"><DpFlap size="xs" :value="row.totals.delivered" :duration="0.4" /> <span class="pg-of">callbacks arriving</span></span>
+      <span v-else-if="percent" class="pg-num"><span>{{ format(row.totals.delivered) }}</span> <span class="pg-of">{{ percent }}</span></span>
+      <template v-else>–</template>
+    </td>
+    <td data-label="Updated">
+      <span v-if="row.live_at && !reconnecting" class="pg-live"><i aria-hidden="true"></i><span>live · <DpFlap size="xs" plain :value="clockTime(row.live_at)" /></span></span>
+      <span v-else-if="row.live_at" class="pg-note">reconnecting…</span>
+      <time v-else class="pg-note" :datetime="row.updated_at" :title="absoluteTime(row.updated_at)">{{ relativeTime(row.updated_at, now) }}</time>
+    </td>
+  </tr>
+</template>

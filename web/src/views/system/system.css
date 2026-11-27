@@ -1,0 +1,113 @@
+/* System: the page-local additions of the approved mock (app-system.html), kept under its sy- prefix.
+   Everything else is system.css. Light only (U10). */
+.sy { display: grid; gap: 20px; }
+/* A grid item's automatic minimum is its content's, tables included: without this a wide table
+   stretches the whole column past the screen instead of scrolling inside its own wrapper. */
+.sy > *, .sy-two > *, .sy-env > * { min-width: 0; }
+.sy-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.sy-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+
+/* The plane: stations stand on a daylight ground grid; flows run between them in one SVG. */
+.sy-plane { container: syplane / inline-size; padding: clamp(16px, 2.4vw, 30px); }
+.sy-plane::before {
+  content: ""; position: absolute; left: -25%; right: -25%; bottom: -12%; height: 72%; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(rgba(15, 37, 48, .075) 1px, transparent 1px), linear-gradient(90deg, rgba(15, 37, 48, .075) 1px, transparent 1px);
+  background-size: 56px 56px; transform: perspective(700px) rotateX(62deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 25%, transparent 92%); mask-image: linear-gradient(to top, #000 25%, transparent 92%);
+}
+.sy-plane__head { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 18px; }
+.sy-plane__head p { font-size: 13px; color: var(--dp-ink-2); }
+.sy-stale { font-family: var(--dp-font-mono); font-size: 12px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--dp-alarm-line); background: rgba(208, 33, 60, .04); color: var(--dp-alarm-ink); }
+.sy-map { position: relative; display: grid; gap: 40px 34px; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(104px, .52fr);
+  grid-template-areas: "web api . claude ext1" "crm postgres worker sms twilio" ". . . email resend"; }
+.sy-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 0; pointer-events: none; }
+.sy-svg .e { fill: none; stroke: rgba(15, 37, 48, .34); stroke-width: 1.25; }
+.sy-svg .e--send { stroke: rgba(15, 37, 48, .5); stroke-width: 1.5; }
+.sy-svg .e--cb { stroke: var(--dp-leaf); stroke-dasharray: 4 4; }
+.sy-svg .e--ext { stroke-dasharray: 2 4; }
+.sy-svg .e--off { stroke: rgba(15, 37, 48, .16); stroke-dasharray: 2 5; }
+.sy-svg .e--down { stroke: var(--dp-alarm); stroke-dasharray: 3 4; }
+.sy-svg .e--hot { stroke: var(--dp-alarm); stroke-width: 2; }
+.sy-svg .lab { font-family: var(--dp-font-mono); font-size: 10px; fill: var(--dp-ink-2); paint-order: stroke; stroke: rgba(239, 245, 246, .95); stroke-width: 4px; stroke-linejoin: round; }
+.sy-svg .lab--cb { fill: var(--dp-leaf-ink); }
+.sy-svg .lab--hot { fill: var(--dp-alarm-ink); font-weight: 600; }
+.sy-svg .zone { fill: rgba(255, 255, 255, .22); stroke: rgba(15, 37, 48, .28); stroke-width: 1; stroke-dasharray: 5 5; }
+.sy-svg .zone-lab { font-family: var(--dp-font-mono); font-size: 10px; letter-spacing: .1em; fill: var(--dp-ink-3); text-transform: uppercase; }
+.sy-svg .bd circle { fill: #FFFFFF; stroke: rgba(15, 37, 48, .45); stroke-width: 1; }
+.sy-svg .bd text { font-family: var(--dp-font-mono); font-size: 9.5px; font-weight: 600; fill: var(--dp-ink); }
+.sy-svg .bd--off { opacity: .45; }
+
+/* The flows move only while the stack is sending (a send queue has running jobs). The class is
+   set by the page; the media query and the preview switch are the safety net for reduced motion. */
+@keyframes sy-flow { to { stroke-dashoffset: -16; } }
+.sy-map.is-flowing .sy-svg .e--cb, .sy-map.is-flowing .sy-svg .e--ext:not(.e--off) { animation: sy-flow 1s linear infinite; }
+.sy-map.is-flowing .sy-svg .e--send:not(.e--hot) { stroke-dasharray: 6 5; animation: sy-flow .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sy-map .sy-svg .e { animation: none !important; } }
+html[data-dp-reduced] .sy-map .sy-svg .e { animation: none !important; }
+
+.sy-flows { position: relative; z-index: 1; margin-top: 64px; padding-top: 16px; border-top: 1px dashed var(--dp-line-2); display: grid; gap: 6px 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); counter-reset: none; }
+.sy-flows li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--dp-ink-2); }
+.sy-flows li > span:first-child { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(15, 37, 48, .45); font-family: var(--dp-font-mono); font-size: 9.5px; font-weight: 600; color: var(--dp-ink); }
+.sy-flows b { font-family: var(--dp-font-mono); font-size: 12px; font-weight: 500; color: var(--dp-ink); }
+.sy-flows .is-cb b { color: var(--dp-leaf-ink); }
+
+/* A station: frosted panel standing on the plane, with a soft contact shadow. */
+.sy-st { position: relative; z-index: 1; min-width: 0; display: grid; gap: 8px; align-content: start; padding: 13px 14px 12px; border-radius: 14px; }
+.sy-st::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -14px; height: 14px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(25, 55, 70, .2), rgba(25, 55, 70, 0)); }
+.sy-st__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sy-st__head h3 { font-family: var(--dp-font-mono); font-weight: 600; font-size: 14px; letter-spacing: -.01em; margin-right: auto; }
+.sy-st__head h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 2px; background: var(--dp-ink); vertical-align: 1px; }
+.sy-st__role { font-size: 12.5px; line-height: 1.4; color: var(--dp-ink-2); }
+.sy-kv { display: grid; gap: 3px; font-family: var(--dp-font-mono); font-size: 11.5px; }
+.sy-kv div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.sy-kv dt { color: var(--dp-ink-3); flex: 0 1 auto; min-width: 0; }
+.sy-kv div::after { content: ""; order: 1; flex: 1 1 8px; min-width: 8px; border-bottom: 1px dotted rgba(15, 37, 48, .25); transform: translateY(-3px); }
+.sy-kv dd { order: 2; color: var(--dp-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sy-kv dd .dp-flap { font-size: 13px; }
+.sy-ep { display: flex; flex-wrap: wrap; gap: 4px; }
+.sy-ep code { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: rgba(15, 37, 48, .05); box-shadow: inset 0 0 0 1px var(--dp-line); color: var(--dp-ink-2); white-space: nowrap; }
+.sy-links { font-size: 12px; color: var(--dp-ink-2); }
+.sy-st--ext { background: rgba(255, 255, 255, .45); border: 1px dashed var(--dp-line-2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sy-st--ext .sy-st__head h3::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dp-ink-2); }
+.sy-st--small { padding: 10px 11px; gap: 5px; }
+.sy-st--small .sy-st__role { font-size: 11.5px; }
+.sy-st[data-active="true"].sy-st--ext { border-style: solid; border-color: var(--dp-signal-line); background: rgba(255, 255, 255, .8); box-shadow: 0 0 0 4px rgba(242, 90, 29, .1); }
+.sy-st[data-active="true"] .sy-st__head h3::before { background: var(--dp-signal); box-shadow: none; }
+.sy-st[data-llm="mock"] { border-style: dashed; border-color: var(--dp-cobalt-line); background: repeating-linear-gradient(-45deg, rgba(42, 91, 215, .06) 0 6px, rgba(42, 91, 215, .015) 6px 12px), rgba(255, 255, 255, .7); }
+.sy-st[data-hot="true"] { box-shadow: var(--dp-shadow-lift), 0 0 0 2px var(--dp-alarm-line); }
+.sy-jam { margin: 0; padding: 4px 10px; box-shadow: var(--dp-shadow-2); border-radius: 6px; border: 1.5px solid var(--dp-alarm); background: #FFFFFF; color: var(--dp-alarm-ink); font-family: var(--dp-font-mono); font-size: 11px; font-weight: 600; transform: rotate(-2deg); justify-self: start; }
+.sy-pos-web { grid-area: web; } .sy-pos-api { grid-area: api; } .sy-pos-claude { grid-area: claude; } .sy-pos-crm { grid-area: crm; }
+.sy-pos-postgres { grid-area: postgres; } .sy-pos-worker { grid-area: worker; } .sy-pos-sms { grid-area: sms; } .sy-pos-email { grid-area: email; }
+.sy-pos-twilio { grid-area: twilio; align-self: center; } .sy-pos-resend { grid-area: resend; align-self: center; }
+.sy-ext1 { grid-area: ext1; align-self: center; font-family: var(--dp-font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-ink-3); }
+@container syplane (max-width: 1039px) {
+  .sy-map { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: none; gap: 20px; }
+  .sy-map > * { grid-area: auto !important; }
+  .sy-svg, .sy-ext1 { display: none; }
+  .sy-st::after { display: none; }
+}
+@container syplane (min-width: 1040px) { .sy-links { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+@container syplane (max-width: 560px) { .sy-map { grid-template-columns: minmax(0, 1fr); } }
+
+/* Queues */
+.sy-queues .dp-table th, .sy-queues .dp-table td { vertical-align: top; }
+.sy-queues .dp-help { margin-top: 10px; }
+
+/* Environment panel: read-only; the environment is fixed when the stack starts. */
+.sy-env { display: grid; gap: 18px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+@container dp-main (max-width: 940px) { .sy-env { grid-template-columns: minmax(0, 1fr); } }
+.sy-env__now { display: grid; gap: 12px; justify-items: start; }
+.sy-env__now h3 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 84%; font-size: 22px; line-height: 1.1; }
+.sy-env__now p { font-size: 14px; color: var(--dp-ink-2); }
+.sy-env .dp-table td, .sy-env .dp-table th { vertical-align: top; }
+.sy-env .dp-table tr[aria-current="true"] > * { background: rgba(242, 90, 29, .06); }
+.sy-env .dp-table tr[aria-current="true"] th { box-shadow: inset 2px 0 0 var(--dp-signal); }
+.sy-env .dp-table tr.sy-env__dim > * { opacity: .6; }
+.sy-two { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@container dp-main (max-width: 940px) { .sy-two { grid-template-columns: minmax(0, 1fr); } }
+.sy-rules { display: grid; gap: 10px; }
+.sy-rule { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 13.5px; color: var(--dp-ink-2); }
+.sy-rule b { color: var(--dp-ink); font-weight: 600; }
+.sy-rule .dp-ico { margin-top: 3px; color: var(--dp-cobalt); }
+.sy-rule code { color: var(--dp-ink); }
+.sy-loading { padding: 28px 0; color: var(--dp-ink-2); }
