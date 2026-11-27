@@ -1,7 +1,7 @@
 import type { CampaignStatus, Channel, ChannelPacing, MessageState, StateCounts } from '@/api'
 import { type FollowTicketState } from '@/motion'
 import { clockTimeMs } from '@/utils/time'
-import { totalOf } from '@/views/campaigns/rows'
+import { totalOf } from '@/views/shared/counts'
 
 /** One channel of the press, as its conveyor and its words show it. */
 export interface PressChannel {

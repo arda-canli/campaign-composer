@@ -170,12 +170,6 @@ describe('AppShell (row 6)', () => {
     expect(crumbs[2]?.find('[aria-current="page"]').exists()).toBe(true)
   })
 
-  it('renders the routed placeholder, which says which task builds it', async () => {
-    // The furthest screen still to be built: each task that replaces a placeholder moves this one on.
-    const { wrapper } = await shell({ path: '/app/c/0d3d2f1c-0000-4000-8000-000000000001/report' })
-    expect(wrapper.get('[data-testid="placeholder-task"]').text()).toBe('Built in FE7')
-  })
-
   it('offers sign-out from the avatar menu: it ends the session and goes to /signin', async () => {
     const { wrapper, router, session, fetchMock } = await shell({ path: '/app/system' })
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)

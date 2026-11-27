@@ -3,6 +3,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { CampaignStatus, CampaignSummary, Counts, StateCounts } from '@/api'
 import { format } from '@/motion'
+import { sentOf, totalOf } from '../shared/counts'
 
 export type FilterKey = 'all' | 'sending' | 'needs-you' | 'completed' | 'failed'
 
@@ -67,17 +68,6 @@ export const foldTr = (s: string): string =>
 export function matchesSearch(row: CampaignSummary, query: string): boolean {
   const q = foldTr(query.trim())
   return q === '' || foldTr(row.name).includes(q)
-}
-
-/** Messages the provider took: accepted, then delivered or undelivered. Queued and sending are not yet; failed and skipped never were. */
-export const sentOf = (t: StateCounts): number => t.accepted + t.delivered + t.undelivered
-
-export const totalOf = (t: StateCounts): number => Object.values(t).reduce((sum, n) => sum + n, 0)
-
-/** Delivered over sent, one decimal ("97.8%"); null while nothing has been sent. */
-export function deliveredPercent(t: StateCounts): string | null {
-  const sent = sentOf(t)
-  return sent > 0 ? `${((t.delivered / sent) * 100).toFixed(1)}%` : null
 }
 
 /** Where a click on the row goes: the screen of the step the campaign is at. */

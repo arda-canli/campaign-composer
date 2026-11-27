@@ -1,7 +1,8 @@
 import type { Channel, Counts, ProviderStats, RunChannelStats, RunStats, StateCounts } from '@/api'
 import type { TallyItem } from '@/components/ds/DpTally.vue'
 import { format } from '@/motion'
-import { deliveredPercent, sentOf, totalOf } from '@/views/campaigns/rows'
+import { deliveredPercent, sentOf, totalOf } from '@/views/shared/counts'
+import { CAUSES } from '@/views/shared/causes'
 
 /** A tally of the live screen. `unknown` is a figure the server has not given yet, which is not a zero. */
 export interface LiveTally extends TallyItem {
@@ -42,13 +43,9 @@ function retriesTally(stats: RunStats | null, finished: boolean): LiveTally {
   if (!stats) return { key: 'retries', label: 'Retries', value: 0, unknown: true, sub: 'reading…' }
   const runs = CHANNELS.map((c) => stats.channels[c]).filter((r): r is RunChannelStats => r !== null)
   const sum = (pick: (r: RunChannelStats) => number) => runs.reduce((n, r) => n + pick(r), 0)
-  const causes: Array<[number, string]> = [
-    [sum((r) => r.retries_by_cause.rate_limited), '429'],
-    [sum((r) => r.retries_by_cause.unavailable), '5xx'],
-    [sum((r) => r.retries_by_cause.timeout), 'timeout'],
-    [sum((r) => r.retries_by_cause.network), 'no connection'],
-  ]
-  const parts = causes.filter(([n]) => n > 0).map(([n, label]) => `${format(n)} × ${label}`)
+  const parts = CAUSES.map(({ key, label }) => ({ n: sum((r) => r.retries_by_cause[key]), label }))
+    .filter(({ n }) => n > 0)
+    .map(({ n, label }) => `${format(n)} × ${label}`)
   const replays = sum((r) => r.retries_by_cause.replays)
   if (replays > 0) parts.push(`${format(replays)} replayed`)
   return { key: 'retries', label: 'Retries', value: sum((r) => r.retries), sub: parts.length > 0 ? parts.join(' · ') : finished ? 'none needed' : 'none so far' }

@@ -1,7 +1,8 @@
-import type { CampaignStatus, Channel, Counts, RunChannelStats, RunStats, Snapshot } from '@/api'
+import type { CampaignStatus, Channel, Counts, RunStats, Snapshot } from '@/api'
 import { format } from '@/motion'
 import { clockTimeMs } from '@/utils/time'
-import { totalOf } from '@/views/campaigns/rows'
+import { totalOf } from '@/views/shared/counts'
+import { CAUSES } from '@/views/shared/causes'
 
 // The event log of the live screen is built only from changes this page watched happen: the campaign's
 // status, a channel's throttle turning paused or free, consent skips, and the rise of retries between two
@@ -79,13 +80,6 @@ export function skippedOf(counts: Counts): Record<Channel, number> {
   return { sms: counts.sms.skipped, email: counts.email.skipped }
 }
 
-const CAUSES: ReadonlyArray<[keyof RunChannelStats['retries_by_cause'], string]> = [
-  ['rate_limited', '429'],
-  ['unavailable', '5xx'],
-  ['timeout', 'timeout'],
-  ['network', 'no connection'],
-]
-
 /** Retries that happened between two reads of the statistics, by cause, and replays of lost acknowledgements. */
 export function retryEntries(prev: RunStats, next: RunStats): NewEntry[] {
   const out: NewEntry[] = []
@@ -93,7 +87,7 @@ export function retryEntries(prev: RunStats, next: RunStats): NewEntry[] {
     const now = next.channels[channel]?.retries_by_cause
     if (!now) continue
     const was = prev.channels[channel]?.retries_by_cause
-    const rose = CAUSES.map(([key, label]) => ({ label, n: now[key] - (was?.[key] ?? 0) })).filter((c) => c.n > 0)
+    const rose = CAUSES.map(({ key, label }) => ({ label, n: now[key] - (was?.[key] ?? 0) })).filter((c) => c.n > 0)
     const retries = rose.reduce((sum, c) => sum + c.n, 0)
     if (retries > 0) {
       const causes = rose.length === 1 ? rose[0]!.label : rose.map((c) => `${format(c.n)} × ${c.label}`).join(' · ')

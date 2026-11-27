@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as api from '@/api'
 import { ApiError, ClientCode, liveStream, type CampaignList, type CampaignSummary, type Channel, type LiveHandle, type LiveState, type Snapshot } from '@/api'
-import { isInFlight, sentOf, type Row } from '@/views/campaigns/rows'
+import { isInFlight, type Row } from '@/views/campaigns/rows'
+import { sentOf } from '@/views/shared/counts'
 
 /** The most streams the list holds open: more would be a connection per row of a long list. */
 export const MAX_LIVE = 3

@@ -71,6 +71,83 @@ describe('FE6 row 8: a lost acknowledgement, replayed', () => {
   })
 })
 
+// FE7 row 8: in the lost-acknowledgement case the provider's own accepted_at falls inside attempt 1, before that
+// attempt's answer came back (or did not). The receipt is in strict time order, and says so.
+describe('FE7 row 8: a message accepted during an attempt whose answer was lost', () => {
+  const lostAck = (outcome: 'timeout' | 'unavailable' = 'unavailable') =>
+    messageDetail({
+      attempts: 2,
+      accepted_at: '2026-11-27T14:02:11.452Z',
+      attempt_log: [
+        outcome === 'unavailable'
+          ? attempt(1, { outcome: 'unavailable', http_status: 503, label: 'Service unavailable (HTTP 503)', started_at: '2026-11-27T14:02:11.375Z', duration_ms: 90 })
+          : attempt(1, { outcome: 'timeout', http_status: null, label: 'Timed out: no answer in time', started_at: '2026-11-27T14:02:11.375Z', duration_ms: 2000 }),
+        attempt(2, { outcome: 'replayed', http_status: 202, label: 'Replayed: the service had already accepted this key', started_at: '2026-11-27T14:02:13.975Z', duration_ms: 76 }),
+      ],
+      events: [{ event_id: 'evt_01JD7S9Q', status: 'delivered', outcome: 'applied', occurred_at: '2026-11-27T14:02:15.206Z', received_at: '2026-11-27T14:02:15.208Z' }],
+    })
+
+  it('reads: attempt 1, accepted (its answer lost), the 503, attempt 2 with the same key, replayed', () => {
+    expect(rows(lostAck())).toEqual([
+      ['event', '2026-11-27T14:02:07.120Z', 'queued', ''],
+      ['attempt', '2026-11-27T14:02:11.375Z', 'sending · attempt 1', ''],
+      ['event', '2026-11-27T14:02:11.452Z', 'accepted by the service; its answer was lost · provider id sms_01JD7QK4X', ''],
+      ['event', '2026-11-27T14:02:11.465Z', 'Service unavailable (HTTP 503)', 'err'],
+      ['sub', null, 'HTTP 503 · 90 ms', ''],
+      ['sub', null, 'the next attempt started 2.5 s later', ''],
+      ['attempt', '2026-11-27T14:02:13.975Z', 'sending · attempt 2', ''],
+      ['event', '2026-11-27T14:02:14.051Z', 'Replayed: the service had already accepted this key', 'ok'],
+      ['sub', null, 'HTTP 202 · 76 ms', ''],
+      ['sub', null, 'the service answered from what it stored: nothing was sent again', ''],
+      ['event', '2026-11-27T14:02:15.206Z', 'delivered · event evt_01JD7S9Q', 'ok'],
+      ['sub', null, 'signature verified · applied once', ''],
+    ])
+  })
+
+  it('every row that has a time is in time order, whatever the attempt that answered did', () => {
+    const times = receiptOf(lostAck('timeout')).rows.flatMap((r) => (r.at ? [Date.parse(r.at)] : []))
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    const timedOut = rows(lostAck('timeout'))
+    expect(timedOut.findIndex((r) => String(r[2]).startsWith('accepted by the service'))).toBeLessThan(timedOut.findIndex((r) => r[2] === 'Timed out: no answer in time'))
+  })
+
+  it('keeps the plain "accepted" row when the attempt that was running answered 202', () => {
+    const r = rows(messageDetail())
+    expect(r).toContainEqual(['event', '2026-11-27T14:02:08.095Z', 'accepted · provider id sms_01JD7QK4X', ''])
+    expect(r.some((x) => String(x[2]).includes('its answer was lost'))).toBe(false)
+  })
+
+  it('an acceptance at the very moment a failed answer came back still counts as inside that attempt', () => {
+    const d = messageDetail({
+      accepted_at: '2026-11-27T14:02:11.465Z',
+      attempt_log: [attempt(1, { outcome: 'unavailable', http_status: 503, label: 'Service unavailable (HTTP 503)', started_at: '2026-11-27T14:02:11.375Z', duration_ms: 90 })],
+    })
+    const r = rows(d).map((x) => x[2])
+    expect(r.some((x) => String(x).startsWith('accepted by the service; its answer was lost'))).toBe(true)
+  })
+
+  it('the service stores a message before it answers, so on the very same millisecond the acceptance comes before the answer', () => {
+    // As the real stack stamps it: the provider's acceptance and the end of the failed call are one instant.
+    const d = messageDetail({
+      accepted_at: '2026-11-27T14:02:11.465Z',
+      attempt_log: [attempt(1, { outcome: 'unavailable', http_status: 503, label: 'Service unavailable (HTTP 503)', started_at: '2026-11-27T14:02:11.375Z', duration_ms: 90 })],
+    })
+    const r = rows(d).map((x) => String(x[2]))
+    expect(r.findIndex((x) => x.startsWith('accepted by the service; its answer was lost'))).toBeLessThan(r.indexOf('Service unavailable (HTTP 503)'))
+    expect(r.indexOf('sending · attempt 1')).toBeLessThan(r.findIndex((x) => x.startsWith('accepted by the service')))
+  })
+
+  it('does not call a message lost when it was accepted outside every attempt', () => {
+    const d = messageDetail({ accepted_at: '2026-11-27T14:02:12.000Z', attempt_log: [attempt(1, { outcome: 'unavailable', http_status: 503, label: 'Service unavailable (HTTP 503)', started_at: '2026-11-27T14:02:07.000Z', duration_ms: 90 })] })
+    expect(rows(d).some((x) => String(x[2]).includes('its answer was lost'))).toBe(false)
+  })
+
+  it('a row with no time stays under the row it explains: a closing row with no finish time comes last', () => {
+    const d = messageDetail({ state: 'skipped', attempts: 0, error_code: 'consent_revoked', accepted_at: null, provider_message_id: null, events: [], attempt_log: [], finished_at: null })
+    expect(rows(d).map((r) => r[2])).toEqual(['queued', 'skipped before any send: consent withdrawn', 'no provider call · not retried'])
+  })
+})
+
 describe('FE6 row 8: other ends', () => {
   it('a message rejected for good shows the rejection and how it ended, with no provider send', () => {
     const failed = messageDetail({
@@ -139,7 +216,11 @@ describe('FE6 row 8: other ends', () => {
       events: [{ event_id: 'evt_9', status: 'undelivered', outcome: 'stale', occurred_at: '2026-11-27T14:02:11.000Z', received_at: '2026-11-27T14:02:11.010Z' }],
       finished_at: '2026-11-27T14:02:10.000Z',
     })
-    expect(rows(d).at(-1)).toEqual(['event', '2026-11-27T14:02:10.000Z', 'undelivered · 30005', 'err'])
+    // In time order the message finished (10.000) before the report that changed nothing arrived (11.000).
+    const r = rows(d)
+    const closing = r.findIndex((x) => x[2] === 'undelivered · 30005')
+    expect(r[closing]).toEqual(['event', '2026-11-27T14:02:10.000Z', 'undelivered · 30005', 'err'])
+    expect(r[closing + 1]).toEqual(['event', '2026-11-27T14:02:11.000Z', 'undelivered · event evt_9', ''])
   })
 
   it('a delivered message with no report on record closes in the success colour', () => {

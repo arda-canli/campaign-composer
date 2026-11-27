@@ -5,6 +5,7 @@ import type {
   CampaignList,
   Check,
   ComposeCancel,
+  ComposeRuns,
   DraftPatch,
   DraftSave,
   Funnel,
@@ -81,3 +82,6 @@ export const getCampaignStats = (id: string, signal?: AbortSignal) => request<Ru
 
 // The draft Claude last proposed, which the marketer's own edits do not change (T15).
 export const getProposal = (id: string, signal?: AbortSignal) => request<ProposalAnswer>(`${campaignPath(id)}/proposal`, { signal })
+
+// How each compose run went and what it cost: the report's account of how the campaign was drafted (T15).
+export const getComposeRuns = (id: string, signal?: AbortSignal) => request<ComposeRuns>(`${campaignPath(id)}/runs`, { signal })

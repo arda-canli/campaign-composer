@@ -1,0 +1,50 @@
+/* Rules the live screen and the campaign report share: the throughput chart with its table, and the drawer
+   that lists a state's messages and opens one receipt. They keep the lv- prefix they were written under, so
+   neither screen's markup changed when they moved here. Light only (U10). */
+.lv-quiet { margin: 0 0 18px; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+
+/* The drawer: the messages of a state, and one receipt. */
+.lv-states { margin-bottom: 4px; }
+.lv-states button b { margin-left: 3px; font-weight: 600; }
+/* What a reason's list is narrowed to, and the way back to the whole state. */
+.lv-code { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 4px; font-size: 13px; color: var(--dp-ink-2); }
+.lv-code p { margin: 0; }
+.lv-code code { color: var(--dp-ink); }
+.lv-none { padding: 18px 4px; color: var(--dp-ink-2); }
+.lv-msgs { margin-top: 4px; }
+.lv-msg { cursor: pointer; }
+.lv-msg:hover > * { background: rgba(15, 37, 48, .035); }
+.lv-rowbtn { appearance: none; padding: 0; border: 0; background: none; color: var(--dp-ink); font: inherit; font-weight: 560; cursor: pointer; text-align: left; }
+.lv-rowbtn:hover { text-decoration: underline; }
+.lv-to { display: block; margin-top: 2px; font-size: 11.5px; }
+.lv-why { font-size: 12.5px; color: var(--dp-ink-2); }
+.lv-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin-top: 12px; }
+.lv-more__err { font-size: 13px; color: var(--dp-alarm-ink); }
+.lv-insp { display: grid; gap: 14px; }
+.lv-insp > .dp-btn { justify-self: start; }
+.lv-flip { transform: scaleX(-1); }
+
+/* Throughput: small multiples on one scale, the limit dashed and the target dotted. */
+/* The requirement tags beside a card's title. */
+.lv-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.lv-tags .dp-tag { font-size: 10.5px; padding: 0 6px; }
+.lv-plot { position: relative; margin-top: 4px; }
+.lv-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lv-plot .g { stroke: rgba(15, 37, 48, .12); stroke-width: 1; }
+.lv-plot .lim { stroke: rgba(15, 37, 48, .5); stroke-width: 1; stroke-dasharray: 3 4; }
+.lv-plot .tgt { stroke: rgba(15, 37, 48, .3); stroke-width: 1; stroke-dasharray: 1 3; }
+.lv-plot .ax { fill: var(--dp-ink-3); font-family: var(--dp-font-mono); font-size: 10.5px; }
+.lv-plot .ann { fill: var(--dp-ink-2); font-family: var(--dp-font-mono); font-size: 10.5px; paint-order: stroke; stroke: rgba(255, 255, 255, .9); stroke-width: 3px; stroke-linejoin: round; }
+.lv-plot .bar--sms { fill: #E0561B; }
+.lv-plot .bar--email { fill: #2A5BD7; }
+.lv-plot .bar.is-over { fill: var(--dp-alarm); }
+.lv-plot .rt { fill: var(--dp-ink); font-family: var(--dp-font-body); font-size: 12.5px; font-weight: 600; }
+.lv-plot__empty { padding: 22px 4px; color: var(--dp-ink-2); }
+.lv-plot__note { margin-top: 8px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lv-busiest { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; color: var(--dp-ink-2); }
+.lv-busiest p { margin: 0; }
+.lv-busiest b { margin-right: 6px; color: var(--dp-ink); }
+.lv-verdict { color: var(--dp-leaf-ink); font-weight: 560; }
+.lv-verdict.is-over { color: var(--dp-alarm-ink); }
+.lv-table { margin-top: 10px; }
+.lv-tbl { margin-top: 8px; max-height: 320px; overflow: auto; }
