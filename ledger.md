@@ -16,10 +16,10 @@ Conventions:
 |---|---|
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-4, T7c (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T6b-2 (campaign API), T9a-3 (composer runner: persistence, lease, SSE) — git worktrees. Next: T10 walking skeleton (wire everything + compose + smoke), then T9b (Anthropic) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T10a (api wiring), FE1 (Vue scaffold) — git worktrees. Next: T10b (compose + web + smoke), FE2 (design system), T13 (insight endpoints), T9b (Anthropic) |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
-| **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
+| **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
 
 ---
@@ -183,6 +183,35 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T6b-2 (campaign API) and T9a-3 (compose runner) merged; Gate A approved with extras (D-018); frontend stack decided (D-019); T10a and FE1 started.**
+  - **T6b-2:** the UI contract.
+    - create, list (totals in one query), get, PATCH with validation, a dry-run check, approve (the session user is the approver)
+    - messages and their timeline, `/v1/system` probes
+    - migration 00006, including a `delivery_events(message_id)` index
+  - **T9a-3:** compose runs.
+    - a lease; byte-for-byte conversation storage as `bytea`; a fingerprint reset
+    - the detached run with SSE; one-transaction finish; failed runs write only their record
+    - `CheckInvariants` rule 5 (system placement)
+  - **Two load-sensitive test races fixed by the orchestrator** (test-only):
+    - The pacer's `FabricateNowAfterSleep` seam compared a pause raised to the real DB clock with a fabricated now.
+    - The consent metrics test read the counters before the SMS batch answered.
+    - Stressed 60×/300× at load 18–22; full suite green.
+  - **Gate A (D-018):** the mocks are approved; the user wants "more insightful content and character". The extras stay inside the approved screens (`docs/plan/frontend-plan.md` §3).
+  - **Gate B (D-019):** Vite + TS + Pinia; a separate nginx `web` container (needs `TRUSTED_PROXIES` for the login throttle and SSE-safe proxying); a three.js landing.
+  - **A sign-in screen** (new after D-017) is mocked and published (`app-signin.html`, artifact v2), awaiting approval. The FE3 builder waits for it.
+  - **Running:**
+    - T10a: api wiring + `/v1/app`, the `composing` flag, approve-during-lease 409, provider-stats, trusted proxies
+    - FE1: Vue scaffold, typed client, stream readers, shell, nginx, Makefile
+  - **Next:**
+    - T10b: compose with the `web` service, a `crm seed --if-empty` one-shot, the smoke test
+    - FE2: the design system
+    - T13: insight endpoints
+    - T9b: Anthropic
+  - **Notes for later:**
+    - `crm seed` returns `ErrAlreadySeeded` on a non-empty DB, so the one-shot service needs `--if-empty`.
+    - Approve while composing must 409 (in T10a).
+    - The `(campaign_id, state, id)` index for filtered message lists at scale: measure in T12.
 
 - **2026-11-27 — T7c merged (late-slot guard); the rate-test flake is resolved.**
   - **The guard:** after sleeping to its slot, the pacer compares the DB clock with the slot. More than 30 ms late → give the slot up and re-acquire (up to 3 times), then a short snooze.
