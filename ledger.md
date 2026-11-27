@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | Next: T3c (customer condition), T6b-1 (auth), T9a-1 (composer core), in parallel worktrees |
+| **Running** | T3c (customer condition), T6b-1 (demo login), T9a-1 (composer foundations: LLM interface + scripted mock, JSON scanner, proposal validation), in parallel git worktrees |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
 | **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
@@ -194,10 +194,13 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
   - **Next, in parallel worktrees:**
     - T3c: customer condition
     - T6b-1: demo login (`internal/auth`)
-    - T9a-1: composer core (loop, tools, validation, scripted mock)
+    - T9a-1: composer foundations (LLM interface + scripted mock, JSON scanner, proposal validation)
+  - **The composer is split into three tasks:**
+    - T9a-1: foundations
+    - T9a-2: the tool loop, tools, prompt and metrics
+    - T9a-3: persistence + lease + SSE endpoint + demo mock
   - **Then:**
     - T6b-2: campaign API + mounting
-    - T9a-2: persistence + SSE + demo mock
     - T9b: the Anthropic implementation
     - T10: the walking skeleton
 
