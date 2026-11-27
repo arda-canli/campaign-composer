@@ -27,11 +27,13 @@ const (
 	TypeEvent = "event"
 	// TypeSpend compares the total purchase amount in a window with a bound.
 	TypeSpend = "spend"
+	// TypeCustomer targets specific customers by ID.
+	TypeCustomer = "customer"
 )
 
 // Condition operators, the values of [Condition.Op].
 const (
-	// OpIn is the attribute operator "value is one of the list".
+	// OpIn is the attribute and customer operator "value is one of the list".
 	OpIn = "in"
 	// OpNotIn is the attribute operator "value is none of the list".
 	OpNotIn = "not_in"
@@ -57,10 +59,11 @@ type Rule struct {
 // Condition is a tagged union: Type selects which of the other fields are
 // meaningful, and [Validate] rejects fields that do not belong to the type.
 type Condition struct {
-	Type     string   `json:"type"`                // attribute | number | event | spend
+	Type     string   `json:"type"`                // attribute | number | event | spend | customer
 	Field    string   `json:"field,omitempty"`     // attribute, number
 	Op       string   `json:"op"`                  // depends on Type
 	Values   []string `json:"values,omitempty"`    // attribute: in | not_in
+	IDs      []string `json:"ids,omitempty"`       // customer: in
 	Value    *int     `json:"value,omitempty"`     // number: gte | lte
 	Event    string   `json:"event,omitempty"`     // event
 	Days     *int     `json:"days,omitempty"`      // event, spend

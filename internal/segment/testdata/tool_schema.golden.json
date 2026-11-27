@@ -157,6 +157,37 @@
               "days"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Target specific customers by ID, for example one person the marketer named. Only IDs that the find_customer tool returned may be used; never invent or guess an ID.",
+            "properties": {
+              "ids": {
+                "description": "1 to 10 customer IDs (UUIDs), copied exactly from find_customer results.",
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "op": {
+                "description": "in: the customer is one of ids.",
+                "enum": [
+                  "in"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "const": "customer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "op",
+              "ids"
+            ],
+            "type": "object"
           }
         ]
       },

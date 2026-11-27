@@ -31,6 +31,8 @@ func describeCondition(c Condition) string {
 		return describeEvent(c)
 	case TypeSpend:
 		return fmt.Sprintf("spent %s %s TRY %s", bound(c.Op), formatAmount(deref(c.Amount)), lastDays(deref(c.Days)))
+	case TypeCustomer:
+		return describeCustomer(c)
 	}
 	return "an unrecognised condition"
 }
@@ -45,6 +47,15 @@ func describeAttribute(c Condition) string {
 		return fmt.Sprintf("%s is %s%s", c.Field, neg, list)
 	}
 	return fmt.Sprintf("%s is %sone of %s", c.Field, neg, list)
+}
+
+// describeCustomer says how many customers, never which: an ID means nothing
+// to a marketer, and the text may be shown to one.
+func describeCustomer(c Condition) string {
+	if len(c.IDs) == 1 {
+		return "customer is a specific customer"
+	}
+	return fmt.Sprintf("customer is one of %d specific customers", len(c.IDs))
 }
 
 func describeEvent(c Condition) string {

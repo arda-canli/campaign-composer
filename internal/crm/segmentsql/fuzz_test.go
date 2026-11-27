@@ -30,6 +30,9 @@ func FuzzCompile(f *testing.F) {
 		`{"conditions":[{"type":"event","event":"product_view","op":"occurred_within_days","days":7,"min_count":3}]}`,
 		`{"conditions":[{"type":"spend","op":"gte","amount":1500.5,"days":90},{"type":"spend","op":"lte","amount":0.1,"days":30}]}`,
 		`{"conditions":[{"type":"attribute","field":"language","op":"in","values":["tr","en"]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["3f2504e0-4f89-41d3-9a0c-0305E82C3301","9b2d4f1e-7c3a-4d8e-8f10-aa11bb22cc33"]},{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["3f2504e0-4f89-41d3-9a0c-0305e82c3301"]},{"type":"customer","op":"in","ids":["3f2504e0-4f89-41d3-9a0c-0305e82c3301","0f8fad5b-d9cb-469f-a165-70867728950e"]}]}`,
+		`{"conditions":[{"type":"customer","op":"in","ids":["{3f2504e0-4f89-41d3-9a0c-0305e82c3301}","'; DROP TABLE customers; --"]}]}`,
 	} {
 		f.Add([]byte(seed), uint8(0))
 	}
@@ -60,8 +63,11 @@ func FuzzCompile(f *testing.F) {
 		// Replace every attribute value: the text must not change.
 		other := slices.Clone(valid.Conditions)
 		for i, c := range other {
-			if c.Type == segment.TypeAttribute {
+			switch c.Type {
+			case segment.TypeAttribute:
 				other[i].Values = []string{"another value"}
+			case segment.TypeCustomer:
+				other[i].IDs = []string{"00000000-0000-4000-8000-000000000001"}
 			}
 		}
 		sql2, _, err := segmentsql.Compile(segment.Rule{Conditions: other}, now, argOffset)
@@ -77,7 +83,7 @@ func FuzzCompile(f *testing.F) {
 			}
 		}
 		for _, c := range valid.Conditions {
-			for _, v := range c.Values {
+			for _, v := range append(slices.Clone(c.Values), c.IDs...) {
 				if !slices.Contains(sent, v) {
 					t.Fatalf("value %q is in no argument", v)
 				}

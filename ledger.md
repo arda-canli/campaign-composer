@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | Next: T3c (customer condition), T6b-1 (auth), T9a-1 (composer core), in parallel worktrees |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T9a-1 (composer foundations), T7c (pacer late-slot guard) — git worktrees |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
 | **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
@@ -184,6 +184,22 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 
 ## Log
 
+- **2026-11-27 — T3c and T6b-1 merged (first merges through git worktrees); T7c started.**
+  - **T3c (customer condition, D-016):**
+    - one strict UUID spelling (`segment.ParseCustomerID`), shared by the validator and the compiler
+    - IDs are deduplicated and intersected across conditions
+    - the tool-schema variant is omitted when `MaxCustomerIDs` is 0
+    - `c.id = ANY($n::uuid[])`
+    - 14 mutants killed; fuzzers extended
+  - **T6b-1 (demo login, D-017):**
+    - `internal/auth`: a strict-base64 HMAC cookie, verified against the current and the rotation secret with no early exit
+    - same-origin checks through `net/http.CrossOriginProtection`
+    - a throttle that counts attempts when they start (exact under parallel guesses), held in a bounded LRU (10k)
+    - 99% coverage; 24 mutants killed
+  - **Note for wiring and the frontend:** the throttle keys on `RemoteAddr`. Behind a reverse proxy, every browser shares one budget. That's acceptable for the one-user demo; README.
+  - **Flake seen twice by implementers:** `sender/TestRate_TheCapHoldsEndToEndThroughRiver` hit 102 and 104 arrivals in one second at load average ~20 (parallel agents). A late send (woken late by CPU or pool contention) lands in a later second next to on-time sends.
+    - T7c: the pacer re-acquires instead of sending when it is more than 30 ms past its slot, plus a `pacer_late_seconds` histogram as evidence.
+
 - **2026-11-27 — Gate B answered; local commits allowed; baseline committed.**
   - **The user's answers:**
     - composer design v2 approved as recommended (D-015)
@@ -194,10 +210,13 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
   - **Next, in parallel worktrees:**
     - T3c: customer condition
     - T6b-1: demo login (`internal/auth`)
-    - T9a-1: composer core (loop, tools, validation, scripted mock)
+    - T9a-1: composer foundations (LLM interface + scripted mock, JSON scanner, proposal validation)
+  - **The composer is split into three tasks:**
+    - T9a-1: foundations
+    - T9a-2: the tool loop, tools, prompt and metrics
+    - T9a-3: persistence + lease + SSE endpoint + demo mock
   - **Then:**
     - T6b-2: campaign API + mounting
-    - T9a-2: persistence + SSE + demo mock
     - T9b: the Anthropic implementation
     - T10: the walking skeleton
 

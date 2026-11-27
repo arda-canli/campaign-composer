@@ -125,6 +125,8 @@ func (b *builder) condition(c segment.Condition) (string, error) {
 		return b.event(c)
 	case segment.TypeSpend:
 		return b.spend(c)
+	case segment.TypeCustomer:
+		return b.customer(c)
 	}
 	return "", fmt.Errorf("%w: unknown condition type %q", ErrInvalidRule, c.Type)
 }
@@ -256,4 +258,26 @@ func (b *builder) spend(c segment.Condition) (string, error) {
 	}
 	// COALESCE: a customer with no purchases spent 0, which "at most" must match.
 	return "COALESCE((SELECT sum(e.amount)" + w + "), 0) " + cmp + " " + b.arg(*c.Amount) + "::numeric", nil
+}
+
+// customer matches the named customers. The IDs go in as one array argument,
+// so the SQL text does not depend on how many there are or which.
+func (b *builder) customer(c segment.Condition) (string, error) {
+	if c.Op != segment.OpIn {
+		return "", fmt.Errorf("%w: op %q is not valid for a customer", ErrInvalidRule, c.Op)
+	}
+	if len(c.IDs) == 0 {
+		return "", fmt.Errorf("%w: customer has no ids", ErrInvalidRule)
+	}
+	// Re-checked here, not trusted: a string Postgres cannot read as a uuid
+	// would fail the whole query at run time instead of being refused up front.
+	ids := make([]string, len(c.IDs))
+	for i, id := range c.IDs {
+		canon, ok := segment.ParseCustomerID(id)
+		if !ok {
+			return "", fmt.Errorf("%w: customer ids[%d] is not a UUID", ErrInvalidRule, i)
+		}
+		ids[i] = canon
+	}
+	return "c.id = ANY(" + b.arg(ids) + "::uuid[])", nil
 }
