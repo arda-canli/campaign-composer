@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T17 (review correctness + lock), FE6 (live + inspector) — git worktrees. Next: FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6 (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | FE7 (report), FE8 (landing) — git worktrees. Next: FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,29 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T17 and FE6 merged; a red `make test` on main found and fixed; FE7 started.**
+  - **Process defect (mine):** `make web-test` had exited non-zero on main since FE5. Every test passed, but vitest counted 7 unhandled rejections: `AppShell.test.ts` answered `/v1/campaigns/{id}` with the list shape, so the real Review/Approve views threw.
+    - My merge gates grepped the pass count and never looked at the exit code. T17 reported it.
+    - Fixed on main (a 404 for single-campaign routes); FE6 had made the same fix and the merge kept theirs.
+    - **Lesson: every gate is judged by its exit code.** All gate commands now print `exit $?`.
+  - **Process incident:** T17's `make smoke` recreated FE6's running demo stack, because all worktrees share Compose project `campaign-composer` (fixed name, subnet and port).
+    - Mitigation: implementers check the project's `working_dir` label before `make up` and wait rather than tear down.
+    - A per-worktree project name would also need a distinct `WEB_PORT` and `PUBLIC_SUBNET`.
+  - **T17:**
+    - `non_gsm_names` from the CRM; its SQL predicate is built from `content.GSMChars()` and agrees with `AnalyzeSMS` on ~19.5k generated names (NFC-normalised regex: 75 ms vs 233 ms with `translate`).
+    - The worst case uses a `ş` stand-in when such names exist; unknown means UCS-2 is assumed.
+    - The too-long message reports the larger measure.
+    - 409 `composing` on PATCH/approve.
+    - The sample seed is id + a hash of the normalised rule.
+    - **`GetCampaignForUpdate` → `FOR NO KEY UPDATE`**, proven with a `lock_timeout` test (lockers still take turns).
+  - **FE6:**
+    - Live: stream, polling only while moving and visible, server-only tallies, conveyors on the real `pacing`, a by-state drawer, a throughput chart with cap/target, an event log from observed changes only.
+    - Inspector: the attempt-log receipt (503 → same key → "replayed", 0 provider sends).
+    - 2,140 web tests; 160+ mutants.
+    - Real run: 6 × 429 pauses, ~35 × 5xx retries, 2–3 replays, duplicates 0, provider's busiest second 92–93/s.
+  - **Verified on main (exit codes):** Go suite 0 (load 44), lint 0, web-test 0, web-lint 0, web-build 0.
+  - **Carried into FE7:** the inspector timeline in strict time order (`accepted_at` in the lost-ack case is the provider's original acceptance, during attempt 1); the `unavailable` cause labelled "5xx or unreadable answer".
 
 - **2026-11-27 — T16 merged (the attempt log, D-020); T17 and FE6 started.**
   - **T16:**
