@@ -4,7 +4,7 @@ A marketer writes one sentence. Claude proposes the audience and the SMS and ema
 
 > **Status (2026-11-27): work in progress.**
 > - **Built:** the whole backend flow, brief to delivered, with the demo LLM. That covers the CRM, the composer (Claude's tool loop with validation and repair), the campaign API, approval, the paced idempotent send worker, the mock providers, delivery callbacks, the reconciler and the live-status feed. `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
-> - **In progress:** the real Claude client (the composer runs on a scripted demo LLM until it lands) and the Vue app (the scaffold, the app shell and the design system are in; the screens are next).
+> - **In progress:** the Vue app (the scaffold, the app shell and the design system are in; the screens are being built). The real Claude client is built and runs when `ANTHROPIC_API_KEY` is set; without a key the composer uses a scripted demo LLM.
 > - **Not yet built:** the UI screens, the UAT setup and the load tests.
 >
 > See [Not done yet](#not-done-yet). This file is updated as each part lands.
@@ -25,6 +25,8 @@ This builds and starts everything:
 - the web app behind nginx
 
 Nothing else is needed. `cp .env.example .env` is optional, since every value has a demo default. If port 3000 is taken, set `WEB_PORT` in `.env`.
+
+**Docker needs about 3 GB of memory to build.** The Anthropic Go SDK is one very large package, and compiling it peaks at about 1.5 GB even with the limits the Dockerfile sets. A Docker VM below 3 GB can kill the compiler; raise it in Docker Desktop's Resources settings.
 
 - **Nothing reaches a real person.** Every service runs in mock mode, the recipients are generated fake customers, and emails use the reserved `example.com` domain (F6).
 - **No API key is needed.** Without `ANTHROPIC_API_KEY`, the composer uses a scripted demo LLM, and the UI says so with a banner (D-010).
@@ -111,7 +113,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 
 The core flow is being built in this order. Each item moves up into the sections above when it lands.
 
-- **The real Claude client** (in progress). The composer, its validation and repair loop, and its streaming are built and tested against a scripted mock and a demo LLM. The Anthropic client behind the same interface is being built, and a live mini-eval will measure it.
+- **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run yet.
 - **The Vue screens.** The approved design is "Daylight Press", mocked in `docs/design/final/`. The scaffold, the typed API client, the stream readers, the app shell and the motion library are in.
 - **UAT mode:** real email through Resend to an allowlisted inbox. SMS stays mock.
 - **Load, stress and chaos tests and their report** (`docs/plan/backend-plan.md` §6).
