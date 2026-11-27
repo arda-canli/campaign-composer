@@ -165,6 +165,8 @@ services:
       SMS_SERVICE_TOKEN: ${SMS_SERVICE_TOKEN:-sms_service_demo_token}
       EMAIL_SERVICE_URL: http://email-service:8090
       EMAIL_SERVICE_TOKEN: ${EMAIL_SERVICE_TOKEN:-email_service_demo_token}
+      # The worker's readiness, for /v1/system (it has no API of its own).
+      WORKER_URL: http://worker:8081
       # How the two services run, as the UI reports it. Keep them equal to the
       # services' own PROVIDER_MODE (a UAT override changes both).
       SMS_SERVICE_MODE: mock
