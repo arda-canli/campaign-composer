@@ -51,11 +51,14 @@ export const ev = {
     summary: tool === 'propose_campaign' ? 'Propose campaign' : CART_DESCRIPTION,
     ...over,
   }),
+  // both defaults to 900, not the lower bound sms + email - total (786), so a test can tell the
+  // server's overlap from one a screen derived.
   audience: (total = 1284, sms = 1102, email = 968, over: Partial<AudienceEvent> = {}): AudienceEvent => ({
     type: 'audience',
     total,
     sms,
     email,
+    both: 900,
     description: CART_DESCRIPTION,
     ...over,
   }),
@@ -72,7 +75,7 @@ export const ev = {
     sms_body: SMS,
     email_subject: SUBJECT,
     email_body: BODY,
-    count: { total: 1284, sms: 1102, email: 968, max_first_name_len: { sms: 9, email: 9 } },
+    count: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 } },
     worst_case: { sms_body: 121, email_subject: 53 },
     sms: { encoding: 'UCS-2', units: 121, parts: 2, per_part: 70, non_gsm: ['ü', 'ı'] },
     warnings: [],
@@ -156,7 +159,7 @@ export function savedCampaign(over: Partial<Campaign> = {}): Campaign {
     email_subject: SUBJECT,
     email_body: BODY,
     channels: ['sms', 'email'],
-    audience: { total: 1284, sms: 1102, email: 968, max_first_name_len: { sms: 9, email: 9 } },
+    audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 } },
     ...over,
   })
 }
@@ -166,7 +169,7 @@ export function checkOf(over: Partial<Check> = {}): Check {
     ok: true,
     issues: [],
     warnings: [],
-    audience: { total: 1284, sms: 1102, email: 968, max_first_name_len: { sms: 9, email: 9 } },
+    audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 9 } },
     rule_description: CART_DESCRIPTION,
     worst_case: { sms_body: 121, email_subject: 53 },
     sms: { encoding: 'UCS-2', parts: 2, chars: 121 },
@@ -180,10 +183,10 @@ export function funnelOf(over: Partial<Funnel> = {}): Funnel {
     rule_version: 2,
     customers: 5000,
     steps: [
-      { label: 'All customers', total: 5000, sms: null, email: null },
-      { label: 'City is İstanbul', total: 1685, sms: 1400, email: 1250 },
-      { label: 'Added to cart in the last 30 days', total: 1420, sms: 1200, email: 1050 },
-      { label: 'No purchase in the last 30 days', total: 1284, sms: 1102, email: 968 },
+      { label: 'All customers', total: 5000, sms: null, email: null, both: null },
+      { label: 'City is İstanbul', total: 1685, sms: 1400, email: 1250, both: 1080 },
+      { label: 'Added to cart in the last 30 days', total: 1420, sms: 1200, email: 1050, both: 960 },
+      { label: 'No purchase in the last 30 days', total: 1284, sms: 1102, email: 968, both: 900 },
     ],
     without: [
       { index: 0, label: 'City is İstanbul', total: 3456, sms: 3000, email: 2700 },

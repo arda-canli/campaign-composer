@@ -107,7 +107,7 @@ describe('reduceRun (FE4 row 1: each event updates exactly its slice)', () => {
     it('appends the count and ties it to the slip row of the count that made it', () => {
       const before = play([ev.step(1, 'count_audience', 'start'), ev.step(1, 'count_audience', 'done')])
       const after = reduceRun(before, ev.audience(1284, 1102, 968))
-      expect(after.audiences).toEqual([{ seq: 1, total: 1284, sms: 1102, email: 968, both: null, description: CART_DESCRIPTION }])
+      expect(after.audiences).toEqual([{ seq: 1, total: 1284, sms: 1102, email: 968, both: 900, description: CART_DESCRIPTION }])
       expect(changed(before, after)).toEqual(['audiences'])
     })
 
@@ -130,8 +130,9 @@ describe('reduceRun (FE4 row 1: each event updates exactly its slice)', () => {
     })
 
     it('carries the overlap only when the server counted it', () => {
-      expect(play([ev.audience(1284, 1102, 968, { both: 786 } as never)]).audiences[0]?.both).toBe(786)
-      expect(play([ev.audience(1284, 1102, 968)]).audiences[0]?.both).toBeNull()
+      expect(play([ev.audience(1284, 1102, 968, { both: 812 })]).audiences[0]?.both).toBe(812)
+      const legacy = { ...ev.audience(1284, 1102, 968), both: undefined } as never
+      expect(play([legacy]).audiences[0]?.both).toBeNull()
     })
   })
 

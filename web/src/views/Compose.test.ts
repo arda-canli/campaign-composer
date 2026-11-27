@@ -269,12 +269,17 @@ describe('Compose: the run, live (FE4 row 3)', () => {
     expect(w.get('[data-cp="audience-wait"]').text()).toContain('Claude counts the audience before it writes a word.')
     await send(live, [ev.run(), ev.step(1, 'count_audience', 'start'), ev.step(1, 'count_audience', 'done'), ev.audience(1284, 1102, 968)])
     const field = w.getComponent(DpConstellation)
-    expect(field.props()).toMatchObject({ total: 1284, sms: 1102, email: 968, population: 5000 })
-    // The overlap is shown only when the server counts it: this screen does not hand it a number it derived
-    // (as a prop once the plane takes one, and not as a stray attribute before).
-    expect((field.props() as unknown as Record<string, unknown>).both ?? null).toBeNull()
-    expect(field.attributes('both')).toBeUndefined()
+    // The overlap is the crm's own count (900), passed through, never the bound a screen could derive (786).
+    expect(field.props()).toMatchObject({ total: 1284, sms: 1102, email: 968, both: 900, population: 5000 })
     expect(w.get('.dp-constellation__hud').text()).toContain('of 5,000 customers')
+    await finish(live, [ev.done('canceled')])
+  })
+
+  it('an audience event without the overlap (an older server) hands the plane no overlap at all', async () => {
+    const { w, live } = await drafting()
+    const legacy = { ...ev.audience(1284, 1102, 968), both: undefined } as unknown as ReturnType<typeof ev.audience>
+    await send(live, [ev.run(), ev.step(1, 'count_audience', 'start'), ev.step(1, 'count_audience', 'done'), legacy])
+    expect(w.getComponent(DpConstellation).props('both') ?? null).toBeNull()
     await finish(live, [ev.done('canceled')])
   })
 

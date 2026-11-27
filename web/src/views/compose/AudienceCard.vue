@@ -95,7 +95,7 @@ const tipPerson = (index: number) => {
       <span class="cp-wait__sub">{{ waitText }}</span>
     </div>
     <template v-else>
-      <DpConstellation :total="audience.total" :sms="audience.sms" :email="audience.email" :population="population">
+      <DpConstellation :total="audience.total" :sms="audience.sms" :email="audience.email" :both="audience.both ?? undefined" :population="population">
         <template #tip="{ point: p }">
           <template v-if="tipPerson(p.sample)">{{ tipPerson(p.sample)?.name }} · <span lang="tr">{{ tipPerson(p.sample)?.where }}</span><small>sample {{ p.sample + 1 }} of {{ sampleNow?.customers.length }}</small></template>
           <template v-else>Sample {{ p.sample + 1 }}</template>

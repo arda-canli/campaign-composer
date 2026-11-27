@@ -96,9 +96,9 @@ export function reduceRun(run: RunView, event: ComposeEvent): RunView {
     case 'step':
       return { ...run, slip: stepRows(run.slip, event), turn: event.turn }
     case 'audience': {
-      // `both` is the exact overlap of the two channels, sent once the crm counts it (T15). Until
-      // then it is absent, and absent is unknown, never zero.
-      const both = (event as AudienceEvent & { both?: number }).both
+      // `both` is the crm's exact overlap of the two channels. A server older than T15 leaves it
+      // out, and absent is unknown, never zero.
+      const both = (event as Partial<AudienceEvent>).both
       const view: AudienceView = {
         seq: lastCountSeq(run.slip),
         total: event.total,
