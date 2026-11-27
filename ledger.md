@@ -16,10 +16,10 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | FE2c (stream-driven components), FE3b (campaigns + system) — git worktrees. Next: FE3a (sign-in, after approval), FE4 compose, then FE5–FE8, T11 UAT, T12 load |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T14 (UI contract additions) — git worktree. Next: FE4 compose, FE5 review/approve, FE6 live, FE7 report, FE8 landing, FE3a sign-in (after approval), T11 UAT, T12 load |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack. A: D-018 mockups approved with extras. All 2026-11-27 |
-| **Waiting on** | User: approval of the new sign-in mock (`app-signin.html`, same artifact); an `ANTHROPIC_API_KEY` + OK to spend for `make eval` / `make record-cassette` |
+| **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
 
 ---
@@ -183,6 +183,29 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — FE2c and FE3b merged; the user's answers; T14 started.**
+  - **The user:**
+    - The sign-in mock: "Not yet, I'll review it later". FE3a waits.
+    - The live eval: "I will put the llm key later on". `make eval` / `make record-cassette` wait for the key in `.env`.
+  - **FE2c:** follow modes appended beside the untouched replay code (only two import lines changed).
+    - The conveyor never shows more than the server reported, asserted at every frame, including 100 seeded random sequences.
+    - Tape lag ≤ 1.5 s; tear-and-reprint on a repair.
+    - A dev-gallery Streams section; the SMS counter reads plain numbers.
+    - ~80 mutants checked.
+  - **FE3b:** the Campaigns home and the System screen.
+    - Headline tiles only from API data; mock tiles without an API are left out and listed.
+    - Live rows (≤3 streams); System polling every 3 s while visible; a read-only environment indicator with a mode-mismatch warning (F6 safety).
+    - The screenshots match the mocks; one caught a real 429 pause on email.
+    - 38 mutants killed.
+  - **Verified on main:** 1,259 web tests, lint, build (gallery absent).
+  - **FE3b corrected my spec:** `approving` means signed off and being queued, not "needs your signature". "Needs you" = a draft with an audience and no compose lease (one predicate in `rows.ts`).
+  - **T14 (running)** closes the contract gaps the implementers reported:
+    - list summary `failure_reason`/`channels`/`has_rule`
+    - a compose `step.seq` (parallel calls of one tool collided)
+    - live snapshot `pacing` (the conveyor jam needs a real pause signal)
+    - `/v1/app` `customers` (the constellation population before a rule exists)
+  - **Before submission:** reset the demo data (`make smoke-clean`). The screenshot runs added test campaigns (one named "x").
 
 - **2026-11-27 — T9b merged (Anthropic client); a Docker build OOM found and fixed; FE3b started.**
   - **T9b:** `internal/composer/llm/anthropic` on `anthropic-sdk-go` v1.84.0 (beta namespace). Every advisor amendment is applied:
