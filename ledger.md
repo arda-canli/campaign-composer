@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 1: backend build. Architecture approved 2026-11-25 (D-005…D-013); plan in `docs/plan/backend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-4 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T6b-2 (campaign API), T7c (pacer late-slot guard), T9a-3 (composer runner: persistence, lease, SSE) — git worktrees. Next: T10 walking skeleton (wire everything + compose + smoke), then T9b (Anthropic) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-4, T7c (merged and staged; full suite + lint green 2026-11-27) |
+| **Running** | T6b-2 (campaign API), T9a-3 (composer runner: persistence, lease, SSE) — git worktrees. Next: T10 walking skeleton (wire everything + compose + smoke), then T9b (Anthropic) |
 | **Gate B** | Composer design approved (D-015), customer condition (D-016), demo login (D-017), all on 2026-11-27 |
 | **Waiting on** | User: Gate A on the final mockups (https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N) |
 | **Next** | T6c (after T5b) → T6b + T8 → T9a → T10 walking skeleton → T7b, T4b → T9b, T11 → T12 load tests last |
@@ -183,6 +183,15 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-27 — T7c merged (late-slot guard); the rate-test flake is resolved.**
+  - **The guard:** after sleeping to its slot, the pacer compares the DB clock with the slot. More than 30 ms late → give the slot up and re-acquire (up to 3 times), then a short snooze.
+  - **Measured, `-count=10` with three suites looping beside it:**
+    - before: busiest second 94–106, with 2 breaches
+    - after: 88–100, no breach (100 = at the cap, at load 27)
+  - **The cost** is throughput under CPU starvation (down to ~64/s). The orchestrator lowered the e2e test's floor from 80 to 70/s, with the measurements in a comment: the cap is the requirement, the floor only checks the pacer doesn't over-throttle. Three quiet reruns: busiest second 93, 84–90/s.
+  - **The remaining unguarded delay** is the mark-sending write + HTTP. Closing it would change the `Wait` contract; left for T12 to measure.
+  - The README's S1 row is updated with the guard and the numbers.
 
 - **2026-11-27 — T9a-2 (composer loop) and T9a-4 (demo LLM) merged; T9a-3 started.**
   - **T9a-2:**

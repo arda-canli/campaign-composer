@@ -208,9 +208,13 @@ func TestRate_TheCapHoldsEndToEndThroughRiver(t *testing.T) {
 	const (
 		perChannel = 600
 		rateCap    = 100
-		// 89% of the default target of 90 per second: River's fetch cycle and a
-		// busy machine cost a little of the slots.
-		minThroughput = 80.0
+		// A floor, not a target: it only proves the pacer does not over-throttle.
+		// The cap is the requirement. Under CPU starvation the late-slot guard
+		// (T7c) gives up slots rather than send late, so throughput drops while
+		// the cap holds: 83-90/s on a normal machine, down to about 64/s with
+		// three test suites running beside it (load 15-28). 70/s keeps the
+		// check meaningful without failing on a starved machine.
+		minThroughput = 70.0
 	)
 	run := runThroughRiver(t, func(pool *pgxpool.Pool, reg prometheus.Registerer) sender.Pacer {
 		p, err := pacer.New(pacer.Options{
