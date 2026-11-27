@@ -3,6 +3,9 @@ version: "2"
 run:
   go: "1.27"
   timeout: 5m
+  # The smoke test needs a running stack and is behind this tag; lint it too.
+  build-tags:
+    - smoke
 
 linters:
   # "standard" is errcheck, govet, ineffassign, staticcheck and unused.

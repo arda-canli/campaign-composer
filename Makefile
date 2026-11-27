@@ -1,7 +1,7 @@
 # Targets are POSIX-make friendly: no GNU extensions, plain recipes.
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-unit test-down lint fmt tidy cover build docker-build web-install web-test web-lint web-build
+.PHONY: help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
 
 TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable
 
@@ -16,6 +16,11 @@ help: ## Show this help
 	@echo "  cover         Run tests with coverage and print the per-package summary"
 	@echo "  build         Build the three binaries into bin/"
 	@echo "  docker-build  Build the app, provider and crm images"
+	@echo "  up            Build and start the whole demo stack, and wait until it is healthy (http://localhost:3000)"
+	@echo "  down          Stop the demo stack (its data is kept)"
+	@echo "  smoke         Start the stack, then drive brief to delivered through nginx. Leaves the stack running"
+	@echo "                so you can open the UI; stop it with 'make down' (or 'make smoke-clean' to wipe the data)"
+	@echo "  smoke-clean   Stop the demo stack and delete its data"
 	@echo "  web-install   Install the web app's dependencies (npm ci, only when the lockfile changed)"
 	@echo "  web-test      Run the web app's unit tests (Vitest)"
 	@echo "  web-lint      Run eslint and the type check on the web app"
@@ -54,6 +59,21 @@ docker-build: ## Build the app, provider and crm images
 	docker build --target app -t campaign-composer/app:dev .
 	docker build --target provider -t campaign-composer/provider:dev .
 	docker build --target crm -t campaign-composer/crm:dev .
+
+# The demo stack (docker-compose.yml). `smoke` needs a Go toolchain on the host
+# and nothing else: it talks to the published port like a browser would. The
+# smoke test is behind a build tag, so `make test` never needs a running stack.
+up: ## Build and start the demo stack and wait until it is healthy
+	docker compose up -d --build --wait
+
+down: ## Stop the demo stack, keeping its data
+	docker compose down
+
+smoke: up ## Start the stack and run the smoke test through nginx; leaves the stack running
+	go test -tags smoke -count=1 -v ./test/smoke/
+
+smoke-clean: ## Stop the demo stack and delete its data
+	docker compose down -v
 
 # The web app uses the local npm when there is a usable one (Node 22+), else a
 # Node container, so these targets need no local Node (D-019). The script does

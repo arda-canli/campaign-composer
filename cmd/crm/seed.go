@@ -24,6 +24,8 @@ const maxSeedCustomers = 10_000_000
 // seedCmd implements "crm seed": it migrates the database, fills it with
 // generated customers and prints what it loaded plus the size of the case
 // brief's audience, which is the quick check that the seed is calibrated.
+// With --if-empty a database that already has customers is left alone and the
+// command succeeds, which is what lets compose run it on every start.
 // The clock only supplies the default for --now.
 func seedCmd(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, clk clock.Clock) error {
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
@@ -31,6 +33,7 @@ func seedCmd(ctx context.Context, args []string, getenv func(string) string, std
 	customers := fs.Int("customers", 5000, "number of customers to generate")
 	seedValue := fs.Int64("seed", 42, "seed of the random generator; the same seed gives the same data")
 	reset := fs.Bool("reset", false, "delete existing customers, events and consents first")
+	ifEmpty := fs.Bool("if-empty", false, "do nothing and exit 0 when customers already exist (for a one-shot run on every start)")
 	nowFlag := fs.String("now", "", "reference date YYYY-MM-DD that events are relative to (default: today, UTC)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -40,6 +43,11 @@ func seedCmd(ctx context.Context, args []string, getenv func(string) string, std
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("seed: unexpected argument %q", fs.Arg(0))
+	}
+	// --reset wipes what --if-empty exists to protect: refuse the pair before
+	// any database work rather than pick a winner.
+	if *ifEmpty && *reset {
+		return errors.New("seed: --if-empty and --reset contradict each other: one keeps existing customers, the other deletes them")
 	}
 	if *customers < 1 || *customers > maxSeedCustomers {
 		return fmt.Errorf("seed: --customers must be between 1 and %d, got %d", maxSeedCustomers, *customers)
@@ -78,6 +86,16 @@ func seedCmd(ctx context.Context, args []string, getenv func(string) string, std
 		loadOpts = append(loadOpts, seed.WithReset())
 	}
 	stats, err := seed.Load(ctx, rt.Pool, opts, loadOpts...)
+	// Load decides "already seeded" under a table lock, so of two concurrent
+	// --if-empty runs exactly one seeds and the other lands here.
+	if *ifEmpty && errors.Is(err, seed.ErrAlreadySeeded) {
+		n, countErr := store.New(rt.Pool).CustomerCount(ctx)
+		if countErr != nil {
+			return fmt.Errorf("seed: count the existing customers: %w", countErr)
+		}
+		_, _ = fmt.Fprintf(stdout, "crm already seeded: %d customers; skipping\n", n)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
