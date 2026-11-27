@@ -1,0 +1,48 @@
+/* Message inspector: the page-local additions of the approved mock (app-message.html), under an msg- prefix so
+   they cannot meet the other screens' classes in the one stylesheet the browser holds. Everything else is
+   system.css. Light only (U10). */
+.msg-ids { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 2px; }
+.msg-ids .dp-tag { font-size: 10.5px; padding: 0 6px; }
+.msg-grid { display: grid; gap: 22px; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+@container dp-main (max-width: 900px) { .msg-grid { grid-template-columns: minmax(0, 1fr); } }
+.msg-side { display: grid; gap: 14px; min-width: 0; }
+@container dp-main (min-width: 901px) { .msg-grid > .msg-stage { position: sticky; top: 76px; } }
+
+/* The receipt stage: daylight behind the paper. */
+.msg-stage { display: grid; justify-items: center; gap: 0; padding: clamp(18px, 3vw, 34px) clamp(12px, 2.4vw, 28px) clamp(20px, 3vw, 30px); }
+.msg-stage .dp-receipt-unit { width: min(100%, 470px); }
+.msg-stage .dp-receipt { width: 100%; }
+.msg-ev { display: grid !important; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; white-space: normal !important; }
+.msg-ev time { color: var(--dp-ink-3); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.msg-ev--att > [data-lv="row-text"]::before { content: attr(data-att); display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: var(--dp-ink); color: #FFFFFF; font-size: 10.5px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
+.msg-ev--err { color: var(--dp-alarm-ink); }
+.msg-ev--ok { color: var(--dp-leaf-ink); }
+.msg-ev--sub { color: var(--dp-ink-3); min-height: 20px !important; }
+.msg-same { box-shadow: inset 0 -2px 0 var(--dp-cobalt); color: var(--dp-cobalt-ink); }
+.msg-stage .dp-slot { width: calc(100% + 16px); }
+
+/* Side cards */
+.msg-card h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 17px; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+.msg-card > p { margin-top: 8px; font-size: 13.5px; color: var(--dp-ink-2); }
+.msg-note { padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+.msg-phone { margin-top: 10px; padding: 14px; border-radius: 14px; background: linear-gradient(180deg, #FAFCFC, #F1F5F6); box-shadow: inset 0 0 0 1px var(--dp-line); display: grid; gap: 6px; }
+/* The count under the phone says it all: the phone's own small line would say the same twice. */
+.msg-rendered .dp-phone__meta { display: none; }
+.msg-meta { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); margin-top: 8px; }
+.msg-events { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); overflow-wrap: anywhere; }
+.msg-events b { color: var(--dp-ink); font-weight: 600; }
+
+/* uuid5 formula: three inputs punched into one key. */
+.msg-key { margin-top: 10px; display: grid; gap: 8px; }
+.msg-key__in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); }
+.msg-key__in .dp-chip { font-size: 11.5px; padding: 3px 9px; box-shadow: none; }
+.msg-key__in .dp-chip--sys { border-color: var(--dp-cobalt-line); }
+.msg-key__out { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 9px; background: var(--dp-panel); border: 1px dashed var(--dp-line-2); font-family: var(--dp-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.msg-key__out b { font-weight: 600; color: var(--dp-ink); }
+
+/* In the drawer there is one column, and the paper is not sticky. */
+.msg--compact .msg-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.msg--compact .msg-grid > .msg-stage { position: static; padding: 14px 8px 18px; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.msg-quiet { margin: 0 0 18px; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+.msg-flip { transform: scaleX(-1); }

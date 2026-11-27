@@ -7,7 +7,7 @@ import { useToast } from '@/components/ds'
 import { createAppRouter } from '@/router'
 import { useSessionStore } from '@/stores/session'
 import { system } from '@/test/fixtures'
-import { callsTo, jsonResponse, stubFetch } from '@/test/helpers'
+import { callsTo, jsonResponse, problemResponse, stubFetch } from '@/test/helpers'
 import type { AppInfo } from '@/api'
 
 const demoApp = (over: Partial<AppInfo> = {}): AppInfo => ({
@@ -32,7 +32,10 @@ async function mountApp(opts: { path?: string; app?: AppInfo | Response; display
   const fetchMock = stubFetch((url) => {
     const path = String(url)
     if (path === '/v1/app') return appAnswer.clone()
-    if (path.startsWith('/v1/campaigns')) return jsonResponse({ campaigns: [], next: null })
+    if (path === '/v1/campaigns' || path.startsWith('/v1/campaigns?')) return jsonResponse({ campaigns: [], next: null })
+    // One campaign is not the list: the review, approve and live screens read it, and a list in its place is not
+    // a campaign. The shell is under test here, so those screens meet a campaign that is not there.
+    if (path.startsWith('/v1/campaigns/')) return problemResponse(404, { code: 'not_found', detail: 'campaign not found' })
     if (path === '/v1/system') return jsonResponse(system())
     return new Response(null, { status: 204 })
   })

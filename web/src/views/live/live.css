@@ -1,0 +1,117 @@
+/* Live send: the page-local additions of the approved mock (app-live.html) and of the message
+   inspector's drawer, under an lv- prefix so they cannot meet the other screens' classes in the one
+   stylesheet the browser holds. Everything else is system.css. Light only (U10). */
+.lv { display: grid; gap: 18px; }
+.lv-quiet { margin: 0 0 18px; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
+
+/* The headline numbers. */
+.lv-tally { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.lv-tally .dp-tally__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-height: 36px; font-size: 30px; }
+.lv-tally .dp-tally__sub { flex: 1 1 100%; }
+.lv-of { font-family: var(--dp-font-mono); font-size: 12.5px; color: var(--dp-ink-2); }
+.lv-unknown { color: var(--dp-ink-3); }
+
+/* The line that says what the press is doing right now, with the services beside it. */
+.lv-signal {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 64px; padding: 10px 14px; border-radius: 12px;
+  background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); font-size: 13.5px; color: var(--dp-ink-2);
+}
+.lv-signal__led { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dp-leaf); box-shadow: 0 0 0 4px rgba(30, 158, 90, .15); }
+.lv-signal__text { flex: 1 1 260px; min-width: 0; }
+.lv-signal__text b { color: var(--dp-ink); font-weight: 600; }
+.lv-signal[data-phase="ready"] .lv-signal__led, .lv-signal[data-phase="sending"] .lv-signal__led { background: var(--dp-signal); box-shadow: 0 0 0 4px rgba(242, 90, 29, .16); animation: dp-blink 1s steps(1) infinite; }
+.lv-signal[data-phase="paused"], .lv-signal[data-phase="failed"] { border-color: var(--dp-alarm-line); background: #FFF8F8; }
+.lv-signal[data-phase="paused"] .lv-signal__led, .lv-signal[data-phase="failed"] .lv-signal__led { background: var(--dp-alarm); box-shadow: 0 0 0 4px rgba(208, 33, 60, .16); animation: dp-blink .5s steps(1) infinite; }
+.lv-signal[data-phase="failed"] .lv-signal__led { animation: none; }
+.lv-signal[data-phase="paused"] .lv-signal__text b, .lv-signal[data-phase="failed"] .lv-signal__text b { color: var(--dp-alarm-ink); }
+/* The strip of service health is the Campaigns screen's own component; its rules live with that screen. */
+.lv-signal .pg-services { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.lv-signal .pg-services .dp-eyebrow { margin-right: 4px; }
+.lv-signal .pg-services a { margin-left: 4px; font-size: 12.5px; }
+.lv-signal .pg-note { font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-ink-2); }
+
+/* The press: a conveyor per channel under the one gate. */
+.lv-press { display: grid; gap: 14px; }
+.lv-press .dp-conveyor { min-height: 0; }
+.lv-press .dp-conveyor__meter { min-width: 150px; }
+.lv-delivered { margin: 0; font-family: var(--dp-font-mono); font-size: 12px; color: var(--dp-leaf-ink); }
+.lv-press__foot { font-size: 13px; color: var(--dp-ink-2); }
+.lv-press__foot code { color: var(--dp-ink); }
+
+/* The drawer: the messages of a state, and one receipt. */
+.lv-states { margin-bottom: 4px; }
+.lv-states button b { margin-left: 3px; font-weight: 600; }
+.lv-none { padding: 18px 4px; color: var(--dp-ink-2); }
+.lv-msgs { margin-top: 4px; }
+.lv-msg { cursor: pointer; }
+.lv-msg:hover > * { background: rgba(15, 37, 48, .035); }
+.lv-rowbtn { appearance: none; padding: 0; border: 0; background: none; color: var(--dp-ink); font: inherit; font-weight: 560; cursor: pointer; text-align: left; }
+.lv-rowbtn:hover { text-decoration: underline; }
+.lv-to { display: block; margin-top: 2px; font-size: 11.5px; }
+.lv-why { font-size: 12.5px; color: var(--dp-ink-2); }
+.lv-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin-top: 12px; }
+.lv-more__err { font-size: 13px; color: var(--dp-alarm-ink); }
+.lv-insp { display: grid; gap: 14px; }
+.lv-insp > .dp-btn { justify-self: start; }
+.lv-flip { transform: scaleX(-1); }
+
+/* State ribbon: queued -> sending -> accepted -> one final state, one per channel. */
+.lv-rib { display: grid; grid-template-columns: 92px minmax(0, 3fr) minmax(0, 4fr); gap: 10px 16px; align-items: center; padding: 14px 0 12px; border-top: 1px solid var(--dp-line); }
+.lv-rib:first-of-type { border-top: 0; padding-top: 4px; }
+.lv-rib__ch { display: grid; gap: 2px; margin: 0; }
+.lv-rib__ch b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 85%; font-size: 18px; line-height: 1.1; }
+.lv-rib__ch b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dp-sms); }
+.lv-rib[data-lane="email"] .lv-rib__ch b::before { background: var(--dp-email); }
+.lv-rib__ch span { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lv-rib__flow, .lv-rib__ends { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.lv-rib__flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lv-rib__ends { grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; padding-left: 14px; }
+.lv-rib__ends::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 7px; border: 1px solid var(--dp-line-2); border-right: 0; border-radius: 6px 0 0 6px; }
+.lv-cell { position: relative; min-width: 0; }
+.lv-rib__flow .lv-cell:not(:last-child)::after { content: ""; position: absolute; right: -6px; top: 50%; z-index: 1; width: 6px; height: 1px; background: var(--dp-ink-3); }
+/* A cell is a button: it opens the messages in its state. */
+.lv-cellbtn {
+  appearance: none; display: grid; gap: 6px; align-content: start; justify-items: start; width: 100%; min-width: 0; padding: 8px 9px 9px; border-radius: 9px;
+  background: var(--dp-panel); border: 1px solid #DDE6E9; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.lv-cellbtn:hover { border-color: var(--dp-line-ctl-hover); background: #FFFFFF; }
+.lv-cellbtn .dp-flap { font-size: 22px; }
+.lv-cellbtn.is-zero .dp-flap { color: var(--dp-ink-3); }
+.lv-rib__bar { grid-column: 2 / -1; }
+@container dp-main (max-width: 760px) {
+  .lv-rib { grid-template-columns: minmax(0, 1fr); }
+  .lv-rib__bar { grid-column: auto; }
+  .lv-rib__ends { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Throughput: small multiples on one scale, the limit dashed and the target dotted. */
+.lv-plot { position: relative; margin-top: 4px; }
+.lv-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lv-plot .g { stroke: rgba(15, 37, 48, .12); stroke-width: 1; }
+.lv-plot .lim { stroke: rgba(15, 37, 48, .5); stroke-width: 1; stroke-dasharray: 3 4; }
+.lv-plot .tgt { stroke: rgba(15, 37, 48, .3); stroke-width: 1; stroke-dasharray: 1 3; }
+.lv-plot .ax { fill: var(--dp-ink-3); font-family: var(--dp-font-mono); font-size: 10.5px; }
+.lv-plot .ann { fill: var(--dp-ink-2); font-family: var(--dp-font-mono); font-size: 10.5px; paint-order: stroke; stroke: rgba(255, 255, 255, .9); stroke-width: 3px; stroke-linejoin: round; }
+.lv-plot .bar--sms { fill: #E0561B; }
+.lv-plot .bar--email { fill: #2A5BD7; }
+.lv-plot .bar.is-over { fill: var(--dp-alarm); }
+.lv-plot .rt { fill: var(--dp-ink); font-family: var(--dp-font-body); font-size: 12.5px; font-weight: 600; }
+.lv-plot__empty { padding: 22px 4px; color: var(--dp-ink-2); }
+.lv-plot__note { margin-top: 8px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
+.lv-busiest { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; color: var(--dp-ink-2); }
+.lv-busiest p { margin: 0; }
+.lv-busiest b { margin-right: 6px; color: var(--dp-ink); }
+.lv-verdict { color: var(--dp-leaf-ink); font-weight: 560; }
+.lv-verdict.is-over { color: var(--dp-alarm-ink); }
+.lv-table { margin-top: 10px; }
+.lv-tbl { margin-top: 8px; max-height: 320px; overflow: auto; }
+
+/* Throughput beside the event log. */
+.lv-lower { display: grid; gap: 18px; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+@container dp-main (max-width: 980px) { .lv-lower { grid-template-columns: minmax(0, 1fr); } }
+.lv-log { max-height: 452px; overflow: auto; overscroll-behavior: contain; padding-right: 2px; }
+.lv-log .dp-log__item > span { flex: 1; min-width: 0; }
+.lv-log__warn { box-shadow: inset 2px 0 0 var(--dp-mute); color: var(--dp-ink-2); }
+.lv-logcard__head { margin-bottom: 12px; }
+.lv-logcard__note { font-size: 12.5px; }
+.lv-logcard__filter { margin-left: auto; }

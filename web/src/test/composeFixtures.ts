@@ -135,6 +135,7 @@ export function campaignOf(over: Partial<Campaign> = {}): Campaign {
     channels: [],
     audience: null,
     composing: false,
+    pending_question: null,
     approved_by: null,
     approved_at: null,
     materialized_at: null,

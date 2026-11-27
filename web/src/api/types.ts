@@ -101,6 +101,8 @@ export interface Campaign {
   audience: Audience | null
   /** True while a compose run holds the campaign (T10a §3). */
   composing: boolean
+  /** The question Claude asked and nobody has answered; null for anything but a draft that is waiting on one (T16). */
+  pending_question: string | null
   approved_by: string | null
   approved_at: string | null
   materialized_at: string | null
@@ -219,6 +221,11 @@ export interface MessageDetail extends MessageRow {
   events: DeliveryEvent[]
   /** The Idempotency-Key the send carried: the message id. */
   idempotency_key: string
+  /**
+   * Every call made to the messaging service for this message, in order (T16, D-020). Empty for a
+   * message sent before attempts were recorded: `attempts` is the integer counter and stays a number.
+   */
+  attempt_log: AttemptRecord[]
 }
 
 export interface MessageQuery {
@@ -379,6 +386,9 @@ export interface RunChannelStats {
   reasons: Array<{ state: MessageState; code: string; label: string; count: number }>
   attempts: Array<{ attempts: number; count: number }>
   retries: number
+  retries_by_cause: RetriesByCause
+  reports: ReportCounts
+  timing: RunTiming
   latency_ms: { queue_to_accept: LatencyStat; accept_to_delivered: LatencyStat }
   rate: {
     bucket_seconds: number
@@ -392,6 +402,53 @@ export interface RunChannelStats {
 export interface RunStats {
   generated_at: string
   channels: { sms: RunChannelStats | null; email: RunChannelStats | null }
+}
+
+// --- The attempt record, retries by cause and run timing (T16, D-020) -----------------------------------------------------
+// One block, so it merges cleanly with the other additions to this file.
+
+/** How one call to the messaging service ended (domain.AttemptOutcome); a closed set. */
+export type AttemptOutcome = 'accepted' | 'replayed' | 'rate_limited' | 'unavailable' | 'timeout' | 'rejected' | 'network'
+
+/** One call to the messaging service, as the inspector's timeline shows it. */
+export interface AttemptRecord {
+  /** The message's attempt counter when the call was made: 1 for the first call. */
+  attempt: number
+  outcome: AttemptOutcome
+  /** The response's status; null when no response arrived. */
+  http_status: number | null
+  /** The provider's problem code, or ours; null when there is none. */
+  error_code: string | null
+  /** The outcome in plain English, written by the server. */
+  label: string
+  started_at: string
+  duration_ms: number
+}
+
+/**
+ * The attempts that did not settle their message because another one followed, by what went wrong.
+ * A replay is a success (the service had already accepted the key), so it is counted apart.
+ */
+export interface RetriesByCause {
+  rate_limited: number
+  unavailable: number
+  timeout: number
+  network: number
+  replays: number
+}
+
+/** Delivery reports received for a channel: the ones that moved a message, and the ones that arrived after it had finished. */
+export interface ReportCounts {
+  applied: number
+  stale: number
+}
+
+/** When a channel's run started and ended; a moment that has not happened is null. */
+export interface RunTiming {
+  first_queued: string | null
+  first_accepted: string | null
+  last_accepted: string | null
+  last_finished: string | null
 }
 
 // --- Live status (SSE, event "status") ---------------------------------------

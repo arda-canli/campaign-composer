@@ -11,9 +11,11 @@ import type {
   ComposeRuns,
   Funnel,
   FunnelWithout,
+  MessageDetail,
   ProposalAnswer,
   ProposalEvent,
   Rule,
+  RunChannelStats,
   Snapshot,
   StepEvent,
 } from './types'
@@ -89,5 +91,52 @@ describe('wire types of T15', () => {
       user: string
     }>()
     expectTypeOf<ComposeRuns>().toEqualTypeOf<{ runs: ComposeRun[] }>()
+  })
+})
+
+// T16 (D-020): the record of every send attempt, the retries by cause, the delivery report counts, the run's
+// own clock, and the question Claude is waiting on (internal/campaign/api/messages.go, stats.go, shapes.go).
+describe('wire types of T16', () => {
+  it('a message carries every call made to the messaging service, apart from its attempts counter', () => {
+    expectTypeOf<MessageDetail['attempts']>().toEqualTypeOf<number>()
+    expectTypeOf<MessageDetail['attempt_log']>().toEqualTypeOf<
+      Array<{
+        attempt: number
+        outcome: 'accepted' | 'replayed' | 'rate_limited' | 'unavailable' | 'timeout' | 'rejected' | 'network'
+        http_status: number | null
+        error_code: string | null
+        label: string
+        started_at: string
+        duration_ms: number
+      }>
+    >()
+  })
+
+  it('a channel run counts its retries by cause, with the replays apart', () => {
+    expectTypeOf<RunChannelStats['retries']>().toEqualTypeOf<number>()
+    expectTypeOf<RunChannelStats['retries_by_cause']>().toEqualTypeOf<{
+      rate_limited: number
+      unavailable: number
+      timeout: number
+      network: number
+      replays: number
+    }>()
+  })
+
+  it('a channel run counts the delivery reports that moved a message and the ones that came too late', () => {
+    expectTypeOf<RunChannelStats['reports']>().toEqualTypeOf<{ applied: number; stale: number }>()
+  })
+
+  it('a channel run says when it started and ended; a moment that has not happened is null', () => {
+    expectTypeOf<RunChannelStats['timing']>().toEqualTypeOf<{
+      first_queued: string | null
+      first_accepted: string | null
+      last_accepted: string | null
+      last_finished: string | null
+    }>()
+  })
+
+  it('a campaign carries the question Claude is waiting on, or null', () => {
+    expectTypeOf<Campaign['pending_question']>().toEqualTypeOf<string | null>()
   })
 })
