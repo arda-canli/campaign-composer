@@ -29,6 +29,12 @@
    - The sample's seed is `campaign:version`, so every copy-only save reshuffles the people.
    - Seed it with the campaign id + **a hash of the normalised rule**: the people change only when the audience does.
 
+5. **No send-path waits on the campaign row lock** (T16 finding).
+   - Every `message_attempts` insert takes a `FOR KEY SHARE` lock on its campaign row, through the foreign key.
+   - The materialise pages and approval lock that row `FOR UPDATE` for their whole transaction. `FOR UPDATE` conflicts with `FOR KEY SHARE`, so send bookkeeping can wait on a page commit.
+   - Neither path changes the campaign's key, so lock with **`FOR NO KEY UPDATE`**. It still serialises the lockers against each other (the materialise "all channels done" decision keeps its guarantee), and does not conflict with the foreign key's key-share lock.
+   - Find every `FOR UPDATE` on `campaigns` in the store and say which changed.
+
 ### Acceptance
 
 Assertion-level red per row; real Postgres for the CRM query.
@@ -41,7 +47,8 @@ Assertion-level red per row; real Postgres for the CRM query.
 | 4 | **409 `composing`** on PATCH and approve under a live lease; `conflict` otherwise. |
 | 5 | **Sample seed:** stable across copy-only saves; changes with the rule. |
 | 6 | **TS types** mirror `non_gsm_names`; `make web-test` and `make web-lint` green (the screens may show it later). |
-| 7 | **Gates:** full Go suite with `-race`, lint 0, `make smoke` once (`make down` after; don't touch other Docker projects). |
+| 7 | **Lock:** a test holds the campaign row through the materialise/approval locking path in one transaction, and in another an attempt insert (a `TransitionMessage` with an attempt) completes **without waiting** (a short `lock_timeout` in the second session proves it). Two materialise-style lockers still serialise. |
+| 8 | **Gates:** full Go suite with `-race`, lint 0, `make smoke` once (`make down` after; don't touch other Docker projects). |
 
 **Report:**
 1. The files.
