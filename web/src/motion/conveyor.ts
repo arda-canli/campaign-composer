@@ -1,7 +1,7 @@
 import { accent, callback, mk } from './dom'
 import { ease } from './ease'
 import { format, pad } from './format'
-import { cancelFrame, frame } from './job'
+import { cancelFrame, frame, now } from './job'
 import { reduced } from './reduced'
 
 export type ConveyorChannel = 'sms' | 'email'
@@ -424,4 +424,379 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
   if (opts.initial === 'empty') render(0, false)
   else render(duration, true)
   return ctl
+}
+
+// ---------------------------------------------------------------------------------------------
+// Follow mode (FE2c). The replay above plays a timeline: how many are sent at second t is a
+// function of the clock. This one has no timeline. The numbers are the live snapshots', one
+// every 250 ms to 2 s, and the belt only fills the time between them: it moves toward the latest
+// real count at the speed the last two snapshots implied, and stops at that count. It never
+// shows more than the server has said, at any frame.
+// ---------------------------------------------------------------------------------------------
+
+export type FollowEventName = 'pause' | 'resume' | 'done'
+/** sent: every message of the ticket is handled; sending: it is still filling; held: filling, and the channel waits out a 429. */
+export type FollowTicketState = 'sent' | 'sending' | 'held'
+
+export interface ConveyorFollowState {
+  /** Messages on this channel; 0 until the campaign has been materialised. */
+  total: number
+  /** Handled so far: accepted + delivered + undelivered + failed + skipped, for this channel. */
+  sent: number
+  /** The channel waits out a 429. */
+  paused?: boolean
+  /** The jam tag's text (default "PAUSED · Retry-After"). */
+  pauseText?: string
+  /** The run is over. */
+  done?: boolean
+}
+
+export interface ConveyorFollowOptions {
+  /** Default: data-channel on the .dp-conveyor, else 'sms'. */
+  channel?: ConveyorChannel
+  /** The paced rate: labels the gate and sizes a ticket (default 100 a second). */
+  ratePerSec?: number
+  /** Messages per drawn ticket (default ratePerSec / 8). */
+  perTicket?: number
+  /** Pixels between tickets (default 92). */
+  pitch?: number
+  /** The longest the belt may take to close a gap to the real count, in ms (default 1500). */
+  catchUp?: number
+  /** Called when the whole number on the belt changes. */
+  onTick?: (shown: number, info: { paused: boolean; total: number }) => void
+  onEvent?: (name: FollowEventName, info: { sent: number }) => void
+}
+
+export interface FollowTicketInfo {
+  seq: number
+  /** The messages the ticket stands for: from..to, numbered from 1. A ticket that is still filling ends at what is handled so far. */
+  from: number
+  to: number
+  id: string
+  channel: ConveyorChannel
+  state: FollowTicketState
+  el: HTMLButtonElement
+}
+
+export interface ConveyorFollower {
+  /**
+   * The latest real numbers. `instant` shows them without the belt catching up (what a screen
+   * opens with). Nothing is ever shown that is above `sent`.
+   */
+  update(state: ConveyorFollowState, opts?: { instant?: boolean }): void
+  /** Make tickets clickable (focusable buttons) and call handler(info, event) on click. */
+  onTicketClick(handler: (info: FollowTicketInfo, event: Event) => void): ConveyorFollower
+  /** The count on the belt now: a whole number, never above the latest sent. */
+  shown(): number
+  state(): 'running' | 'paused' | 'done' | 'destroyed'
+  /** Stop and remove the belt and listeners. */
+  destroy(): void
+}
+
+interface FollowTicket {
+  el: HTMLButtonElement
+  id: HTMLElement
+  tag: HTMLElement
+  seq: number
+  state: FollowTicketState
+  from: number
+  to: number
+  keep: boolean
+}
+
+const wholeCount = (n: unknown): number => Math.max(0, Math.floor(Number(n) || 0))
+
+/**
+ * Ticket conveyor for one channel, fed by real counts. The markup, the gate, the tickets (a fixed
+ * pool of recycled buttons, never more than 64) and the jam are the replay's, so system.css
+ * styles both the same. A ticket stands for `perTicket` messages and slides out of the slot as
+ * they are handled; the one that is still filling is numbered by what is handled so far, and
+ * every other ticket by its last message, so no number on the belt is above the real count.
+ * @param track The .dp-conveyor__track.
+ */
+export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions = {}): ConveyorFollower {
+  const rate = Number(opts.ratePerSec) > 0 ? Number(opts.ratePerSec) : 100
+  const per = Number(opts.perTicket) > 0 ? Number(opts.perTicket) : rate / 8
+  const pitch = Number(opts.pitch) > 0 ? Number(opts.pitch) : 92
+  const catchUp = Number(opts.catchUp) > 0 ? Number(opts.catchUp) : 1500
+  const box = track.closest<HTMLElement>('.dp-conveyor') || track
+  const channel = (opts.channel || box.getAttribute('data-channel') || 'sms') as ConveyorChannel
+  const onTick = callback(opts.onTick)
+  const onEvent = callback(opts.onEvent)
+  const defaultJam = 'PAUSED · Retry-After'
+  const resumedFor = 700
+
+  track.classList.add('dp-conveyor__track')
+  track.querySelector('.dp-conveyor__belt')?.remove()
+  const belt = mk('div', 'dp-conveyor__belt')
+  belt.setAttribute('aria-hidden', 'true')
+  track.appendChild(belt)
+  if (!track.querySelector('.dp-conveyor__gate')) {
+    const gate = mk('span', 'dp-conveyor__gate')
+    gate.setAttribute('aria-hidden', 'true')
+    gate.appendChild(mk('span', null, format(rate) + '/s'))
+    track.appendChild(gate)
+  }
+  let jam = track.querySelector<HTMLElement>('.dp-conveyor__jam')
+  if (!jam) {
+    jam = mk('p', 'dp-conveyor__jam')
+    jam.setAttribute('role', 'status')
+    track.appendChild(jam)
+  }
+  const jamEl = jam
+  jamEl.hidden = true
+
+  let total = 0
+  let maxSeq = 0
+  let sent = 0
+  // Float between frames; the belt reports and numbers its floor.
+  let shown = 0
+  // Messages a millisecond the belt moves at until the next change of `sent`.
+  let speed = 0
+  // Messages a millisecond between the last two changes of `sent`.
+  let observed = 0
+  let lastChange = now()
+  let paused = false
+  let finished = false
+  let destroyed = false
+  let jamText = defaultJam
+  let resumeUntil = 0
+  let lastTick = -1
+  let raf = 0
+  let last = 0
+  let pool: FollowTicket[] = []
+  const byEl = new Map<HTMLElement, FollowTicket>()
+  let width = 0
+  let handlers: Array<(info: FollowTicketInfo, event: Event) => void> = []
+  let visible = true
+  let io: IntersectionObserver | null = null
+  let ro: ResizeObserver | null = null
+
+  // The last message of ticket k. Whole numbers, rounded down, so a ticket never ends above the count.
+  const edge = (k: number): number => Math.min(total, Math.floor(k * per))
+  const measure = (): void => {
+    width = track.clientWidth || width || 600
+  }
+  const ensurePool = (): void => {
+    const need = Math.min(64, Math.ceil(width / pitch) + 3)
+    while (pool.length < need) {
+      const el = mk('button', 'dp-ticket dp-ticket--' + channel)
+      el.type = 'button'
+      el.tabIndex = handlers.length ? 0 : -1
+      const id = mk('b')
+      const tag = mk('i')
+      el.appendChild(id)
+      el.appendChild(tag)
+      el.style.visibility = 'hidden'
+      belt.appendChild(el)
+      const ticket: FollowTicket = { el, id, tag, seq: -1, state: 'sent', from: 0, to: 0, keep: false }
+      pool.push(ticket)
+      byEl.set(el, ticket)
+    }
+  }
+  const describe = (node: FollowTicket): string => {
+    const range = node.from === node.to ? 'Message #' + pad(node.to, 4) : 'Messages #' + pad(node.from, 4) + ' to #' + pad(node.to, 4)
+    return range + ', ' + channel + (node.state === 'held' ? ', held' : node.state === 'sending' ? ', sending' : '') + (handlers.length ? '. Open in the inspector' : '')
+  }
+  const label = (node: FollowTicket, seq: number, whole: number): void => {
+    const complete = edge(seq) <= whole
+    const state: FollowTicketState = complete ? 'sent' : paused ? 'held' : 'sending'
+    const to = complete ? edge(seq) : whole
+    const from = Math.min(edge(seq - 1) + 1, to)
+    if (node.seq === seq && node.state === state && node.from === from && node.to === to) return
+    node.seq = seq
+    node.state = state
+    node.from = from
+    node.to = to
+    node.id.textContent = '#' + pad(to, 4)
+    node.tag.textContent = state === 'held' ? '429 · hold' : channel
+    node.el.className = 'dp-ticket dp-ticket--' + channel + (state === 'held' ? ' dp-ticket--held' : '')
+    node.el.dataset.seq = String(seq)
+    node.el.dataset.from = String(from)
+    node.el.dataset.to = String(to)
+    node.el.dataset.state = state
+    node.el.setAttribute('aria-label', describe(node))
+  }
+  // Where the belt is, in tickets: the whole ones, and how far the one that is filling has come
+  // out of the slot (it moves for 55% of its messages and dwells for the rest, like the replay's).
+  const position = (): number => {
+    const whole = Math.floor(shown)
+    let done = Math.min(maxSeq, Math.floor(shown / per))
+    while (done < maxSeq && edge(done + 1) <= whole) done++
+    while (done > 0 && edge(done) > whole) done--
+    if (done >= maxSeq) return maxSeq
+    const start = edge(done)
+    const u = (shown - start) / (edge(done + 1) - start) / 0.55
+    return done + (u >= 1 ? 1 : ease.quad(u))
+  }
+  const paintTickets = (): void => {
+    ensurePool()
+    const P = position()
+    const whole = Math.floor(shown)
+    const N = pool.length
+    const top = Math.floor(P)
+    for (const node of pool) node.keep = false
+    for (let j = -1; j < N - 1; j++) {
+      const s = top - j
+      if (s < 1 || s > maxSeq) continue
+      const x = (P - s) * pitch
+      if (x > width || x <= -pitch) continue
+      const node = pool[((s % N) + N) % N]!
+      node.keep = true
+      label(node, s, whole)
+      node.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)'
+      if (node.el.style.visibility) node.el.style.visibility = ''
+    }
+    for (const node of pool) if (!node.keep && node.el.style.visibility !== 'hidden') node.el.style.visibility = 'hidden'
+  }
+  const render = (): void => {
+    if (visible) paintTickets()
+    const whole = Math.floor(shown)
+    if (whole !== lastTick) {
+      lastTick = whole
+      onTick(whole, { paused, total })
+    }
+  }
+  const enterJam = (animate: boolean): void => {
+    box.setAttribute('data-paused', '')
+    jamEl.textContent = jamText
+    jamEl.classList.remove('is-resumed')
+    jamEl.hidden = false
+    resumeUntil = 0
+    if (animate) {
+      accent(jamEl, [{ scale: '1.7', rotate: '-9deg' }, { scale: '1', rotate: '0deg' }], { duration: 160, easing: 'cubic-bezier(.34, 1.56, .64, 1)' })
+      accent(track, [{ translate: '0 0' }, { translate: '5px 0' }, { translate: '-4px 0' }, { translate: '2px 0' }, { translate: '0 0' }], { duration: 200, easing: 'steps(4, end)' })
+    }
+    onEvent('pause', { sent: Math.floor(shown) })
+  }
+  const clearJam = (): void => {
+    box.removeAttribute('data-paused')
+    jamEl.hidden = true
+    resumeUntil = 0
+  }
+  const leaveJam = (): void => {
+    box.removeAttribute('data-paused')
+    jamEl.textContent = 'RESUMED'
+    jamEl.classList.add('is-resumed')
+    jamEl.hidden = false
+    resumeUntil = now() + resumedFor
+    onEvent('resume', { sent: Math.floor(shown) })
+  }
+  const wantsFrame = (): boolean => !destroyed && ((!paused && !finished && shown < sent) || resumeUntil > 0)
+  const step = (ts: number): void => {
+    raf = 0
+    if (destroyed) return
+    const dt = Math.max(0, ts - last)
+    last = ts
+    if (!paused && !finished && shown < sent) {
+      const v = speed > 0 ? speed : (sent - shown) / catchUp
+      // The cap is the whole point: whatever the speed, never above what the server has said.
+      shown = reduced() ? sent : Math.min(sent, shown + v * dt)
+    }
+    if (resumeUntil && ts >= resumeUntil) {
+      resumeUntil = 0
+      jamEl.hidden = true
+    }
+    render()
+    if (wantsFrame()) raf = frame(step)
+  }
+  // Starts the frame loop when there is something to move, and takes back a frame that is no longer needed.
+  const kick = (): void => {
+    if (!wantsFrame()) {
+      if (raf) cancelFrame(raf)
+      raf = 0
+      return
+    }
+    if (raf) return
+    last = now()
+    raf = frame(step)
+  }
+  const onClick = (e: Event): void => {
+    const b = (e.target as Element | null)?.closest?.('.dp-ticket') as HTMLElement | null | undefined
+    const ticket = b ? byEl.get(b) : undefined
+    if (!b || !ticket || !belt.contains(b) || !(ticket.seq > 0)) return
+    const info: FollowTicketInfo = { seq: ticket.seq, from: ticket.from, to: ticket.to, id: '#' + pad(ticket.to, 4), channel, state: ticket.state, el: ticket.el }
+    handlers.forEach((h) => h(info, e))
+  }
+  belt.addEventListener('click', onClick)
+  if (typeof IntersectionObserver !== 'undefined') {
+    io = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1]!.isIntersecting
+      if (visible) render()
+    })
+    io.observe(track)
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(() => {
+      measure()
+      if (visible) paintTickets()
+    })
+    ro.observe(track)
+  }
+  measure()
+
+  const self: ConveyorFollower = {
+    update(next, o = {}) {
+      if (destroyed) return
+      const t = now()
+      const instant = !!o.instant || reduced()
+      total = wholeCount(next.total)
+      maxSeq = Math.ceil(total / per)
+      const was = sent
+      sent = Math.min(wholeCount(next.sent), total)
+      if (sent < was) observed = 0
+      else if (sent > was && t > lastChange) observed = (sent - was) / (t - lastChange)
+      if (sent !== was || o.instant) lastChange = t
+      if (shown > sent || instant) shown = sent
+      speed = Math.max(observed, (sent - shown) / catchUp)
+
+      const wasPaused = paused
+      const wasDone = finished
+      finished = !!next.done
+      if (finished) shown = sent
+      paused = !!next.paused && !finished
+      jamText = next.pauseText ?? defaultJam
+      if (paused && !wasPaused) enterJam(!instant)
+      else if (paused && jamEl.textContent !== jamText) jamEl.textContent = jamText
+      else if (!paused && wasPaused) {
+        if (finished) clearJam()
+        else {
+          leaveJam()
+          speed = Math.max(speed, (sent - shown) / catchUp)
+        }
+      }
+      if (finished && !wasDone) {
+        clearJam()
+        onEvent('done', { sent: Math.floor(shown) })
+      }
+      render()
+      kick()
+    },
+    onTicketClick(handler) {
+      if (typeof handler === 'function') handlers.push(handler)
+      belt.removeAttribute('aria-hidden')
+      belt.setAttribute('role', 'group')
+      belt.setAttribute('aria-label', channel + ' sends, newest on the left')
+      for (const node of pool) {
+        node.el.tabIndex = 0
+        if (node.seq > 0) node.el.setAttribute('aria-label', describe(node))
+      }
+      return self
+    },
+    shown: () => Math.floor(shown),
+    state: () => (destroyed ? 'destroyed' : finished ? 'done' : paused ? 'paused' : 'running'),
+    destroy() {
+      destroyed = true
+      if (raf) cancelFrame(raf)
+      raf = 0
+      io?.disconnect()
+      ro?.disconnect()
+      belt.removeEventListener('click', onClick)
+      belt.remove()
+      pool = []
+      byEl.clear()
+      handlers = []
+    },
+  }
+  return self
 }

@@ -1,5 +1,5 @@
 import { accent, callback, mk, nfc } from './dom'
-import { claim, done, wait } from './job'
+import { cancelFrame, claim, done, frame, now, wait } from './job'
 import { reduced } from './reduced'
 
 export interface TapeOptions {
@@ -121,4 +121,170 @@ export function tape(el: HTMLElement | null | undefined, opts: TapeOptions = {})
     return wait(j, per).then(next)
   }
   return wait(j, +(opts.delay ?? 0) || 0).then(next)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stream mode (FE2c). The replay above prints a finished paper line by line on its own clock.
+// This prints text that is still being written: the server sends the whole value so far, again
+// and again, and the tape shows a growing prefix of it. It is never ahead of what the server
+// said (the printed text is always a prefix of the latest text), and never more than `maxLag`
+// behind it.
+// ---------------------------------------------------------------------------------------------
+
+export interface TapeStreamOptions {
+  /** Characters a second at the tape's own pace (default 160: the mock's lines are ~25 characters per 0.15 s). */
+  pace?: number
+  /** The longest a character may wait between arriving and being printed, in ms (default 1500). */
+  maxLag?: number
+  /** After `final`, how long the rest of the print may take, in ms (default 300). */
+  finishWithin?: number
+  /** What is on the tape, each time it changes. `printing` is true while characters are still waiting. */
+  onShown: (shown: string, info: { printing: boolean }) => void
+  /** A repair restarted the field: the paper is torn off. Gets the text that was on it. Not called under reduced motion. */
+  onTear?: (torn: string) => void
+  /** The final text is completely printed. */
+  onDone?: () => void
+}
+
+export interface TapeStream {
+  /**
+   * The whole value so far. A text that extends the last one is printed from where the tape is;
+   * any other text (a repair, or a shorter one) tears the tape off and prints from the start.
+   * `final` says the field is complete. `instant` shows it at once, for text that was already there.
+   */
+  update(text: string, final?: boolean, opts?: { instant?: boolean }): void
+  /** What is on the tape now. */
+  shown(): string
+  /** Stops printing: nothing is shown, torn or finished afterwards. */
+  destroy(): void
+}
+
+/**
+ * Prints streamed text at `pace` characters a second, faster when it would otherwise fall more
+ * than `maxLag` behind. Each arrival sets a deadline (`maxLag` after it) for every character it
+ * brought; the speed is the pace, or whatever the tightest deadline needs, so a backlog is
+ * worked off at a steady speed that reaches the deadline instead of jumping to it. A frame that
+ * comes late (a hidden tab) shows whatever is overdue. Idle (no frame requested) once caught up.
+ */
+export function tapeStream(opts: TapeStreamOptions): TapeStream {
+  const pace = Number(opts.pace) > 0 ? Number(opts.pace) : 160
+  const maxLag = Number(opts.maxLag) > 0 ? Number(opts.maxLag) : 1500
+  const finishWithin = opts.finishWithin != null ? Math.max(0, +opts.finishWithin) : 300
+  const onShown = callback(opts.onShown)
+  const onTear = callback(opts.onTear)
+  const onDone = callback(opts.onDone)
+
+  let text = ''
+  // Code points, so an emoji is never printed in halves.
+  let chars: string[] = []
+  // Characters printed: fractional between frames, the tape shows its floor.
+  let pos = 0
+  let shownN = 0
+  let isFinal = false
+  let doneSaid = false
+  let deadlines: Array<{ by: number; len: number }> = []
+  let raf = 0
+  let last = 0
+  let destroyed = false
+
+  const shownText = (): string => chars.slice(0, shownN).join('')
+  const show = (n: number): void => {
+    if (n === shownN) return
+    shownN = n
+    onShown(shownText(), { printing: shownN < chars.length })
+  }
+  const showAll = (): void => {
+    pos = chars.length
+    deadlines = []
+    show(chars.length)
+  }
+  const finishIfDone = (): void => {
+    if (isFinal && !doneSaid && shownN >= chars.length) {
+      doneSaid = true
+      onDone()
+    }
+  }
+  const step = (ts: number): void => {
+    raf = 0
+    if (destroyed) return
+    if (reduced()) {
+      showAll()
+      finishIfDone()
+      return
+    }
+    const dt = Math.max(0, ts - last)
+    last = ts
+    let need = 0
+    let overdue = 0
+    for (const g of deadlines) {
+      if (g.len <= pos) continue
+      const left = g.by - ts
+      if (left <= 0) overdue = Math.max(overdue, g.len)
+      else need = Math.max(need, ((g.len - pos) * 1000) / left)
+    }
+    pos = Math.min(chars.length, Math.max(pos + (Math.max(pace, need) * dt) / 1000, overdue))
+    deadlines = deadlines.filter((g) => g.len > pos)
+    show(Math.floor(pos))
+    finishIfDone()
+    if (shownN < chars.length) raf = frame(step)
+  }
+  const kick = (): void => {
+    if (raf || destroyed || shownN >= chars.length) return
+    last = now()
+    raf = frame(step)
+  }
+
+  return {
+    update(next, final = false, o = {}) {
+      if (destroyed) return
+      const t = now()
+      const instant = reduced() || !!o.instant
+      const changed = next !== text
+      if (changed) {
+        if (!next.startsWith(text)) {
+          const printed = shownN
+          if (printed > 0 && !instant) onTear(shownText())
+          pos = 0
+          shownN = 0
+          deadlines = []
+          text = next
+          chars = Array.from(next)
+          if (printed > 0) onShown('', { printing: chars.length > 0 })
+        } else {
+          text = next
+          chars = Array.from(next)
+        }
+        doneSaid = false
+        if (chars.length > pos) deadlines.push({ by: t + maxLag, len: chars.length })
+      }
+      if (final && (changed || !isFinal)) deadlines.push({ by: t + finishWithin, len: chars.length })
+      isFinal = final
+      if (instant) showAll()
+      kick()
+      finishIfDone()
+    },
+    shown: shownText,
+    destroy() {
+      destroyed = true
+      if (raf) cancelFrame(raf)
+      raf = 0
+    },
+  }
+}
+
+/**
+ * A torn-off strip of paper falls away and fades, in hard steps like everything the machine does,
+ * and resolves true when it is gone, so the owner can remove it. Taking the slot 'tear' on the
+ * element cancels it (false). Under reduced motion it is gone at once.
+ * @param el The strip.
+ */
+export function tearOff(el: HTMLElement | null | undefined): Promise<boolean> {
+  if (!el || typeof document === 'undefined') return Promise.resolve(false)
+  const j = claim(el, 'tear')
+  if (reduced()) return Promise.resolve(done(j))
+  accent(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(18px) rotate(3deg)' }], { duration: 360, easing: 'steps(4, end)', fill: 'forwards' })
+  return wait(j, 0.36).then((ok) => {
+    if (ok) done(j)
+    return ok
+  })
 }

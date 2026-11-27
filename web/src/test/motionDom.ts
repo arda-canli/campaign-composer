@@ -1,6 +1,6 @@
 // jsdom has no layout, no canvas and no Path2D. These doubles give the motion tests
 // just enough of each, and record what the code drew.
-import { expect, vi } from 'vitest'
+import { afterEach, beforeEach, expect, vi } from 'vitest'
 
 /** A value the test needs: fails as an assertion (not as a TypeError further on) when the code under test did not produce it. */
 export function req<T>(value: T | null | undefined, what = 'the element'): T {
@@ -101,6 +101,9 @@ export class FakeContext2D {
  */
 export class CanvasRecorder {
   readonly sprites: HTMLCanvasElement[] = []
+  /** The recording contexts made for canvases that `attachWhen` matched, in order. */
+  readonly contexts: FakeContext2D[] = []
+  private readonly rules: Array<{ match: (c: HTMLCanvasElement) => boolean; width: number; height: number }> = []
   // Static so a context is found whoever asks, and whenever: the canvas under test is attached once.
   private static readonly attached = new WeakMap<HTMLCanvasElement, FakeContext2D>()
   private static active: CanvasRecorder | null = null
@@ -111,6 +114,15 @@ export class CanvasRecorder {
       const known = CanvasRecorder.attached.get(this)
       if (known) return known
       const rec = CanvasRecorder.active
+      const rule = rec?.rules.find((r) => r.match(this))
+      if (rec && rule) {
+        // A component makes its own canvas: it gets the size a browser would lay it out at, and a recording context.
+        layout(this, { clientWidth: rule.width, clientHeight: rule.height })
+        this.getBoundingClientRect = () => ({ left: 0, top: 0, width: rule.width, height: rule.height, right: rule.width, bottom: rule.height, x: 0, y: 0, toJSON: () => ({}) })
+        const ctx = rec.attach(this)
+        rec.contexts.push(ctx)
+        return ctx
+      }
       if (rec && !rec.sprites.includes(this)) rec.sprites.push(this)
       return new FakeContext2D(() => -1)
     } as never)
@@ -123,6 +135,22 @@ export class CanvasRecorder {
     return ctx
   }
 
+  /** Any canvas that is made and asked for a context, and matches, is the one under test (a component makes its own). */
+  attachWhen(match: (c: HTMLCanvasElement) => boolean, width = 800, height = 500): this {
+    this.rules.push({ match, width, height })
+    return this
+  }
+
+  /** Makes this recorder the one that numbers sprites and matches canvases, until deactivate(). */
+  activate(): this {
+    CanvasRecorder.active = this
+    return this
+  }
+
+  deactivate(): void {
+    if (CanvasRecorder.active === this) CanvasRecorder.active = null
+  }
+
   /** Runs `fn` with this recorder numbering the sprites the code creates. */
   within<T>(fn: () => T): T {
     const before = CanvasRecorder.active
@@ -133,4 +161,34 @@ export class CanvasRecorder {
       CanvasRecorder.active = before
     }
   }
+}
+
+export interface AnimateCall {
+  el: Element
+  frames: Keyframe[]
+  options: KeyframeAnimationOptions
+}
+
+/**
+ * jsdom has no Web Animations. This stands in for element.animate, so the flicks, stamps and
+ * entries the motion modules fire through it can be asserted: what, on which element. Call it
+ * once in a describe block (like useFrameClock); `calls` is emptied before each test.
+ */
+export function useAnimationRecorder(): { readonly calls: AnimateCall[] } {
+  const rec = { calls: [] as AnimateCall[] }
+  beforeEach(() => {
+    rec.calls = []
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
+        rec.calls.push({ el: this, frames, options })
+        return { cancel: () => {} }
+      },
+    })
+  })
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate
+  })
+  return rec
 }

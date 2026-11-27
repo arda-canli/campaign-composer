@@ -30,15 +30,15 @@ function counter(text: string, props: Record<string, unknown> = {}) {
 function stat(w: ReturnType<typeof counter>, label: string): string {
   const dt = w.findAll('dt').find((d) => d.text() === label)
   if (!dt) throw new Error(`no stat labelled ${label}`)
-  // The split-flap draws its tiles aria-hidden and keeps one screen-reader copy: count the copy only.
+  // What a screen reader reads: the split-flap is aria-hidden, and its plain number is spoken beside it.
   const dd = (dt.element.nextElementSibling as HTMLElement).cloneNode(true) as HTMLElement
-  dd.querySelectorAll('.dp-flap__cells').forEach((n) => n.remove())
+  dd.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
   return dd.textContent!.replace(/\s+/g, ' ').trim()
 }
 
-// The characters sit in a split-flap padded to three digits, as in the gallery (data-pad="3"):
-// the tiles keep their width while the number changes.
-const chars = (n: number, limit = 160) => `${String(n).padStart(3, '0')} / ${limit}`
+// The characters sit in a split-flap padded to three digits, as in the gallery (data-pad="3"), so
+// the tiles keep their width while the number changes. The stat is read as the plain number.
+const chars = (n: number, limit = 160) => `${n} ${n === 1 ? 'character' : 'characters'} / ${limit}`
 
 describe('DpSmsCounter on the gallery texts (FE2b row 4)', () => {
   it('UCS-2: 116 characters, 2 parts, UTF-16 units, and the letters that forced it', async () => {
@@ -103,6 +103,51 @@ describe('DpSmsCounter on the gallery texts (FE2b row 4)', () => {
     expect(stat(w, 'Characters')).toBe(chars(0))
     expect(stat(w, 'Parts')).toBe('0')
     expect(w.find('.dp-error').exists()).toBe(false)
+  })
+})
+
+/** What a screen reader reads of an element: everything except what is aria-hidden. */
+function heard(el: Element): string {
+  let out = ''
+  const walk = (node: Node): void => {
+    for (const c of Array.from(node.childNodes)) {
+      if (c.nodeType === 3) out += c.nodeValue
+      else if (c.nodeType === 1 && (c as Element).getAttribute('aria-hidden') !== 'true') walk(c)
+    }
+  }
+  walk(el)
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+describe('DpSmsCounter screen-reader text (FE2c, carried from FE2b)', () => {
+  const characters = (w: ReturnType<typeof counter>) => {
+    const dt = w.findAll('dt').find((d) => d.text() === 'Characters')!
+    return dt.element.nextElementSibling as HTMLElement
+  }
+
+  it.each([
+    [0, '0 characters / 160'],
+    [1, '1 character / 160'],
+    [13, '13 characters / 160'],
+    [130, '130 characters / 160'],
+  ])('with %i characters the tiles keep the gallery\'s zero-padded look, but it is heard as the plain number', (n, said) => {
+    const w = counter('a'.repeat(n))
+    // The look: padded to three digits, as the gallery draws it.
+    expect(w.get('.dp-flap__cells').text()).toBe(String(n).padStart(3, '0'))
+    // The sound: no padding.
+    expect(heard(characters(w))).toBe(said)
+  })
+
+  it('does not read the padded digits anywhere in the counter', () => {
+    const w = counter('a'.repeat(13))
+    expect(heard(w.element)).not.toContain('013')
+  })
+
+  it('keeps the plain number current as the text changes', async () => {
+    const w = counter('hi')
+    await w.setProps({ text: 'a'.repeat(21) })
+    await env.clock.drain(10)
+    expect(heard(characters(w))).toBe('21 characters / 160')
   })
 })
 

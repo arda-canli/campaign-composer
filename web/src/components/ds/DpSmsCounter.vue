@@ -13,6 +13,7 @@ const MAX_LISTED = 10
 
 const r = computed(() => counterGSM(props.text))
 const over = computed(() => r.value.chars > props.limit)
+const spoken = computed(() => `${r.value.chars} ${r.value.chars === 1 ? 'character' : 'characters'}`)
 const listed = computed(() => {
   const all = r.value.nonGsm
   const shown = all.slice(0, MAX_LISTED).join(' ')
@@ -27,7 +28,8 @@ const why = computed(() => `${listed.value} ${r.value.nonGsm.length === 1 ? 'for
     <dl class="app-sms-counter__stats">
       <div>
         <dt>Characters</dt>
-        <dd class="app-sms-counter__count"><DpFlap :value="r.chars" size="md" :pad="3" :tone="over ? 'alarm' : undefined" /> <span>/ {{ limit }}</span></dd>
+        <!-- The tiles are zero-padded to keep their width ("013"), and the flap's own screen-reader copy is padded too, so the tiles are hidden and the plain number is spoken instead. -->
+        <dd class="app-sms-counter__count"><DpFlap aria-hidden="true" :value="r.chars" size="md" :pad="3" :tone="over ? 'alarm' : undefined" /><span class="dp-sr">{{ spoken }}</span> <span>/ {{ limit }}</span></dd>
       </div>
       <div>
         <dt>Encoding</dt>

@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppRouter } from '@/router'
 import { useSessionStore } from '@/stores/session'
 import { jsonResponse, stubFetch } from '@/test/helpers'
-import { useFrameClock } from '@/test/motionEnv'
+import { CanvasRecorder } from '@/test/motionDom'
+import { setReduced, useFrameClock } from '@/test/motionEnv'
 import { useMounts } from '@/test/mounting'
 import { useDialogStub } from '@/test/dialog'
 import App from '@/App.vue'
+import { COMPOSE_SCRIPT, LIVE_SCRIPT, LIVE_TOTALS } from './streamScript'
 
 const env = useFrameClock()
 useDialogStub()
@@ -31,6 +33,8 @@ async function openGallery() {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  // The constellation asks its canvas for a 2D context, which jsdom does not have.
+  CanvasRecorder.install()
 })
 
 describe('the component gallery (FE2b row 6)', () => {
@@ -70,11 +74,11 @@ describe('the component gallery (FE2b row 6)', () => {
     expect(w.findAll(selector).length).toBeGreaterThanOrEqual(atLeast)
   })
 
-  it('has a Replay button for every motion, and says so for the ones that wait for FE2c', async () => {
+  it('has a Replay button for every motion, the four stream-driven ones included', async () => {
     const w = await openGallery()
     const replays = w.findAll('[data-replay]').map((b) => b.attributes('data-replay'))
-    expect(new Set(replays)).toEqual(new Set(['flap', 'punch', 'stamp', 'circle']))
-    expect(w.text()).toContain('FE2c')
+    expect(new Set(replays)).toEqual(new Set(['flap', 'punch', 'stamp', 'circle', 'slip', 'tape', 'conveyor', 'constellation']))
+    expect(w.text()).not.toContain('FE2c') // nothing waits any more
   })
 
   it('Replay on the split-flaps counts them up again and they land exactly', async () => {
@@ -158,5 +162,121 @@ describe('the component gallery (FE2b row 6)', () => {
     const w = await openGallery()
     expect(w.find('[aria-label*="theme" i], [data-theme]').exists()).toBe(false)
     expect(w.html()).not.toMatch(/dark/i)
+  })
+})
+
+describe('the stream-driven components in the gallery (FE2c row 6)', () => {
+  const FRAME = 33
+  /** The scripted `done` and `error` step events due by `ms`. */
+  const scriptedDone = (ms: number) => COMPOSE_SCRIPT.filter((e) => e.at <= ms && e.event.type === 'step' && e.event.phase !== 'start').length
+  const section = (w: Awaited<ReturnType<typeof openGallery>>) => w.get('#gal-stream')
+  const num = (text: string) => Number(text.replace(/[^0-9]/g, ''))
+
+  it('has a section with each of the four in follow mode, and each in replay', async () => {
+    const w = await openGallery()
+    const s = section(w)
+    for (const sel of ['.dp-slip', '.dp-receipt-unit', '.dp-conveyor', '.dp-constellation']) expect(s.findAll(sel).length, sel).toBeGreaterThanOrEqual(2)
+    expect(w.get('.gal-toc').text()).toContain('Streams')
+  })
+
+  it('plays a compose run: the slip never shows a step done before its done event, the tape prints and tears, the audience lights', async () => {
+    const w = await openGallery()
+    const s = section(w)
+    const t0 = env.clock.t
+    await s.get('[data-play="compose"]').trigger('click')
+    const slip = () => s.findAll('[data-stream="slip"] .dp-slip__row')
+    const doneRows = () => slip().filter((r) => ['done', 'error'].includes(r.attributes('data-state') ?? '')).length
+    const smsTape = () => s.get('[data-stream="tape-sms"] .dp-receipt__paper').text()
+    let sawTear = false
+    let maxRows = 0
+    for (let t = 0; t < 12_000; t += FRAME) {
+      await env.clock.frame(FRAME)
+      const elapsed = env.clock.t - t0
+      expect(doneRows(), `at ${elapsed} ms`).toBeLessThanOrEqual(scriptedDone(elapsed))
+      maxRows = Math.max(maxRows, slip().length)
+      if (s.find('[data-stream="tape-sms"] .app-tape__scrap').exists()) sawTear = true
+    }
+    expect(maxRows).toBe(4)
+    expect(slip().map((r) => r.attributes('data-state'))).toEqual(['done', 'done', 'done', 'done'])
+    expect(sawTear).toBe(true) // the first SMS was too long: the validator sent it back, and the tape tore off
+    expect(smsTape()).toContain('SEPET30. Kaçırma, gece yarısı bitiyor.')
+    expect(s.find('[data-stream="tape-sms"] .dp-receipt__cut').exists()).toBe(true)
+    expect(s.get('[data-stream="tape-email-body"]').text()).toContain('Keyifli alışverişler!')
+    const legend = (label: string) => num(s.findAll('[data-stream="constellation"] .dp-legend__item').find((i) => i.text().startsWith(label))!.get('b .dp-sr').text())
+    expect(legend('Both')).toBe(786)
+    expect(legend('Not in audience')).toBe(3716)
+    expect(s.text()).toContain('Repaired')
+  })
+
+  it('plays a live send: each belt is never ahead of what the server said, and both end at their totals', async () => {
+    const w = await openGallery()
+    const s = section(w)
+    await s.get('[data-play="live"]').trigger('click')
+    const real = (c: 'sms' | 'email') => num(s.get(`[data-testid="real-${c}"]`).text())
+    const belt = (c: 'sms' | 'email') => num(s.get(`[data-stream="conveyor-${c}"] .dp-conveyor__count > .dp-sr`).text())
+    let sawPause = false
+    for (let t = 0; t < 14_000; t += FRAME) {
+      await env.clock.frame(FRAME)
+      for (const c of ['sms', 'email'] as const) expect(belt(c), `${c} at ${t} ms`).toBeLessThanOrEqual(real(c))
+      if (s.get('[data-stream="conveyor-sms"]').attributes('data-paused') !== undefined) sawPause = true
+    }
+    expect(sawPause).toBe(true)
+    expect(belt('sms')).toBe(LIVE_TOTALS.sms)
+    expect(belt('email')).toBe(LIVE_TOTALS.email)
+    expect(real('sms')).toBe(LIVE_TOTALS.sms)
+    expect(LIVE_SCRIPT.length).toBeGreaterThan(20)
+  })
+
+  it('Reset stops the script and puts every component back', async () => {
+    const w = await openGallery()
+    const s = section(w)
+    await s.get('[data-play="compose"]').trigger('click')
+    await s.get('[data-play="live"]').trigger('click')
+    await env.clock.advance(2500, FRAME)
+    expect(s.findAll('[data-stream="slip"] .dp-slip__row').length).toBeGreaterThan(0)
+    await s.get('[data-reset="streams"]').trigger('click')
+    await env.clock.advance(3000, FRAME)
+    expect(s.findAll('[data-stream="slip"] .dp-slip__row')).toHaveLength(0)
+    expect(num(s.get('[data-testid="real-sms"]').text())).toBe(0)
+    expect(num(s.get('[data-stream="conveyor-sms"] .dp-conveyor__count > .dp-sr').text())).toBe(0)
+    expect(env.clock.pending).toBe(0)
+  })
+
+  it('a Replay button runs that component\'s timed animation, and Play every demo runs them all', async () => {
+    const w = await openGallery()
+    await env.clock.advance(3000, 10)
+    await w.get('[data-replay="conveyor"]').trigger('click')
+    await env.clock.advance(300, 10)
+    expect(env.clock.pending).toBeGreaterThan(0)
+    await env.clock.drain(10)
+    await w.get('[data-replay="slip"]').trigger('click')
+    await env.clock.advance(100, 10)
+    expect(w.findAll('[data-stream="slip-replay"] .dp-slip__row').some((r) => r.attributes('data-state') === 'running')).toBe(true)
+    await env.clock.drain(10)
+  })
+
+  it('leaving the gallery in the middle of a script stops it: no frame is left and nothing breaks', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const w = await openGallery()
+    const s = section(w)
+    await s.get('[data-play="compose"]').trigger('click')
+    await s.get('[data-play="live"]').trigger('click')
+    await env.clock.advance(3000, FRAME)
+    expect(env.clock.pending).toBeGreaterThan(0)
+    w.unmount()
+    // The page's own demos may have been waiting too; once they are done nothing is left.
+    await env.clock.drain(FRAME)
+    expect(env.clock.pending).toBe(0)
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  it('under reduced motion the streams still play and every component shows what it was told, without motion', async () => {
+    const w = await openGallery()
+    setReduced()
+    const s = section(w)
+    await s.get('[data-play="compose"]').trigger('click')
+    await env.clock.advance(12_000, FRAME)
+    expect(s.findAll('[data-stream="slip"] .dp-slip__row').map((r) => r.attributes('data-state'))).toEqual(['done', 'done', 'done', 'done'])
+    expect(s.find('.app-tape__scrap').exists()).toBe(false)
   })
 })
