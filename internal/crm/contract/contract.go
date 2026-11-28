@@ -129,15 +129,17 @@ type SampleRequest struct {
 // Customer is a customer as Claude may see them: email and phone masked, and
 // only the last name's initial.
 type Customer struct {
-	ID           uuid.UUID  `json:"id"`
-	FirstName    string     `json:"first_name"`
-	LastInitial  string     `json:"last_initial"`
-	City         string     `json:"city"`
-	District     string     `json:"district,omitempty"`
-	Email        string     `json:"email"` // masked
-	Phone        string     `json:"phone"` // masked
-	SMSConsent   bool       `json:"sms_consent"`
-	EmailConsent bool       `json:"email_consent"`
+	ID           uuid.UUID `json:"id"`
+	FirstName    string    `json:"first_name"`
+	LastInitial  string    `json:"last_initial"`
+	City         string    `json:"city"`
+	District     string    `json:"district,omitempty"`
+	Email        string    `json:"email"` // masked
+	Phone        string    `json:"phone"` // masked
+	SMSConsent   bool      `json:"sms_consent"`
+	EmailConsent bool      `json:"email_consent"`
+	// Language is the customer's language (tr or en); omitted when unknown.
+	Language     string     `json:"language,omitempty"`
 	LastCartAdd  *time.Time `json:"last_cart_add"`
 	LastPurchase *time.Time `json:"last_purchase"`
 }

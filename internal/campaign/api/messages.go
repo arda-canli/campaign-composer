@@ -134,6 +134,12 @@ type messageDetail struct {
 	// IdempotencyKey is the key the send carried to the provider: the
 	// message's id.
 	IdempotencyKey uuid.UUID `json:"idempotency_key"`
+	// Language is the recipient's language, null when it was not recorded;
+	// CopyLanguage is the language of the copy they were sent (D-024), which is
+	// the campaign's own when there is no alternate for them, null when that is
+	// unknown too.
+	Language     *string `json:"language"`
+	CopyLanguage *string `json:"copy_language"`
 	// AttemptLog is every call made to the messaging service for this message,
 	// in order (D-020). It is not called attempts: that key is the row's
 	// counter, and the screens already read it as a number.
@@ -196,6 +202,8 @@ func (a *API) getMessage(w http.ResponseWriter, r *http.Request) {
 		ProviderMessageID: textPtr(m.ProviderMessageID),
 		ErrorDetail:       textPtr(maskIn(m.ErrorDetail, m)),
 		Rendered:          a.render(c, m),
+		Language:          textPtr(m.Language),
+		CopyLanguage:      textPtr(domain.CopyFor(c, m.Language, m.Channel).Language),
 		Events:            eventViews(records),
 		IdempotencyKey:    m.ID,
 		AttemptLog:        attemptViews(attempts),
@@ -227,10 +235,12 @@ func (a *API) render(c domain.Campaign, m domain.Message) renderedView {
 		text := tpl.Render(m.Vars)
 		return &text
 	}
+	// The copy this recipient is sent: the sender chooses with the same function.
+	cp := domain.CopyFor(c, m.Language, m.Channel)
 	if m.Channel == domain.ChannelSMS {
-		out.SMSBody = one(c.SMSBody)
+		out.SMSBody = one(cp.SMSBody)
 	} else {
-		out.EmailSubject, out.EmailBody = one(c.EmailSubject), one(c.EmailBody)
+		out.EmailSubject, out.EmailBody = one(cp.EmailSubject), one(cp.EmailBody)
 	}
 	return out
 }

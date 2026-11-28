@@ -60,6 +60,11 @@ type channelRunJSON struct {
 		Count    int `json:"count"`
 	} `json:"attempts"`
 	Retries   int `json:"retries"`
+	Languages []struct {
+		Language *string        `json:"language"`
+		Total    int            `json:"total"`
+		States   map[string]int `json:"states"`
+	} `json:"languages"`
 	LatencyMS struct {
 		QueueToAccept     latencyJSON `json:"queue_to_accept"`
 		AcceptToDelivered latencyJSON `json:"accept_to_delivered"`

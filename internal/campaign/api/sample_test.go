@@ -117,14 +117,14 @@ func TestSample_ForwardsTheCRMsMaskedCustomersAndNothingElse(t *testing.T) {
 		t.Errorf("customer 1 = %+v, want a null district for an absent one", second)
 	}
 
-	// Every customer has exactly the eight keys of the contract.
+	// Every customer has exactly the keys of the contract.
 	var raw struct {
 		Customers []map[string]any `json:"customers"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 		t.Fatal(err)
 	}
-	want := sorted("first_name", "last_initial", "city", "district", "sms_consent", "email_consent", "email", "phone")
+	want := sorted("first_name", "last_initial", "city", "district", "sms_consent", "email_consent", "email", "phone", "language", "rendered")
 	for i, cust := range raw.Customers {
 		keys := make([]string, 0, len(cust))
 		for k := range cust {

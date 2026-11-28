@@ -223,7 +223,7 @@ func (r *run) requeue(ctx context.Context, att *domain.Attempt) {
 // cancel), after the message has been failed.
 func (r *run) render(ctx context.Context) (req contract.SendRequest, ok bool, err error) {
 	m := r.msg
-	set, err := r.w.templates.get(ctx, m.CampaignID)
+	all, err := r.w.templates.get(ctx, m.CampaignID)
 	if errors.Is(err, errInvalidTemplate) {
 		return req, false, r.failFinally(ctx, outcomeFailedFinal, CodeInvalidTemplate, truncate(err.Error(), maxDetailBytes), river.JobCancel)
 	}
@@ -231,6 +231,7 @@ func (r *run) render(ctx context.Context) (req contract.SendRequest, ok bool, er
 		return req, false, fmt.Errorf("load templates: %w", err)
 	}
 
+	set := all.forMessage(m.Language, m.Channel)
 	req = contract.SendRequest{To: m.Address, Tags: map[string]string{"campaign_id": m.CampaignID.String()}}
 	var over string
 	switch m.Channel {

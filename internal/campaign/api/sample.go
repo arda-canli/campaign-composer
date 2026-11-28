@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/platform/httpx"
 	"github.com/arda-canli/campaign-composer/internal/segment"
@@ -30,6 +31,18 @@ type sampleCustomerView struct {
 	EmailConsent bool    `json:"email_consent"`
 	Email        string  `json:"email"`
 	Phone        string  `json:"phone"`
+	// Language is the person's language, null when the CRM has none.
+	Language *string `json:"language"`
+	// Rendered is the copy of each of the campaign's channels as this person
+	// would be sent it (D-024), keyed "sms" and "email".
+	Rendered map[domain.Channel]renderedChannelView `json:"rendered"`
+}
+
+// renderedChannelView is one channel's preview for one person, and the
+// language of the copy it was rendered from.
+type renderedChannelView struct {
+	CopyLanguage *string `json:"copy_language"`
+	renderedView
 }
 
 type sampleView struct {
@@ -40,11 +53,20 @@ type sampleView struct {
 	Customers   []sampleCustomerView `json:"customers"`
 }
 
-func newSampleCustomerView(c crmclient.Customer) sampleCustomerView {
-	return sampleCustomerView{
+func (a *API) newSampleCustomerView(camp domain.Campaign, c crmclient.Customer) sampleCustomerView {
+	v := sampleCustomerView{
 		FirstName: c.FirstName, LastInitial: c.LastInitial, City: c.City, District: textPtr(c.District),
 		SMSConsent: c.SMSConsent, EmailConsent: c.EmailConsent, Email: c.Email, Phone: c.Phone,
+		Language: textPtr(c.Language), Rendered: map[domain.Channel]renderedChannelView{},
 	}
+	for _, ch := range domain.EnabledChannels(camp.SMSBody, camp.EmailSubject, camp.EmailBody) {
+		m := domain.Message{Channel: ch, Language: c.Language, Vars: map[string]string{content.VarFirstName: c.FirstName}}
+		v.Rendered[ch] = renderedChannelView{
+			CopyLanguage: textPtr(domain.CopyFor(camp, c.Language, ch).Language),
+			renderedView: a.render(camp, m),
+		}
+	}
+	return v
 }
 
 // sample shows a few of the people the campaign's stored rule reaches, so the
@@ -84,7 +106,7 @@ func (a *API) sample(w http.ResponseWriter, r *http.Request) {
 	}
 	view := sampleView{RuleVersion: c.Version, Customers: make([]sampleCustomerView, len(got))}
 	for i, cust := range got {
-		view.Customers[i] = newSampleCustomerView(cust)
+		view.Customers[i] = a.newSampleCustomerView(c, cust)
 	}
 	httpx.WriteJSON(w, http.StatusOK, view)
 }

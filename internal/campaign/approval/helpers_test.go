@@ -230,6 +230,8 @@ type draftSpec struct {
 	smsBody      *string
 	emailSubject *string
 	emailBody    *string
+	language     string
+	alt          *domain.AltCopy
 }
 
 func rule() *segment.Rule {
@@ -257,6 +259,7 @@ func (f *fixture) draft(t *testing.T, n uint, spec draftSpec) domain.Campaign {
 		SMSBody:         orDefault(spec.smsBody, smsTemplate),
 		EmailSubject:    orDefault(spec.emailSubject, subjectTemplate),
 		EmailBody:       orDefault(spec.emailBody, bodyTemplate),
+		Language:        spec.language, AltCopy: spec.alt,
 	}
 	if !spec.noRule {
 		c.Rule = rule()

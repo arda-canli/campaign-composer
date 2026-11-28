@@ -415,8 +415,15 @@ func reach(count crmclient.Count, channels []domain.Channel) int {
 // validates a proposal with, so the composer never proposes copy that approval
 // refuses here.
 func (s *Service) validateContent(c domain.Campaign, count crmclient.Count, channels []domain.Channel) []content.Issue {
+	sms, email := slices.Contains(channels, domain.ChannelSMS), slices.Contains(channels, domain.ChannelEmail)
 	draft := content.Draft{SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody}
-	return content.ValidateChannels(draft, s.vars, s.limits,
-		slices.Contains(channels, domain.ChannelSMS), slices.Contains(channels, domain.ChannelEmail),
-		count.MaxFirstNameLen.SMS, count.MaxFirstNameLen.Email)
+	issues := content.ValidateChannels(draft, s.vars, s.limits, sms, email, count.MaxFirstNameLen.SMS, count.MaxFirstNameLen.Email)
+	if a := c.AltCopy; a != nil {
+		// Both languages are sized by the audience-wide longest names, which is
+		// conservative (D-024). A language nobody wrote for is not an issue here:
+		// the marketer may clear the alternate, and everyone then gets the primary.
+		alt := content.Alt{Language: a.Language, SMSBody: a.SMSBody, EmailSubject: a.EmailSubject, EmailBody: a.EmailBody}
+		issues = append(issues, content.ValidateAlt(alt, c.Language, s.vars, s.limits, sms, email, count.MaxFirstNameLen.SMS, count.MaxFirstNameLen.Email)...)
+	}
+	return issues
 }

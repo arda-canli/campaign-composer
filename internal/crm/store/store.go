@@ -137,7 +137,9 @@ type SampleCustomer struct {
 	FirstName, LastInitial, City, District string
 	Email, Phone                           string // masked
 	SMSConsent, EmailConsent               bool
-	LastCartAdd, LastPurchase              *time.Time
+	// Language is the customer's language, "" when unknown.
+	Language                  string
+	LastCartAdd, LastPurchase *time.Time
 }
 
 // Recipient is one send target. Address is the unmasked phone number (sms) or
@@ -487,7 +489,7 @@ func (s *Store) querySamples(ctx context.Context, q string, a args) ([]SampleCus
 			var c SampleCustomer
 			var lastName string
 			if err := rows.Scan(&c.ID, &c.FirstName, &lastName, &c.City, &c.District, &c.Email, &c.Phone,
-				&c.SMSConsent, &c.EmailConsent, &c.LastCartAdd, &c.LastPurchase); err != nil {
+				&c.SMSConsent, &c.EmailConsent, &c.LastCartAdd, &c.LastPurchase, &c.Language); err != nil {
 				return err
 			}
 			c.LastInitial = initial(lastName)
@@ -552,5 +554,5 @@ func (a *args) sampleColumns() (string, error) {
 		return `(SELECT max(e.occurred_at) FROM customer_events e WHERE e.customer_id = c.id AND e.type = ` + a.add(eventType) + `)`
 	}
 	return `c.id, c.first_name, c.last_name, c.city, COALESCE(c.district, ''), c.email, c.phone, ` +
-		sms + `, ` + email + `, ` + last("cart_add") + `, ` + last("purchase"), nil
+		sms + `, ` + email + `, ` + last("cart_add") + `, ` + last("purchase") + `, COALESCE(c.language, '')`, nil
 }

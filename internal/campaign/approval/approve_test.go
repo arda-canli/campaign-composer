@@ -633,3 +633,71 @@ func TestApprove_StoresTheLanguagesAsCounted(t *testing.T) {
 		})
 	}
 }
+
+// D-024: the alternate copy is validated at approval like the primary, against
+// the same fresh count; a language nobody wrote for is only a warning, so it
+// never blocks.
+func TestApprove_AltCopy(t *testing.T) {
+	enSMS := "Hi {{first_name}}, your cart misses you: 30% off!"
+	enSubject := "{{first_name}}, 30% off your cart"
+	enBody := "Hello {{first_name}},\n\n30% off the items in your cart."
+	goodAlt := &domain.AltCopy{Language: "en", SMSBody: enSMS, EmailSubject: enSubject, EmailBody: enBody}
+
+	t.Run("a valid alternate approves", func(t *testing.T) {
+		f := newFixture(t)
+		svc := f.service(t)
+		d := f.draft(t, 1, draftSpec{language: "tr", alt: goodAlt})
+		if _, err := svc.Approve(t.Context(), d.ID, marketer, d.Version, nil); err != nil {
+			t.Fatalf("Approve: %v", err)
+		}
+	})
+
+	t.Run("an alternate SMS too long for the longest name is refused on its own field", func(t *testing.T) {
+		f := newFixture(t)
+		f.crm.count.MaxFirstNameLen = crmclient.ChannelInts{SMS: 20, Email: 5}
+		svc := f.service(t)
+		alt := *goodAlt
+		alt.SMSBody = strings.Repeat("a", 145) + "{{first_name}}" // 165 with a 20-letter name
+		d := f.draft(t, 1, draftSpec{language: "tr", alt: &alt})
+
+		_, err := svc.Approve(t.Context(), d.ID, marketer, d.Version, nil)
+
+		var ve *approval.ValidationError
+		if !errors.As(err, &ve) {
+			t.Fatalf("Approve error = %v, want a ValidationError", err)
+		}
+		var keys []string
+		for _, i := range ve.Content {
+			keys = append(keys, i.Field+" "+i.Code)
+		}
+		if diff := cmp.Diff([]string{"alt_sms_body too_long_worst_case"}, keys); diff != "" {
+			t.Errorf("issues (-want +got):\n%s", diff)
+		}
+		if got := f.campaign(t, d.ID).Status; got != domain.StatusDraft {
+			t.Errorf("status = %s, want draft", got)
+		}
+	})
+
+	t.Run("an alternate with an unknown variable is refused", func(t *testing.T) {
+		f := newFixture(t)
+		svc := f.service(t)
+		alt := *goodAlt
+		alt.EmailBody = "Hello {{nope}}"
+		d := f.draft(t, 1, draftSpec{language: "tr", alt: &alt})
+		_, err := svc.Approve(t.Context(), d.ID, marketer, d.Version, nil)
+		var ve *approval.ValidationError
+		if !errors.As(err, &ve) || len(ve.Content) != 1 || ve.Content[0].Field != "alt_email_body" || ve.Content[0].Code != content.CodeUnknownVariable {
+			t.Fatalf("err = %v (content %+v), want one alt_email_body unknown_variable", err, ve)
+		}
+	})
+
+	t.Run("a language with no copy does not block", func(t *testing.T) {
+		f := newFixture(t)
+		f.crm.count.Languages = []crmclient.LanguageCount{{Language: "tr", Total: 80, SMS: 70, Email: 60}, {Language: "en", Total: 20, SMS: 10, Email: 30}}
+		svc := f.service(t)
+		d := f.draft(t, 1, draftSpec{language: "tr"}) // no alternate
+		if _, err := svc.Approve(t.Context(), d.ID, marketer, d.Version, nil); err != nil {
+			t.Fatalf("Approve: %v", err)
+		}
+	})
+}

@@ -73,6 +73,15 @@ type Timing struct {
 	FirstQueued, FirstAccepted, LastAccepted, LastFinished *time.Time
 }
 
+// LanguageStats is one language's share of a channel's messages by state.
+// Language "" is the messages with no recorded language.
+type LanguageStats struct {
+	Language string
+	Total    int
+	// States has every message state, zero when empty.
+	States map[domain.MessageState]int
+}
+
 // ChannelStats is how one channel's run went.
 type ChannelStats struct {
 	Total int
@@ -95,6 +104,9 @@ type ChannelStats struct {
 	RetriesByCause RetriesByCause
 	Reports        Reports
 	Timing         Timing
+	// Languages splits the channel by the recipient's language (D-024), in
+	// language order; the splits add up to Total and States.
+	Languages []LanguageStats
 }
 
 // CampaignStats is how a campaign's run went, per channel that has messages.
@@ -128,6 +140,15 @@ const (
 	  FROM messages
 	 WHERE campaign_id = $1
 	 GROUP BY channel, state, error_code, attempts`
+
+	// The language split reads the same snapshot as everything else, in a query
+	// of its own: grouping the main query by language too would multiply its
+	// rows for every reader of it.
+	statsLanguagesSQL = `
+	SELECT channel, COALESCE(language, ''), state, count(*)
+	  FROM messages
+	 WHERE campaign_id = $1
+	 GROUP BY channel, language, state`
 
 	// A negative interval (a provider whose clock is behind ours) is read as no
 	// wait: percentiles of negative durations would only mislead. q and d are
@@ -231,6 +252,9 @@ func (s *Store) campaignStats(ctx context.Context, campaignID uuid.UUID) (Campai
 	if len(stats.Channels) == 0 {
 		return stats, nil
 	}
+	if err := readLanguages(ctx, tx, campaignID, stats.Channels); err != nil {
+		return CampaignStats{}, err
+	}
 	spans, err := readLatencies(ctx, tx, campaignID, stats.Channels)
 	if err != nil {
 		return CampaignStats{}, err
@@ -311,6 +335,53 @@ func readGroups(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channels m
 			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Code, b.Code), cmp.Compare(a.State, b.State))
 		})
 		slices.SortFunc(cs.Attempts, func(a, b AttemptCount) int { return cmp.Compare(a.Attempts, b.Attempts) })
+	}
+	return nil
+}
+
+// readLanguages fills each channel's split by recipient language and state.
+func readLanguages(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, channels map[domain.Channel]*ChannelStats) error {
+	rows, err := tx.Query(ctx, statsLanguagesSQL, campaignID)
+	if err != nil {
+		return fmt.Errorf("count messages by language: %w", err)
+	}
+	defer rows.Close()
+
+	type key struct {
+		channel  domain.Channel
+		language string
+	}
+	byKey := map[key]*LanguageStats{}
+	for rows.Next() {
+		var channel, language, state string
+		var n int
+		if err := rows.Scan(&channel, &language, &state, &n); err != nil {
+			return fmt.Errorf("count messages by language: %w", err)
+		}
+		k := key{domain.Channel(channel), language}
+		ls := byKey[k]
+		if ls == nil {
+			ls = &LanguageStats{Language: language, States: make(map[domain.MessageState]int, len(domain.AllMessageStates()))}
+			for _, st := range domain.AllMessageStates() {
+				ls.States[st] = 0
+			}
+			byKey[k] = ls
+		}
+		ls.Total += n
+		ls.States[domain.MessageState(state)] += n
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("count messages by language: %w", err)
+	}
+	for k, ls := range byKey {
+		// A channel read here but not by readGroups cannot happen in one
+		// snapshot; skipping it keeps a bug from becoming a nil dereference.
+		if cs := channels[k.channel]; cs != nil {
+			cs.Languages = append(cs.Languages, *ls)
+		}
+	}
+	for _, cs := range channels {
+		slices.SortFunc(cs.Languages, func(a, b LanguageStats) int { return cmp.Compare(a.Language, b.Language) })
 	}
 	return nil
 }
