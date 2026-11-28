@@ -196,7 +196,7 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
   - **Cut:** 5,000/s, replica gains, and the 50k audience above 100/s. All listed in C8.
   - **Orchestrator fix in review:** inconsistent commits-per-message figures in C0 and C7.
   - **Verified (exit codes):** harness tests 0, lint 0, compose config 0; product code untouched.
-  - **Backlog candidates (not started; would need Gate B for the pacer change):**
+  - **The user, 2026-11-28: "the current architecture is fine, no need to overengineer it."** The scaling fixes are not built; they stay documented in Part C7 and the README as the path to 10×/50×. The candidates:
     - group slot reservation + `clock_timestamp()` inside the reservation
     - a NOTIFY gate
     - G4: overload shouldn't consume attempts
