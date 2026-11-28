@@ -1082,3 +1082,41 @@ func TestMaterialize_TheCampaignAndItsQueuedMessagesFailInOneTransaction(t *test
 		t.Errorf("queued messages = %d, want 2", n)
 	}
 }
+
+// D-024: each recipient is guarded against the copy they will really get. A
+// name that breaks the English SMS limit but not the Turkish one fails only for
+// an English recipient.
+func TestMaterialize_TheRenderGuardUsesTheRecipientsLanguageCopy(t *testing.T) {
+	f := newFixture(t)
+	f.crm.count.MaxFirstNameLen = crmclient.ChannelInts{SMS: 10, Email: 10} // what approval saw: 150+10 and 160, both fit
+	longName := strings.Repeat("a", 20)
+	rs := recipients(sms, 1, 4)
+	rs[0].Language, rs[1].Language, rs[2].Language, rs[3].Language = "tr", "en", "tr", "en"
+	rs[0].FirstName, rs[1].FirstName = longName, longName
+	f.crm.recipients[sms] = rs
+	alt := &domain.AltCopy{Language: "en", SMSBody: padded(150)}
+	draft := f.draft(t, 1, draftSpec{smsBody: ptr(padded(130)), emailSubject: ptr(""), emailBody: ptr(""), language: "tr", alt: alt})
+	f.approve(t, draft)
+
+	f.runInline(t, f.worker(t))
+
+	msgs := f.messages(t, draft.ID)
+	state := func(i int) (domain.MessageState, string) {
+		m := msgs[domain.MessageID(draft.ID, rs[i].ID, sms)]
+		return m.State, m.ErrorCode
+	}
+	want := []struct {
+		state domain.MessageState
+		code  string
+	}{
+		{domain.StateQueued, ""},                      // tr, long name: 130+20 = 150 fits the tr copy
+		{domain.StateFailed, "too_long_after_render"}, // en, long name: 150+20 = 170 breaks the en copy
+		{domain.StateQueued, ""},                      // tr, short name
+		{domain.StateQueued, ""},                      // en, short name: 150+4 = 154
+	}
+	for i, w := range want {
+		if s, c := state(i); s != w.state || c != w.code {
+			t.Errorf("recipient %d (%s) = %s/%q, want %s/%q", i, rs[i].Language, s, c, w.state, w.code)
+		}
+	}
+}

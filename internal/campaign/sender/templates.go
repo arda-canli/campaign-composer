@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/content"
 )
 
@@ -32,6 +33,41 @@ var errInvalidTemplate = errors.New("campaign template does not parse")
 // campaign is approved, which is what makes caching it safe.
 type templateSet struct {
 	sms, subject, body content.Template
+	// alt is the parsed alternate-language copy, nil when the campaign has
+	// none. It lives in the same cache entry as the primary set, so one load
+	// serves both. campaign carries the texts and languages domain.CopyFor
+	// selects with (D-024).
+	alt      *templateSet
+	campaign domain.Campaign
+}
+
+// forMessage picks the set a message in language is rendered with, by the
+// same domain.CopyFor the materialise guard uses. The alternate is chosen only
+// when CopyFor returns its language, which it does for a whole channel or not
+// at all, so fields of the two sets are never mixed.
+func (s templateSet) forMessage(language string, ch domain.Channel) templateSet {
+	if s.alt != nil && domain.CopyFor(s.campaign, language, ch).Language == s.campaign.AltCopy.Language {
+		return *s.alt
+	}
+	return s
+}
+
+// parseCampaign parses a campaign's primary copy and, when it has one, its
+// alternate.
+func parseCampaign(c domain.Campaign, vars map[string]content.Var) (templateSet, error) {
+	set, err := parseTemplates(c.SMSBody, c.EmailSubject, c.EmailBody, vars)
+	if err != nil {
+		return templateSet{}, err
+	}
+	set.campaign = c
+	if a := c.AltCopy; a != nil {
+		alt, err := parseTemplates(a.SMSBody, a.EmailSubject, a.EmailBody, vars)
+		if err != nil {
+			return templateSet{}, fmt.Errorf("alternate copy: %w", err)
+		}
+		set.alt = &alt
+	}
+	return set, nil
 }
 
 // parseTemplates parses the three fields of a campaign against the variable

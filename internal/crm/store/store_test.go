@@ -286,6 +286,13 @@ func TestSample_MasksAndDescribes(t *testing.T) {
 		t.Errorf("ayse last events = %v / %v", ayse.LastCartAdd, ayse.LastPurchase)
 	}
 
+	if ayse.Language != "tr" {
+		t.Errorf("ayse.Language = %q, want tr", ayse.Language)
+	}
+	if got := byID[crmtest.ID("ilker")].Language; got != "en" {
+		t.Errorf("ilker.Language = %q, want en", got)
+	}
+
 	// The latest of several events wins: ilker added to the cart 29 and 31 days ago.
 	ilker := byID[crmtest.ID("ilker")]
 	if ilker.LastCartAdd == nil || !ilker.LastCartAdd.Equal(now.Add(-crmtest.Days(29))) {

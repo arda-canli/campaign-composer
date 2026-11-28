@@ -11,6 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/approval"
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/composer/proposal"
 	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crm/contract"
@@ -269,4 +270,49 @@ func messageOf(issues []proposal.Issue, field string) string {
 		}
 	}
 	return ""
+}
+
+// The composer validates a proposal's alternate copy with content.ValidateAlt
+// and approval validates the stored one with the same function. This feeds the
+// same alternate and counts to approval and to ValidateAlt and asserts the same
+// issues, so neither side can drift.
+func TestComposerAndApprovalAgreeOnAltCopy(t *testing.T) {
+	enSMS := "Hi {{first_name}}, 30% off!"
+	enSubj, enBody := "{{first_name}}, 30% off", "Hello {{first_name}}, 30% off your cart."
+	tests := []struct {
+		name             string
+		alt              domain.AltCopy
+		smsMax, emailMax int
+	}{
+		{"valid", domain.AltCopy{Language: "en", SMSBody: enSMS, EmailSubject: enSubj, EmailBody: enBody}, 10, 12},
+		{"sms over the limit for the longest name", domain.AltCopy{Language: "en", SMSBody: padded(151), EmailSubject: enSubj, EmailBody: enBody}, 12, 12},
+		{"subject over the limit for the longest name", domain.AltCopy{Language: "en", SMSBody: enSMS, EmailSubject: padded(70), EmailBody: enBody}, 5, 12},
+		{"unknown variable", domain.AltCopy{Language: "en", SMSBody: "Hi {{nope}}", EmailSubject: enSubj, EmailBody: enBody}, 5, 5},
+		{"same language as the primary", domain.AltCopy{Language: "tr", SMSBody: enSMS, EmailSubject: enSubj, EmailBody: enBody}, 5, 5},
+		{"unsupported language", domain.AltCopy{Language: "de", SMSBody: enSMS, EmailSubject: enSubj, EmailBody: enBody}, 5, 5},
+		{"email channel missing from the alternate", domain.AltCopy{Language: "en", SMSBody: enSMS}, 5, 5},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.crm.count = crmclient.Count{Total: 1000, SMS: 500, Email: 500, MaxFirstNameLen: crmclient.ChannelInts{SMS: tc.smsMax, Email: tc.emailMax}}
+			svc := f.service(t)
+			alt := tc.alt
+			d := f.draft(t, 1, draftSpec{language: "tr", alt: &alt})
+			_, err := svc.Approve(t.Context(), d.ID, marketer, d.Version, nil)
+			var got []content.Issue
+			if err != nil {
+				var ve *approval.ValidationError
+				if !errors.As(err, &ve) {
+					t.Fatalf("approve: %v", err)
+				}
+				got = ve.Content
+			}
+			want := content.ValidateAlt(content.Alt{Language: alt.Language, SMSBody: alt.SMSBody, EmailSubject: alt.EmailSubject, EmailBody: alt.EmailBody},
+				"tr", content.DefaultVars(), content.DefaultLimits(), true, true, tc.smsMax, tc.emailMax)
+			if diff := cmp.Diff(approvalKeys(want), approvalKeys(got)); diff != "" {
+				t.Errorf("approval's alt issues differ from ValidateAlt's (-want +got):\n%s", diff)
+			}
+		})
+	}
 }

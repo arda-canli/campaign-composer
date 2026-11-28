@@ -55,10 +55,10 @@ func (s *Store) CreateCampaign(ctx context.Context, c domain.Campaign) error {
 	now := s.clock.Now()
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO campaigns (id, name, brief, status, rule, rule_description, sms_body, email_subject, email_body,
-			audience, created_at, updated_at)
-		VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $10)`,
+			audience, language, alt_copy, created_at, updated_at)
+		VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
 		c.ID, c.Name, c.Brief, c.Rule, nullable(c.RuleDescription), nullable(c.SMSBody), nullable(c.EmailSubject),
-		nullable(c.EmailBody), c.Audience, now)
+		nullable(c.EmailBody), c.Audience, nullable(c.Language), c.AltCopy, now)
 	if err != nil {
 		return fmt.Errorf("create campaign %s: %w", c.ID, err)
 	}

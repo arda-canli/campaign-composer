@@ -241,9 +241,37 @@ type pageResult struct {
 	final domain.CampaignStatus
 }
 
-// templates are the parsed copy of one channel.
-type templates struct {
+// copySet is the parsed copy of one channel.
+type copySet struct {
 	body, subject content.Template
+}
+
+// templates are the parsed copy of one channel: the primary set, and the
+// alternate-language set when the campaign has a complete one for the channel.
+type templates struct {
+	primary copySet
+	alt     *copySet
+}
+
+// parseSet parses the fields of ch from the given texts.
+func (w *Worker) parseSet(ch domain.Channel, subject, body string) (copySet, string) {
+	var t copySet
+	for _, f := range copyFields(ch) {
+		text := body
+		if f == content.FieldEmailSubject {
+			text = subject
+		}
+		tpl, issues := content.Parse(text, w.vars)
+		if len(issues) > 0 {
+			return copySet{}, fmt.Sprintf("the campaign's %s does not parse: %s", f, issues[0].Code)
+		}
+		if f == content.FieldEmailSubject {
+			t.subject = tpl
+		} else {
+			t.body = tpl
+		}
+	}
+	return t, ""
 }
 
 // templates parses the copy channel ch needs, once per page. Approval has
@@ -253,20 +281,41 @@ func (w *Worker) templates(c domain.Campaign, ch domain.Channel) (templates, str
 	if c.Rule == nil || !slices.Contains(enabledChannels(c), ch) {
 		return templates{}, fmt.Sprintf("the campaign has no audience rule or no %s copy to materialise", ch)
 	}
-	var t templates
-	for _, f := range copyFields(ch) {
-		tpl, issues := content.Parse(fieldText(c, f), w.vars)
-		if len(issues) > 0 {
-			return templates{}, fmt.Sprintf("the campaign's %s does not parse: %s", f, issues[0].Code)
-		}
-		switch f {
-		case content.FieldEmailSubject:
-			t.subject = tpl
-		default:
-			t.body = tpl
+	primary, problem := w.parseSet(ch, c.EmailSubject, bodyOf(ch, c.SMSBody, c.EmailBody))
+	if problem != "" {
+		return templates{}, problem
+	}
+	t := templates{primary: primary}
+	// The alternate is parsed only where CopyFor can pick it: the same
+	// whole-channel test, so a half-written alternate is never rendered.
+	if a := c.AltCopy; a != nil {
+		probe := domain.CopyFor(c, a.Language, ch)
+		if probe.Language == a.Language && a.Language != c.Language {
+			alt, problem := w.parseSet(ch, probe.EmailSubject, bodyOf(ch, probe.SMSBody, probe.EmailBody))
+			if problem != "" {
+				return templates{}, "alternate copy: " + problem
+			}
+			t.alt = &alt
 		}
 	}
 	return t, ""
+}
+
+// bodyOf is the text a channel's body is: the SMS text, or the email body.
+func bodyOf(ch domain.Channel, sms, email string) string {
+	if ch == domain.ChannelSMS {
+		return sms
+	}
+	return email
+}
+
+// forLanguage is the set a recipient who speaks language gets, decided by
+// domain.CopyFor like the sender's choice.
+func (t templates) forLanguage(c domain.Campaign, ch domain.Channel, language string) copySet {
+	if t.alt != nil && domain.CopyFor(c, language, ch).Language == c.AltCopy.Language {
+		return *t.alt
+	}
+	return t.primary
 }
 
 // build turns a page of recipients into message rows. A recipient whose text
@@ -281,7 +330,7 @@ func (w *Worker) build(c domain.Campaign, ch domain.Channel, page []crmclient.Re
 			ID: domain.MessageID(c.ID, r.ID, ch), CampaignID: c.ID, CustomerID: r.ID, Channel: ch,
 			Address: r.Address, Vars: vars, Language: r.Language, State: domain.StateQueued,
 		}
-		if detail := w.overLimit(ch, tpl, vars); detail != "" {
+		if detail := w.overLimit(ch, tpl.forLanguage(c, ch, r.Language), vars); detail != "" {
 			finished := now
 			m.State, m.ErrorCode, m.ErrorDetail, m.FinishedAt = domain.StateFailed, CodeTooLongAfterRender, detail, &finished
 		} else {
@@ -294,7 +343,7 @@ func (w *Worker) build(c domain.Campaign, ch domain.Channel, page []crmclient.Re
 
 // overLimit renders the copy for one recipient and says which limit it breaks
 // (C1), or returns "" if it fits.
-func (w *Worker) overLimit(ch domain.Channel, tpl templates, vars map[string]string) string {
+func (w *Worker) overLimit(ch domain.Channel, tpl copySet, vars map[string]string) string {
 	if ch == domain.ChannelSMS {
 		if n := tpl.body.RenderedLen(vars); n > w.limits.SMSBody {
 			return fmt.Sprintf("sms body is %d characters, over the limit of %d", n, w.limits.SMSBody)

@@ -45,6 +45,10 @@ type campaignView struct {
 	// Composing says that a compose run holds the draft right now: the editor
 	// and the approve button are off until it ends.
 	Composing bool `json:"composing"`
+	// Language is the language the main copy is written in, null when unknown;
+	// AltCopy is the copy in the other language, null when there is none (D-024).
+	Language *string         `json:"language"`
+	AltCopy  *domain.AltCopy `json:"alt_copy"`
 	// PendingQuestion is the question Claude asked and the marketer has not
 	// answered, so a reload still shows it. It is null where nobody asked, while
 	// a run is working on the answer, and in every answer that does not read it
@@ -60,7 +64,8 @@ func newCampaignView(c domain.Campaign, counts domain.Counts, now time.Time) cam
 		ID: c.ID, Name: c.Name, Brief: c.Brief, Status: c.Status, Version: c.Version,
 		Rule: c.Rule, RuleDescription: c.RuleDescription,
 		SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
-		Channels:   domain.EnabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody),
+		Channels: domain.EnabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody),
+		Language: textPtr(c.Language), AltCopy: c.AltCopy,
 		Audience:   c.Audience,
 		ApprovedBy: textPtr(c.ApprovedBy), ApprovedAt: c.ApprovedAt, SendAt: c.SendAt, MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt,
 		FailureReason: textPtr(c.FailureReason),

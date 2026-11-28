@@ -74,6 +74,14 @@ type timingView struct {
 	LastFinished  *time.Time `json:"last_finished"`
 }
 
+// languageRunView is one language's share of a channel's messages; a null
+// language is the messages with none recorded.
+type languageRunView struct {
+	Language *string                     `json:"language"`
+	Total    int                         `json:"total"`
+	States   map[domain.MessageState]int `json:"states"`
+}
+
 type channelRunView struct {
 	Total          int                         `json:"total"`
 	States         map[domain.MessageState]int `json:"states"`
@@ -85,6 +93,9 @@ type channelRunView struct {
 	Timing         timingView                  `json:"timing"`
 	Latency        latencyView                 `json:"latency_ms"`
 	Rate           rateView                    `json:"rate"`
+	// Languages is the channel split by recipient language (D-024); it adds up
+	// to Total and States.
+	Languages []languageRunView `json:"languages"`
 }
 
 type channelsRunView struct {
@@ -110,6 +121,10 @@ func newChannelRunView(s store.ChannelStats) channelRunView {
 		RetriesByCause: retriesByCauseView(s.RetriesByCause), Reports: reportsView(s.Reports), Timing: timingView(s.Timing),
 		Latency: latencyView{QueueToAccept: newLatencyStatView(s.QueueToAccept), AcceptToDelivered: newLatencyStatView(s.AcceptToDelivered)},
 		Rate:    rateView{BucketSeconds: s.Rate.BucketSeconds, PeakPerSecond: s.Rate.PeakPerSecond, Series: make([]ratePointView, len(s.Rate.Series))},
+	}
+	v.Languages = make([]languageRunView, len(s.Languages))
+	for i, l := range s.Languages {
+		v.Languages[i] = languageRunView{Language: textPtr(l.Language), Total: l.Total, States: l.States}
 	}
 	for i, r := range s.Reasons {
 		v.Reasons[i] = reasonView{State: r.State, Code: r.Code, Label: ReasonLabel(r.Code), Count: r.Count}

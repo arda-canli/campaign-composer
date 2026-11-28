@@ -181,7 +181,7 @@ func TestSample(t *testing.T) {
 	want := contract.Customer{
 		ID: ayse.ID, FirstName: "Ayşe", LastInitial: "T", City: "İstanbul",
 		Email: "a***@example.com", Phone: ayse.Phone,
-		SMSConsent: true, EmailConsent: true,
+		SMSConsent: true, EmailConsent: true, Language: "tr",
 		LastCartAdd: ayse.LastCartAdd, // 10 days before the clock; checked below
 	}
 	if diff := cmp.Diff(want, ayse); diff != "" {

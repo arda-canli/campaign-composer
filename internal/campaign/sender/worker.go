@@ -204,7 +204,7 @@ func NewWorker(o Options) (*Worker, error) {
 		if err != nil {
 			return templateSet{}, fmt.Errorf("load campaign %s: %w", id, err)
 		}
-		return parseTemplates(c.SMSBody, c.EmailSubject, c.EmailBody, vars)
+		return parseCampaign(c, vars)
 	})
 	return w, nil
 }
