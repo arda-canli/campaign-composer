@@ -2,14 +2,7 @@
 
 Composer, yapay zekâ destekli bir pazarlama ajanıdır. Pazarlamacı kampanyada ne istediğini tek bir cümleyle yazar; Claude, Messages API üzerinden bir araç döngüsü (tool loop) çalıştırarak hedef kitleyi (doğrulanmış bir segment kuralı) ve SMS ile e-posta metinlerini önerir. Son kararı her zaman bir insan verir: metni inceler, gerekirse düzenler ve onaylar. Mesajlar hız sınırlı, idempotent bir kuyruk üzerinden kendi SMS ve e-posta servislerimize gider ve teslim durumu canlı izlenir.
 
-<!-- GitHub README içinde doğrudan gömülü video oynatıcı için:
-     docs/assets/composer-demo.mp4 (8 MB) dosyasını GitHub web arayüzünde bu README'ye veya bir Issue kutusuna sürükleyip bırakın;
-     oluşan https://github.com/user-attachments/assets/... bağlantısını aşağıdaki blok yerine tek satır olarak yapıştırın. -->
-<p align="center">
-  <a href="https://github.com/arda-canli/campaign-composer/blob/main/docs/assets/composer-demo.mp4">
-    <img src="docs/assets/demo-poster.png" alt="Composer Tanıtım Videosu (01:26)" width="100%">
-  </a>
-</p>
+https://github.com/user-attachments/assets/68fb5ab1-81f9-4f6a-a081-f287409a8b43
 
 Temel akış:
 - **Brief:** pazarlamacı isteğini doğal dille yazar.
