@@ -604,3 +604,22 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 - Every pre-existing web test runs in English (`src/test/setup.ts`) and passed unchanged. The Turkish has its own tests, including a detector for English left in rendered Turkish screens. A headless-Chrome walk of every screen in both languages checked what the tests cannot see (CSS-drawn labels, layout).
 - Numbers and dates follow the language (`1.284`, `%30`, `23 Kas`).
 
+
+## D-028: Typography: Newsreader + Hanken Grotesk, no italics; real names on the landing (2026-11-28, Gate A)
+
+**Context.**
+- The user: the italic serif and the display face read as "AI slop"; choose a more unique, elegant typography and apply it consistently.
+- The landing showed `{{first_name}}` template chips, which make no sense to a visitor; the user wants it said that names are dynamic, but not like that.
+
+**Options (mock `docs/design/type-v3/index.html`, artifact https://claude.ai/artifact/3Unk2J7N6FBoRCUZSN4wFd).**
+- A: Newsreader (display, optical sizes, upright) + Hanken Grotesk (text) + IBM Plex Mono (data).
+- B: IBM Plex Serif + Plex Sans + Plex Mono.
+- C: Bodoni Moda + Albert Sans + Plex Mono.
+- Names: real names marked as the one changing word, cycling with the counter; or one static marked name.
+
+**Decision (user).** A, and one static marked name on the landing.
+
+**Consequences.**
+- Bricolage Grotesque, Instrument Sans and Instrument Serif are removed; nothing in the UI is set in italics. The marketer's own words keep a distinct voice through the upright serif and a signal-coloured rule, not through slant.
+- The display face has no width axis, so the condensed `font-stretch` styling goes; headings get their character from the optical serif instead.
+- Inside the app the `{{first_name}}` chips stay: marketers edit templates there.

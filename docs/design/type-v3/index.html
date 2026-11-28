@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composer typography</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Albert+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a type specimen for Gate A: calm, exact, a press proof of the real screens
+   IDEA   a printer's proof sheet: the same page set in three typefaces, side by side in one frame
+   PICTURE each option sets the real landing hero, the brief, an app header with figures, and the SMS proof
+   COLOUR the app's own Daylight Press palette: mist ground, ink, signal orange for SMS and marks, cobalt for email
+   TYPE   per option (A Newsreader + Hanken Grotesk, B IBM Plex Serif + Sans, C Bodoni Moda + Albert Sans), Plex Mono for data in all
+   LAYOUT tabs over one specimen board; the name treatment below it, shared by every option; stacks on a phone */
+:root{color-scheme:light;--mist:#F1F5F6;--white:#fff;--panel:#F4F7F8;--ink:#0F2530;--ink2:#46606A;--ink3:#536A73;--line:#D8E2E5;--signal:#F25A1D;--signal-ink:#B43C08;--tint:#FDEDE5;--cobalt:#2A5BD7;--leaf:#127042;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--mist);color:var(--ink)}
+body{font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.top h1{font:600 clamp(30px,4vw,44px)/1.05 "Newsreader",Georgia,serif;letter-spacing:-.015em;margin:0 0 8px;text-wrap:balance}
+header.top p{margin:0;max-width:68ch;color:var(--ink2)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+.tabs button{font:500 15px/1 "Hanken Grotesk",sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--white);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+.tabs small{opacity:.7;font-weight:400;margin-left:6px}
+.board{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,36px);margin-top:18px}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:18px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:24px;font-size:15px;color:var(--ink2)}
+.why b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+.cap{font:500 12px/1.4 var(--mono);color:var(--ink3);margin:0 0 10px}
+/* the specimen, driven by the option's three variables */
+.spec{--display:"Newsreader",Georgia,serif;--body:"Hanken Grotesk",sans-serif;--dw:600;--track:-.015em;font-family:var(--body)}
+.spec[data-opt=b]{--display:"IBM Plex Serif",Georgia,serif;--body:"IBM Plex Sans",sans-serif;--dw:600;--track:-.01em}
+.spec[data-opt=c]{--display:"Bodoni Moda",Didot,serif;--body:"Albert Sans",sans-serif;--dw:500;--track:-.01em}
+.hero h2{font:var(--dw) clamp(34px,4.6vw,54px)/1.04 var(--display);letter-spacing:var(--track);margin:0 0 14px;text-wrap:balance}
+.hero p{font-size:17px;color:var(--ink2);margin:0 0 18px;max-width:46ch}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{font:600 15px/1 var(--body);min-height:44px;padding:0 18px;border-radius:10px;display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--white);color:var(--ink)}
+.btn.go{background:var(--signal);border-color:var(--signal);color:#fff}
+.brief{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.brief .who{font:500 14px/1.3 var(--body);color:var(--ink2);margin:0 0 8px}
+.brief .who b{color:var(--ink)}
+.voice{font:400 clamp(19px,1.9vw,23px)/1.38 var(--display);letter-spacing:0;margin:0;padding-left:14px;border-left:2px solid var(--signal)}
+.app{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.app .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);font:13px/1 var(--body);color:var(--ink2)}
+.app .bar b{font:600 11px/1 var(--mono);background:var(--ink);color:#fff;padding:4px 7px;border-radius:5px}
+.app .in{padding:18px 16px}
+.app h3{font:var(--dw) 32px/1.05 var(--display);letter-spacing:var(--track);margin:0 0 4px}
+.app .sub{font-size:14px;color:var(--ink2);margin:0 0 16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px;margin-bottom:16px}
+.tile{border-top:2px solid var(--line);padding-top:8px}
+.tile:first-child{border-color:var(--signal)}
+.tile span{display:block;font-size:13px;color:var(--ink2)}
+.tile b{display:block;font:var(--dw) 34px/1.1 var(--display);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.row .nm{font-weight:600}
+.row .nm small{display:block;font-weight:400;font-size:13px;color:var(--ink3)}
+.pill{font:500 12px/1 var(--body);padding:5px 9px;border-radius:999px;background:#E6F4EC;color:var(--leaf);white-space:nowrap}
+.num{font:500 13px/1 var(--mono);white-space:nowrap}
+/* the name treatment: a real name, marked as the one part that changes */
+.names{margin-top:22px}
+.namecard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
+@media(max-width:800px){.namecard{grid-template-columns:minmax(0,1fr)}}
+.phone{background:var(--white);border:1px solid var(--line);border-radius:22px;padding:16px;max-width:360px}
+.phone .meta{font:12px/1.3 var(--body);color:var(--ink3);text-align:center;margin:0 0 10px}
+.bubble{background:#EEF1F3;border-radius:16px 16px 16px 4px;padding:11px 13px;font:15px/1.45 var(--body)}
+.nm-live{position:relative;font-weight:600;color:var(--ink);background:linear-gradient(transparent 62%,rgba(242,90,29,.22) 62%);padding:0 1px;transition:opacity .25s}
+.nm-live.swap{opacity:0}
+.count{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font:13px/1.3 var(--body);color:var(--ink2)}
+.count b{font:600 22px/1 var(--mono);color:var(--ink)}
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.people button{font:500 14px/1 var(--body);min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--white);color:var(--ink);cursor:pointer}
+.people button[aria-pressed=true]{border-color:var(--signal);background:var(--tint);color:var(--signal-ink)}
+.people button:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+.copytext h4{font:600 20px/1.2 "Newsreader",Georgia,serif;margin:0 0 6px}
+.copytext p{margin:0 0 10px;color:var(--ink2);font-size:15px}
+.copytext ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.copytext li{margin:4px 0}
+.before{font:13px/1.5 var(--mono);color:var(--ink3);background:var(--panel);border-radius:10px;padding:10px 12px;margin-top:12px}
+.before s{color:var(--signal-ink)}
+footer{font-size:13px;color:var(--ink3)}
+@media(prefers-reduced-motion:reduce){.nm-live{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Composer typography: three directions</h1>
+  <p>The same screens set in each option, all upright with no italics. Data stays in IBM Plex Mono in every option. Pick one; the name treatment below is the same for all three.</p>
+  <div class="tabs" role="group" aria-label="Typeface option">
+    <button type="button" data-o="a" aria-pressed="true">A · Newsreader + Hanken Grotesk<small>recommended</small></button>
+    <button type="button" data-o="b" aria-pressed="false">B · IBM Plex Serif + Plex Sans</button>
+    <button type="button" data-o="c" aria-pressed="false">C · Bodoni Moda + Albert Sans</button>
+  </div>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <section class="board spec" id="spec" data-opt="a" aria-live="polite">
+    <div class="why" id="why"></div>
+    <div class="grid">
+      <div class="hero">
+        <p class="cap">Landing · first screen</p>
+        <h2>Bir cümle yazarsınız. Composer kampanyayı taslaklar.</h2>
+        <p>Brief’i bir meslektaşınıza anlatır gibi yazın. Claude hedef kitleyi önerir, SMS ve e-postayı sınırlarının içinde yazar. Provayı siz imzalarsınız.</p>
+        <div class="btns"><span class="btn go">Uygulamayı aç →</span><span class="btn">Çalışırken izle</span></div>
+        <div class="brief">
+          <p class="who"><b>Brief</b> · Elif K., CRM pazarlama</p>
+          <p class="voice">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.</p>
+        </div>
+      </div>
+      <div>
+        <p class="cap">App · Kampanyalar</p>
+        <div class="app">
+          <div class="bar"><span>Kampanyalar</span><b>DEMO</b></div>
+          <div class="in">
+            <h3>Kampanyalar</h3>
+            <p class="sub">Şu anda gönderilen bir kampanya yok.</p>
+            <div class="tiles">
+              <div class="tile"><span>Gönderilen, 7 gün</span><b>7.424</b></div>
+              <div class="tile"><span>Sizi bekleyen</span><b>1</b></div>
+              <div class="tile"><span>Mükerrer</span><b>0</b></div>
+            </div>
+            <div class="row"><span class="nm">İstanbul sepet hatırlatması · %30<small>1.146 kişi · bitti</small></span><span class="pill">tamamlandı</span><span class="num">1.840</span></div>
+            <div class="row"><span class="nm">Sadık müşterilere teşekkür<small>842 kişi · taslak</small></span><span class="pill" style="background:#EEF1F3;color:var(--ink2)">taslak</span><span class="num">–</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="board names" aria-labelledby="nt">
+    <div class="namecard">
+      <div class="copytext">
+        <p class="cap">Landing · the copy scene, every option</p>
+        <h4 id="nt">Names without template syntax</h4>
+        <p>The landing shows the message as a real person receives it. The name is the one marked word, and it changes as the scene steps through a few people from the example audience. The counter follows, so the visitor sees that limits are counted after the name is filled in.</p>
+        <ul>
+          <li>The lede says it in words: “Her mesaj alıcının kendi adıyla gider; sınırlar ad yerleştirildikten sonra sayılır.”</li>
+          <li>The checklist and sign-off say “Yalnızca ad kişiselleştirilir” instead of a <code>{{first_name}}</code> chip.</li>
+          <li>Reduced motion: no cycling; the people stay clickable.</li>
+          <li>Inside the app nothing changes: marketers edit templates there, so the variable chips stay.</li>
+        </ul>
+        <div class="before">Before: Selam <s>{{first_name}}</s>, sepetindeki ürünler seni bekliyor!</div>
+      </div>
+      <div>
+        <div class="people" role="group" aria-label="Alıcı" id="people"></div>
+        <div class="phone">
+          <p class="meta">Kısa mesaj · bugün 14:02</p>
+          <p class="bubble">Selam <span class="nm-live" id="nm">Elif</span>, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.</p>
+          <div class="count"><span id="cnote">Elif için</span><span><b id="cn">116</b> / 160 karakter</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div></main>
+
+<footer class="band" style="padding-top:0"><div class="wrap">Example data. Fonts load from Google Fonts in this mock only; the app self-hosts them.</div></footer>
+
+<script>
+{
+  const OPTS = {
+    a: [['Newsreader (display)', 'An editorial serif with optical sizes: refined at 54px, still crisp at 20px. Upright only.'], ['Hanken Grotesk (text)', 'A quiet, slightly warm grotesque; reads cleanly at 13–15px in dense tables.'], ['Why', 'Elegant and calm, closest to a printed proof; distinct from the usual startup faces.']],
+    b: [['IBM Plex Serif (display)', 'The serif of the Plex superfamily; engineered and sober.'], ['IBM Plex Sans (text)', 'The same skeleton as the Plex Mono already used for data.'], ['Why', 'The most consistent: one family across display, text and data. Plainer, more technical.']],
+    c: [['Bodoni Moda (display)', 'High-contrast Didone, luxurious at headline sizes.'], ['Albert Sans (text)', 'A geometric sans that keeps small text open.'], ['Why', 'The most striking and fashion-like; thin strokes are weaker at small sizes, so it stays in headlines.']],
+  }
+  const spec = document.getElementById('spec'), why = document.getElementById('why')
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+  const pick = (o) => {
+    spec.dataset.opt = o
+    why.innerHTML = OPTS[o].map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('')
+    for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', String(b.dataset.o === o))
+  }
+  for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => pick(b.dataset.o))
+  pick('a')
+
+  const TEMPLATE = 'Selam {n}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.'
+  const PEOPLE = ['Elif', 'Mert', 'Gülşahnur', 'Ayşe']
+  const nm = document.getElementById('nm'), cn = document.getElementById('cn'), cnote = document.getElementById('cnote'), box = document.getElementById('people')
+  box.innerHTML = PEOPLE.map((p) => `<button type="button" aria-pressed="false">${esc(p)}</button>`).join('')
+  const buttons = [...box.querySelectorAll('button')]
+  let i = 0
+  const show = (k) => {
+    i = k
+    const name = PEOPLE[k]
+    nm.classList.add('swap')
+    setTimeout(() => { nm.textContent = name; nm.classList.remove('swap') }, 180)
+    cn.textContent = String([...TEMPLATE.replace('{n}', name)].length)
+    cnote.textContent = name === 'Gülşahnur' ? 'en uzun ad: Gülşahnur' : `${name} için`
+    buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)))
+  }
+  buttons.forEach((b, k) => b.addEventListener('click', () => { stop(); show(k) }))
+  show(0)
+  let timer = null
+  const stop = () => { if (timer) clearInterval(timer); timer = null }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => show((i + 1) % PEOPLE.length), 2400)
+}
+</script>
+</body>
+</html>
