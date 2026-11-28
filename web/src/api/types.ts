@@ -88,6 +88,28 @@ export interface Audience {
    * assumes UCS-2.
    */
   non_gsm_names: ChannelInts | null
+  /**
+   * The consented audience split by language (D-024), the largest first. Null for an audience saved
+   * before the CRM reported it: unknown, which is not "nobody speaks anything". The screen then says
+   * nothing about languages.
+   */
+  languages: LanguageCount[] | null
+}
+
+/** How many people speak a language, and how many of them consented to each channel. */
+export interface LanguageCount {
+  language: string
+  total: number
+  sms: number
+  email: number
+}
+
+/** The copy in the other language (D-024); the four fields are always there, a channel the copy does not use is "". */
+export interface AltCopy {
+  language: string
+  sms_body: string
+  email_subject: string
+  email_body: string
 }
 
 // --- Campaigns ---------------------------------------------------------------
@@ -103,9 +125,15 @@ export interface Campaign {
   sms_body: string
   email_subject: string
   email_body: string
+  /** The language the main copy is written in (`tr` or `en`); null when unknown (D-024). */
+  language: string | null
+  /** The copy for the people who speak the other language; null when there is none (they then get the main copy). */
+  alt_copy: AltCopy | null
   /** The channels whose copy is non-empty; never null. */
   channels: Channel[]
   audience: Audience | null
+  /** The estimate counted when the campaign was scheduled; null for a campaign that was not (D-023). `audience` is then the count at the start. */
+  scheduled_audience: Audience | null
   /** True while a compose run holds the campaign (T10a §3). */
   composing: boolean
   /** The question Claude asked and nobody has answered; null for anything but a draft that is waiting on one (T16). */
@@ -156,6 +184,10 @@ export interface DraftPatch {
   sms_body?: string
   email_subject?: string
   email_body?: string
+  /** Absent keeps it, null clears it, a value replaces it (D-024). */
+  language?: string | null
+  /** Absent keeps it, null removes the alternate copy, an object replaces it (D-024). */
+  alt_copy?: AltCopy | null
 }
 
 /** PATCH needs the version the edit was made from; the check ignores it. */
@@ -174,6 +206,8 @@ export interface Issue {
 export interface Warning {
   code: string
   message: string
+  /** `missing_language_copy`: the uncovered languages with their counts. */
+  languages?: LanguageCount[]
 }
 
 /** How the SMS goes out for the worst-case recipient (the dry-run check). */
@@ -231,6 +265,10 @@ export interface MessageDetail extends MessageRow {
   rendered: { sms_body?: string; email_subject?: string; email_body?: string }
   /** Delivery reports received, oldest first. */
   events: DeliveryEvent[]
+  /** The recipient's language; null when none was recorded (D-024). */
+  language: string | null
+  /** The language of the copy they were sent: the other one when the campaign had no copy for theirs; null when unknown. */
+  copy_language: string | null
   /** The Idempotency-Key the send carried: the message id. */
   idempotency_key: string
   /**
@@ -377,6 +415,10 @@ export interface SampleCustomer {
   email_consent: boolean
   email: string
   phone: string
+  /** The person's language; null when the CRM has none. */
+  language: string | null
+  /** The copy of each of the campaign's channels as this person would be sent it (D-024), as saved. */
+  rendered: Partial<Record<Channel, { copy_language: string | null; sms_body?: string; email_subject?: string; email_body?: string }>>
 }
 
 export interface Sample {
@@ -402,6 +444,8 @@ export interface RunChannelStats {
   reports: ReportCounts
   timing: RunTiming
   latency_ms: { queue_to_accept: LatencyStat; accept_to_delivered: LatencyStat }
+  /** The channel's messages by recipient language (D-024); it adds up to `total`. A null language is the messages with none recorded. */
+  languages: Array<{ language: string | null; total: number; states: Partial<StateCounts> }>
   rate: {
     bucket_seconds: number
     /** At one-second resolution whatever the buckets are, so it can be set against the per-second cap. */
@@ -413,6 +457,8 @@ export interface RunChannelStats {
 /** A channel that has sent nothing is null. */
 export interface RunStats {
   generated_at: string
+  /** Customers, not messages: one person with an SMS and an email counts once. */
+  people: { targeted: number; sent: number; delivered: number }
   channels: { sms: RunChannelStats | null; email: RunChannelStats | null }
 }
 
@@ -597,6 +643,11 @@ export interface ProposalEvent {
   sms_body: string
   email_subject: string
   email_body: string
+  /** The copy for the other language; all four are "" when the audience needs none (D-024). */
+  alt_language: string
+  alt_sms_body: string
+  alt_email_subject: string
+  alt_email_body: string
   /** The fresh count the proposal was checked against: always with its overlap. */
   count: Audience & { both: number }
   worst_case: Record<string, number>
@@ -667,6 +718,12 @@ export interface Proposal {
   sms_body: string
   email_subject: string
   email_body: string
+  /** Null for a proposal stored before the languages were kept, and where there is none (D-024). */
+  language: string | null
+  alt_language: string | null
+  alt_sms_body: string | null
+  alt_email_subject: string | null
+  alt_email_body: string | null
 }
 
 /** GET /v1/campaigns/{id}/proposal: null until Claude has proposed something. */

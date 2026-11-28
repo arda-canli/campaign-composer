@@ -46,3 +46,5 @@
 .msg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .msg-quiet { margin: 0 0 18px; padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
 .msg-flip { transform: scaleX(-1); }
+
+.msg-lang[data-fallback="true"] { color: var(--dp-signal-ink); }

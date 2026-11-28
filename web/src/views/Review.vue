@@ -17,6 +17,7 @@ import { useToast } from '@/components/ds/useToast'
 import { format } from '@/motion'
 import { useAppStore } from '@/stores/app'
 import { useDraftStore, type CopyField } from '@/stores/draft'
+import { copyChoice, languageName, uncoveredLine } from '@/utils/language'
 import { problemText } from '@/utils/errors'
 import { createPoller } from '@/utils/polling'
 import { clockMinutes } from '@/utils/time'
@@ -27,6 +28,7 @@ import { checkItems, SMS_LIMIT, SUBJECT_LIMIT, verdictOf } from './review/checks
 import CopyEditor from './review/CopyEditor.vue'
 import DiffView from './review/DiffView.vue'
 import { langOf } from './review/highlight'
+import AltSection from './review/AltSection.vue'
 import LimitCount from './review/LimitCount.vue'
 import RuleCard from './review/RuleCard.vue'
 import './review/review.css'
@@ -44,7 +46,14 @@ onMounted(() => void app.load())
 // The compose screen sends the marketer here with `?drop=<index>` (take that rule off, to be checked and
 // saved here) and `?focus=<field>` (the field a failure names). Both are read once and taken out of the
 // address, so a reload or a bookmark does not do them a second time to a draft that has moved on.
-const FOCUS: Readonly<Record<string, string>> = { sms_body: 'sms-body', email_subject: 'email-subject', email_body: 'email-body' }
+const FOCUS: Readonly<Record<string, string>> = {
+  sms_body: 'sms-body',
+  email_subject: 'email-subject',
+  email_body: 'email-body',
+  alt_sms_body: 'alt-sms-body',
+  alt_email_subject: 'alt-email-subject',
+  alt_email_body: 'alt-email-body',
+}
 
 async function begin(id: string) {
   const asked = route.query
@@ -98,12 +107,49 @@ const person = computed(() => customers.value[Number(chosen.value)] ?? customers
 watch(customers, (list) => {
   if (Number(chosen.value) >= list.length) chosen.value = '0'
 })
-const choices = computed(() => customers.value.map((c, i) => ({ value: String(i), label: `${c.first_name} ${c.last_initial}.`, lang: langOf(c.first_name) })))
+// A person's language is the server's word, shown beside their name; one with none recorded has no tag.
+const choices = computed(() => customers.value.map((c, i) => ({ value: String(i), label: `${c.first_name} ${c.last_initial}.${c.language ? ` · ${c.language.toUpperCase()}` : ''}`, lang: langOf(c.first_name) })))
 const vars = computed(() => {
   const out: Record<string, string> = {}
   if (person.value) out.first_name = person.value.first_name
   return out
 })
+
+// --- the copy each person is sent (D-024) -----------------------------------------------------------------
+// What the server's `domain.CopyFor` decides at send time, applied to the text on screen: the alternate for
+// someone who speaks its language when it holds the channel whole, the main copy for everyone else.
+const altOn = computed(() => (store.alt.present ? { language: store.alt.language, sms_body: store.alt.sms_body, email_subject: store.alt.email_subject, email_body: store.alt.email_body } : null))
+const shown = (channel: 'sms' | 'email') => (copyChoice(person.value?.language ?? null, channel, altOn.value) === 'alt' ? store.alt : store.working)
+const smsText = computed(() => shown('sms').sms_body)
+const subjectText = computed(() => shown('email').email_subject)
+const bodyText = computed(() => shown('email').email_body)
+const mainLanguage = computed(() => store.campaign?.language ?? null)
+function copyTag(channel: 'sms' | 'email'): { text: string; fallback: boolean } {
+  const lang = person.value?.language ?? null
+  if (copyChoice(lang, channel, altOn.value) === 'alt') return { text: `${languageName(store.alt.language)} copy`, fallback: false }
+  const main = mainLanguage.value ? `${languageName(mainLanguage.value)} copy` : 'Main copy'
+  // Someone whose language is known, is not the main copy's, and has no copy of their own is told so; one with no recorded language is not.
+  if (person.value && lang && mainLanguage.value && lang !== mainLanguage.value) return { text: `${main} · no ${languageName(lang)} copy for ${person.value.first_name}`, fallback: true }
+  return { text: main, fallback: false }
+}
+const smsTag = computed(() => copyTag('sms'))
+const emailTag = computed(() => copyTag('email'))
+
+// --- the alternate copy's section ------------------------------------------------------------------------
+const languageRow = (code: string) => audience.value?.languages?.find((l) => l.language === code) ?? null
+const reachOf = (code: string): string | null => {
+  const row = languageRow(code)
+  if (!row) return null
+  const parts = [`${format(row.total)} ${row.total === 1 ? 'person speaks' : 'people speak'} ${languageName(code)}`]
+  if (smsOn.value) parts.push(`${format(row.sms)} reached by SMS`)
+  if (emailOn.value) parts.push(`${format(row.email)} by email`)
+  return parts.join(' · ')
+}
+const altReach = computed(() => reachOf(store.alt.language))
+const altIssues = computed(() => store.issues.filter((i) => i.field.startsWith('alt_')))
+// The sample person whose language the alternate is in, for its live count; none when the sample has none.
+const altPerson = computed(() => customers.value.find((c) => c.language === store.alt.language) ?? null)
+const offerLanguage = computed(() => store.addableLanguage)
 const personName = (c: { first_name: string; last_initial: string }) => `${c.first_name} ${c.last_initial}.`
 const sampleFailed = computed(() => store.sample.status === 'error')
 const smsOn = computed(() => store.working.sms_body.trim() !== '')
@@ -118,7 +164,7 @@ const stale = computed(() => store.check !== null && !store.fresh)
 const letters = (channel: 'sms' | 'email') => store.check?.audience?.max_first_name_len[channel] ?? 0
 const issuesOf = (field: string) => store.issues.filter((i) => i.field === field).map((i) => i.message)
 const ruleIssues = computed(() => store.issues.filter((i) => i.field === 'rule' || i.field.startsWith('rule.')).map((i) => i.message))
-const NAMED = ['name', 'sms_body', 'email_subject', 'email_body']
+const NAMED = ['name', 'sms_body', 'email_subject', 'email_body', 'alt_language', 'alt_sms_body', 'alt_email_subject', 'alt_email_body']
 const otherIssues = computed(() => store.issues.filter((i) => !NAMED.includes(i.field) && i.field !== 'rule' && !i.field.startsWith('rule.')).map((i) => i.message))
 const worstNote = computed(() => {
   const a = store.check?.audience
@@ -258,7 +304,7 @@ const consentOff = (channel: 'sms' | 'email') => {
     />
 
     <ul v-if="warnings.length > 0" class="rv-notes" data-rv="notes" aria-label="Notes from the check">
-      <li v-for="w in warnings" :key="w.code"><b>{{ warningTitle(w.code) }}.</b> {{ w.message }}</li>
+      <li v-for="w in warnings" :key="w.code"><b>{{ warningTitle(w.code) }}.</b> {{ w.message }}<template v-if="uncoveredLine(w.languages)"> {{ uncoveredLine(w.languages) }}.</template></li>
     </ul>
     <ul v-if="otherIssues.length > 0" class="rv-notes" data-rv="other-issues">
       <li v-for="(m, i) in otherIssues" :key="i" class="dp-error"><span>{{ m }}</span></li>
@@ -318,9 +364,12 @@ const consentOff = (channel: 'sms' | 'email') => {
       <!-- SMS preview -->
       <div class="dp-stage rv-stage" aria-label="SMS preview">
         <div class="dp-panel dp-panel--tilt rv-pv">
-          <p class="rv-pv__h"><span class="dp-eyebrow">What <span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? 'a recipient' }}</span> receives</span></p>
+          <p class="rv-pv__h">
+            <span class="dp-eyebrow">What <span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? 'a recipient' }}</span> receives</span>
+            <span v-if="smsOn" class="dp-tag rv-copytag" :class="{ 'is-fallback': smsTag.fallback }" data-rv="copy-tag-sms">{{ smsTag.text }}</span>
+          </p>
           <div v-if="smsOn" class="rv-pv__mail" :class="{ 'is-off': consentOff('sms') !== null }" data-rv="phone-wrap">
-            <DpPhone data-rv="phone" :text="store.working.sms_body" :vars="vars" :tilt="false" :time="phoneTime" :lang="langOf(store.working.sms_body)" />
+            <DpPhone data-rv="phone" :text="smsText" :vars="vars" :tilt="false" :time="phoneTime" :lang="langOf(smsText)" />
             <div v-if="consentOff('sms')" class="rv-off" data-rv="consent-off-sms">
               <span class="dp-state dp-state--skipped">no SMS consent</span>
               <p>{{ consentOff('sms') }}</p>
@@ -385,17 +434,17 @@ const consentOff = (channel: 'sms' | 'email') => {
       <!-- Email preview -->
       <div class="dp-stage rv-stage" aria-label="Email preview">
         <div class="dp-panel dp-panel--tilt-r rv-pv rv-pv--mail">
-          <p class="rv-pv__h"><span class="dp-eyebrow">What <span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? 'a recipient' }}</span> receives</span><span class="dp-tag dp-tag--cobalt">email</span></p>
+          <p class="rv-pv__h"><span class="dp-eyebrow">What <span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? 'a recipient' }}</span> receives</span><span v-if="emailOn" class="dp-tag rv-copytag" :class="{ 'is-fallback': emailTag.fallback }" data-rv="copy-tag-email">{{ emailTag.text }}</span><span class="dp-tag dp-tag--cobalt">email</span></p>
           <div v-if="emailOn" class="rv-pv__mail" :class="{ 'is-off': consentOff('email') !== null }" data-rv="mail-wrap">
             <DpMail
               data-rv="mail"
-              :subject="store.working.email_subject"
-              :body="store.working.email_body"
+              :subject="subjectText"
+              :body="bodyText"
               :vars="vars"
               :to="person?.email"
               foot="Preview · addresses masked"
               :tilt="false"
-              :lang="langOf(store.working.email_body)"
+              :lang="langOf(bodyText)"
             />
             <div v-if="consentOff('email')" class="rv-off" data-rv="consent-off">
               <span class="dp-state dp-state--skipped">no email consent</span>
@@ -405,6 +454,29 @@ const consentOff = (channel: 'sms' | 'email') => {
           <p v-else class="rv-pv__note" data-rv="mail-none">No email in this campaign. Write a subject and a body to preview it.</p>
         </div>
       </div>
+    </div>
+
+    <AltSection
+      v-if="store.alt.present"
+      :alt="store.alt"
+      :saved="{ sms_body: store.campaign?.alt_copy?.sms_body ?? '', email_subject: store.campaign?.alt_copy?.email_subject ?? '', email_body: store.campaign?.alt_copy?.email_body ?? '' }"
+      :reach="altReach"
+      :issues="altIssues"
+      :checking="checking"
+      :checked="checked"
+      :stale="stale"
+      :person="altPerson"
+      :diffs="store.altDiffs"
+      :who="who"
+      :disabled="store.locked || store.saving"
+      :sms-on="smsOn"
+      :email-on="emailOn"
+      @edit="(field, value) => store.edit(field, value)"
+      @remove="store.removeAlt()"
+    />
+    <div v-else-if="offerLanguage && !store.locked" class="rv-alt--offer" data-rv="alt-offer">
+      <p>{{ reachOf(offerLanguage) }}. Until you add {{ languageName(offerLanguage) }} copy they get the main copy.</p>
+      <DpButton size="sm" data-rv="alt-add" @click="store.addAlt()">Add {{ languageName(offerLanguage) }} copy</DpButton>
     </div>
 
     <ChecksBar

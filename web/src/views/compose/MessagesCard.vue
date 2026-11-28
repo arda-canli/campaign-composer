@@ -7,6 +7,8 @@ import DpTape from '@/components/ds/DpTape.vue'
 import { segments } from '@/components/ds/template'
 import type { ProposalView } from './proposal'
 import { SMS_LIMIT, SUBJECT_LIMIT } from './proposal'
+import { format } from '@/motion'
+import { languageName } from '@/utils/language'
 import type { Tapes } from './tapes'
 import type { Who } from './voice'
 
@@ -15,6 +17,12 @@ const props = defineProps<{
   view: ProposalView | null
   /** The first person of the sample: what the variables stand for. */
   sampleName: string | null
+  /** The first person of the sample who speaks the alternate's language: what the variables of that copy stand for. */
+  altSampleName: string | null
+  /** The audience's split by language, as the server counted it; null is unknown. */
+  languages: readonly { language: string; total: number }[] | null
+  /** The language of the main copy; null is unknown. */
+  mainLanguage: string | null
   who: Who
   /** "Repaired once": the drafts the validator turned down before this one passed, with why. */
   repaired: { phrase: string; why: string[] } | null
@@ -26,6 +34,21 @@ const vars = computed(() => {
   return out
 })
 const lang = computed(() => props.view?.language ?? undefined)
+const altVars = computed(() => {
+  const out: Record<string, string> = {}
+  if (props.altSampleName) out.first_name = props.altSampleName
+  return out
+})
+const altShown = computed(() => [props.tapes.altSms.text, props.tapes.altSubject.text, props.tapes.altBody.text].some((t) => t !== ''))
+const altRejected = computed(() => props.tapes.altSms.rejected || props.tapes.altSubject.rejected || props.tapes.altBody.rejected)
+const mainHead = computed(() => (props.mainLanguage ? `${languageName(props.mainLanguage)} · main copy` : 'Main copy'))
+// While the copy is being written the stream does not say which language it is in; the head says so rather than guess.
+const altHead = computed(() => {
+  const code = props.tapes.altLanguage
+  if (!code) return 'Second language'
+  const row = props.languages?.find((l) => l.language === code)
+  return row ? `${languageName(code)} · for ${format(row.total)} ${row.total === 1 ? 'person' : 'people'}` : languageName(code)
+})
 const smsOn = computed(() => props.tapes.channels === null || props.tapes.channels.includes('sms'))
 const emailOn = computed(() => props.tapes.channels === null || props.tapes.channels.includes('email'))
 const forWhom = computed(() => props.sampleName ?? 'a sample customer')
@@ -61,6 +84,7 @@ const used = computed(() => {
       </ul>
     </div>
 
+    <p v-if="altShown" class="cp-lang-h" data-cp="main-lang">{{ mainHead }}</p>
     <div class="cp-tapes">
       <div class="cp-tape">
         <template v-if="smsOn">
@@ -111,6 +135,28 @@ const used = computed(() => {
         <p v-else class="cp-tape__off" data-cp="email-off">No email in this campaign.</p>
       </div>
     </div>
+    <template v-if="altShown">
+      <p class="cp-lang-h" data-cp="alt-lang">{{ altHead }}</p>
+      <div class="cp-tapes" data-cp="alt-tapes">
+        <div v-if="smsOn" class="cp-tape">
+          <div class="cp-tape__paper" :class="{ 'is-rejected': tapes.altSms.rejected }" data-cp="tape-alt-sms" :data-rejected="tapes.altSms.rejected ? 'true' : undefined">
+            <DpTape :text="tapes.altSms.text" :final="tapes.altSms.final" :head="`SMS · ${tapes.label}`" channel="sms" :vars="altVars" />
+            <span v-if="tapes.altSms.rejected" class="cp-mark" aria-hidden="true">rejected</span>
+          </div>
+        </div>
+        <div v-if="emailOn" class="cp-tape">
+          <div class="cp-tape__paper" :class="{ 'is-rejected': tapes.altSubject.rejected || tapes.altBody.rejected }">
+            <div data-cp="tape-alt-subject" :data-rejected="tapes.altSubject.rejected ? 'true' : undefined">
+              <DpTape :text="tapes.altSubject.text" :final="tapes.altSubject.final" :head="`Email · ${tapes.label}`" label="Subject" :vars="altVars" />
+            </div>
+            <div data-cp="tape-alt-body" :data-rejected="tapes.altBody.rejected ? 'true' : undefined">
+              <DpTape :text="tapes.altBody.text" :final="tapes.altBody.final" label="Body" channel="email" :vars="altVars" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <p v-if="altRejected" class="cp-quiet">The backend turned this draft down; the copy is being rewritten.</p>
+    </template>
     <p class="cp-stream">Streamed from the <code>propose_campaign</code> call as it is written; the whole proposal is validated in the backend once it is complete.</p>
   </section>
 </template>

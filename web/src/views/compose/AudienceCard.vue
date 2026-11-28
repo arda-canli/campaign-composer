@@ -13,6 +13,7 @@ import type { Insight } from '@/stores/compose'
 import type { AudienceView } from '@/stores/composeRun'
 import type { Funnel, Sample } from '@/api'
 import FunnelBars from './FunnelBars.vue'
+import { splitLine, languageName } from '@/utils/language'
 import { chipsOf, type ProposalView } from './proposal'
 import SampleTable from './SampleTable.vue'
 import type { Who } from './voice'
@@ -77,6 +78,13 @@ const waitText = computed(() => {
   return props.ended && !props.streaming ? 'Nothing was counted.' : `${props.who} counts the audience before it writes a word.`
 })
 const reachTotal = computed(() => props.audience?.total ?? 0)
+// The split by language is the server's count that came with the proposal (or the saved audience): with none, nothing is said.
+const languages = computed(() => props.view?.count.languages ?? null)
+const splitText = computed(() => splitLine(languages.value))
+const smsOn = computed(() => props.view?.channels.includes('sms') ?? true)
+const emailOn = computed(() => props.view?.channels.includes('email') ?? true)
+const reachOf = (l: { sms: number; email: number }) =>
+  [smsOn.value ? `${format(l.sms)} by SMS` : '', emailOn.value ? `${format(l.email)} by email` : ''].filter(Boolean).join(' · ')
 const tipPerson = (index: number) => {
   const c = sampleNow.value?.customers[index]
   return c ? { name: `${c.first_name} ${c.last_initial}.`, where: c.district ?? c.city } : null
@@ -126,6 +134,14 @@ const tipPerson = (index: number) => {
           <DpMeter label="SMS" :value="audience.sms" :total="reachTotal" channel="sms" />
           <DpMeter label="Email" :value="audience.email" :total="reachTotal" channel="email" />
           <p class="dp-help">Per-channel consent. Nobody gets a channel they did not agree to.</p>
+          <div v-if="splitText" class="cp-langs" data-cp="languages">
+            <p class="dp-eyebrow">Languages</p>
+            <p class="cp-langs__split" data-cp="language-split">{{ splitText }}</p>
+            <ul class="cp-langs__rows">
+              <li v-for="l in languages" :key="l.language" data-cp="language-row"><b>{{ languageName(l.language) }}</b> {{ reachOf(l) }}</li>
+            </ul>
+            <p class="dp-help">Everyone is sent copy in their own language, within the consent they gave.</p>
+          </div>
         </div>
       </div>
 

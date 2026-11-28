@@ -1,7 +1,7 @@
 import type { AudienceEvent, ComposeEnd, ComposeEvent, Issue, ProposalEvent, StepEvent } from '@/api'
 import type { SlipRow } from '@/motion'
 
-export type DraftFieldName = 'sms_body' | 'email_subject' | 'email_body'
+export type DraftFieldName = 'sms_body' | 'email_subject' | 'email_body' | 'alt_sms_body' | 'alt_email_subject' | 'alt_email_body'
 export type RequestKind = 'brief' | 'message' | 'answer'
 
 export interface DraftText {
@@ -48,7 +48,7 @@ export function newRun(kind: RequestKind, text: string, at: number): RunView {
   return { kind, text, at, runId: null, turn: 0, slip: [], audiences: [], drafts: {}, attempt: 1, failed: [], repaired: null, proposal: null, question: null, error: null, end: null }
 }
 
-const DRAFT_FIELDS: ReadonlySet<string> = new Set<DraftFieldName>(['sms_body', 'email_subject', 'email_body'])
+const DRAFT_FIELDS: ReadonlySet<string> = new Set<DraftFieldName>(['sms_body', 'email_subject', 'email_body', 'alt_sms_body', 'alt_email_subject', 'alt_email_body'])
 
 // What the stamp on a settled slip row says. A tool that simply finished says nothing and the slip
 // writes "done" or "failed" itself. A proposal that ran to the end passed the validator, so it is

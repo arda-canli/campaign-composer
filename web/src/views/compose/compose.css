@@ -162,3 +162,10 @@
 @container dp-main (max-width: 640px) {
   .cp-actionbar { position: static; }
 }
+
+/* The audience's languages and the alternate copy (D-024) */
+.cp-langs { display: grid; gap: 6px; padding-top: 6px; }
+.cp-langs__split { margin: 0; font-weight: 600; }
+.cp-langs__rows { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--dp-ink-2); }
+.cp-langs__rows b { color: var(--dp-ink); font-weight: 600; }
+.cp-lang-h { margin: 18px 0 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--dp-ink-2); }

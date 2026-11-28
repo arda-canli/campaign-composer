@@ -79,6 +79,7 @@ export function channelRun(over: Partial<RunChannelStats> = {}): RunChannelStats
       accept_to_delivered: { n: 0, p50: null, p95: null, max: null },
     },
     rate: { bucket_seconds: 1, peak_per_second: 0, series: [] },
+    languages: [],
     ...over,
   }
 }
@@ -89,7 +90,7 @@ export function perSecond(start: string, counts: number[], bucketSeconds = 1): A
   return counts.map((n, i) => ({ t: new Date(t0 + i * bucketSeconds * 1000).toISOString(), n }))
 }
 
-export const runStats = (sms: RunChannelStats | null, email: RunChannelStats | null, at = '2026-11-27T14:02:13Z'): RunStats => ({ generated_at: at, channels: { sms, email } })
+export const runStats = (sms: RunChannelStats | null, email: RunChannelStats | null, at = '2026-11-27T14:02:13Z', people: RunStats['people'] = { targeted: 0, sent: 0, delivered: 0 }): RunStats => ({ generated_at: at, people, channels: { sms, email } })
 
 export const reasonOf = (state: 'failed' | 'undelivered' | 'skipped', code: string, label: string, count: number) => ({ state, code, label, count })
 
@@ -137,6 +138,8 @@ export function messageDetail(over: Partial<MessageDetail> = {}): MessageDetail 
     rendered: { sms_body: 'Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.' },
     events: [{ event_id: 'evt_01JD7R2M', status: 'delivered', outcome: 'applied', occurred_at: '2026-11-27T14:02:09.640Z', received_at: '2026-11-27T14:02:09.650Z' }],
     idempotency_key: MID,
+    language: null,
+    copy_language: null,
     attempt_log: [
       attempt(1, { outcome: 'unavailable', http_status: 503, label: 'Service unavailable (HTTP 503)', started_at: '2026-11-27T14:02:07.125Z', duration_ms: 86 }),
       attempt(2, { started_at: '2026-11-27T14:02:08.011Z', duration_ms: 84 }),

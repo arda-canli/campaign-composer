@@ -18,12 +18,15 @@ import ClaimsStrip from './report/ClaimsStrip.vue'
 import DraftingCard from './report/DraftingCard.vue'
 import FunnelCard from './report/FunnelCard.vue'
 import HeadlineTiles from './report/HeadlineTiles.vue'
+import LanguagesCard from './report/LanguagesCard.vue'
+import PeopleRow from './report/PeopleRow.vue'
 import PrintRun from './report/PrintRun.vue'
 import ReasonsCard from './report/ReasonsCard.vue'
 import RetriesCard from './report/RetriesCard.vue'
 import './report/report.css'
 import { claimsOf } from './report/claims'
 import { headlineOf } from './report/headline'
+import { estimateOf, peopleOf } from './report/people'
 import { receiptOf } from './report/receipt'
 import type { ReasonRow } from './report/reasons'
 import './shared/shared.css'
@@ -58,6 +61,8 @@ const targets = computed<Record<Channel, number> | null>(() => {
   return p ? { sms: p.target_sms_per_sec, email: p.target_email_per_sec } : null
 })
 const claims = computed(() => (store.stats ? claimsOf({ channels: store.channels, stats: store.stats, provider: store.provider, caps: gates.value, finished: finished.value }) : []))
+const people = computed(() => (store.stats ? peopleOf(store.stats.people, finished.value) : null))
+const estimate = computed(() => (campaign.value ? estimateOf(campaign.value) : null))
 const tiles = computed(() => headlineOf({ runs: runs.value, provider: store.provider, finished: finished.value }))
 const receipts = computed(() =>
   runs.value.map(({ channel, run }, i) => {
@@ -187,7 +192,9 @@ function openReason(row: ReasonRow): void {
         <p v-if="store.statsFailed" class="rp-quiet" role="status" data-rp="stale">The last read of the numbers failed, so these are from the read before it{{ asOf ? ` (${asOf})` : '' }}.</p>
 
         <ClaimsStrip :claims="claims" />
+        <p class="rp-caption" data-rp="messages-head">Messages · every SMS and email counted on its own</p>
         <HeadlineTiles :tiles="tiles" :finished="finished" />
+        <PeopleRow v-if="people" :people="people" :estimate="estimate" />
         <PrintRun :receipts="receipts" />
 
         <div class="rp-two">
@@ -203,6 +210,8 @@ function openReason(row: ReasonRow): void {
             :tags="['S1']"
           />
         </div>
+
+        <LanguagesCard v-if="runs.some((r) => r.run.languages.length > 0)" :runs="runs" />
 
         <div class="rp-two">
           <ReasonsCard :runs="runs" :approved-by="campaign.approved_by" @open="openReason" />

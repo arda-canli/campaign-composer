@@ -223,14 +223,14 @@ describe('Review: the check loop on the screen (FE5 row 1)', () => {
 
 // ================================================================== row 2
 describe('Review: the preview (FE5 row 2)', () => {
-  it('offers up to five of the people the rule reaches, as first name and last initial, the first chosen', async () => {
+  it('offers up to ten of the people the rule reaches, as first name and last initial, the first chosen', async () => {
     const be = await open()
     const chooser = hook(be.w, 'preview-as')
     const buttons = chooser.findAll('button')
     expect(buttons.map((b) => squash(b.text()))).toEqual(['Elif K.', 'Mert A.', 'Gülşahnur Y.'])
     expect(buttons.map((b) => b.attributes('aria-pressed'))).toEqual(['true', 'false', 'false'])
     expect(asked(be, `GET ${PATH}/sample`)).toBe(1)
-    expect(be.served.asked).toContain(`GET ${PATH}/sample?limit=5`)
+    expect(be.served.asked).toContain(`GET ${PATH}/sample?limit=10`)
     expect(has(be.w, 'sample-note')).toBe(false) // nothing is pending, so the people are those of the rule on screen
   })
 
@@ -263,7 +263,7 @@ describe('Review: the preview (FE5 row 2)', () => {
   })
 
   it('says it per channel when the two audiences differ', async () => {
-    const be = await open({ backend: { [CHECK]: () => checkOf({ audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 11 }, non_gsm_names: { sms: 0, email: 0 } } }) } })
+    const be = await open({ backend: { [CHECK]: () => checkOf({ audience: { total: 1284, sms: 1102, email: 968, both: 900, max_first_name_len: { sms: 9, email: 11 }, non_gsm_names: { sms: 0, email: 0 }, languages: null } }) } })
     expect(textOf(be.w, 'worst-note')).toBe('The longest first name has 9 letters among the SMS recipients and 11 among the email recipients; each limit is checked against its own.')
   })
 
@@ -401,7 +401,7 @@ describe('Review: the counters (FE5 row 3)', () => {
   })
 
   it('nobody has agreed to SMS: the estimate says so instead of a zero that looks like a result', async () => {
-    const be = await open({ backend: { [CHECK]: () => checkOf({ audience: { total: 10, sms: 0, email: 8, both: 0, max_first_name_len: { sms: 0, email: 9 }, non_gsm_names: { sms: 0, email: 0 } } }) } })
+    const be = await open({ backend: { [CHECK]: () => checkOf({ audience: { total: 10, sms: 0, email: 8, both: 0, max_first_name_len: { sms: 0, email: 9 }, non_gsm_names: { sms: 0, email: 0 }, languages: null } }) } })
     expect(textOf(be.w, 'segments')).toBe('≈ 0 · nobody in this audience has agreed to SMS')
   })
 })
@@ -471,7 +471,7 @@ describe('Review: the rule chips (FE5 row 4)', () => {
   const twoOrThree = {
     [CHECK]: (_u: URL, init: RequestInit | undefined) =>
       (JSON.parse(String(init?.body)) as { rule?: { conditions: unknown[] } }).rule?.conditions.length === 2
-        ? checkOf({ audience: { total: 1420, sms: 1200, email: 1050, both: 960, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 } } })
+        ? checkOf({ audience: { total: 1420, sms: 1200, email: 1050, both: 960, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 }, languages: null } })
         : checkOf(),
   }
   const removeButton = (w: VueWrapper, label: string) => find(w, `button[aria-label="Remove rule: ${label}"]`)

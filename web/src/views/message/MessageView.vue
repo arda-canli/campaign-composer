@@ -7,6 +7,7 @@ import type { MessageDetail } from '@/api'
 import DpMail from '@/components/ds/DpMail.vue'
 import DpPhone from '@/components/ds/DpPhone.vue'
 import { counterGSM, format } from '@/motion'
+import { languageName } from '@/utils/language'
 import { clockMinutes, clockTimeMs } from '@/utils/time'
 import { shortId } from '@/utils/ids'
 import './message.css'
@@ -20,6 +21,15 @@ const receipt = computed(() => receiptOf(props.detail))
 const consent = computed(() => consentOf(props.detail))
 const sms = computed(() => counterGSM(props.detail.rendered.sms_body ?? ''))
 const subjectLength = computed(() => Array.from(props.detail.rendered.email_subject ?? '').length)
+// Who the person is by language, and which copy they were sent (D-024). Someone whose language is known and is not
+// the copy's was sent the main copy because the campaign had none of their own for this channel.
+const languageLine = computed(() => {
+  const { language, copy_language: copy } = props.detail
+  const who = language ? `Speaks ${languageName(language)}` : 'No language recorded'
+  if (copy === null) return { text: `${who} · the language of the copy sent is not known`, fallback: false }
+  if (language && language !== copy) return { text: `${who} · there was no ${languageName(language)} copy for this channel, so they were sent the ${languageName(copy)} copy`, fallback: true }
+  return { text: `${who} · sent the ${languageName(copy)} copy`, fallback: false }
+})
 // What the phone's clock shows: when the provider took the message, else when it was queued.
 const phoneTime = computed(() => clockMinutes(props.detail.accepted_at ?? props.detail.queued_at))
 </script>
@@ -53,6 +63,7 @@ const phoneTime = computed(() => clockMinutes(props.detail.accepted_at ?? props.
             <DpMail :subject="detail.rendered.email_subject ?? ''" :body="detail.rendered.email_body ?? ''" :to="detail.to" :tilt="false" />
             <p class="msg-meta" data-lv="rendered-meta">subject {{ subjectLength }} / 80 · to {{ detail.to }}</p>
           </template>
+          <p class="msg-meta msg-lang" :data-fallback="languageLine.fallback ? 'true' : undefined" data-lv="language-line">{{ languageLine.text }}</p>
           <p v-if="!compact">Checked after personalisation, so the limit holds for this name, not only for the template.</p>
         </section>
 

@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type {
+  AltCopy,
   Audience,
   AudienceEvent,
   AppInfo,
@@ -9,13 +10,18 @@ import type {
   ComposeCancel,
   ComposeRun,
   ComposeRuns,
+  DraftPatch,
   Funnel,
+  LanguageCount,
   FunnelWithout,
   MessageDetail,
   ProposalAnswer,
   ProposalEvent,
   Rule,
   RunChannelStats,
+  RunStats,
+  SampleCustomer,
+  Warning,
   Snapshot,
   StepEvent,
 } from './types'
@@ -75,6 +81,11 @@ describe('wire types of T15', () => {
       sms_body: string
       email_subject: string
       email_body: string
+      language: string | null
+      alt_language: string | null
+      alt_sms_body: string | null
+      alt_email_subject: string | null
+      alt_email_body: string | null
     } | null>()
   })
 
@@ -138,5 +149,50 @@ describe('wire types of T16', () => {
 
   it('a campaign carries the question Claude is waiting on, or null', () => {
     expectTypeOf<Campaign['pending_question']>().toEqualTypeOf<string | null>()
+  })
+})
+
+// D-024 and the people count: the copy per recipient language (internal/campaign/api/shapes.go, draft.go, sample.go,
+// stats.go, messages.go; internal/composer/events.go).
+describe('wire types of the languages', () => {
+  it('an audience splits by language, or is null when the split is unknown (which is not "nobody")', () => {
+    expectTypeOf<Audience['languages']>().toEqualTypeOf<LanguageCount[] | null>()
+    expectTypeOf<LanguageCount>().toEqualTypeOf<{ language: string; total: number; sms: number; email: number }>()
+    expectTypeOf<ProposalEvent['count']['languages']>().toEqualTypeOf<LanguageCount[] | null>()
+  })
+
+  it('a campaign says the language of its main copy, the alternate copy and the estimate made when it was scheduled, each null when absent', () => {
+    expectTypeOf<Campaign['language']>().toEqualTypeOf<string | null>()
+    expectTypeOf<Campaign['alt_copy']>().toEqualTypeOf<AltCopy | null>()
+    expectTypeOf<Campaign['scheduled_audience']>().toEqualTypeOf<Audience | null>()
+  })
+
+  it('a patch tells keep (absent), clear (null) and replace (a value) apart for the language and the alternate', () => {
+    expectTypeOf<DraftPatch['alt_copy']>().toEqualTypeOf<AltCopy | null | undefined>()
+    expectTypeOf<DraftPatch['language']>().toEqualTypeOf<string | null | undefined>()
+  })
+
+  it('a warning about uncovered languages carries them with their counts', () => {
+    expectTypeOf<Warning['languages']>().toEqualTypeOf<LanguageCount[] | undefined>()
+  })
+
+  it('a proposal event carries the alternate as four strings, empty when unused', () => {
+    expectTypeOf<ProposalEvent['alt_language']>().toEqualTypeOf<string>()
+    expectTypeOf<ProposalEvent['alt_sms_body']>().toEqualTypeOf<string>()
+  })
+
+  it('a person of the sample has a language, and the copy each of their channels would be sent', () => {
+    expectTypeOf<SampleCustomer['language']>().toEqualTypeOf<string | null>()
+    expectTypeOf<SampleCustomer['rendered']['sms']>().toEqualTypeOf<{ copy_language: string | null; sms_body?: string; email_subject?: string; email_body?: string } | undefined>()
+  })
+
+  it('a message says the language of its recipient and of the copy it was sent', () => {
+    expectTypeOf<MessageDetail['language']>().toEqualTypeOf<string | null>()
+    expectTypeOf<MessageDetail['copy_language']>().toEqualTypeOf<string | null>()
+  })
+
+  it('the statistics count people apart from messages, and each channel by language', () => {
+    expectTypeOf<RunStats['people']>().toEqualTypeOf<{ targeted: number; sent: number; delivered: number }>()
+    expectTypeOf<RunChannelStats['languages'][number]['language']>().toEqualTypeOf<string | null>()
   })
 })

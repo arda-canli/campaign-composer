@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import * as api from '@/api'
-import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Check, type Condition, type DraftPatch, type Issue, type Proposal, type Rule, type Sample } from '@/api'
+import { ApiError, ClientCode, type AltCopy, type Campaign, type CampaignStatus, type Check, type Condition, type DraftPatch, type Issue, type LanguageCount, type Proposal, type Rule, type Sample } from '@/api'
 import { isAbort } from '@/api/problem'
 import { diffWords, type DiffPart } from '@/utils/diff'
 import type { Insight } from './compose'
@@ -10,9 +10,29 @@ import { cancelSchedule as cancelScheduleOf } from './unschedule'
 /** How long the editor waits after the last keystroke before it asks the server to check the text. */
 export const CHECK_DEBOUNCE_MS = 300
 
+/** How many people the preview offers: the most the sample route gives, so that a minority language is likely to be among them. */
+const SAMPLE_PEOPLE = 10
+
 export const COPY_FIELDS = ['sms_body', 'email_subject', 'email_body'] as const
 export type CopyField = (typeof COPY_FIELDS)[number]
-export type EditableField = 'name' | CopyField
+/** The copy in the other language (D-024): the same three fields, edited beside the main ones. */
+export const ALT_FIELDS = ['alt_sms_body', 'alt_email_subject', 'alt_email_body'] as const
+export type AltField = (typeof ALT_FIELDS)[number]
+export type EditableField = 'name' | CopyField | AltField
+const ALT_KEY = { alt_sms_body: 'sms_body', alt_email_subject: 'email_subject', alt_email_body: 'email_body' } as const satisfies Record<AltField, CopyField>
+
+/** The alternate as the editor holds it. `present: false` is "no alternate"; its text is kept so that removing it can be taken back. */
+export interface AltWorking {
+  present: boolean
+  language: string
+  sms_body: string
+  email_subject: string
+  email_body: string
+}
+const noAlt = (): AltWorking => ({ present: false, language: '', sms_body: '', email_subject: '', email_body: '' })
+const altBlank = (a: Pick<AltWorking, CopyField>): boolean => COPY_FIELDS.every((f) => a[f].trim() === '')
+/** The languages the product can write copy in: the only ones the server accepts for an alternate. */
+const WRITABLE = ['tr', 'en']
 
 /**
  * What the screen has to tell the marketer about the draft, apart from the problems of the text
@@ -53,6 +73,7 @@ export const useDraftStore = defineStore('draft', () => {
   const loadStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const loadError = ref<ApiError | null>(null)
   const working = reactive({ name: '', sms_body: '', email_subject: '', email_body: '' })
+  const alt = reactive<AltWorking>(noAlt())
   /** Positions in the saved rule that the marketer has taken off and not saved. */
   const removed = ref<number[]>([])
 
@@ -98,13 +119,27 @@ export const useDraftStore = defineStore('draft', () => {
   const dirty = computed(() => {
     const c = campaign.value
     if (!c) return false
-    return removed.value.length > 0 || working.name !== c.name || COPY_FIELDS.some((f) => working[f] !== c[f])
+    return removed.value.length > 0 || working.name !== c.name || COPY_FIELDS.some((f) => working[f] !== c[f]) || altPatch() !== undefined
   })
+
+  /**
+   * What the alternate says in a PATCH or a check, as the API reads it: undefined (absent) leaves what is
+   * saved alone, null clears it, an object replaces it. Blank text where nothing is saved is no change.
+   */
+  function altPatch(): AltCopy | null | undefined {
+    const saved = campaign.value?.alt_copy ?? null
+    if (!alt.present) return saved === null ? undefined : null
+    const now: AltCopy = { language: alt.language, sms_body: alt.sms_body, email_subject: alt.email_subject, email_body: alt.email_body }
+    if (saved === null) return altBlank(now) ? undefined : now
+    return COPY_FIELDS.some((f) => now[f] !== saved[f]) || now.language !== saved.language ? now : undefined
+  }
 
   // The same body for the check and for the key: whatever the check was asked about is whatever the editor shows.
   function checkBody(): DraftPatch {
     const body: DraftPatch = { name: working.name, sms_body: working.sms_body, email_subject: working.email_subject, email_body: working.email_body }
     if (workingRule.value) body.rule = workingRule.value
+    // Always said outright, so that what was checked and what is on screen are the same thing, saved or not.
+    body.alt_copy = alt.present && !altBlank(alt) ? { language: alt.language, sms_body: alt.sms_body, email_subject: alt.email_subject, email_body: alt.email_body } : null
     return body
   }
   const fresh = computed(() => check.value !== null && checkKey.value === JSON.stringify(checkBody()))
@@ -112,6 +147,22 @@ export const useDraftStore = defineStore('draft', () => {
   // The server's own warnings say when there is nothing to approve yet: it passes the check (no problem
   // in what is there) and is still refused by the approval, so the way on stays shut for it.
   const incomplete = computed(() => check.value?.warnings.some((w) => w.code === 'no_rule' || w.code === 'no_copy') ?? false)
+  /** The languages the audience speaks that the copy leaves to the main text, with their counts: the server's own warning. */
+  const uncovered = computed<LanguageCount[]>(() => check.value?.warnings.find((w) => w.code === 'missing_language_copy')?.languages ?? [])
+  /**
+   * The language an alternate could be added in: one the audience has and can be reached in on the
+   * channels the copy is for, other than the main one. Null when there is nothing to add: the audience's
+   * languages are unknown, the main language is, or an alternate is already there.
+   */
+  const addableLanguage = computed<string | null>(() => {
+    const c = campaign.value
+    const langs = (check.value?.audience ?? c?.audience)?.languages
+    if (!c || !langs || !c.language || alt.present) return null
+    const smsOn = working.sms_body.trim() !== ''
+    const emailOn = working.email_subject.trim() !== '' || working.email_body.trim() !== ''
+    const found = langs.find((l) => l.language !== c.language && WRITABLE.includes(l.language) && ((smsOn && l.sms > 0) || (emailOn && l.email > 0)))
+    return found?.language ?? null
+  })
   const canContinue = computed(
     () => check.value?.ok === true && fresh.value && !incomplete.value && !dirty.value && !saving.value && !composing.value && !scheduled.value && notice.value !== 'conflict',
   )
@@ -121,7 +172,25 @@ export const useDraftStore = defineStore('draft', () => {
     if (!p) return null
     return { sms_body: diffWords(p.sms_body, working.sms_body), email_subject: diffWords(p.email_subject, working.email_subject), email_body: diffWords(p.email_body, working.email_body) }
   })
-  const differsFromProposal = computed(() => proposal.value !== null && COPY_FIELDS.some((f) => working[f] !== proposal.value![f]))
+  /** What Claude's draft holds for the alternate: nothing (no alternate) is `null`. */
+  const proposalAlt = computed<AltCopy | null>(() => {
+    const p = proposal.value
+    if (!p || !p.alt_language) return null
+    return { language: p.alt_language, sms_body: p.alt_sms_body ?? '', email_subject: p.alt_email_subject ?? '', email_body: p.alt_email_body ?? '' }
+  })
+  const altDiffs = computed<Record<CopyField, DiffPart[]> | null>(() => {
+    if (!proposal.value || !alt.present) return null
+    const base = proposalAlt.value
+    return { sms_body: diffWords(base?.sms_body ?? '', alt.sms_body), email_subject: diffWords(base?.email_subject ?? '', alt.email_subject), email_body: diffWords(base?.email_body ?? '', alt.email_body) }
+  })
+  const altDiffersFromProposal = computed(() => {
+    if (proposal.value === null) return false
+    const base = proposalAlt.value
+    if (!alt.present) return base !== null
+    if (base === null) return !altBlank(alt)
+    return base.language !== alt.language || COPY_FIELDS.some((f) => alt[f] !== base[f])
+  })
+  const differsFromProposal = computed(() => proposal.value !== null && (COPY_FIELDS.some((f) => working[f] !== proposal.value![f]) || altDiffersFromProposal.value))
 
   // --- loading
 
@@ -134,6 +203,7 @@ export const useDraftStore = defineStore('draft', () => {
     sampleSeq++
     epoch++
     campaign.value = null
+    Object.assign(alt, noAlt())
     removed.value = []
     check.value = null
     checkKey.value = null
@@ -155,8 +225,13 @@ export const useDraftStore = defineStore('draft', () => {
     campaign.value = got
     working.name = got.name
     for (const f of COPY_FIELDS) working[f] = got[f]
+    installAlt(got.alt_copy)
     removed.value = []
     held.value = got.composing
+  }
+
+  function installAlt(saved: AltCopy | null): void {
+    Object.assign(alt, saved ? { present: true, ...saved } : noAlt())
   }
 
   async function loadSample(): Promise<void> {
@@ -167,7 +242,7 @@ export const useDraftStore = defineStore('draft', () => {
     const version = c.version
     sample.value = { ...idle<Sample>(), status: 'loading', version }
     try {
-      const got = await api.getSample(id, 5)
+      const got = await api.getSample(id, SAMPLE_PEOPLE)
       if (seq === sampleSeq) sample.value = { status: 'ready', data: got, error: null, version }
     } catch (e) {
       if (seq === sampleSeq) sample.value = { status: 'error', data: null, error: asApiError(e), version }
@@ -294,6 +369,11 @@ export const useDraftStore = defineStore('draft', () => {
 
   // --- the check loop
 
+  /** Asks again only when what is on screen is no longer what the last answer was for: a blank alternate opened or closed changes nothing the server would see. */
+  function recheck(): void {
+    if (checkKey.value !== JSON.stringify(checkBody())) scheduleCheck()
+  }
+
   function scheduleCheck(): void {
     clearTimeout(timer)
     // The answer in flight is for text that is already out of date.
@@ -348,8 +428,16 @@ export const useDraftStore = defineStore('draft', () => {
   // --- editing
 
   function edit(field: EditableField, value: string): void {
-    if (locked.value || working[field] === value) return
-    working[field] = value
+    if (locked.value) return
+    if (field === 'name' || (COPY_FIELDS as readonly string[]).includes(field)) {
+      const own = field as 'name' | CopyField
+      if (working[own] === value) return
+      working[own] = value
+    } else {
+      const own = ALT_KEY[field as AltField]
+      if (!alt.present || alt[own] === value) return
+      alt[own] = value
+    }
     // Fixing what was refused or could not be saved is the answer to the notice about it.
     if (notice.value === 'invalid' || notice.value === 'unavailable') {
       notice.value = null
@@ -382,11 +470,29 @@ export const useDraftStore = defineStore('draft', () => {
     await loadSample()
   }
 
-  /** Puts Claude's text back in the editor. Nothing is saved: that is a press of Save, as for any edit. */
+  /** Takes the alternate away: everyone then gets the main copy. Its text stays in the editor, so adding it back is an undo. */
+  function removeAlt(): void {
+    if (locked.value || saving.value || !alt.present) return
+    alt.present = false
+    recheck()
+  }
+
+  /** Opens the alternate in the language the audience calls for; text that was taken away comes back. */
+  function addAlt(): void {
+    if (locked.value || saving.value || alt.present) return
+    const language = alt.language !== '' ? alt.language : addableLanguage.value
+    if (language === null) return
+    alt.language = language
+    alt.present = true
+    recheck()
+  }
+
+  /** Puts Claude's text back in the editor, in both languages. Nothing is saved: that is a press of Save, as for any edit. */
   function resetToProposal(): void {
     const p = proposal.value
     if (!p || locked.value || !differsFromProposal.value) return
     for (const f of COPY_FIELDS) working[f] = p[f]
+    installAlt(proposalAlt.value)
     scheduleCheck()
   }
 
@@ -399,6 +505,8 @@ export const useDraftStore = defineStore('draft', () => {
     if (working.name !== c.name) out.name = working.name
     for (const f of COPY_FIELDS) if (working[f] !== c[f]) out[f] = working[f]
     if (removed.value.length > 0 && workingRule.value) out.rule = workingRule.value
+    const a = altPatch()
+    if (a !== undefined) out.alt_copy = a
     return out
   }
 
@@ -451,6 +559,7 @@ export const useDraftStore = defineStore('draft', () => {
     if (!id || !c || saving.value || locked.value || !dirty.value) return false
     const edit = changes()
     const sent = { ...working }
+    const sentAlt = { ...alt }
     const ruleChanged = edit.rule !== undefined
     saving.value = true
     notice.value = null
@@ -464,6 +573,8 @@ export const useDraftStore = defineStore('draft', () => {
       // The server trims a name and clears blank copy: take its spelling, unless the marketer has typed on since.
       if (working.name === sent.name) working.name = saved.name
       for (const f of COPY_FIELDS) if (working[f] === sent[f]) working[f] = saved[f]
+      // Likewise the alternate: the server's spelling, unless the marketer has typed on since.
+      if (JSON.stringify(alt) === JSON.stringify(sentAlt)) installAlt(saved.alt_copy)
       removed.value = []
       if (ruleChanged) void loadSample()
       return true
@@ -534,10 +645,10 @@ export const useDraftStore = defineStore('draft', () => {
   }
 
   return {
-    campaignId, campaign, loadStatus, loadError, working, removed,
+    campaignId, campaign, loadStatus, loadError, working, alt, removed,
     check, checkState, checkError, sample, proposal,
     saving, notice, noticeError, redirect,
-    composing, scheduled, sendAt, locked, cancelling, conditions, workingRule, dirty, fresh, issues, incomplete, canContinue, diffs, differsFromProposal,
-    open, reload, refresh, edit, removeCondition, restoreCondition, restoreAll, resetToProposal, save, retryCheck, retrySample, cancelSchedule, leave,
+    composing, scheduled, sendAt, locked, cancelling, conditions, workingRule, dirty, fresh, issues, incomplete, canContinue, diffs, altDiffs, uncovered, addableLanguage, differsFromProposal,
+    open, reload, refresh, edit, removeAlt, addAlt, removeCondition, restoreCondition, restoreAll, resetToProposal, save, retryCheck, retrySample, cancelSchedule, leave,
   }
 })

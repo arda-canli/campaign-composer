@@ -118,6 +118,13 @@ const sampleName = computed(() => {
   const p = store.proposal
   return p && store.sample.status === 'ready' && store.sample.version === p.version ? (store.sample.data?.customers[0]?.first_name ?? null) : null
 })
+// The variables of the alternate copy stand for someone who speaks its language: the sample's first such person.
+const altSampleName = computed(() => {
+  const p = store.proposal
+  const code = tapes.value.altLanguage
+  if (!p || !code || store.sample.status !== 'ready' || store.sample.version !== p.version) return null
+  return store.sample.data?.customers.find((c) => c.language === code)?.first_name ?? null
+})
 const repaired = computed(() => {
   const run = store.last
   const phrase = run?.proposal && run.repaired ? repairedPhrase(run.repaired) : null
@@ -277,7 +284,17 @@ async function drop(index: number) {
           @drop="drop"
           @reload-insights="store.loadInsights()"
         />
-        <MessagesCard v-if="hasPaper" :tapes="tapes" :view="settled" :sample-name="sampleName" :who="who" :repaired="repaired" />
+        <MessagesCard
+          v-if="hasPaper"
+          :tapes="tapes"
+          :view="settled"
+          :sample-name="sampleName"
+          :alt-sample-name="altSampleName"
+          :languages="store.proposal?.count.languages ?? null"
+          :main-language="store.proposal?.language ?? null"
+          :who="who"
+          :repaired="repaired"
+        />
       </div>
     </div>
 
