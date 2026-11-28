@@ -106,7 +106,7 @@ describe('the send run speaks the language of the moment', () => {
     expect(run.log[0]!.text).toBe('sms · devam etti')
     expect(run.rate.sms.text).toBe('bitti')
     expect(idleSend().rate.sms.text).toBe('kuyrukta')
-    expect(idleSend().log[0]!.text).toBe('kampanya Elif K. tarafından onaylandı · 2.070 mesaj kuyruğa alındı')
+    expect(idleSend().log[0]!.text).toBe('kampanya Zeynep K. tarafından onaylandı · 2.070 mesaj kuyruğa alındı')
     setLocale('en')
     expect(sendAt(20).log[0]!.text).toBe('sms · resumed')
     expect(sendAt(20).rate.sms.text).toBe('done')

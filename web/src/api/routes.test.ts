@@ -90,3 +90,34 @@ describe('routes (row 4: one function per route)', () => {
     expect(callOf(fetchMock).url).toBe('/v1/campaigns/..%2Fsystem')
   })
 })
+
+describe('getDemoCredentials (the pre-filled demo sign-in)', () => {
+  it('asks GET /v1/session/demo and returns the account', async () => {
+    const mock = stubFetch(jsonResponse({ username: 'zeynep', password: 'pw' }))
+    expect(await api.getDemoCredentials()).toEqual({ username: 'zeynep', password: 'pw' })
+    const { url, init } = callOf(mock)
+    expect(url).toBe('/v1/session/demo')
+    expect(init.method ?? 'GET').toBe('GET')
+  })
+
+  it('answers null for a 404 (the route is not there outside the demo)', async () => {
+    stubFetch(new Response('404 page not found', { status: 404 }))
+    expect(await api.getDemoCredentials()).toBeNull()
+  })
+
+  it('answers null for any other failure: a 500, no network, a body that is not JSON, a wrong shape', async () => {
+    stubFetch(new Response('boom', { status: 500 }))
+    expect(await api.getDemoCredentials()).toBeNull()
+    stubFetch(new Error('offline'))
+    expect(await api.getDemoCredentials()).toBeNull()
+    stubFetch(new Response('<html>', { status: 200 }))
+    expect(await api.getDemoCredentials()).toBeNull()
+    stubFetch(jsonResponse({ username: 'zeynep' }))
+    expect(await api.getDemoCredentials()).toBeNull()
+  })
+
+  it('never sends a 401 to the sign-in redirect', async () => {
+    stubFetch(new Response('no', { status: 401 }))
+    expect(await api.getDemoCredentials()).toBeNull()
+  })
+})

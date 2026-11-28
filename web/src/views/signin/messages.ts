@@ -24,6 +24,7 @@ export const m = defineMessages(
     needUsername: 'Enter your username',
     needPassword: 'Enter your password',
     help: 'The demo account is set in .env (DEMO_USERNAME, DEMO_PASSWORD).',
+    demoFilled: 'The demo account is filled in for you.',
     note: 'One demo account, a signed session cookie, no tracking. Approvals are recorded under your name.',
   },
   {
@@ -49,6 +50,7 @@ export const m = defineMessages(
     needUsername: 'Kullanıcı adınızı girin',
     needPassword: 'Şifrenizi girin',
     help: 'Demo hesabı .env dosyasında tanımlanır (DEMO_USERNAME, DEMO_PASSWORD).',
+    demoFilled: 'Demo hesabı sizin için dolduruldu.',
     note: 'Tek bir demo hesabı, imzalı bir oturum çerezi, izleme yok. Onaylar sizin adınıza kaydedilir.',
   },
 )

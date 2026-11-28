@@ -48,10 +48,18 @@ describe.each(['tr', 'en'] as const)('the landing names (%s)', (lang) => {
     expect(page.html()).not.toContain('dp-var')
   })
 
-  it('marks Elif in the SMS tape and the email tape', async () => {
+  it('the example is Zeynep: the marketer, the recipient and the signature, and nobody called Elif', async () => {
+    const page = await visit(lang)
+    expect(page.text()).toContain('Zeynep')
+    expect(page.html()).toContain('Zeynep K.')
+    expect(page.text()).not.toContain('Elif')
+    expect(page.html()).not.toContain('Elif')
+  })
+
+  it('marks Zeynep in the SMS tape and the email tape', async () => {
     const page = await visit(lang)
     const sms = page.get('.lp-pnl--sms')
-    expect(sms.findAll('mark.dp-name').map((x) => x.text())).toEqual(['Elif'])
+    expect(sms.findAll('mark.dp-name').map((x) => x.text())).toEqual(['Zeynep'])
     expect(sms.text()).toContain('/ 160')
     const email = page.get('.lp-pnl--email')
     expect(email.findAll('mark.dp-name').length).toBeGreaterThanOrEqual(2)
@@ -59,7 +67,7 @@ describe.each(['tr', 'en'] as const)('the landing names (%s)', (lang) => {
 
   it('keeps the counter and the worst case as before', async () => {
     const page = await visit(lang)
-    expect(page.get('.lp-pnl--sms .lp-ctr').text()).toContain('116')
+    expect(page.get('.lp-pnl--sms .lp-ctr').text()).toContain('118')
     expect(squash(page.text())).toContain('Gülşahnur')
   })
 })
@@ -74,7 +82,7 @@ describe('the landing names, wording', () => {
     expect(t).toContain('yalnızca ad')
     expect(t).toContain('Ad her alıcı için değişir; sınırlar ad yerleştirildikten sonra sayılır.')
     expect(t).not.toContain('Değişkenler')
-    expect(englishLeftovers(page.text(), ['AND consent_sms OR consent_email', 'Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.'])).toEqual([])
+    expect(englishLeftovers(page.text(), ['AND consent_sms OR consent_email', 'Selam Zeynep, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.'])).toEqual([])
   })
 
   it('English: lede, checklist, sign-off row and caption', async () => {

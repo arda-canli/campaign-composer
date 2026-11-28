@@ -6,6 +6,7 @@ import type {
   Check,
   ComposeCancel,
   ComposeRuns,
+  DemoCredentials,
   DraftPatch,
   DraftSave,
   Funnel,
@@ -33,6 +34,20 @@ export const whoami = (signal?: AbortSignal) =>
 
 export const signIn = (username: string, password: string) =>
   request<Session>('/v1/session', { method: 'POST', body: { username, password }, onUnauthorized: 'ignore' })
+
+/**
+ * The demo account the api offers for the sign-in form, or null. The route exists only when the demo
+ * stack turns it on, so a 404 (and every other failure, or an answer of the wrong shape) just means
+ * "nothing to pre-fill": this never throws to the screen.
+ */
+export async function getDemoCredentials(signal?: AbortSignal): Promise<DemoCredentials | null> {
+  try {
+    const got = await request<Partial<DemoCredentials> | null>('/v1/session/demo', { onUnauthorized: 'ignore', signal })
+    return typeof got?.username === 'string' && typeof got.password === 'string' ? { username: got.username, password: got.password } : null
+  } catch {
+    return null
+  }
+}
 
 export const signOut = () => request<void>('/v1/session', { method: 'DELETE', onUnauthorized: 'ignore' })
 

@@ -38,7 +38,7 @@ export const EXAMPLE = {
   /** The per-channel cap (S1), messages a second. */
   rate: 100,
   /** The marketer who wrote the brief and signs the proof. */
-  marketer: { name: 'Elif K.', role: 'CRM marketing' },
+  marketer: { name: 'Zeynep K.', role: 'CRM marketing' },
   brief: {
     at: '13:58',
     text: "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.",
@@ -51,16 +51,16 @@ export const EXAMPLE = {
     { label: 'consent: SMS / email', system: true },
   ] as readonly RuleChip[],
   copy: {
-    name: 'Elif',
+    name: 'Zeynep',
     /** The longest first name in the audience: it sets the worst case (C1). */
     longestName: 'Gülşahnur',
     sms: 'Selam {{first_name}}, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.',
     subject: '{{first_name}}, sepetin seni bekliyor: %30 indirim içeride',
     body: 'Merhaba {{first_name}},\n\nsepetine eklediğin ürünleri unutmadık. Bugün gece yarısına kadar SEPET30 koduyla %30 indirimli tamamlayabilirsin.\n\nKeyifli alışverişler!',
-    smsChars: 116,
+    smsChars: 118,
     smsWorst: 121,
     smsParts: 2,
-    subjectChars: 48,
+    subjectChars: 50,
   },
   run: {
     proofReadyAt: '14:02:04',
@@ -75,7 +75,7 @@ export const EXAMPLE = {
       { at: '14:02:12', text: 'sms · resumed', kind: 'ok' },
       { at: '14:02:11', text: 'sms · 429 Too Many Requests · channel paused 1 s', kind: 'err' },
       { at: '14:02:09', text: 'email · 503 · retry 2/5 in 0.8 s', kind: 'err' },
-      { at: '14:02:05', text: 'campaign approved by Elif K. · 2,070 messages queued', kind: 'human' },
+      { at: '14:02:05', text: 'campaign approved by Zeynep K. · 2,070 messages queued', kind: 'human' },
     ] as readonly LogLine[],
   },
   /** The SMS channel's outcome at the end of the run. */
