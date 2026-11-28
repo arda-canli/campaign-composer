@@ -92,7 +92,8 @@ curl -s -b jar $B/v1/campaigns/$ID | jq '{status, counts}'
 To schedule instead of sending now, add a send time to the approve body (1 minute to 30 days ahead), and cancel it before it starts with `POST /v1/campaigns/$ID/unschedule {"version": N}`:
 
 ```sh
-curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"version\":$V,\"send_at\":\"2026-12-01T09:00:00+03:00\"}" $B/v1/campaigns/$ID/approve
+AT=2026-12-01T09:00:00+03:00   # any RFC 3339 time from 1 minute to 30 days from now
+curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"version\":$V,\"send_at\":\"$AT\"}" $B/v1/campaigns/$ID/approve
 ```
 
 The copy in each language is on the campaign (`language`, `alt_copy`), the audience's split is `audience.languages`, and after a send `GET /v1/campaigns/$ID/stats` has `people` and a per-channel `languages` split.
