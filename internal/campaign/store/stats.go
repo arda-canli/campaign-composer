@@ -109,10 +109,17 @@ type ChannelStats struct {
 	Languages []LanguageStats
 }
 
+// People counts customers, not messages: a person with an SMS and an email is
+// one. Sent is those with at least one message a provider accepted (accepted,
+// delivered or undelivered, the same "sent" the screens use); Delivered those
+// with at least one delivered message.
+type People struct{ Targeted, Sent, Delivered int }
+
 // CampaignStats is how a campaign's run went, per channel that has messages.
 // A channel with none is absent.
 type CampaignStats struct {
 	Channels map[domain.Channel]*ChannelStats
+	People   People
 }
 
 const (
@@ -129,10 +136,11 @@ const (
 // grows in whole minutes (see bucketWidth).
 var bucketLadder = []int64{1, 2, 5, 10, 30, 60}
 
-// The stats are six statements of one read-only snapshot (see CampaignStats):
-// four passes over the campaign's messages (how many are in which state with
+// The stats are seven statements of one read-only snapshot (see CampaignStats):
+// five passes over the campaign's messages (how many are in which state with
 // which code and attempts; the latencies, the span of the acceptances and the
-// run's timing; the acceptances per bucket; and the busiest second), and two
+// run's timing; the acceptances per bucket; the busiest second; and the people
+// reached), and two
 // over what hangs off them, the attempts and the delivery reports.
 const (
 	statsGroupsSQL = `
@@ -213,6 +221,15 @@ const (
 	 WHERE m.campaign_id = $1
 	 GROUP BY m.channel, e.outcome`
 
+	// People, not messages: a customer with two channels is one. The same
+	// states as the screens' "sent" (a provider accepted the message).
+	statsPeopleSQL = `
+	SELECT count(DISTINCT customer_id),
+	       count(DISTINCT customer_id) FILTER (WHERE state IN ('accepted', 'delivered', 'undelivered')),
+	       count(DISTINCT customer_id) FILTER (WHERE state = 'delivered')
+	  FROM messages
+	 WHERE campaign_id = $1`
+
 	statsPeakSQL = `
 	SELECT channel, max(n)
 	  FROM (SELECT channel, count(*) AS n
@@ -267,6 +284,9 @@ func (s *Store) campaignStats(ctx context.Context, campaignID uuid.UUID) (Campai
 	}
 	if err := readReports(ctx, tx, campaignID, stats.Channels); err != nil {
 		return CampaignStats{}, err
+	}
+	if err := tx.QueryRow(ctx, statsPeopleSQL, campaignID).Scan(&stats.People.Targeted, &stats.People.Sent, &stats.People.Delivered); err != nil {
+		return CampaignStats{}, fmt.Errorf("count people: %w", err)
 	}
 	return stats, nil
 }

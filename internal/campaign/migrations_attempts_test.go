@@ -168,8 +168,8 @@ func TestMigrations_DownFromTheAttemptsRemovesTheTableAndTheColumns(t *testing.T
 	if err != nil {
 		t.Fatalf("DownTo: %v", err)
 	}
-	if n := len(results); n != 3 || results[n-1].Source.Version != 8 {
-		t.Errorf("DownTo(7) rolled back %d migrations, want 3 ending with 8 (the attempts')", n)
+	if n := len(results); n != 4 || results[n-1].Source.Version != 8 {
+		t.Errorf("DownTo(7) rolled back %d migrations, want 4 ending with 8 (the attempts')", n)
 	}
 
 	if err := pool.QueryRow(t.Context(), probe).Scan(&attempts, &columns, &conversations, &messages); err != nil {

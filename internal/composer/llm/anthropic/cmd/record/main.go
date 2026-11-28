@@ -25,7 +25,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -107,11 +106,11 @@ func run(outDir, model, effort string) error {
 			return fmt.Errorf("turn %d: %w", i+1, err)
 		}
 	}
-	for i, body := range scrubbed {
-		path := filepath.Join(outDir, fmt.Sprintf("cassette-turn-%d.sse", i+1))
-		if err := os.WriteFile(path, body, 0o600); err != nil {
-			return err
-		}
+	paths, err := anthropictest.WriteCassettes(outDir, scrubbed)
+	if err != nil {
+		return err
+	}
+	for _, path := range paths {
 		fmt.Println("wrote", path)
 	}
 	return nil

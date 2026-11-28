@@ -28,6 +28,11 @@ type proposalAnswer struct {
 		SMSBody         string        `json:"sms_body"`
 		EmailSubject    string        `json:"email_subject"`
 		EmailBody       string        `json:"email_body"`
+		Language        *string       `json:"language"`
+		AltLanguage     *string       `json:"alt_language"`
+		AltSMSBody      *string       `json:"alt_sms_body"`
+		AltEmailSubject *string       `json:"alt_email_subject"`
+		AltEmailBody    *string       `json:"alt_email_body"`
 	} `json:"proposal"`
 }
 
@@ -105,7 +110,8 @@ func TestProposal_IsWhatClaudeProposedAndStaysSoWhenTheMarketerEditsTheDraft(t *
 	for k := range doc.Proposal {
 		keys = append(keys, k)
 	}
-	if diff := cmp.Diff(sorted("name", "rule", "rule_description", "sms_body", "email_subject", "email_body"), sorted(keys...)); diff != "" {
+	if diff := cmp.Diff(sorted("name", "rule", "rule_description", "sms_body", "email_subject", "email_body",
+		"language", "alt_language", "alt_sms_body", "alt_email_subject", "alt_email_body"), sorted(keys...)); diff != "" {
 		t.Errorf("keys of a proposal (-want +got):\n%s", diff)
 	}
 	got := decode[proposalAnswer](t, rec).Proposal
@@ -146,6 +152,43 @@ func TestProposal_ASnapshotWithoutARuleHasANullRule(t *testing.T) {
 	got := decode[proposalAnswer](t, rec).Proposal
 	if got == nil || got.Name != "Sepet" || got.Rule != nil || got.RuleDescription != "" || !strings.Contains(rec.Body.String(), `"rule":null`) {
 		t.Errorf("proposal = %+v (%s), want the copy, a null rule and an empty description", got, rec.Body)
+	}
+}
+
+// Reset to Claude's draft must give back the alternate copy as well (D-024).
+func TestProposal_CarriesTheLanguageAndTheAlternateWhenThereIsOne(t *testing.T) {
+	f := newFixture(t)
+	c := f.seed(1, nil)
+	f.composeRun(c, func(fin *store.FinishRun) {
+		fin.Conversation.LastProposal.Language = "tr"
+		fin.Conversation.LastProposal.AltLanguage = "en"
+		fin.Conversation.LastProposal.AltSMSBody = "Hi {{first_name}}, 30% off."
+		fin.Conversation.LastProposal.AltEmailSubject = "30% off"
+		fin.Conversation.LastProposal.AltEmailBody = "Hello {{first_name}}"
+	})
+
+	got := decode[proposalAnswer](t, f.do(http.MethodGet, proposalPath(c.ID), nil)).Proposal
+
+	if got == nil || got.Language == nil || *got.Language != "tr" || got.AltLanguage == nil || *got.AltLanguage != "en" ||
+		got.AltSMSBody == nil || *got.AltSMSBody != "Hi {{first_name}}, 30% off." ||
+		got.AltEmailSubject == nil || *got.AltEmailSubject != "30% off" || got.AltEmailBody == nil || *got.AltEmailBody != "Hello {{first_name}}" {
+		t.Errorf("proposal = %+v, want language tr and the English alternate", got)
+	}
+}
+
+func TestProposal_WithoutAnAlternateHasNullAlternateFields(t *testing.T) {
+	f := newFixture(t)
+	c := f.seed(1, nil)
+	f.composeRun(c)
+
+	rec := f.do(http.MethodGet, proposalPath(c.ID), nil)
+
+	got := decode[proposalAnswer](t, rec).Proposal
+	if got == nil || got.AltLanguage != nil || got.AltSMSBody != nil || got.AltEmailSubject != nil || got.AltEmailBody != nil || got.Language != nil {
+		t.Errorf("proposal = %+v, want null language and alternate fields", got)
+	}
+	if !strings.Contains(rec.Body.String(), `"alt_language":null`) {
+		t.Errorf("body = %s, want explicit nulls", rec.Body)
 	}
 }
 

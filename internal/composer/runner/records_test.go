@@ -34,7 +34,7 @@ func (e *env) lastProposal(c domain.Campaign) *store.ProposalSnapshot {
 func snapshotOfDraft(c domain.Campaign) *store.ProposalSnapshot {
 	snap := store.ProposalSnapshot{
 		Name: c.Name, SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
-		Rule: c.Rule, RuleDescription: c.RuleDescription,
+		Rule: c.Rule, RuleDescription: c.RuleDescription, Language: c.Language,
 	}
 	if a := c.AltCopy; a != nil {
 		snap.AltLanguage, snap.AltSMSBody, snap.AltEmailSubject, snap.AltEmailBody = a.Language, a.SMSBody, a.EmailSubject, a.EmailBody

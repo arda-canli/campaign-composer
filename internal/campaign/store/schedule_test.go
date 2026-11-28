@@ -275,3 +275,70 @@ func TestFinishComposeRun_AZombieCannotChangeADraftThatWasScheduledAndUnschedule
 		t.Errorf("the draft changed after the zombie finished (-before +after):\n%s", diff)
 	}
 }
+
+// The estimate at scheduling is kept beside the audience a promotion recounts.
+func TestScheduledAudience_LivesAndDiesWithTheSchedule(t *testing.T) {
+	e := newEnv(t)
+	est := sampleAudience()
+
+	// Send-now approval (no schedule) leaves it null.
+	now := e.createDraft(t, 1)
+	err := e.store.InTx(t.Context(), func(tx pgx.Tx) error {
+		by := "m@example.com"
+		return e.store.TransitionCampaign(t.Context(), tx, now.ID, domain.StatusDraft, domain.StatusApproving,
+			domain.CampaignPatch{ApprovedBy: &by, ApprovedAt: &epoch, Audience: est})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.store.GetCampaign(t.Context(), now.ID); got.ScheduledAudience != nil {
+		t.Errorf("send-now: scheduled_audience = %+v, want nil", got.ScheduledAudience)
+	}
+
+	// Scheduling sets it, and audience too.
+	sched, _ := e.scheduled(t, 2, epoch.Add(time.Hour))
+	if diff := cmp.Diff(est, sched.ScheduledAudience); diff != "" {
+		t.Errorf("scheduled_audience after schedule (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(est, sched.Audience); diff != "" {
+		t.Errorf("audience after schedule (-want +got):\n%s", diff)
+	}
+
+	// Promotion recounts audience and keeps the estimate.
+	fresh := &domain.Audience{Total: 7, SMS: 5, Email: 6, Both: ptr(4), MaxFirstNameLen: domain.ChannelInts{SMS: 3, Email: 3}}
+	err = e.store.InTx(t.Context(), func(tx pgx.Tx) error {
+		return e.store.TransitionCampaign(t.Context(), tx, sched.ID, domain.StatusScheduled, domain.StatusApproving, domain.CampaignPatch{Audience: fresh})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := e.store.GetCampaign(t.Context(), sched.ID)
+	if diff := cmp.Diff(fresh, got.Audience); diff != "" {
+		t.Errorf("audience after promotion (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(est, got.ScheduledAudience); diff != "" {
+		t.Errorf("scheduled_audience after promotion (-want +got):\n%s", diff)
+	}
+
+	// Unschedule clears it.
+	un, _ := e.scheduled(t, 3, epoch.Add(time.Hour))
+	back, err := e.store.Unschedule(t.Context(), un.ID, un.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back.ScheduledAudience != nil {
+		t.Errorf("after unschedule: %+v, want nil", back.ScheduledAudience)
+	}
+
+	// Revert clears it.
+	rv, sc := e.scheduled(t, 4, epoch.Add(time.Hour))
+	err = e.store.InTx(t.Context(), func(tx pgx.Tx) error {
+		return e.store.RevertSchedule(t.Context(), tx, rv.ID, sc.ScheduleID, "schedule_audience_empty")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.store.GetCampaign(t.Context(), rv.ID); got.ScheduledAudience != nil {
+		t.Errorf("after revert: %+v, want nil", got.ScheduledAudience)
+	}
+}

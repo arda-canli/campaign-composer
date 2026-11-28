@@ -50,6 +50,10 @@ func TestMigrations_DownFromTheLanguagesDropsBothColumns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Migration 11 (the scheduled audience) is on top of the languages'.
+	if _, err := provider.Down(t.Context()); err != nil {
+		t.Fatalf("Down of the scheduled audience: %v", err)
+	}
 	res, err := provider.Down(t.Context())
 	if err != nil {
 		t.Fatalf("Down: %v", err)

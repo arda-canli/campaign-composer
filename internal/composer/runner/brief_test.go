@@ -131,6 +131,10 @@ func TestCompose_BriefRunStreamsPersistsAndFreesTheLease(t *testing.T) {
 	if conv.LastProposal == nil || !cmp.Equal(conv.LastProposal.Rule, got.Rule) || conv.LastProposal.RuleDescription != got.RuleDescription || got.RuleDescription == "" {
 		t.Errorf("last proposal = %+v, want the saved rule %+v and its description %q", conv.LastProposal, got.Rule, got.RuleDescription)
 	}
+	// And the language of the copy, so Reset to Claude's draft restores it too.
+	if got.Language == "" || conv.LastProposal.Language != got.Language {
+		t.Errorf("last proposal language = %q, want the saved campaign's %q", conv.LastProposal.Language, got.Language)
+	}
 
 	// The run record is the cost record.
 	runs := e.runs(c.ID)

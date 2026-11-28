@@ -37,7 +37,7 @@ type Schedule struct {
 func (s *Store) ScheduleCampaign(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int, sc Schedule) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE campaigns
-		   SET status = 'scheduled', approved_by = $3, approved_at = $4, audience = $5, send_at = $6, schedule_id = $7,
+		   SET status = 'scheduled', approved_by = $3, approved_at = $4, audience = $5, scheduled_audience = $5, send_at = $6, schedule_id = $7,
 		       failure_reason = NULL, compose_run_id = NULL, compose_lease_until = NULL,
 		       version = version + 1, updated_at = $8
 		 WHERE id = $1 AND status = 'draft' AND version = $2`,
@@ -67,7 +67,7 @@ func (s *Store) Unschedule(ctx context.Context, id uuid.UUID, version int) (doma
 		got, err := scanCampaign(tx.QueryRow(ctx, `
 			UPDATE campaigns
 			   SET status = 'draft', send_at = NULL, schedule_id = NULL, approved_by = NULL, approved_at = NULL,
-			       version = version + 1, updated_at = $3
+			       scheduled_audience = NULL, version = version + 1, updated_at = $3
 			 WHERE id = $1 AND status = 'scheduled' AND version = $2
 			RETURNING `+campaignColumns, id, version, s.clock.Now()))
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -104,7 +104,7 @@ func (s *Store) RevertSchedule(ctx context.Context, tx pgx.Tx, id, scheduleID uu
 	tag, err := tx.Exec(ctx, `
 		UPDATE campaigns
 		   SET status = 'draft', send_at = NULL, schedule_id = NULL, approved_by = NULL, approved_at = NULL,
-		       failure_reason = $3, version = version + 1, updated_at = $4
+		       scheduled_audience = NULL, failure_reason = $3, version = version + 1, updated_at = $4
 		 WHERE id = $1 AND status = 'scheduled' AND schedule_id = $2`,
 		id, scheduleID, reason, s.clock.Now())
 	if err != nil {
