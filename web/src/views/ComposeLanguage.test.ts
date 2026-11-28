@@ -186,6 +186,12 @@ describe('Compose: the audience\'s languages', () => {
     expect(squash(hook(w, 'language-split').text())).toBe('1,034 Turkish · 114 English')
   })
 
+  it('an email-only campaign lists the email reach and not an SMS number it has no use for', async () => {
+    const { w, live } = await drafting()
+    await finish(live, run(withLanguages({ channels: ['email'], sms_body: '', alt_sms_body: '' })))
+    expect(w.findAll('[data-cp="language-row"]').map((r) => squash(r.text()))).toEqual(['Turkish 800 by email', 'English 90 by email'])
+  })
+
   it('a language with nobody to reach on the campaign\'s channels is still counted, with its zeros as the server gave them', async () => {
     const { w, live } = await drafting()
     await finish(live, run(withLanguages({ channels: ['sms'], email_subject: '', email_body: '', alt_email_subject: '', alt_email_body: '', count: { ...ev.proposal().count, languages: [TR, { ...EN, sms: 0, email: 40 }] } })))
