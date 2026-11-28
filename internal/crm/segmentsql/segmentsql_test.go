@@ -144,7 +144,7 @@ func TestCompile_Golden(t *testing.T) {
 		{
 			// The example brief: İstanbul, cart_add in 30 days, no purchase in 30 days.
 			// Both event conditions share the one "now" placeholder, $3.
-			name: "case rule",
+			name: "example rule",
 			rule: rule(
 				attr("city", segment.OpIn, "İstanbul"),
 				event("cart_add", segment.OpOccurredWithinDays, 30),

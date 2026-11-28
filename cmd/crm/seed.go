@@ -108,7 +108,7 @@ func seedCmd(ctx context.Context, args []string, getenv func(string) string, std
 	}
 	_, _ = fmt.Fprintf(stdout, "seeded %d customers, %d events, %d consents (seed %d, as of %s)\n",
 		stats.Customers, stats.Events, stats.Consents, opts.Seed, day.Format(time.DateOnly))
-	_, _ = fmt.Fprintf(stdout, "case rule (İstanbul, cart_add in 30 days, no purchase in 30 days): %d customers, %d SMS, %d email\n",
+	_, _ = fmt.Fprintf(stdout, "example rule (İstanbul, cart_add in 30 days, no purchase in 30 days): %d customers, %d SMS, %d email\n",
 		audience.Total, audience.SMS, audience.Email)
 	return nil
 }

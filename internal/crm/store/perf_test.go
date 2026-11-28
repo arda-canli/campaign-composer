@@ -50,7 +50,7 @@ func TestPerf_CaseRuleCountAt100k(t *testing.T) {
 	}
 	slices.Sort(runs)
 	p50 := runs[len(runs)/2]
-	t.Logf("Count(case rule) over 100k: min %v, p50 %v, p95 %v, max %v",
+	t.Logf("Count(example rule) over 100k: min %v, p50 %v, p95 %v, max %v",
 		runs[0].Round(time.Millisecond), p50.Round(time.Millisecond), runs[19].Round(time.Millisecond), runs[20].Round(time.Millisecond))
 	if p50 > 300*time.Millisecond {
 		t.Errorf("p50 = %v, want under 300ms", p50)
