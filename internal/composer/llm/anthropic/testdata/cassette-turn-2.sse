@@ -1,318 +1,399 @@
 event: message_start
-data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_cassette","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":480,"cache_read_input_tokens":7110,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":480},"output_tokens":3,"service_tier":"standard","inference_geo":"global","speed":"standard"},"input_transformations":[],"diagnostics":null}          }
+data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_cassette","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":444,"cache_read_input_tokens":7648,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":444},"output_tokens":3,"service_tier":"standard","inference_geo":"global","speed":"standard"},"input_transformations":[],"diagnostics":null}              }
 
 event: content_block_start
-data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}         }
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}          }
 
 event: ping
 data: {"type": "ping"}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}            }
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSmQkKEAgUGAI4AUIIdGhpbmtpbmcSDD07OxOPnKMyBGRrYBoMTeh8/yqdibFcajA8IjAdDlEDz0V9GafAPj4wbz3ZHKs6bhHbzLycZYfEPe5BTpKTa/BSPusjaDXzNV05+KMqtgi+ipcp032wo80ahnCHjqJaw5bCkPkauqnjaxu5jASBEZq9o9BhpOeBXEEwORS02Oi5NI3YxbM7tii29k0+1DePHILJ+yyDSPNDmk5pTGevevD9q0vPHQVtqF85VnfvFSzBGgKqEjDfVdK9Y0I4TkLiG9V/kHu44rioIJ3WUOtj0M0AhjPmPXyh2DlbGECPTwjtBuyGqwsh7v1pIKsAKmouFMtPYuVYzxqGvBpkEqlHVo6pxs7pxuyKZ9kREPVYe6rUHnLVyG2USQdb0/QoGFT00kpUrlQM+xB3pz75I87nAiusr9NCYrK0tD/tDM1EOQhQpm/3dfNg/8IuRBIQ7HBkn19V0n9C2m8NMIy8JkZO6t1mPe2Wpz8wqxlKyGFkWVRy48lSX9ESLzjLxtPaa+osICAlBz8AzHvY2NCXy+cXmWIAd73Vafqd/MLV8OuBMRx3TTwgF7FtpZJeqJVEwVJnFcZVMPYidYjM7xk3OmYOafz2oZSzNKxEprcY9A/scidi9oWhR9xtiksLRSp2FlP2EUHo6jNx2ftYUHqrBoHCO3iH7r88UevecyeJiJoKI1J3T4R2CajSFwFa95lefS9NKN+s3JraI9fY/n9qYCP7MBkciaW6s/xLwypgBWAfwmCohcS6U+JjuM4QtvlZoznGjjzyiuGfFZ/zfuT1DQERwIOl3A1S7M7ih/cltVy2fnfaGO8fzXGCEdxErPp1OyCTLuYXFykAUAic7AiIjaVbQIq+96MJHIcpjQS0dlegQT/Yj7saKj3hXPwUh61//Plx6wmyVC/4G2ZaiwH5AUFkrpplgGzMpeS3skpf+BcbCM4eHzyABSXRXGDwgYh3J8P/tzx8tdDHjVOJJfwITdiytuPCPDsp9fxOM40pDyLB6q9sKwMtNpshCRasjaeb6we9P8Yyx4rezr58mwT80i/Qc80MyAjX8uDuk+11F632CfYAdqwZLmNWGpcoZxwI4mQnxalx8g8TTMskh3nzmDLqqwJvSUcGY83psqGnpPlyyXkZjk87K7D8l7MgF8MvnUxhVuo5mPQpb0LpAO1Xge1w0nk1e+q1KoI9VfbM5DzxKMJPU5hFZrMnP/3VsIDdrMSbLPhOs5znw7ffEJlksEub8Py1lepiGCuItFQcKKQkqWkQ5wfwRm9sgu467gaqY6dEcAPxpCIAID2/bbVd4ScP8HOmcjseqzN0Px90DtgFfte/9RpGJUvTL78n6OfSWvrJxVcu569rZ+KZpd/fUhlWW4iz6P8Tn9QT0et00Nk+6P0FUxg+8wyqgb6fR+/+IhVi9fcuYEFWD9HRuWx1IbyYgMQUqtO0os/ZP6/qHuBSSAujzqrurM4uSdf2n1VUz061Oau0s8FErdJupanTJiSrBY1DFYgSYOtDA6xxWynO32sYzvkruu96S2PNW9GS21f4k8jhghzIGAE="}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQS0gsKEAgUGAI4AUIIdGhpbmtpbmcSDAM1XUUsfbWOmYtu7BoM9zHwVH9zZQdREaxwIjDNnPzTiAOM1jbI+wUSKXFRMZa+qM6XuzVIZImyrkObOkBugXOzMDVN16C2JUT4rlkq7woFH7Ff6bsVOBFznAK96M2RXchNhwM2C+8aNVFnGiscOTb5rKeC9CtV5770oSQALQmR6KMj87iAfnwgvLnq505+3/RIlBB2nA/H+OpI3gUKNWbcwPPsLUvn4U6W6G/rYiXoDmucBm/Ofo2U7/blvIPJSQJzKHDraRhEp09sh/XsO2LB3Rz/mEY0rlC7D1WgCagcAP7NRG9gHxBkMxsa5yTkoLJKq55jBPsYHW29iynHQftsY4Y2xYSuG+umPYsNmOHtgGnHEf7O96ivR7m9a/819fxaemJ1muofbOIEHenBuDfWOXpXDBHowsitVg8ki1Ojg8MPFLm/OXNwsiW6H1bPUenpfIxqf2EMuORvffMjoIKUGLkDnLabVJE4gUOhw2vA8/agDyMfuYhdnqS5ca0SaDmwx13NWdQAj3CzbTdFqgSAVM1q7iX2GibT48emdpD7sOOce5icbyWil7ESbUUGhZzYKmna2Ix6avny3c6mCDRUkV7KRo1iu+xpb/jfzPD12/DwB20F5AWmE/YlShJBP3vM/x9VPOrChS0Htu9q46BZjGAB1PlaQtqsxfR1flc0wFBmBK8HYGjhHdQKWsPlUZHb6Y1iaYqRdsX6NxnaxNvk/tHoPrE2HHEFcKlGWn023eCGzyHyf5V4BnS30KicpC1KVCbyQUp/NWsXQTtwiAo4rF2MIcgfIY4ur2QjSlG+2ULt1Z77UW6Rks1YHR+SFtRrLNWT6evI8mg9jibLxXJZJ1WhI5BCcRENOM9nshV5/wPUVkLb+gVz15O74mqtkDICo7Lo/6l2b2GhCo4SS0Ui12+QRgcWje0FWrKXQyeIdKi8eFarQ+IrzMbH9VW6AC7NJEQHWTjd2j5am4lPZ6YZEZIiwyJs4wCodr90GCZaEFvWx7LrlLV/eHvUOfQTecfSpeXr/EUjU6TveqANq+QgFfJltNbjdG4wblxPUchENjTEdguk5MGNABc5NI3ouDNl1UsmFmnGpSkbMhA/yJAyMeIou5T0CebXhtQOFt33EDMgjitA2hjNS/xm1nL9q8hFxe/u9DACC+i7LmDDi7hrLwPt+KD30jHXRBgAdMHqqmCjCUU1EYMq/ZO2FRwGXKP5QaflRC1wvKtn2AkLgrnaqV4HQVrPgDfpZSeOUK2yeLML8/Jt/XUP4qrjLctfv3wauBeCPqaDkBFRlT7YyFdjaKPguCbFjgyrz1O63skHGp8TOivLfH9/cS2kEArDEA9fQTzNdY1zOlN06nQdJs39V35ez39RH/qfILgDcwQYGZnIRDCrvV2nLh8up0UhC5DKNJ4cGQp5wpfYm5Q7WITxM6skRT+hLEtvid5VXT7SuV1tw8aBtSqRfmeyL8Djgyt7/rzcDy+FkhbSzZM4xpP2GqM4FjV2DLoPOVcMNsXnLk16epcH/TH8x7v1nzqDtBnldWhuPwvIqZvp+uD1sg3bVZIt37SCEEEDMnt++SLQgmBuKgaluScBi09qOZb+xvosVkWFifMtchg0v1Yhn4JBEa8wrgdWP7MYQvP9pEXYvO7x+7sQ8FgvM7EARXHAYyqxjU5LpHJFbXGXskoXHEgSes2NbNx8u0wEEn/YHqHU5vGfBGBAPulIqspjRiZw9SxSQID0fNzq2Y7p6x494+rb6RxPSLCVQQY0/+8jk4iFDoK6vV2HNK52x7o4mlioqtUjJz+eFslXkBXcUxySfeWGEbaAj2/ee/KWvVCp87VcQyZcnMz8Hr8H+JyO4SuZrVbY49+KVFlYqY/lZx/0DETIjYoIEGN9hEMpb9Hbq9jhy1pHopVDnf3RykKjaFRvrXWhg08g8CINtYPJMt+P1REINsbuyv6g+z+juimgkRgB"}       }
 
 event: content_block_stop
-data: {"type":"content_block_stop","index":0             }
+data: {"type":"content_block_stop","index":0           }
 
 event: content_block_start
-data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01Tw7UEopVLe4hVrMXLa73Dt","name":"propose_campaign","input":{},"caller":{"type":"direct"}}      }
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_0193A42zwDyDDtrNJ2RAHdiJ","name":"propose_campaign","input":{},"caller":{"type":"direct"}}       }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}            }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"name\": \"İ"}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"name\": \"İstanbul s"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"stanbul sepet h"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"epet h"}      }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"atırlatması"}         }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"atırlatması -"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" - %30 indirim"}   }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" %30 indirim"}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"rule\": {\"condit"} }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"rule\": {\"conditions"}  }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ions\": [{\""}     }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\": [{\""}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ids"}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"field"}         }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\": [], \""}       }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\": \"city\", \"op\": \""}   }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"op\": \"in\", \"type\":"}   }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"in\", \"type\": \"attrib"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" \"customer\"}]"}        }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ute\", \"values\": [\"İ"}      }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"}"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"stanbul\"]},"}            }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", \"audience_summary\": \"İ"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" {\""}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"stanbul'da"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"days"}           }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" ol"}        }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\": 30, \"event\": \""}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"up"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"cart_add\", \"min_"}    }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" son"}     }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"count\": 1, \"op\":"} }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" 30 gün"}  }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" \"occurred_within_days"}       }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"de sepete ür"}       }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"type\": \"event\"}"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ün ekleyen ama"}     }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", {\"days\": 30,"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" son 30 günde sat"}      }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" \"event\": \"purchase\","}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ın alma"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" \"min_count\": 1,"}   }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" yapmayan mü"}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" \"op\": \"not_occur"}   }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"şteriler h"}         }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"red_within_days\", \"type"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"edeflend"}          }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\": \"event\"}]}"}              }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"i (1."}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", \"audience_summary\": \"İ"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"stanbul'da"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" son 30 gün"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"de sepete"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" ür"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ün ekleyip son"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" 30 günde alışve"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"riş yapmayan mü"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"şteriler (1."}           }
 
 event: content_block_delta
 data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"284 kişi;"}           }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" SMS için"}             }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" SMS 1.100,"}         }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" 1.100, e-pos"}      }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" e-posta 1.200"} }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ta için 1.200 "}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" "}    }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"er"}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"er"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"işim"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"işim"}    }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"). K"}  }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"). Br"}    }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"anal ol"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ief Türkçe oldu"}              }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"arak SMS ve e"}  }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ğu"}            }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"-posta se"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" için met"}   }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"çildi; kamp"}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"in"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"anya"}         }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ler Türkçe yaz"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", kan"}       }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ıldı; İ"}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"al"}       }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ngilizce alt"}      }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" on"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" met"}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ayı"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"in g"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" ol"}        }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"erekmed"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"an müşterilere"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"i ç"}      }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" ulaşac"}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ünkü onaylı"}  }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ak. Br"} }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" İngilizce k"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ief b"}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ullanıcı bil"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ir"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"gisi ra"}  }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" b"} }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"porlanmadı."}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ağlantı "}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" Kamp"}  }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ya da ind"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"anya kod"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"irim kodu v"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"u ya"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ermedi"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" da link ver"}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ği"}         }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ilmedi"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" için metne"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ği için met"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" e"}          }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"in"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"klenmedi."}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"l"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"channels\": [\"sms\", \""}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"er"}  }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"email\"]"}  }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"de y"}              }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", \"language\": \"t"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"er"}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"r"}        }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" alm"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"sms_body\": \"Merhaba {{first"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ı"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"_name}}, sepet"}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"yor."}              }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ind"}  }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"channels\": [\"sms\", \"email\"]"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"eki ürünler seni"}             }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", \"language\": \"tr"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" bekliyor! Ş"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"alt_language\": \""}           }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"imdi t"}  }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"sms_body\": \"Merhaba {{first_"}       }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"üm s"}             }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"name}}, sepetin"}       }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"epetin"}      }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"de bıraktığın "} }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"de %30 indirim se"} }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ürünler seni bekli"}            }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ni b"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"yor."}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ekliyor."}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" Şimdi %30 "} }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"email_subject\": \"{{first_"}         }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"indirimle alışveriş"}            }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"name}}, sepetind"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ini tamamla!"}  }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"eki ürünlere %"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"email_subject\": \"{"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"30 indirim!"}     }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{first_name}}, s"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"email_body\": \"Merha"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"epetindekiler seni"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ba {{first_name}},"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" bekliyor: %30"} }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\\n\\nSepetinde b"}      }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" indirim"}   }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ıraktığın ürün"}   }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"email_body\": \"Merhaba {"}         }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ler seni bekliyor"}          }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{first_name}},"}   }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":". Bu f"}}
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\\n\\nSepetinde bıra"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ırsatı"} }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ktığın ürünle"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" kaçırma"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ri f"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":": sepetind"}          }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ark "}        }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"eki "}        }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ettik. Se"}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ürünlerde %30 "}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ç"}              }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"indirim se"}       }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"t"}             }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ni bekliyor."}        }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ikl"}      }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\\n\\nKe"}               }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"erin h"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"y"}              }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"â"}          }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"if"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"lâ se"}      }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"li al"}    }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ni bekliyor."}               }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ışverişler d"}            }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\\n\\nŞ"}     }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ileriz."} }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"imdi t"} }
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"}"}           }
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"üm s"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"epetinde %30 ind"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"irim se"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ni bekliyor."}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" Al"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ışverişini t"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"amamlamak için s"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"epetine"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" ge"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ri dön"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"m"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"en"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" yeterli"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":".\\n\\nGör"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"üşm"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ek üzere!"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"alt_sms_body\": \""}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"alt_email_subject\": \""}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"alt_email_body\": \""}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"}"}   }
 
 event: content_block_stop
-data: {"type":"content_block_stop","index":1               }
+data: {"type":"content_block_stop","index":1    }
 
 event: message_delta
-data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":2,"cache_creation_input_tokens":480,"cache_read_input_tokens":7110,"output_tokens":844,"output_tokens_details":{"thinking_tokens":237}} }
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":2,"cache_creation_input_tokens":444,"cache_read_input_tokens":7648,"output_tokens":1223,"output_tokens_details":{"thinking_tokens":366}}             }
 
 event: message_stop
-data: {"type":"message_stop"               }
+data: {"type":"message_stop"             }
 
