@@ -21,24 +21,24 @@ const (
 
 const campaignColumns = `id, name, brief, status, rule, rule_description, sms_body, email_subject, email_body,
 	audience, approved_by, approved_at, materialize_cursor, materialized_at, completed_at, failure_reason,
-	compose_lease_until, send_at, schedule_id, version, created_at, updated_at`
+	compose_lease_until, send_at, schedule_id, language, alt_copy, version, created_at, updated_at`
 
 func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	var (
 		c                                                 domain.Campaign
 		status                                            string
 		ruleDescription, smsBody, emailSubject, emailBody *string
-		approvedBy, failureReason                         *string
+		approvedBy, failureReason, language               *string
 	)
 	err := row.Scan(&c.ID, &c.Name, &c.Brief, &status, &c.Rule, &ruleDescription, &smsBody, &emailSubject, &emailBody,
 		&c.Audience, &approvedBy, &c.ApprovedAt, &c.MaterializeCursor, &c.MaterializedAt, &c.CompletedAt, &failureReason,
-		&c.ComposeLeaseUntil, &c.SendAt, &c.ScheduleID, &c.Version, &c.CreatedAt, &c.UpdatedAt)
+		&c.ComposeLeaseUntil, &c.SendAt, &c.ScheduleID, &language, &c.AltCopy, &c.Version, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
 	c.Status = domain.CampaignStatus(status)
 	c.RuleDescription, c.SMSBody, c.EmailSubject, c.EmailBody = orEmpty(ruleDescription), orEmpty(smsBody), orEmpty(emailSubject), orEmpty(emailBody)
-	c.ApprovedBy, c.FailureReason = orEmpty(approvedBy), orEmpty(failureReason)
+	c.ApprovedBy, c.FailureReason, c.Language = orEmpty(approvedBy), orEmpty(failureReason), orEmpty(language)
 	c.ApprovedAt, c.MaterializedAt, c.CompletedAt = utcPtr(c.ApprovedAt), utcPtr(c.MaterializedAt), utcPtr(c.CompletedAt)
 	c.ComposeLeaseUntil, c.SendAt = utcPtr(c.ComposeLeaseUntil), utcPtr(c.SendAt)
 	c.CreatedAt, c.UpdatedAt = utc(c.CreatedAt), utc(c.UpdatedAt)
@@ -177,13 +177,13 @@ func (s *Store) UpdateDraft(ctx context.Context, id uuid.UUID, version int, d do
 	c, err := scanCampaign(s.pool.QueryRow(ctx, `
 		UPDATE campaigns
 		   SET name = $3, rule = $4, rule_description = $5, sms_body = $6, email_subject = $7, email_body = $8,
-		       audience = $9, brief = COALESCE($11::text, brief), version = version + 1, updated_at = $10
+		       audience = $9, language = $12, alt_copy = $13, brief = COALESCE($11::text, brief), version = version + 1, updated_at = $10
 		 WHERE id = $1 AND status = 'draft' AND version = $2
 		   AND (compose_lease_until IS NULL OR compose_lease_until < $10)
 		   AND ($11::text IS NULL OR NOT EXISTS (SELECT 1 FROM composer_conversations WHERE campaign_id = $1))
 		RETURNING `+campaignColumns,
 		id, version, d.Name, d.Rule, nullable(d.RuleDescription), nullable(d.SMSBody), nullable(d.EmailSubject),
-		nullable(d.EmailBody), d.Audience, now, d.Brief))
+		nullable(d.EmailBody), d.Audience, now, d.Brief, nullable(d.Language), d.AltCopy))
 	if errors.Is(err, pgx.ErrNoRows) {
 		var composing bool
 		if err := s.pool.QueryRow(ctx, `

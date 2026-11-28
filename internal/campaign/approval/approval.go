@@ -351,7 +351,21 @@ func audienceOf(count crmclient.Count) domain.Audience {
 		Total: count.Total, SMS: count.SMS, Email: count.Email, Both: &count.Both,
 		MaxFirstNameLen: domain.ChannelInts{SMS: count.MaxFirstNameLen.SMS, Email: count.MaxFirstNameLen.Email},
 		NonGSMNames:     nonGSMNames(count.NonGSMNames),
+		Languages:       languages(count.Languages),
 	}
+}
+
+// languages is the count's language split as the audience stores it: a copy,
+// and nil where the CRM did not report it, because unknown is not "nobody".
+func languages(in []crmclient.LanguageCount) []domain.LanguageCount {
+	if in == nil {
+		return nil
+	}
+	out := make([]domain.LanguageCount, len(in))
+	for i, l := range in {
+		out[i] = domain.LanguageCount{Language: l.Language, Total: l.Total, SMS: l.SMS, Email: l.Email}
+	}
+	return out
 }
 
 // nonGSMNames is the count's non_gsm_names as the audience stores it: a copy,

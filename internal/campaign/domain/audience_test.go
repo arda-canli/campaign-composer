@@ -47,8 +47,8 @@ func TestAudience_MarshalsBothAsAnExplicitNull(t *testing.T) {
 		both *int
 		want string
 	}{
-		{"unknown", nil, `{"total":10,"sms":6,"email":8,"both":null,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":null}`},
-		{"counted", &two, `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":null}`},
+		{"unknown", nil, `{"total":10,"sms":6,"email":8,"both":null,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":null,"languages":null}`},
+		{"counted", &two, `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":null,"languages":null}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := domain.Audience{Total: 10, SMS: 6, Email: 8, Both: tc.both, MaxFirstNameLen: domain.ChannelInts{SMS: 9, Email: 11}}
@@ -76,7 +76,7 @@ func TestAudience_NonGSMNamesIsNullUntilCounted(t *testing.T) {
 		want   *domain.ChannelInts
 	}{
 		{"stored before the names were checked", `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11}}`, nil},
-		{"a null count", `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":null}`, nil},
+		{"a null count", `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":null,"languages":null}`, nil},
 		{"counted", `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":{"sms":3,"email":0}}`, &counted},
 		{"none is not unknown", `{"total":10,"sms":6,"email":8,"both":2,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":{"sms":0,"email":0}}`, &domain.ChannelInts{}},
 	}
@@ -101,7 +101,7 @@ func TestAudience_MarshalsNonGSMNamesAsTheCRMCountedThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"total":10,"sms":6,"email":8,"both":null,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":{"sms":3,"email":1}}`
+	const want = `{"total":10,"sms":6,"email":8,"both":null,"max_first_name_len":{"sms":9,"email":11},"non_gsm_names":{"sms":3,"email":1},"languages":null}`
 	if string(got) != want {
 		t.Errorf("JSON = %s, want %s", got, want)
 	}

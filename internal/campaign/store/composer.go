@@ -311,11 +311,11 @@ func (s *Store) finishCampaign(ctx context.Context, tx pgx.Tx, f FinishRun) (int
 		err = tx.QueryRow(ctx, `
 			UPDATE campaigns
 			   SET name = $3, rule = $4, rule_description = $5, sms_body = $6, email_subject = $7, email_body = $8,
-			       audience = $9, version = version + 1, updated_at = $10, compose_run_id = NULL, compose_lease_until = NULL
+			       audience = $9, language = $11, alt_copy = $12, version = version + 1, updated_at = $10, compose_run_id = NULL, compose_lease_until = NULL
 			 WHERE id = $1 AND compose_run_id = $2 AND status = 'draft'
 			RETURNING version`,
 			f.CampaignID, f.RunID, d.Name, d.Rule, nullable(d.RuleDescription), nullable(d.SMSBody), nullable(d.EmailSubject),
-			nullable(d.EmailBody), d.Audience, s.clock.Now()).Scan(&version)
+			nullable(d.EmailBody), d.Audience, s.clock.Now(), nullable(d.Language), d.AltCopy).Scan(&version)
 	} else {
 		err = tx.QueryRow(ctx, `
 			UPDATE campaigns SET compose_run_id = NULL, compose_lease_until = NULL

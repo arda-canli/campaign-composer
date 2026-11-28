@@ -396,7 +396,7 @@ func keysOfFirst(t *testing.T, raw []byte, key string) []string {
 // audienceKeys is the audience as the UI reads it. Both and non_gsm_names are
 // always present: null says "not counted", which the screens must tell apart
 // from zero.
-var audienceKeys = sorted("total", "sms", "email", "both", "max_first_name_len", "non_gsm_names")
+var audienceKeys = sorted("total", "sms", "email", "both", "max_first_name_len", "non_gsm_names", "languages")
 
 // An audience stored before the overlap was counted has no "both" in its jsonb.
 // It must come back as an explicit null in the detail and in the list: unknown,
