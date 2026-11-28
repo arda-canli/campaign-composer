@@ -217,6 +217,15 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
   - **Host:** the load average stays ~30 even when idle (the Docker VM, StorageManagement, Chrome), so the demo stack's 3 s healthchecks time out ("unhealthy" while serving).
   - **UX2 mocks:** in the UX2 worktree, `docs/design/v2/` + `docs/research/02-business-ui.md`. Waiting on Gate A.
   - **Running:** T21b-1 (language storage + helpers). Next: T22 (composer) ∥ T21b-2 (PATCH/approve/materialise/sender/stats).
+  - **B3 backend merged:**
+    - T21b-1: storage + `CopyFor`/`UncoveredLanguages`/`ValidateAlt`.
+    - T21b-2: PATCH tri-state alt copy, approval, materialise guard, sender per language, stats by language, sample preview per language. The orchestrator mutation-checked the preview test.
+    - T22: four flat `alt_*` fields, prompt v2, the demo LLM, alt edits in the refine context.
+  - **The live eval decided a rule.** The first run was 3/5: for English briefs, Haiku made Turkish the primary copy, which matches the user's "falls back to tr". D-024 was amended (the copy languages follow the audience; `primary_language` issue). The re-run was **5/5**, with every hygiene check ok (`docs/evals/2026-11-28-haiku-5-5-languages.txt`).
+  - **Strict grammar:** propose with the 4 extra fields still fits.
+  - **The cassette** was re-recorded (2 turns). A stale `cassette-turn-3.sse` had to be deleted by hand, because the recorder doesn't remove old turns (small follow-up).
+  - **Seen once under load:** `TestWalkingSkeleton` ("the reconciler had to recover messages"). Callbacks arrived after the reconciler; 2/2 on re-run on both the branch and main.
+  - **Open:** `GET …/proposal` (Reset to Claude's draft) doesn't return the alt fields yet; goes into the FE task.
 
 - **2026-11-28 — FE3a merged (sign-in); a real campaign through the stack with Claude Haiku 5.5.**
   - **FE3a:**
