@@ -551,11 +551,26 @@ func (w *Worker) promote(ctx context.Context, log *slog.Logger, job *river.Job[q
 // with a reason, and cancels the job: retrying cannot help. It does nothing to
 // a campaign that is no longer on this job's schedule.
 func (w *Worker) revertSchedule(ctx context.Context, log *slog.Logger, args queue.MaterializeArgs, reason, result string, cause error) error {
-	reverted := false
+	reverted, failed := false, false
+	var stopped int64
 	err := w.store.InTx(ctx, func(tx pgx.Tx) error {
-		reverted = false
+		reverted, failed = false, false
 		cur, err := w.store.GetCampaignForUpdate(ctx, tx, args.CampaignID)
 		if err != nil {
+			return err
+		}
+		if cur.Status == domain.StatusApproving && sameSchedule(cur.ScheduleID, args.ScheduleID) {
+			// The other channel promoted the campaign while this job was
+			// counting, so this channel will never materialise. Returning to a
+			// draft is no longer possible, and a quiet cancel would leave the
+			// campaign approving for ever: fail it, as the send-now path does
+			// on the same error.
+			failed = true
+			reason := failureText(cause)
+			if err := w.store.TransitionCampaign(ctx, tx, cur.ID, domain.StatusApproving, domain.StatusFailed, domain.CampaignPatch{FailureReason: &reason}); err != nil {
+				return err
+			}
+			stopped, err = w.store.FailQueuedMessages(ctx, tx, cur.ID, CodeCampaignFailed)
 			return err
 		}
 		if cur.Status != domain.StatusScheduled || !sameSchedule(cur.ScheduleID, args.ScheduleID) {
@@ -567,10 +582,26 @@ func (w *Worker) revertSchedule(ctx context.Context, log *slog.Logger, args queu
 	if err != nil {
 		return fmt.Errorf("return campaign %s to a draft: %w", args.CampaignID, err)
 	}
+	if failed {
+		w.m.pages.WithLabelValues(string(args.Channel), pageCampaignFailed).Inc()
+		log.ErrorContext(ctx, "the other channel started the scheduled campaign and this one could not load its audience; the campaign is marked failed",
+			slog.Int64("queued_messages_failed", stopped))
+		return river.JobCancel(cause)
+	}
 	if !reverted {
 		return w.stale(ctx, log, args, "")
 	}
 	w.m.promotions.WithLabelValues(result).Inc()
 	log.ErrorContext(ctx, "the scheduled campaign could not start; it is a draft again", slog.String("reason", reason))
 	return river.JobCancel(cause)
+}
+
+// failureText is the campaign's failure reason for an audience that could not
+// be loaded, worded like the export path's.
+func failureText(cause error) string {
+	var invalid *crmclient.InvalidRuleError
+	if errors.As(cause, &invalid) {
+		return "the audience rule was rejected: " + ruleProblems(invalid)
+	}
+	return fmt.Sprintf("the audience could not be loaded: %v", cause)
 }

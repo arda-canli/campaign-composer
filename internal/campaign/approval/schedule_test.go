@@ -843,3 +843,56 @@ func TestScheduled_ARuleTheCrmNowRejectsReturnsTheCampaignToADraft(t *testing.T)
 		t.Errorf("campaign = %s, reason %q; want a draft with schedule_rule_rejected", got.Status, got.FailureReason)
 	}
 }
+
+// The other channel promoted the campaign while this job was counting, then
+// the count failed for good. Cancelling quietly would leave this channel
+// unmaterialised and the campaign approving for ever, so it fails the campaign
+// as the send-now path does on the same error.
+func TestScheduled_ACountThatFailsForGoodAfterTheOtherChannelPromotedFailsTheCampaign(t *testing.T) {
+	for name, countErr := range map[string]error{
+		"the crm never answers": errors.New("crm: connection refused"),
+		"the rule is rejected":  &crmclient.InvalidRuleError{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			scheduled := f.scheduleAt(t, f.draft(t, 1, draftSpec{}), f.inTwoHours())
+			f.crm.countErr = countErr
+			promoted := false
+			f.crm.onCount = func() {
+				if promoted {
+					return
+				}
+				promoted = true
+				// Channel A's promotion lands while this job is counting, and
+				// its first page has already queued a message.
+				err := f.Store.InTx(t.Context(), func(tx pgx.Tx) error {
+					if err := f.Store.TransitionCampaign(t.Context(), tx, scheduled.ID, domain.StatusScheduled, domain.StatusApproving, domain.CampaignPatch{}); err != nil {
+						return err
+					}
+					_, err := f.Store.InsertMessages(t.Context(), tx, []domain.Message{campaigntest.Message(scheduled.ID, 1, sms, domain.StateQueued)})
+					return err
+				})
+				if err != nil {
+					t.Error(err)
+				}
+			}
+			w := f.worker(t)
+
+			err := w.Work(t.Context(), job(queue.MaterializeArgs{CampaignID: scheduled.ID, Channel: email, ScheduleID: scheduled.ScheduleID}, 12))
+
+			var cancel *rivertype.JobCancelError
+			if !errors.As(err, &cancel) {
+				t.Errorf("err = %v, want the job cancelled", err)
+			}
+			if got := f.campaign(t, scheduled.ID); got.Status != domain.StatusFailed || got.FailureReason == "" {
+				t.Errorf("campaign = %s, reason %q; want failed with a reason, not approving for ever", got.Status, got.FailureReason)
+			}
+			if n := f.messageCount(t, scheduled.ID, sms, domain.StateQueued); n != 0 {
+				t.Errorf("%d messages are still queued", n)
+			}
+			if n := f.messageCount(t, scheduled.ID, sms, domain.StateFailed); n != 1 {
+				t.Errorf("failed messages = %d, want the queued one failed", n)
+			}
+		})
+	}
+}
