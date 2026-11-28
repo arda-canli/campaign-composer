@@ -8,8 +8,8 @@
 //    scripted 429 jam. play() runs it again.
 // The belt is drawn by the motion module inside the empty track, so Vue never patches it.
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { conveyor, conveyorFollow, format, type ConveyorController, type ConveyorFollower, type FollowTicketInfo, type RetryTicket } from '@/motion'
-import { common } from '@/i18n'
+import { conveyor, conveyorFollow, format, type ConveyorController, type ConveyorFollower, type ConveyorLabels, type FollowTicketInfo, type RetryTicket } from '@/motion'
+import { common, locale } from '@/i18n'
 import DpFlap from './DpFlap.vue'
 import { m } from './messages'
 
@@ -57,6 +57,11 @@ const shown = ref(props.mode === 'replay' ? props.total : Math.min(props.sent, p
 const pad = computed(() => String(Math.max(0, Math.floor(props.total))).length)
 const name = computed(() => props.title ?? common().channel[props.channel])
 // A ticket that can be clicked is a tab stop, so tickets are made clickable only for a screen that handles the click.
+// What the belt writes itself, in the language of the moment.
+const words = (): Partial<ConveyorLabels> => {
+  const { sms, email, ...rest } = m().conveyor
+  return { ...rest, channel: (c) => (c === 'sms' ? sms : email) }
+}
 const clickable = !!getCurrentInstance()?.vnode.props?.onTicket
 
 let follower: ConveyorFollower | null = null
@@ -69,6 +74,7 @@ onMounted(() => {
     replay = conveyor(el, {
       total: props.total,
       channel: props.channel,
+      labels: words(),
       initial: 'final',
       onTick: (n) => (shown.value = n),
       onEvent: (event, info) => emit('event', event, info),
@@ -83,6 +89,7 @@ onMounted(() => {
   }
   follower = conveyorFollow(el, {
     channel: props.channel,
+    labels: words(),
     onTick: (n) => (shown.value = n),
     onEvent: (event, info) => emit('event', event, info),
     ...(props.ratePerSec != null && { ratePerSec: props.ratePerSec }),
@@ -95,6 +102,14 @@ onMounted(() => {
 watch(
   () => [props.total, props.sent, props.paused, props.pauseText, props.done] as const,
   ([total, sent, paused, pauseText, done]) => follower?.update({ total, sent, paused, pauseText, done }),
+)
+
+watch(
+  () => locale(),
+  () => {
+    follower?.setLabels(words())
+    replay?.setLabels(words())
+  },
 )
 
 onBeforeUnmount(() => {

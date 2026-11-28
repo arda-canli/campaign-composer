@@ -16,7 +16,22 @@ export interface SlipStep {
 
 export type SlipPhase = 'start' | 'done'
 
+/** The words the slip writes itself. The default is English; a screen passes its own. */
+export interface SlipLabels {
+  /** The stamp of a finished row. */
+  done: string
+  /** The stamp of a failed row. */
+  failed: string
+  /** What a screen reader hears after a row that has not started. */
+  waiting: string
+  running: string
+}
+
+export const SLIP_LABELS: SlipLabels = { done: 'done', failed: 'failed', waiting: 'waiting', running: 'running' }
+
 export interface SlipOptions {
+  /** The words the replay's stamps use (default English). */
+  labels?: Partial<SlipLabels>
   /** Playback seconds per real second (default 1). */
   timeScale?: number
   /** Shortest step on screen, seconds (default 0.25). */
@@ -52,7 +67,7 @@ function fmtMs(ms: number): string {
   return ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s'
 }
 
-function slipRow(step: SlipStep): HTMLElement {
+function slipRow(step: SlipStep, words: SlipLabels = SLIP_LABELS): HTMLElement {
   const li = mk('li', 'dp-slip__row')
   li.setAttribute('data-state', step.state || 'done')
   if (step.ms != null) li.setAttribute('data-ms', String(step.ms))
@@ -62,7 +77,7 @@ function slipRow(step: SlipStep): HTMLElement {
   if (step.tool) body.appendChild(mk('code', 'dp-slip__tool', step.tool))
   body.appendChild(mk('span', 'dp-slip__label', step.label || step.tool || ''))
   const time = mk('span', 'dp-slip__time', step.ms != null ? fmtMs(+step.ms) : '')
-  const stamp = mk('span', 'dp-slip__stamp', step.stamp || (step.state === 'error' ? 'failed' : 'done'))
+  const stamp = mk('span', 'dp-slip__stamp', step.stamp || (step.state === 'error' ? words.failed : words.done))
   stamp.setAttribute('aria-hidden', 'true')
   li.appendChild(hole)
   li.appendChild(body)
@@ -87,7 +102,7 @@ export function slip(list: HTMLElement | null | undefined, steps: readonly SlipS
   const given = Array.isArray(steps)
   if (given) {
     list.textContent = ''
-    steps.forEach((s) => list.appendChild(slipRow(s)))
+    steps.forEach((s) => list.appendChild(slipRow(s, { ...SLIP_LABELS, ...opts.labels })))
   }
   const rows = (Array.from(list.children) as HTMLElement[]).filter((c) => c.classList.contains('dp-slip__row'))
   const model: Row[] = rows.map((li, i) => {
@@ -183,12 +198,14 @@ export interface SlipFollower {
    * `instant` draws without motion, for rows that were already there (a reopened screen).
    */
   sync(rows: readonly SlipRow[], opts?: { instant?: boolean }): void
+  /** Changes the words and repaints the rows that are there; later rows use them too. */
+  setLabels(labels: Partial<SlipLabels>): void
   /** Stops drawing: a late sync does nothing. The rows stay as they are. */
   destroy(): void
 }
 
 // What a screen reader hears after the label: the hole and the stamp are drawings.
-const STATE_WORDS: Record<SlipRowState, string> = { pending: ', waiting', running: ', running', done: ', done', error: ', failed' }
+const stateWords = (w: SlipLabels): Record<SlipRowState, string> => ({ pending: ', ' + w.waiting, running: ', ' + w.running, done: ', ' + w.done, error: ', ' + w.failed })
 
 const settledState = (state: SlipRowState): boolean => state === 'done' || state === 'error'
 
@@ -202,14 +219,14 @@ function setAttr(el: Element, name: string, value: string | null): void {
   } else if (el.getAttribute(name) !== value) el.setAttribute(name, value)
 }
 
-function paintRow(li: HTMLElement, row: SlipRow): void {
+function paintRow(li: HTMLElement, row: SlipRow, words: SlipLabels): void {
   const settled = settledState(row.state)
   setAttr(li, 'data-state', row.state)
   setAttr(li, 'data-ms', settled && row.ms != null ? String(row.ms) : null)
   setText(li.querySelector('.dp-slip__label'), row.label || row.tool)
   setText(li.querySelector('.dp-slip__time'), settled && row.ms != null ? fmtMs(row.ms) : '')
-  setText(li.querySelector('.dp-slip__stamp'), row.stamp || (row.state === 'error' ? 'failed' : 'done'))
-  setText(li.querySelector('.dp-slip__body > .dp-sr'), STATE_WORDS[row.state])
+  setText(li.querySelector('.dp-slip__stamp'), row.stamp || (row.state === 'error' ? words.failed : words.done))
+  setText(li.querySelector('.dp-slip__body > .dp-sr'), stateWords(words)[row.state])
 }
 
 /**
@@ -219,8 +236,9 @@ function paintRow(li: HTMLElement, row: SlipRow): void {
  * the states and draws nothing else.
  * @param list The <ol class="dp-slip__rows">.
  */
-export function slipFollow(list: HTMLElement | null | undefined): SlipFollower {
-  if (!list || typeof document === 'undefined') return { sync() {}, destroy() {} }
+export function slipFollow(list: HTMLElement | null | undefined, opts: { labels?: Partial<SlipLabels> } = {}): SlipFollower {
+  if (!list || typeof document === 'undefined') return { sync() {}, setLabels() {}, destroy() {} }
+  let words: SlipLabels = { ...SLIP_LABELS, ...opts.labels }
   const rows: Array<{ key: string; li: HTMLElement; row: SlipRow }> = []
   let destroyed = false
   const stampIn = (li: HTMLElement): void => {
@@ -237,15 +255,15 @@ export function slipFollow(list: HTMLElement | null | undefined): SlipFollower {
         const held = rows[i]!
         const row = next[i]!
         const was = held.row.state
-        paintRow(held.li, row)
+        paintRow(held.li, row, words)
         held.row = { ...row }
         if (animate && row.state !== was && settledState(row.state)) stampIn(held.li)
       }
       for (let i = keep; i < next.length; i++) {
         const row = next[i]!
-        const li = slipRow({ tool: row.tool, label: row.label, state: 'done' })
+        const li = slipRow({ tool: row.tool, label: row.label, state: 'done' }, words)
         li.querySelector('.dp-slip__body')?.appendChild(mk('span', 'dp-sr'))
-        paintRow(li, row)
+        paintRow(li, row, words)
         list.appendChild(li)
         // A copy: a store changes its rows in place, and the next sync must still see what this one drew.
         rows.push({ key: row.key, li, row: { ...row } })
@@ -256,6 +274,11 @@ export function slipFollow(list: HTMLElement | null | undefined): SlipFollower {
       }
       if (next.some((r) => !settledState(r.state))) setAttr(list, 'aria-busy', 'true')
       else setAttr(list, 'aria-busy', null)
+    },
+    setLabels(next) {
+      words = { ...SLIP_LABELS, ...next }
+      if (destroyed) return
+      for (const r of rows) paintRow(r.li, r.row, words)
     },
     destroy() {
       destroyed = true
