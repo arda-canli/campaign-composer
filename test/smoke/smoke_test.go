@@ -457,6 +457,13 @@ func TestSmoke_BriefToDelivered(t *testing.T) {
 		if status, _, _ := c.call(http.MethodPost, "/internal/delivery-events/sms", map[string]string{}); status != http.StatusNotFound {
 			t.Fatalf("POST /internal/delivery-events/sms through nginx = %d, want 404", status)
 		}
+		// Metrics and readiness are internal; they must not fall through to
+		// the SPA's index.html with a 200.
+		for _, path := range []string{"/metrics", "/readyz"} {
+			if status, _, _ := c.call(http.MethodGet, path, nil); status != http.StatusNotFound {
+				t.Fatalf("GET %s through nginx = %d, want 404", path, status)
+			}
+		}
 	})
 
 	tl.step("POST /v1/session signs in", func() {
