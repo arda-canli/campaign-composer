@@ -92,6 +92,16 @@ type AudienceCount struct {
 	Total, SMS, Email, Both int
 	MaxFirstNameLen         struct{ SMS, Email int }
 	NonGSMNames             struct{ SMS, Email int }
+	// Languages splits the audience by language: only the languages present,
+	// the largest first, then by language. Never nil.
+	Languages []LanguageCount
+}
+
+// LanguageCount is how many of the audience speak Language, and how many of
+// those have consented to each channel.
+type LanguageCount struct {
+	Language          string
+	Total, SMS, Email int
 }
 
 // nonGSMName is the SQL test that a first name has a character outside GSM-7:
@@ -145,10 +155,32 @@ func (s *Store) Count(ctx context.Context, r segment.Rule, now time.Time) (Audie
 		return AudienceCount{}, err
 	}
 
-	var out AudienceCount
+	out := AudienceCount{Languages: []LanguageCount{}}
 	err = s.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, q, a...).Scan(&out.Total, &out.SMS, &out.Email, &out.Both,
-			&out.MaxFirstNameLen.SMS, &out.MaxFirstNameLen.Email, &out.NonGSMNames.SMS, &out.NonGSMNames.Email)
+		rows, err := tx.Query(ctx, q, a...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				perLanguage bool
+				l           LanguageCount
+				c           AudienceCount
+			)
+			if err := rows.Scan(&perLanguage, &l.Language, &c.Total, &c.SMS, &c.Email, &c.Both,
+				&c.MaxFirstNameLen.SMS, &c.MaxFirstNameLen.Email, &c.NonGSMNames.SMS, &c.NonGSMNames.Email); err != nil {
+				return err
+			}
+			if perLanguage {
+				l.Total, l.SMS, l.Email = c.Total, c.SMS, c.Email
+				out.Languages = append(out.Languages, l)
+				continue
+			}
+			langs := out.Languages
+			out, out.Languages = c, langs
+		}
+		return rows.Err()
 	})
 	if err != nil {
 		return AudienceCount{}, fmt.Errorf("store: count audience: %w", err)
@@ -177,11 +209,15 @@ func countQuery(r segment.Rule, now time.Time) (string, args, error) {
 	// MATERIALIZED makes Postgres evaluate the two consent predicates once
 	// per audience row. Without it the planner folds them into every FILTER
 	// below and runs each subquery two or three times over.
+	//
+	// GROUPING SETS gives the audience's totals (one row, even for an empty
+	// audience) and one row per language present from the same pass, so the
+	// per-language numbers always add up to the totals.
 	return `WITH audience AS MATERIALIZED (
-	          SELECT char_length(c.first_name) AS name_len, ` + nonGSMName("c.first_name", pattern) + ` AS non_gsm,
+	          SELECT c.language, char_length(c.first_name) AS name_len, ` + nonGSMName("c.first_name", pattern) + ` AS non_gsm,
 	                 ` + sms + ` AS sms, ` + email + ` AS email
 	          FROM customers c WHERE ` + where + `)
-	        SELECT count(*),
+	        SELECT grouping(language) = 0, COALESCE(language, ''), count(*),
 	               count(*) FILTER (WHERE sms),
 	               count(*) FILTER (WHERE email),
 	               count(*) FILTER (WHERE sms AND email),
@@ -189,7 +225,9 @@ func countQuery(r segment.Rule, now time.Time) (string, args, error) {
 	               COALESCE(max(name_len) FILTER (WHERE email), 0),
 	               count(*) FILTER (WHERE sms AND non_gsm),
 	               count(*) FILTER (WHERE email AND non_gsm)
-	        FROM audience`, a, nil
+	        FROM audience
+	        GROUP BY GROUPING SETS ((), (language))
+	        ORDER BY grouping(language) DESC, count(*) DESC, language`, a, nil
 }
 
 // Sample returns up to limit (1..10) customers of the audience, for Claude to

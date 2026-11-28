@@ -62,6 +62,11 @@ func TestAgainstTheRealCRM_Audience(t *testing.T) {
 			MaxFirstNameLen: crmclient.ChannelInts{SMS: 5, Email: 5},
 			// Ayşe and İlker, on both channels.
 			NonGSMNames: &crmclient.ChannelInts{SMS: 2, Email: 2},
+			// İlker is the one English speaker, on both channels.
+			Languages: []crmclient.LanguageCount{
+				{Language: "tr", Total: 3, SMS: 3, Email: 1},
+				{Language: "en", Total: 1, SMS: 1, Email: 1},
+			},
 		}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("(-want +got):\n%s", diff)

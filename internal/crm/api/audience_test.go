@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/arda-canli/campaign-composer/internal/crm/contract"
 	"github.com/arda-canli/campaign-composer/internal/segment"
@@ -77,7 +78,8 @@ func TestCount(t *testing.T) {
 		// Ayşe and İlker have letters outside GSM-7, and they are on both channels.
 		NonGSMNames: &contract.ChannelInts{SMS: 2, Email: 2},
 	}
-	if diff := cmp.Diff(want, got); diff != "" {
+	// The languages split has its own tests below.
+	if diff := cmp.Diff(want, got, cmpopts.IgnoreFields(contract.Count{}, "Languages")); diff != "" {
 		t.Errorf("count (-want +got):\n%s", diff)
 	}
 }
@@ -391,4 +393,53 @@ func TestFindCustomers_RejectsBadQueries(t *testing.T) {
 		expect(t, send(t, srv, http.MethodGet, "/v1/customers?query=ay", ""), http.StatusOK)
 		expect(t, send(t, srv, http.MethodGet, "/v1/customers?query="+strings.Repeat("a", 100), ""), http.StatusOK)
 	})
+}
+
+// The languages split is on the wire as an array of exact-shaped rows, and an
+// empty audience gets [] and not null: for a client, null means "an old CRM".
+func TestCount_LanguagesShapeOnTheWire(t *testing.T) {
+	srv := standard(t)
+	istanbul := `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]}}`
+
+	raw := expect(t, send(t, srv, http.MethodPost, "/v1/audience/count", istanbul), http.StatusOK)
+
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(raw.Body, &keys); err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(keys["languages"], &rows); err != nil || len(rows) == 0 {
+		t.Fatalf("languages = %s (%v), want a non-empty array", keys["languages"], err)
+	}
+	for _, k := range []string{"language", "total", "sms", "email"} {
+		if _, ok := rows[0][k]; !ok {
+			t.Errorf("language row %v lacks %q", rows[0], k)
+		}
+	}
+	if len(rows[0]) != 4 {
+		t.Errorf("language row has %d keys, want exactly 4", len(rows[0]))
+	}
+	got := decode[contract.Count](t, raw)
+	sum := 0
+	for _, l := range got.Languages {
+		sum += l.Total
+	}
+	if sum != got.Total {
+		t.Errorf("language totals add up to %d, want %d", sum, got.Total)
+	}
+}
+
+func TestCount_LanguagesEmptyAudienceIsAnEmptyArray(t *testing.T) {
+	srv := standard(t)
+	mars := `{"rule":{"conditions":[{"type":"attribute","field":"language","op":"in","values":["en"]},{"type":"attribute","field":"city","op":"in","values":["Bursa"]}]}}`
+
+	raw := expect(t, send(t, srv, http.MethodPost, "/v1/audience/count", mars), http.StatusOK)
+
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(raw.Body, &keys); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(keys["languages"]); got != `[]` {
+		t.Errorf("languages = %s, want []", got)
+	}
 }
