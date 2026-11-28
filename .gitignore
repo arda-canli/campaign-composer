@@ -6,3 +6,5 @@ dist/
 .DS_Store
 *.test
 *.out
+promo/composer-promo.mp4
+promo/soundtrack.wav

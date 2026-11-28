@@ -2,6 +2,15 @@
 
 Composer, yapay zekâ destekli bir pazarlama ajanıdır. Pazarlamacı kampanyada ne istediğini tek bir cümleyle yazar; Claude, Messages API üzerinden bir araç döngüsü (tool loop) çalıştırarak hedef kitleyi (doğrulanmış bir segment kuralı) ve SMS ile e-posta metinlerini önerir. Son kararı her zaman bir insan verir: metni inceler, gerekirse düzenler ve onaylar. Mesajlar hız sınırlı, idempotent bir kuyruk üzerinden kendi SMS ve e-posta servislerimize gider ve teslim durumu canlı izlenir.
 
+<!-- GitHub README içinde doğrudan gömülü video oynatıcı için:
+     docs/assets/composer-demo.mp4 (8 MB) dosyasını GitHub web arayüzünde bu README'ye veya bir Issue kutusuna sürükleyip bırakın;
+     oluşan https://github.com/user-attachments/assets/... bağlantısını aşağıdaki blok yerine tek satır olarak yapıştırın. -->
+<p align="center">
+  <a href="https://github.com/arda-canli/campaign-composer/blob/main/docs/assets/composer-demo.mp4">
+    <img src="docs/assets/demo-poster.png" alt="Composer Tanıtım Videosu (01:26)" width="100%">
+  </a>
+</p>
+
 Temel akış:
 - **Brief:** pazarlamacı isteğini doğal dille yazar.
 - **Hedef kitle:** Claude brief'i bir segment kuralına çevirir; arayüz bu kuralın kaç kişiye ulaştığını gösterir.
@@ -132,15 +141,9 @@ CI (`.github/workflows/ci.yml`) her push ve pull request'te çalışır: test Po
 
 ## Mimari
 
-```
- browser ──REST/SSE──▶ api ──────────────┐            ┌──▶ sms-service  ──(mock: simulated delivery)──┐
-                        │  approve: 1 tx │            │                                               │
-                        ▼                ▼            │                                               │
-                   Postgres (campaign db + River queue) ◀── worker ──paced, idempotent sends──▶ email-service
-                        ▲                             │   (consent re-check via crm)                  │
-                        └──── signed delivery callbacks ◀─────────────────────────────────────────────┘
-                   crm (own database) ◀── audience count / export / consent check
-```
+<p align="center">
+  <img src="docs/assets/architecture.png" alt="Composer Sistem Mimarisi: Tarayıcı, Go uygulaması (api + worker), Postgres + River kuyruğu, CRM, sms-service, email-service ve Claude API" width="100%">
+</p>
 
 - **Üç binary:** `app` (`api` ve `worker` rolleri), `crm` ve `provider` (tek imaj; sms-service ve email-service olarak çalışır). Bkz. D-005.
 - **Kuyruk, Postgres üzerinde River'dır** (D-006). Satırlar ve onlar üzerinde çalışan işler tek bir transaction içinde commit edilir.
@@ -228,16 +231,11 @@ Kimlikleriyle birlikte tam liste `rules.md` §1'dedir. Kararlar ve gerekçeleri 
 ## Henüz yapılmayanlar
 
 - **A/B varyantları (ek özellik B2), bilinçli olarak yapılmadı (D-025).** Mock sağlayıcıda açılma ve tıklama yoktur; bu yüzden bir varyant bölmesi yalnızca teslimi karşılaştırabilirdi, bu da hangi metnin daha iyi çalıştığı hakkında hiçbir şey söylemez.
-- **Kanal başına ~135 mesaj/sn'nin ötesine ölçeklemek,** hız ayarlayıcıda grup halinde slot ayırmayı (prototiplendi ve ölçüldü, birleştirilmedi) ve mesaj başına daha az commit'i gerektirir. Bkz. [Yük altında](#yük-altında).
-- **Canlı değerlendirme yalnızca Haiku 5.5 üzerinde koşuldu**, test harcamasını düşük tutmak için (`docs/evals/2026-11-28-haiku-5-5.txt`: 5 brief'in 5'i, $0.007; dil özelliğinden sonra `docs/evals/2026-11-28-haiku-5-5-languages.txt`: 5'te 5). Ürünün varsayılanı `claude-opus-5-5`'tir (`LLM_MODEL`) ve kapsamlı biçimde değerlendirilmedi.
 - **UAT modu, bilinçli olarak ertelendi (D-021):** izin listesindeki bir gelen kutusuna Resend üzerinden gerçek e-posta, SMS ise yine mock. Plan:
   - aynı mesajlaşma sözleşmesi arkasında bir Resend sürücüsü (her serviste bir `prod` modu yeri zaten var)
   - yalnızca `email-service`'e dışarıya bir yol açan bir `compose.uat.yml` katmanı
   - izin listesinin servisin içinde uygulanması
   - Resend'in imzalı webhook'larının bizim teslim geri çağrılarımıza eşlenmesi
-- **Tek tıkla abonelikten çıkma** (RFC 8058 `List-Unsubscribe` başlıkları ve bir izin geri çekme yolu): Gmail'in ve Outlook'un toplu gönderici kuralları bunu ister, İYS de aynı kanalda izin geri çekme imkânı şart koşar. Henüz yapılmadı.
-- **Sunucunun yazdığı birkaç cümle Türkçe arayüzde İngilizce kalır.** Arayüz, sunucunun mesajlarını değişmeyen kodlarına göre çevirir (problem kodları, öneri sorunları ve uyarıları, teslim hatası nedenleri). Türkçesi olmayan cümleler sunucunun yazdığı gibi gösterilir: segment kuralı doğrulama hataları, başarısız bir kampanyanın `failure_reason` alanı ve her yeni kod. Go API'sinin kendisi yalnızca İngilizcedir. Yalnızca geliştirmede kullanılan bileşen galerisi İngilizcedir.
-- **Bir oluşturma koşusunu durdurmak** yalnızca onu çalıştıran api sürecinde işe yarar. Compose'daki tek api süreci için bu geçerlidir, ancak çok süreçli bir dağıtımda iptal isteğinin kilidi (lease) tutan sürece yönlendirilmesi gerekir.
 - **Bilinen sınırlar (ölçüldükçe belgelenecek):**
   - **Nadir durum uyuşmazlığı.** Kaybolan bir ack'in ardından, yeniden denemeden önce izin geri çekilirse mesaj atlandı (skipped) olarak kaydedilir; oysa sağlayıcı onu çoktan teslim etmiş olabilir. Kimse iki kez mesaj almaz.
   - **Worker'ın sert bir çöküşünden** sonra gönderim hızı, öldürülmesinden yaklaşık 13 sn sonra geri gelir. Öldüğü anda çalışan birkaç iş (tam boyutta 10) bir kurtarma penceresi (`RESCUE_STUCK_AFTER`, 60 sn) bekler, sonra mükerrer olmadan tamamlanır. Düzgün bir yeniden başlatmanın maliyeti yoktur.
