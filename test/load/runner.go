@@ -124,6 +124,19 @@ type campaignRun struct {
 	establishedS     float64
 	apiPoll          []apiPoint
 	nginxLog         nginxSummary
+	// rtt measures the pacer's second look at the clock while the run is on;
+	// rttReport is its summary, taken when the run has ended.
+	rtt       *rttProbe
+	rttReport rttReport
+}
+
+// stopRTT ends the round-trip probe once and keeps its report.
+func (r *campaignRun) stopRTT() {
+	if r.rtt == nil {
+		return
+	}
+	r.rttReport = r.rtt.finish()
+	r.rtt = nil
 }
 
 type apiPoint struct {
@@ -159,10 +172,12 @@ func (h *harness) runCampaign(ctx context.Context, sc *scenario, index int) (*ca
 	h.log.Printf("%s run %d: campaign %s, audience %d customers, %d by SMS, %d by email", sc.Name, index, r.id, draft.Audience.Total, r.audience["sms"], r.audience["email"])
 
 	r.before = h.scrape(ctx)
-	if r.mon, err = startMonitor(ctx, h.stack, r.id, 1500*time.Millisecond); err != nil {
+	if r.mon, err = startMonitor(ctx, h.stack, r.id, 1500*time.Millisecond, sc.Kill != nil); err != nil {
 		return nil, err
 	}
 	r.host = startHostMonitor(ctx, 12*time.Second)
+	r.rtt = startRTTProbe(ctx, h.log.Printf)
+	defer r.stopRTT() // an early return must not leave a probe container on the network
 
 	var viewerWG sync.WaitGroup
 	viewerCtx, stopViewers := context.WithCancel(ctx)
@@ -267,6 +282,7 @@ loop:
 		r.containerViewers = rep
 	}
 	stopPoll()
+	r.stopRTT()
 	r.nginxLog = h.nginxLog(ctx, r.approveHost.Add(-5*time.Second))
 	// One more reading of the system after the end, then stop.
 	time.Sleep(3 * time.Second)

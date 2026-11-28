@@ -1,0 +1,136 @@
+03:36:35 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+03:37:52 reset: up in 1m14s
+03:37:52 clock: VM minus host = 69ms (best round trip 157ms)
+03:37:57 warmup-r5-sms-service run 1: campaign 01a21f96-5bd5-79cb-a963-05fcb056d9bb, audience 1473 customers, 1185 by SMS, 1041 by email
+03:37:58 warmup-r5-sms-service run 1: approved
+03:38:23 warm-up campaign 01a21f96-5bd5-79cb-a963-05fcb056d9bb done
+03:38:23 r5-sms-service run 1: campaign 01a21f96-c27f-7671-bc13-9b7a105993a1, audience 73359 customers, 59119 by SMS, 51762 by email
+03:38:24 r5-sms-service run 1: approved
+03:40:05 r5-sms-service run 1: consent withdrawn for 539 customers (200 head of the queue, 339 random) in 829ms; failures 0
+03:41:37 r5-sms-service run 1: killed sms-service at 30% (sending 7, river running map[send_email:63 send_sms:64])
+03:41:48 r5-sms-service run 1: sms-service started again 11.1s after the kill
+03:50:16   ok   F4.completed                       status "completed"
+03:50:16   ok   F4.terminal.sms                    audience 59119, states map[delivered:58094 skipped:442 undelivered:583], in flight 0
+03:50:16   ok   S1.provider.channel.sms            max_in_any_second 93 (cap 100, margin 7), over 59862 stored messages
+03:50:16   ok   S1.provider.recomputed.sms         0 of 58677 sliding windows over 100; busiest 93 (margin 7)
+03:50:16   ok   S1.provider.campaign.sms           provider 93 (cap 100), recomputed 93, on 58677 rows
+03:50:16   ok   S1.attempts.sms                    0 of 58682 sliding windows over 100; busiest 93 (margin 7)
+03:50:16   ok   S1.sender-bound.sms                busiest 93, bound 95 (margin 2); 0 of 58682 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.94 ms over 16434 probe samples (with the worst sample, 51.79 ms, the bound would be 99)
+03:50:16   ok   S2.duplicates.sms                  accepted 58677, duplicate_recipients 0, max_per_recipient 1
+03:50:16   ok   S2.reconcile.sms                   provider rows 58677 (stats say 58677); matched 58677; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+03:50:16   ok   F4.terminal.email                  audience 51762, states map[delivered:50859 skipped:375 undelivered:528], in flight 0
+03:50:16   ok   S1.provider.channel.email          max_in_any_second 94 (cap 100, margin 6), over 52428 stored messages
+03:50:16   ok   S1.provider.recomputed.email       0 of 51387 sliding windows over 100; busiest 94 (margin 6)
+03:50:16   ok   S1.provider.campaign.email         provider 94 (cap 100), recomputed 94, on 51387 rows
+03:50:16   ok   S1.attempts.email                  0 of 51387 sliding windows over 100; busiest 93 (margin 7)
+03:50:16   ok   S1.sender-bound.email              busiest 93, bound 95 (margin 2); 0 of 51387 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.94 ms over 16434 probe samples (with the worst sample, 51.79 ms, the bound would be 99)
+03:50:16   ok   S2.duplicates.email                accepted 51387, duplicate_recipients 0, max_per_recipient 1
+03:50:16   ok   S2.reconcile.email                 provider rows 51387 (stats say 51387); matched 51387; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+03:50:16   ok   S2.sum.sms                         channel-wide 59862, sum over 2 campaigns 59862
+03:50:16   ok   S2.sum.email                       channel-wide 52428, sum over 2 campaigns 52428
+03:50:16   ok   A2.withdrawn.sms                   508 withdrawn on this channel: map[sent_before_withdrawal:66 skipped_clean:442]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+03:50:16   ok   A2.withdrawn.email                 469 withdrawn on this channel: map[sent_before_withdrawal:94 skipped_clean:375]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+03:50:16   ok   A2.withdrawn.all                   539 patched, 0 failed, read back withdrawn: true
+03:50:16   ok   A2.untouched                       0 other consent rows changed since the approval
+03:50:16   ok   A2.approval.sms                    58677 rows checked, 0 without consent []
+03:50:16   ok   A2.approval.email                  51387 rows checked, 0 without consent []
+03:50:16   ok   R5.vacuous                         messages in sending 7, River running jobs map[send_email:63 send_sms:64]
+03:50:16   ok   R5.recovered.sms                   baseline 90.0/s; dipped true; back after 16.7 s (outage 16 s)
+03:50:16   ok   R5.no-unavailable-failures         0 failed for an unavailable dependency, 0 failed in all
+03:50:16   ok   R5.no-failures                     0 failed
+03:50:16   ok   R5.status-unknown                  0 status_unknown
+03:50:16   ok   R5.breaker.sms                     sender_not_sent_total 5; 11 samples with the channel paused; sender_channel_paused_total 0 (it counts 429 pauses only)
+03:50:16   ok   R5.river-attempts.sms              highest attempt seen on queue send_sms: 1 (sampled every 1.5 s, plus a final read)
+03:50:16   ok   R5.recovered-from-return.sms       5.5 s after the service was started again (baseline 90.0/s)
+03:50:16   ok   R5.fairness.email                  88.9/s during the outage window (11.1 s), against a pre-kill median of 90.0/s
+03:50:16 r5-sms-service run 1: every assertion held
+03:50:16 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+03:51:32 reset: up in 1m14s
+03:51:33 clock: VM minus host = 73ms (best round trip 161ms)
+03:51:37 warmup-r5-worker run 1: campaign 01a21fa2-dfd3-7b42-94b4-13f9c9de67dc, audience 1473 customers, 1185 by SMS, 1041 by email
+03:51:38 warmup-r5-worker run 1: approved
+03:52:03 warm-up campaign 01a21fa2-dfd3-7b42-94b4-13f9c9de67dc done
+03:52:04 r5-worker run 1: campaign 01a21fa3-46cb-77d4-889a-6f5efd59a7b0, audience 73359 customers, 59119 by SMS, 51762 by email
+03:52:05 r5-worker run 1: approved
+03:53:45 r5-worker run 1: consent withdrawn for 553 customers (200 head of the queue, 353 random) in 592ms; failures 0
+03:55:17 r5-worker run 1: killed worker at 30% (sending 0, river running map[send_email:49 send_sms:63])
+03:55:30 r5-worker run 1: worker started again 12.5s after the kill
+04:03:45   ok   F4.completed                       status "completed"
+04:03:45   ok   F4.terminal.sms                    audience 59119, states map[delivered:58067 skipped:444 undelivered:608], in flight 0
+04:03:45   ok   S1.provider.channel.sms            max_in_any_second 94 (cap 100, margin 6), over 59860 stored messages
+04:03:45   ok   S1.provider.recomputed.sms         0 of 58675 sliding windows over 100; busiest 94 (margin 6)
+04:03:45   ok   S1.provider.campaign.sms           provider 94 (cap 100), recomputed 94, on 58675 rows
+04:03:45   ok   S1.attempts.sms                    0 of 58675 sliding windows over 100; busiest 93 (margin 7)
+04:03:45   ok   S1.sender-bound.sms                busiest 93, bound 95 (margin 2); 0 of 58675 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.85 ms over 16227 probe samples (with the worst sample, 38.61 ms, the bound would be 98)
+04:03:45   ok   S2.duplicates.sms                  accepted 58675, duplicate_recipients 0, max_per_recipient 1
+04:03:45   ok   S2.reconcile.sms                   provider rows 58675 (stats say 58675); matched 58675; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+04:03:45   ok   F4.terminal.email                  audience 51762, states map[delivered:50882 skipped:378 undelivered:502], in flight 0
+04:03:45   ok   S1.provider.channel.email          max_in_any_second 93 (cap 100, margin 7), over 52425 stored messages
+04:03:45   ok   S1.provider.recomputed.email       0 of 51384 sliding windows over 100; busiest 93 (margin 7)
+04:03:45   ok   S1.provider.campaign.email         provider 93 (cap 100), recomputed 93, on 51384 rows
+04:03:45   ok   S1.attempts.email                  0 of 51384 sliding windows over 100; busiest 93 (margin 7)
+04:03:45   ok   S1.sender-bound.email              busiest 93, bound 95 (margin 2); 0 of 51384 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.85 ms over 16227 probe samples (with the worst sample, 38.61 ms, the bound would be 98)
+04:03:45   ok   S2.duplicates.email                accepted 51384, duplicate_recipients 0, max_per_recipient 1
+04:03:45   ok   S2.reconcile.email                 provider rows 51384 (stats say 51384); matched 51384; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+04:03:45   ok   S2.sum.sms                         channel-wide 59860, sum over 2 campaigns 59860
+04:03:45   ok   S2.sum.email                       channel-wide 52425, sum over 2 campaigns 52425
+04:03:45   ok   A2.withdrawn.sms                   521 withdrawn on this channel: map[sent_before_withdrawal:77 skipped_clean:444]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+04:03:45   ok   A2.withdrawn.email                 484 withdrawn on this channel: map[sent_before_withdrawal:105 sent_within_g_after_withdrawal:1 skipped_clean:378]; max lag after the withdrawal 103 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+04:03:45   ok   A2.withdrawn.all                   553 patched, 0 failed, read back withdrawn: true
+04:03:45   ok   A2.untouched                       0 other consent rows changed since the approval
+04:03:45   ok   A2.approval.sms                    58675 rows checked, 0 without consent []
+04:03:45   ok   A2.approval.email                  51384 rows checked, 0 without consent []
+04:03:45   ok   R5.vacuous                         messages in sending 0, River running jobs map[send_email:49 send_sms:63]
+04:03:45   ok   R5.recovered.sms                   baseline 90.0/s; dipped true; back after 13.3 s (outage 13 s)
+04:03:45   ok   R5.recovered.email                 baseline 90.0/s; dipped true; back after 13.3 s (outage 13 s)
+04:03:45   ok   R5.no-unavailable-failures         0 failed for an unavailable dependency, 0 failed in all
+04:03:45   ok   R5.no-failures                     0 failed
+04:03:45   ok   R5.status-unknown                  0 status_unknown
+04:03:45 r5-worker run 1: every assertion held
+04:03:45 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+04:05:01 reset: up in 1m14s
+04:05:02 clock: VM minus host = 73ms (best round trip 166ms)
+04:05:07 warmup-r5-api run 1: campaign 01a21faf-3a8b-7f3b-8748-fbacef0f52f5, audience 1473 customers, 1185 by SMS, 1041 by email
+04:05:08 warmup-r5-api run 1: approved
+04:05:33 warm-up campaign 01a21faf-3a8b-7f3b-8748-fbacef0f52f5 done
+04:05:33 r5-api run 1: campaign 01a21faf-a14c-728e-a086-e606dd49cd13, audience 73359 customers, 59119 by SMS, 51762 by email
+04:05:37 r5-api run 1: approved
+04:07:15 r5-api run 1: consent withdrawn for 544 customers (200 head of the queue, 344 random) in 598ms; failures 0
+04:08:49 r5-api run 1: killed api at 30% (sending 0, river running map[send_email:90 send_sms:88])
+04:09:01 r5-api run 1: api started again 12.7s after the kill
+04:17:05   ok   F4.completed                       status "completed"
+04:17:05   ok   F4.terminal.sms                    audience 59119, states map[delivered:58099 skipped:440 undelivered:580], in flight 0
+04:17:05   ok   S1.provider.channel.sms            max_in_any_second 97 (cap 100, margin 3), over 59864 stored messages
+04:17:05   ok   S1.provider.recomputed.sms         0 of 58679 sliding windows over 100; busiest 97 (margin 3)
+04:17:05   ok   S1.provider.campaign.sms           provider 97 (cap 100), recomputed 97, on 58679 rows
+04:17:05   ok   S1.attempts.sms                    0 of 58679 sliding windows over 100; busiest 97 (margin 3)
+04:17:05   FAIL S1.sender-bound.sms                busiest 97, bound 95 (margin -2); 28 of 58679 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.99 ms over 16060 probe samples (with the worst sample, 52.65 ms, the bound would be 99)
+04:17:05   ok   S2.duplicates.sms                  accepted 58679, duplicate_recipients 0, max_per_recipient 1
+04:17:05   ok   S2.reconcile.sms                   provider rows 58679 (stats say 58679); matched 58679; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+04:17:05   ok   F4.terminal.email                  audience 51762, states map[delivered:50840 skipped:386 undelivered:536], in flight 0
+04:17:05   ok   S1.provider.channel.email          max_in_any_second 97 (cap 100, margin 3), over 52417 stored messages
+04:17:05   ok   S1.provider.recomputed.email       0 of 51376 sliding windows over 100; busiest 97 (margin 3)
+04:17:05   ok   S1.provider.campaign.email         provider 97 (cap 100), recomputed 97, on 51376 rows
+04:17:05   ok   S1.attempts.email                  0 of 51376 sliding windows over 100; busiest 97 (margin 3)
+04:17:05   FAIL S1.sender-bound.email              busiest 97, bound 95 (margin -2); 31 of 51376 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.99 ms over 16060 probe samples (with the worst sample, 52.65 ms, the bound would be 99)
+04:17:05   ok   S2.duplicates.email                accepted 51376, duplicate_recipients 0, max_per_recipient 1
+04:17:05   ok   S2.reconcile.email                 provider rows 51376 (stats say 51376); matched 51376; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+04:17:05   ok   S2.sum.sms                         channel-wide 59864, sum over 2 campaigns 59864
+04:17:05   ok   S2.sum.email                       channel-wide 52417, sum over 2 campaigns 52417
+04:17:05   ok   A2.withdrawn.sms                   511 withdrawn on this channel: map[sent_before_withdrawal:71 skipped_clean:440]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+04:17:05   ok   A2.withdrawn.email                 480 withdrawn on this channel: map[sent_before_withdrawal:94 skipped_clean:386]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+04:17:05   ok   A2.withdrawn.all                   544 patched, 0 failed, read back withdrawn: true
+04:17:05   ok   A2.untouched                       0 other consent rows changed since the approval
+04:17:05   ok   A2.approval.sms                    58679 rows checked, 0 without consent []
+04:17:05   ok   A2.approval.email                  51376 rows checked, 0 without consent []
+04:17:05   ok   R5.vacuous                         messages in sending 0, River running jobs map[send_email:90 send_sms:88]
+04:17:05   ok   R5.no-unavailable-failures         0 failed for an unavailable dependency, 0 failed in all
+04:17:05   ok   R5.no-failures                     0 failed
+04:17:05   ok   R5.status-unknown                  0 status_unknown
+04:17:05   ok   F5.viewers.final                   20 of 20
+04:17:05   ok   F5.viewers.reconnected             20 breaks over 20 viewers, 20 reconnected, 20 with a first snapshot after the kill; connection errors map[http_502:82]
+04:17:05 r5-api run 1: ASSERTION FAILED
+load: ASSERTIONS FAILED:
+  r5-api: S1.sender-bound.sms: busiest 97, bound 95 (margin -2); 28 of 58679 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.99 ms over 16060 probe samples (with the worst sample, 52.65 ms, the bound would be 99)
+  r5-api: S1.sender-bound.email: busiest 97, bound 95 (margin -2); 31 of 51376 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 4.99 ms over 16060 probe samples (with the worst sample, 52.65 ms, the bound would be 99)
+exit status 1

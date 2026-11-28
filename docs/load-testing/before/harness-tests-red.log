@@ -1,0 +1,168 @@
+# Assertion-level red of the harness's pure logic (stubs returning zero values), before the code was written. Green: make test.
+
+## window and summary (first batch)
+--- FAIL: TestSummarize (0.00s)
+    --- FAIL: TestSummarize/odd_count (0.00s)
+        summary_test.go:23: Summarize([5 1 3]) = {Min:0 Median:0 Max:0}, want min 1 median 3 max 5
+    --- FAIL: TestSummarize/even_count_takes_the_mean_of_the_middle_two (0.00s)
+        summary_test.go:23: Summarize([4 1 2 3]) = {Min:0 Median:0 Max:0}, want min 1 median 2.5 max 4
+    --- FAIL: TestSummarize/single_value (0.00s)
+        summary_test.go:23: Summarize([7]) = {Min:0 Median:0 Max:0}, want min 7 median 7 max 7
+--- FAIL: TestSummarize_EmptyIsNaNNotZero (0.00s)
+    summary_test.go:32: Summarize(nil) = {Min:0 Median:0 Max:0}, want NaNs: a zero would read as a measurement
+--- FAIL: TestPercentile (0.00s)
+    summary_test.go:58: Percentile(1..100, 5) = 0, want 5
+    summary_test.go:58: Percentile(1..100, 50) = 0, want 50
+    summary_test.go:58: Percentile(1..100, 95) = 0, want 95
+    summary_test.go:58: Percentile(1..100, 99) = 0, want 99
+    summary_test.go:58: Percentile(1..100, 100) = 0, want 100
+    summary_test.go:58: Percentile(1..100, 0) = 0, want 1
+    summary_test.go:62: Percentile of one value = 0, want 42
+    summary_test.go:65: Percentile(nil) = 0, want NaN
+--- FAIL: TestSlidingWindow (0.00s)
+    --- FAIL: TestSlidingWindow/exactly_the_cap,_evenly_spread (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:100 Over:0 Windows:100}
+    --- FAIL: TestSlidingWindow/one_over_the_cap_but_a_full_second_apart (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:100 Over:0 Windows:101}
+    --- FAIL: TestSlidingWindow/101_events_inside_one_second (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:101 Over:1 Windows:101}
+    --- FAIL: TestSlidingWindow/a_burst_across_a_calendar-second_boundary (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:120 Over:60 Windows:120}
+    --- FAIL: TestSlidingWindow/two_events_exactly_one_second_apart (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:1 Over:0 Windows:2}
+    --- FAIL: TestSlidingWindow/two_events_999.999_ms_apart (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:2 Over:0 Windows:2}
+    --- FAIL: TestSlidingWindow/identical_timestamps_all_count (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:150 Over:150 Windows:150}
+    --- FAIL: TestSlidingWindow/unsorted_input (0.00s)
+        window_test.go:49: SlidingWindow = {Max:0 Over:0 Windows:0}, want {Max:4 Over:1 Windows:4}
+--- FAIL: TestSlidingWindow_WhereTheWorstWindowStarts (0.00s)
+    window_test.go:60: worst window = 0 at 0001-01-01 00:00:00 +0000 UTC, want 30 at 2027-01-15 08:00:05 +0000 UTC
+--- FAIL: TestSlidingWindow_AgreesWithBruteForce (0.00s)
+    window_test.go:86: round 0 (n=70 cap=100): got {Max:0 Over:0 Windows:0}, brute force {Max:25 Over:0 Windows:70}
+--- FAIL: TestPerSecond (0.00s)
+    window_test.go:116: first second = 0, want 1800000000
+    window_test.go:120: counts = [], want [2 2 0 0 1]
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/test/load/measure	0.245s
+FAIL
+
+## consent, reconcile, recovery, chart (second batch)
+--- FAIL: TestChart_SVG (0.00s)
+    chart_test.go:39: the SVG lacks "<svg"
+    chart_test.go:39: the SVG lacks "viewBox"
+    chart_test.go:39: the SVG lacks "Sends per second &lt;SMS&gt; &amp; email"
+    chart_test.go:39: the SVG lacks "cap 100/s"
+    chart_test.go:39: the SVG lacks "kill worker"
+    chart_test.go:39: the SVG lacks ">sms<"
+    chart_test.go:39: the SVG lacks ">email<"
+    chart_test.go:39: the SVG lacks "seconds since approval"
+    chart_test.go:43: polylines = 0, want one per series (2)
+--- FAIL: TestChart_LightOnly (0.00s)
+    chart_test.go:53: the chart has no explicit white background
+--- FAIL: TestChart_TheCapLineIsAlwaysInView (0.00s)
+    chart_test.go:62: yMax = 0, want at least the cap line (100)
+    chart_test.go:67: yMax = 0, want at least the data (130)
+--- FAIL: TestChart_SkipsNaNAndSurvivesEmptySeries (0.00s)
+    chart_test.go:82: a chart without series produced no SVG
+--- FAIL: TestCheckConsent_Verdicts (0.00s)
+    --- FAIL: TestCheckConsent_Verdicts/skipped_for_consent,_nothing_sent (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "skipped_clean"
+    --- FAIL: TestCheckConsent_Verdicts/sent_well_before_the_withdrawal (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "sent_before_withdrawal"
+    --- FAIL: TestCheckConsent_Verdicts/sent_at_the_very_moment_of_the_withdrawal (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "sent_before_withdrawal"
+    --- FAIL: TestCheckConsent_Verdicts/sent_in_flight,_400_ms_after (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "sent_within_g_after_withdrawal"
+    --- FAIL: TestCheckConsent_Verdicts/sent_exactly_G_after_is_still_in_flight (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "sent_within_g_after_withdrawal"
+    --- FAIL: TestCheckConsent_Verdicts/sent_1_ms_past_G_is_a_violation (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "violation"
+    --- FAIL: TestCheckConsent_Verdicts/skipped_in_the_app_but_the_provider_has_it_from_before:_the_known_ack-lost_edge (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "ack_lost_edge"
+    --- FAIL: TestCheckConsent_Verdicts/failed_in_the_app_but_the_provider_has_it_from_before (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "ack_lost_edge"
+    --- FAIL: TestCheckConsent_Verdicts/skipped_in_the_app_and_the_provider_sent_two_seconds_after (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "violation"
+    --- FAIL: TestCheckConsent_Verdicts/never_finished (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "unfinished"
+    --- FAIL: TestCheckConsent_Verdicts/still_sending (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "unfinished"
+    --- FAIL: TestCheckConsent_Verdicts/failed_for_another_reason,_nothing_sent (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "other_no_row"
+    --- FAIL: TestCheckConsent_Verdicts/the_app_says_delivered_but_the_provider_has_nothing (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "app_sent_no_row"
+    --- FAIL: TestCheckConsent_Verdicts/the_app_says_accepted_but_the_provider_has_nothing (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "app_sent_no_row"
+    --- FAIL: TestCheckConsent_Verdicts/two_provider_rows (0.00s)
+        consent_test.go:46: verdict counts = map[], want exactly one "duplicate_row"
+--- FAIL: TestCheckConsent_MaxLagIsTheLargestSendAfterTheWithdrawal (0.00s)
+    consent_test.go:70: MaxLag = 0s, want 450ms
+    consent_test.go:73: OK() = false for map[]
+--- FAIL: TestCheckConsent_MaxLagCountsAViolationToo (0.00s)
+    consent_test.go:81: MaxLag = 0s, want 3s: the report must show how bad it was
+--- FAIL: TestCheckConsent_EverySubjectGetsOneVerdict (0.00s)
+    consent_test.go:100: verdicts sum to 0 (Total 0), want 5: map[]
+    consent_test.go:103: counts = map[]
+--- FAIL: TestUnconsented (0.00s)
+    consent_test.go:120: Unconsented = [], want [+90888 +90999]
+--- FAIL: TestReconcile (0.00s)
+    reconcile_test.go:27: Matched = 0, want 3 (a, b, c)
+    reconcile_test.go:30: Orphans = [], want [zzz]
+    reconcile_test.go:33: Phantoms = [], want [g]
+    reconcile_test.go:36: RowButNotSent = map[], want skipped/consent_revoked 1 and failed/provider_unavailable 1
+--- FAIL: TestReconcile_CleanRun (0.00s)
+    reconcile_test.go:48: Reconcile = {Matched:0 Orphans:[] Phantoms:[] Duplicates:[] RowButNotSent:map[]}, want a clean match of 2
+--- FAIL: TestReconcile_OneRowIsNotEnoughToCallItAMatchWhenTheKeyRepeats (0.00s)
+    reconcile_test.go:57: Duplicates = [], OK = false; want [a] and not OK
+--- FAIL: TestReconcile_NothingAtAllIsNotAPass (0.00s)
+    reconcile_test.go:66: Reconcile(app, no rows) = {Matched:0 Orphans:[] Phantoms:[] Duplicates:[] RowButNotSent:map[]}, want 2 phantoms and not OK
+--- FAIL: TestRecovery (0.00s)
+    --- FAIL: TestRecovery/a_clean_outage_and_a_clean_return (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+        recovery_test.go:50: Dipped = false, Found = false; want true, true
+    --- FAIL: TestRecovery/never_dips:_nothing_to_recover_from (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+    --- FAIL: TestRecovery/does_not_recover_before_the_series_ends (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+        recovery_test.go:50: Dipped = false, Found = false; want true, false
+    --- FAIL: TestRecovery/a_partial_recovery_at_85/s_counts_as_80%_of_90_(72) (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+        recovery_test.go:50: Dipped = false, Found = false; want true, true
+    --- FAIL: TestRecovery/60/s_is_below_80%_of_90_and_keeps_waiting (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+        recovery_test.go:50: Dipped = false, Found = false; want true, true
+    --- FAIL: TestRecovery/one_spike_inside_the_outage_is_not_a_recovery (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+        recovery_test.go:50: Dipped = false, Found = false; want true, true
+    --- FAIL: TestRecovery/the_ramp_before_'from'_is_not_the_baseline (0.00s)
+        recovery_test.go:47: Baseline = 0, want 90
+        recovery_test.go:50: Dipped = false, Found = false; want true, true
+--- FAIL: TestRecovery_BaselineIsAMedianNotAMean (0.00s)
+    recovery_test.go:64: Baseline = 0, want 90
+--- FAIL: TestRecovery_OutageLength (0.00s)
+    recovery_test.go:80: Outage = 0s, want 15s (101..115 s)
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/test/load/measure	0.525s
+FAIL
+
+## viewer (SSE parser and live client)
+--- FAIL: TestParse (0.00s)
+    viewer_test.go:30: Parse: todo
+--- FAIL: TestParse_AFrameSplitAcrossReads (0.00s)
+    viewer_test.go:52: todo
+--- FAIL: TestParse_StopsWhenToldTo (0.00s)
+    viewer_test.go:77: calls = 0, err = todo; want 2, nil
+--- FAIL: TestRun_ReadsUntilTheFinalSnapshotAndMeasuresLatency (0.00s)
+    viewer_test.go:110: GotFinal = false, FinalStatus = ""; want true, completed
+--- FAIL: TestRun_CountsRefusalsAndKeepsTrying (0.00s)
+    viewer_test.go:145: the viewer gave up before the stream opened
+--- FAIL: TestRun_ReconnectsAfterTheStreamBreaksAndRecordsTheBreak (0.00s)
+    viewer_test.go:168: GotFinal = false, Connects = 0; want true, 2
+--- FAIL: TestRun_StopsWhenTheContextEnds (0.00s)
+    viewer_test.go:190: GotFinal = false, Snapshots = 0; want false, 1
+--- FAIL: TestRun_AFailedCampaignIsAlsoFinal (0.00s)
+    viewer_test.go:202: GotFinal = false, FinalStatus = ""; want the failed snapshot to end the viewer
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/test/load/viewer	0.401s
+FAIL

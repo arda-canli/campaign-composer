@@ -2,7 +2,7 @@
  "scenario": "ctl-breach",
  "label": "Control: deliberate breach",
  "run": 1,
- "campaign_id": "01a21f22-6628-778b-8a17-962b019b3172",
+ "campaign_id": "01a21fe2-2d6e-7ec0-9487-e219215392ff",
  "rule_cities": "Muğla",
  "cap_asserted_per_channel_per_second": 100,
  "env": [
@@ -11,7 +11,7 @@
   "MOCK_FAULT_SEED=1",
   "SMS_RATE_PER_SEC=130"
  ],
- "approved_at_vm": "2026-11-27T22:31:18.742924Z",
+ "approved_at_vm": "2026-11-28T02:00:47.15037Z",
  "pass": false,
  "checks": [
   {
@@ -24,31 +24,49 @@
    "id": "F4.terminal.sms",
    "claim": "sms: every message is in a final state and the states add up to the audience",
    "pass": true,
-   "detail": "audience 1185, states map[delivered:1177 undelivered:8], in flight 0"
+   "detail": "audience 1185, states map[delivered:1176 undelivered:9], in flight 0"
   },
   {
    "id": "S1.provider.channel.sms",
    "claim": "sms: the provider's own busiest-second count for the whole channel (all campaigns, since the stack started) is within the cap",
    "pass": false,
-   "detail": "max_in_any_second 122 (cap 100, margin -22), over 2370 stored messages"
+   "detail": "max_in_any_second 120 (cap 100, margin -20), over 2370 stored messages"
   },
   {
    "id": "S1.provider.recomputed.sms",
    "claim": "sms: recomputed by the harness from the provider's accepted_at, no sliding 1 s window of this run holds more than the cap",
    "pass": false,
-   "detail": "1083 of 1185 sliding windows over 100; busiest 121 (margin -21)"
+   "detail": "1050 of 1185 sliding windows over 100; busiest 120 (margin -20)"
   },
   {
    "id": "S1.provider.campaign.sms",
    "claim": "sms: the provider's own statistic for this campaign is within the cap, and the harness's recomputation agrees with it (the detector is the same one)",
    "pass": false,
-   "detail": "provider 121 (cap 100), recomputed 121, on 1185 rows"
+   "detail": "provider 120 (cap 100), recomputed 120, on 1185 rows"
   },
   {
    "id": "S1.attempts.sms",
    "claim": "sms: at the sending side too (message_attempts.started_at, which counts requests including 429s, 5xx and replays), no sliding second holds more than the cap",
    "pass": false,
-   "detail": "1083 of 1185 sliding windows over 100; busiest 121 (margin -21)"
+   "detail": "1050 of 1185 sliding windows over 100; busiest 120 (margin -20)"
+  },
+  {
+   "id": "S1.sender-bound.sms",
+   "claim": "sms: the busiest sliding second of request starts is within the bound the pacer's arithmetic gives (pacer.MaxStartsPerWindow: ceil((1 s + tolerance + rtt) / step) + 1), with the rtt measured under this run's load",
+   "pass": false,
+   "detail": "busiest 120, bound 95 (margin -25); 1057 of 1185 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 11.72 ms over 491 probe samples (with the worst sample, 19.33 ms, the bound would be 96)"
+  },
+  {
+   "id": "S1.sender-bound-worst.sms",
+   "claim": "sms: the same, with the worst re-read round trip the probe measured in the run instead of its p99",
+   "pass": false,
+   "detail": "busiest 120, bound at the worst sample (19.33 ms) 96 (margin -24)"
+  },
+  {
+   "id": "G.guard.sms",
+   "claim": "sms: if the sender stalled (a silence of 100 ms or more between request starts), the guard's counters moved; if nothing stalled, the run says it did not exercise the guard",
+   "pass": true,
+   "detail": "verdict acted: pacer_late_slots_total 26, sender_post_commit_late_total 7, longest silence between starts 41 ms (stall = 100 ms)"
   },
   {
    "id": "S2.duplicates.sms",
@@ -78,13 +96,13 @@
    "id": "F4.terminal.email",
    "claim": "email: every message is in a final state and the states add up to the audience",
    "pass": true,
-   "detail": "audience 1041, states map[delivered:1034 undelivered:7], in flight 0"
+   "detail": "audience 1041, states map[delivered:1032 undelivered:9], in flight 0"
   },
   {
    "id": "S1.provider.channel.email",
    "claim": "email: the provider's own busiest-second count for the whole channel (all campaigns, since the stack started) is within the cap",
    "pass": true,
-   "detail": "max_in_any_second 93 (cap 100, margin 7), over 2082 stored messages"
+   "detail": "max_in_any_second 92 (cap 100, margin 8), over 2082 stored messages"
   },
   {
    "id": "S1.provider.recomputed.email",
@@ -103,6 +121,24 @@
    "claim": "email: at the sending side too (message_attempts.started_at, which counts requests including 429s, 5xx and replays), no sliding second holds more than the cap",
    "pass": true,
    "detail": "0 of 1041 sliding windows over 100; busiest 92 (margin 8)"
+  },
+  {
+   "id": "S1.sender-bound.email",
+   "claim": "email: the busiest sliding second of request starts is within the bound the pacer's arithmetic gives (pacer.MaxStartsPerWindow: ceil((1 s + tolerance + rtt) / step) + 1), with the rtt measured under this run's load",
+   "pass": true,
+   "detail": "busiest 92, bound 95 (margin 3); 0 of 1041 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 11.72 ms over 491 probe samples (with the worst sample, 19.33 ms, the bound would be 96)"
+  },
+  {
+   "id": "S1.sender-bound-worst.email",
+   "claim": "email: the same, with the worst re-read round trip the probe measured in the run instead of its p99",
+   "pass": true,
+   "detail": "busiest 92, bound at the worst sample (19.33 ms) 96 (margin 4)"
+  },
+  {
+   "id": "G.guard.email",
+   "claim": "email: if the sender stalled (a silence of 100 ms or more between request starts), the guard's counters moved; if nothing stalled, the run says it did not exercise the guard",
+   "pass": true,
+   "detail": "verdict acted: pacer_late_slots_total 25, sender_post_commit_late_total 4, longest silence between starts 37 ms (stall = 100 ms)"
   },
   {
    "id": "S2.duplicates.email",
@@ -158,11 +194,11 @@
    "channel": "email",
    "audience": 1041,
    "states": {
-    "delivered": 1034,
-    "undelivered": 7
+    "delivered": 1032,
+    "undelivered": 9
    },
    "reasons_failed_skipped_undelivered": {
-    "undelivered/bounced": 7
+    "undelivered/bounced": 9
    },
    "provider_campaign": {
     "accepted": 1041,
@@ -200,42 +236,57 @@
     },
     "duplicate_recipients": 0,
     "max_per_recipient": 1,
-    "max_in_any_second": 93
+    "max_in_any_second": 92
    },
    "window_provider_channel_recomputed": {
     "max": 92,
-    "at": "2026-11-27T22:31:20.008517Z",
+    "at": "2026-11-28T02:00:48.424747Z",
     "windows": 1041,
     "over": 0
    },
    "window_provider_campaign_recomputed": {
     "max": 92,
-    "at": "2026-11-27T22:31:20.008517Z",
+    "at": "2026-11-28T02:00:48.424747Z",
     "windows": 1041,
     "over": 0
    },
    "window_attempts_started_at": {
     "max": 92,
-    "at": "2026-11-27T22:31:20.008095Z",
+    "at": "2026-11-28T02:00:48.424268Z",
     "windows": 1041,
     "over": 0
+   },
+   "sender_bound_per_window": 95,
+   "window_attempts_against_the_bound": {
+    "max": 92,
+    "at": "2026-11-28T02:00:48.424268Z",
+    "windows": 1041,
+    "over": 0
+   },
+   "send_time_guard": {
+    "pacer_late_slots_total": 25,
+    "sender_post_commit_late_total": 4,
+    "counters_reset_by_a_restart": false,
+    "longest_silence_between_request_starts_ms": 36.602,
+    "stall_threshold_ms": 100,
+    "verdict": "acted"
    },
    "calendar_second_peak_provider": 91,
    "throughput_provider": {
     "steady_seconds": 13,
     "mean_per_s": 80.07692307692308,
     "median_per_s": 90,
-    "p5_per_s": 5,
-    "min_per_s": 5,
+    "p5_per_s": 25,
+    "min_per_s": 25,
     "max_per_s": 91
    },
    "drain": {
-    "approve_to_first_accepted_s": 0.208199,
-    "approve_to_last_accepted_s": 11.910984,
-    "approve_to_completed_s": 15.750385,
-    "last_accepted_to_completed_s": 3.839401,
-    "accepted_per_s_over_the_drain": 88.95318507517655,
-    "approve_to_materialized_s": 0.270503
+    "approve_to_first_accepted_s": 0.254409,
+    "approve_to_last_accepted_s": 12.574872,
+    "approve_to_completed_s": 16.429869,
+    "last_accepted_to_completed_s": 3.854997,
+    "accepted_per_s_over_the_drain": 84.4935778793378,
+    "approve_to_materialized_s": 0.39203
    },
    "attempts": {
     "attempt_rows": 1041,
@@ -246,8 +297,8 @@
      "1": 1041
     },
     "provider_call_ms_p50": 1,
-    "provider_call_ms_p95": 2,
-    "provider_call_ms_p99": 6
+    "provider_call_ms_p95": 4,
+    "provider_call_ms_p99": 12
    },
    "reconcile_app_vs_provider": {
     "matched": 1041,
@@ -257,11 +308,11 @@
    "rate_limited_attempts": 0,
    "pauses_after_merging_overlaps": 0,
    "paused_seconds_rebuilt_from_429s": 0,
-   "accepted_per_s_while_not_paused": 88.95318507517656,
+   "accepted_per_s_while_not_paused": 84.49357787933782,
    "queue_max": {
-    "available": 1000,
+    "available": 934,
     "retryable": 0,
-    "running": 67,
+    "running": 66,
     "scheduled": 0
    }
   },
@@ -269,12 +320,12 @@
    "channel": "sms",
    "audience": 1185,
    "states": {
-    "delivered": 1177,
-    "undelivered": 8
+    "delivered": 1176,
+    "undelivered": 9
    },
    "reasons_failed_skipped_undelivered": {
-    "undelivered/30003": 5,
-    "undelivered/30005": 3
+    "undelivered/30003": 3,
+    "undelivered/30005": 6
    },
    "provider_campaign": {
     "accepted": 1185,
@@ -293,7 +344,7 @@
     },
     "duplicate_recipients": 0,
     "max_per_recipient": 1,
-    "max_in_any_second": 121
+    "max_in_any_second": 120
    },
    "provider_channel_wide": {
     "accepted": 2370,
@@ -312,42 +363,57 @@
     },
     "duplicate_recipients": 0,
     "max_per_recipient": 1,
-    "max_in_any_second": 122
+    "max_in_any_second": 120
    },
    "window_provider_channel_recomputed": {
-    "max": 121,
-    "at": "2026-11-27T22:31:19.441486Z",
+    "max": 120,
+    "at": "2026-11-28T02:00:52.682424Z",
     "windows": 1185,
-    "over": 1083
+    "over": 1050
    },
    "window_provider_campaign_recomputed": {
-    "max": 121,
-    "at": "2026-11-27T22:31:19.441486Z",
+    "max": 120,
+    "at": "2026-11-28T02:00:52.682424Z",
     "windows": 1185,
-    "over": 1083
+    "over": 1050
    },
    "window_attempts_started_at": {
-    "max": 121,
-    "at": "2026-11-27T22:31:19.441008Z",
+    "max": 120,
+    "at": "2026-11-28T02:00:52.68175Z",
     "windows": 1185,
-    "over": 1083
+    "over": 1050
    },
-   "calendar_second_peak_provider": 118,
+   "sender_bound_per_window": 95,
+   "window_attempts_against_the_bound": {
+    "max": 120,
+    "at": "2026-11-28T02:00:52.68175Z",
+    "windows": 1185,
+    "over": 1057
+   },
+   "send_time_guard": {
+    "pacer_late_slots_total": 26,
+    "sender_post_commit_late_total": 7,
+    "counters_reset_by_a_restart": false,
+    "longest_silence_between_request_starts_ms": 40.643,
+    "stall_threshold_ms": 100,
+    "verdict": "acted"
+   },
+   "calendar_second_peak_provider": 117,
    "throughput_provider": {
-    "steady_seconds": 11,
-    "mean_per_s": 107.72727272727273,
-    "median_per_s": 117,
-    "p5_per_s": 25,
-    "min_per_s": 25,
-    "max_per_s": 118
+    "steady_seconds": 12,
+    "mean_per_s": 98.75,
+    "median_per_s": 116,
+    "p5_per_s": 2,
+    "min_per_s": 2,
+    "max_per_s": 117
    },
    "drain": {
-    "approve_to_first_accepted_s": 0.293976,
-    "approve_to_last_accepted_s": 11.222201,
-    "approve_to_completed_s": 15.750385,
-    "last_accepted_to_completed_s": 4.5281839999999995,
-    "accepted_per_s_over_the_drain": 108.4348098616198,
-    "approve_to_materialized_s": 0.270503
+    "approve_to_first_accepted_s": 0.413214,
+    "approve_to_last_accepted_s": 11.106469,
+    "approve_to_completed_s": 16.429869,
+    "last_accepted_to_completed_s": 5.3234,
+    "accepted_per_s_over_the_drain": 110.8175200161223,
+    "approve_to_materialized_s": 0.39203
    },
    "attempts": {
     "attempt_rows": 1185,
@@ -357,9 +423,9 @@
     "messages_by_attempt_count": {
      "1": 1185
     },
-    "provider_call_ms_p50": 1,
+    "provider_call_ms_p50": 0,
     "provider_call_ms_p95": 3,
-    "provider_call_ms_p99": 8
+    "provider_call_ms_p99": 9
    },
    "reconcile_app_vs_provider": {
     "matched": 1185,
@@ -369,11 +435,11 @@
    "rate_limited_attempts": 0,
    "pauses_after_merging_overlaps": 0,
    "paused_seconds_rebuilt_from_429s": 0,
-   "accepted_per_s_while_not_paused": 108.4348098616198,
+   "accepted_per_s_while_not_paused": 110.8175200161223,
    "queue_max": {
-    "available": 997,
+    "available": 1033,
     "retryable": 0,
-    "running": 63,
+    "running": 67,
     "scheduled": 0
    }
   }
@@ -382,141 +448,149 @@
   "api": {
    "callback_apply_seconds_count{channel=\"email\"}": 1041,
    "callback_apply_seconds_count{channel=\"sms\"}": 1185,
-   "callback_apply_seconds_sum{channel=\"email\"}": 6.7470940379999895,
-   "callback_apply_seconds_sum{channel=\"sms\"}": 8.248351772000005,
+   "callback_apply_seconds_sum{channel=\"email\"}": 6.665528216999997,
+   "callback_apply_seconds_sum{channel=\"sms\"}": 8.23241612499997,
    "callbacks_total{channel=\"email\",result=\"applied\"}": 1041,
    "callbacks_total{channel=\"sms\",result=\"applied\"}": 1185,
-   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"api\"}": 4,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"api\"}": 5,
    "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"api\"}": 1,
-   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /v1/campaigns/{id}\",service=\"api\"}": 9,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /v1/campaigns/{id}\",service=\"api\"}": 10,
    "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /internal/delivery-events/{channel}\",service=\"api\"}": 2226,
    "http_requests_total{code=\"202\",method=\"POST\",route=\"POST /v1/campaigns/{id}/approve\",service=\"api\"}": 1,
    "live_notifications_total{watched=\"false\"}": 2229,
-   "process_cpu_seconds_total": 1.08,
-   "process_resident_memory_bytes": 1462272
+   "process_cpu_seconds_total": 1.03,
+   "process_resident_memory_bytes": 638976
   },
   "crm": {
-   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 4,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 5,
    "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"http\"}": 1,
    "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/audience/count\",service=\"http\"}": 1,
    "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/audience/export\",service=\"http\"}": 4,
-   "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/consents/check\",service=\"http\"}": 209,
-   "process_cpu_seconds_total": 0.22000000000000003,
-   "process_resident_memory_bytes": 17809408
+   "http_requests_total{code=\"200\",method=\"POST\",route=\"POST /v1/consents/check\",service=\"http\"}": 217,
+   "process_cpu_seconds_total": 0.2,
+   "process_resident_memory_bytes": 393216
   },
   "email-service": {
-   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 4,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 5,
    "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"http\"}": 1,
    "http_requests_total{code=\"202\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 1041,
-   "process_cpu_seconds_total": 1.0599999999999998,
-   "process_resident_memory_bytes": 294912,
+   "process_cpu_seconds_total": 1.1300000000000001,
+   "process_resident_memory_bytes": 811008,
    "provider_callback_duration_seconds_count{channel=\"email\"}": 1041,
-   "provider_callback_duration_seconds_sum{channel=\"email\"}": 7.252686214999992,
+   "provider_callback_duration_seconds_sum{channel=\"email\"}": 7.183309093999963,
    "provider_callbacks_total{channel=\"email\",result=\"delivered\"}": 1041,
    "provider_lifecycle_lag_seconds_count{channel=\"email\"}": 1041,
-   "provider_lifecycle_lag_seconds_sum{channel=\"email\"}": 53.56466499999991,
-   "provider_lifecycle_transitions_total{channel=\"email\",status=\"delivered\"}": 1034,
-   "provider_lifecycle_transitions_total{channel=\"email\",status=\"undelivered\"}": 7,
+   "provider_lifecycle_lag_seconds_sum{channel=\"email\"}": 54.78127300000005,
+   "provider_lifecycle_transitions_total{channel=\"email\",status=\"delivered\"}": 1032,
+   "provider_lifecycle_transitions_total{channel=\"email\",status=\"undelivered\"}": 9,
    "provider_request_duration_seconds_count{channel=\"email\"}": 1041,
-   "provider_request_duration_seconds_sum{channel=\"email\"}": 1.126952584000005,
+   "provider_request_duration_seconds_sum{channel=\"email\"}": 1.3981264610000024,
    "provider_requests_total{channel=\"email\",code=\"202\",mode=\"mock\"}": 1041
   },
   "sms-service": {
-   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 4,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"http\"}": 5,
    "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"http\"}": 1,
    "http_requests_total{code=\"202\",method=\"POST\",route=\"POST /v1/messages\",service=\"http\"}": 1185,
-   "process_cpu_seconds_total": 1.15,
-   "process_resident_memory_bytes": 204800,
+   "process_cpu_seconds_total": 1.1400000000000001,
+   "process_resident_memory_bytes": 512000,
    "provider_callback_duration_seconds_count{channel=\"sms\"}": 1185,
-   "provider_callback_duration_seconds_sum{channel=\"sms\"}": 8.933312777999989,
+   "provider_callback_duration_seconds_sum{channel=\"sms\"}": 8.870451845999929,
    "provider_callbacks_total{channel=\"sms\",result=\"delivered\"}": 1185,
    "provider_lifecycle_lag_seconds_count{channel=\"sms\"}": 1185,
-   "provider_lifecycle_lag_seconds_sum{channel=\"sms\"}": 62.11324500000003,
-   "provider_lifecycle_transitions_total{channel=\"sms\",status=\"delivered\"}": 1177,
-   "provider_lifecycle_transitions_total{channel=\"sms\",status=\"undelivered\"}": 8,
+   "provider_lifecycle_lag_seconds_sum{channel=\"sms\"}": 61.710634999999996,
+   "provider_lifecycle_transitions_total{channel=\"sms\",status=\"delivered\"}": 1176,
+   "provider_lifecycle_transitions_total{channel=\"sms\",status=\"undelivered\"}": 9,
    "provider_request_duration_seconds_count{channel=\"sms\"}": 1185,
-   "provider_request_duration_seconds_sum{channel=\"sms\"}": 1.3554134130000024,
+   "provider_request_duration_seconds_sum{channel=\"sms\"}": 1.3521491309999996,
    "provider_requests_total{channel=\"sms\",code=\"202\",mode=\"mock\"}": 1185
   },
   "worker": {
-   "consent_batch_size_count{channel=\"email\"}": 110,
-   "consent_batch_size_count{channel=\"sms\"}": 99,
-   "consent_batch_size_sum{channel=\"email\"}": 2729,
-   "consent_batch_size_sum{channel=\"sms\"}": 1339,
-   "consent_calls_total{channel=\"email\",result=\"ok\"}": 110,
-   "consent_calls_total{channel=\"sms\",result=\"ok\"}": 99,
-   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"worker\"}": 4,
+   "consent_batch_size_count{channel=\"email\"}": 116,
+   "consent_batch_size_count{channel=\"sms\"}": 101,
+   "consent_batch_size_sum{channel=\"email\"}": 2790,
+   "consent_batch_size_sum{channel=\"sms\"}": 1341,
+   "consent_calls_total{channel=\"email\",result=\"ok\"}": 116,
+   "consent_calls_total{channel=\"sms\",result=\"ok\"}": 101,
+   "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /healthz\",service=\"worker\"}": 5,
    "http_requests_total{code=\"200\",method=\"GET\",route=\"GET /metrics\",service=\"worker\"}": 1,
    "materialize_messages_total{channel=\"email\",state=\"queued\"}": 1041,
    "materialize_messages_total{channel=\"sms\",state=\"queued\"}": 1185,
    "materialize_pages_total{channel=\"email\",outcome=\"written\"}": 2,
    "materialize_pages_total{channel=\"sms\",outcome=\"written\"}": 2,
-   "pacer_late_seconds_count{channel=\"email\"}": 1052,
-   "pacer_late_seconds_count{channel=\"sms\"}": 1192,
-   "pacer_late_seconds_sum{channel=\"email\"}": 4.865178999999979,
-   "pacer_late_seconds_sum{channel=\"sms\"}": 5.533540999999973,
-   "pacer_late_slots_total{channel=\"email\"}": 11,
-   "pacer_late_slots_total{channel=\"sms\"}": 7,
-   "pacer_slots_total{channel=\"email\"}": 1052,
-   "pacer_slots_total{channel=\"sms\"}": 1192,
-   "pacer_snoozes_total{channel=\"email\",reason=\"horizon\"}": 517,
-   "pacer_snoozes_total{channel=\"email\",reason=\"paused\"}": 1171,
-   "pacer_snoozes_total{channel=\"sms\",reason=\"horizon\"}": 49,
-   "pacer_snoozes_total{channel=\"sms\",reason=\"paused\"}": 105,
-   "pacer_wait_seconds_count{channel=\"email\"}": 1052,
-   "pacer_wait_seconds_count{channel=\"sms\"}": 1192,
-   "pacer_wait_seconds_sum{channel=\"email\"}": 455.4181850000004,
-   "pacer_wait_seconds_sum{channel=\"sms\"}": 522.842192000001,
+   "pacer_late_seconds_count{channel=\"email\"}": 1070,
+   "pacer_late_seconds_count{channel=\"sms\"}": 1218,
+   "pacer_late_seconds_sum{channel=\"email\"}": 5.1469910000000105,
+   "pacer_late_seconds_sum{channel=\"sms\"}": 6.298556000000019,
+   "pacer_late_slots_total{channel=\"email\"}": 25,
+   "pacer_late_slots_total{channel=\"sms\"}": 26,
+   "pacer_slots_total{channel=\"email\"}": 1070,
+   "pacer_slots_total{channel=\"sms\"}": 1218,
+   "pacer_snoozes_total{channel=\"email\",reason=\"horizon\"}": 1749,
+   "pacer_snoozes_total{channel=\"sms\",reason=\"horizon\"}": 156,
+   "pacer_wait_seconds_count{channel=\"email\"}": 1070,
+   "pacer_wait_seconds_count{channel=\"sms\"}": 1218,
+   "pacer_wait_seconds_sum{channel=\"email\"}": 466.8661630000017,
+   "pacer_wait_seconds_sum{channel=\"sms\"}": 536.5926809999996,
    "process_cpu_seconds_total": 2.8599999999999994,
-   "process_resident_memory_bytes": 835584,
+   "process_resident_memory_bytes": 3854336,
    "sender_jobs_total{channel=\"email\",outcome=\"accepted\"}": 1041,
-   "sender_jobs_total{channel=\"email\",outcome=\"snoozed_pacer\"}": 1688,
+   "sender_jobs_total{channel=\"email\",outcome=\"snoozed_pacer\"}": 1749,
    "sender_jobs_total{channel=\"sms\",outcome=\"accepted\"}": 1185,
-   "sender_jobs_total{channel=\"sms\",outcome=\"snoozed_pacer\"}": 154,
+   "sender_jobs_total{channel=\"sms\",outcome=\"snoozed_pacer\"}": 156,
+   "sender_post_commit_late_total{channel=\"email\"}": 4,
+   "sender_post_commit_late_total{channel=\"sms\"}": 7,
    "sender_provider_seconds_count{channel=\"email\",result=\"accepted\"}": 1041,
    "sender_provider_seconds_count{channel=\"sms\",result=\"accepted\"}": 1185,
-   "sender_provider_seconds_sum{channel=\"email\",result=\"accepted\"}": 1.4541569930000007,
-   "sender_provider_seconds_sum{channel=\"sms\",result=\"accepted\"}": 1.7248779930000033
+   "sender_provider_seconds_sum{channel=\"email\",result=\"accepted\"}": 1.7487689320000077,
+   "sender_provider_seconds_sum{channel=\"sms\",result=\"accepted\"}": 1.7086336720000017
   }
  },
- "metric_series_reset_by_restart": {
-  "crm": [
-   "process_resident_memory_bytes"
-  ]
- },
  "host": {
-  "load1_start": 9.34,
-  "load1_end": 8.32,
-  "load1_max": 9.34,
+  "load1_start": 6.48,
+  "load1_end": 6.24,
+  "load1_max": 6.48,
   "container_cpu_percent_mean": {
-   "api": 2.735,
-   "crm": 1.095,
-   "email-service": 5.744999999999999,
-   "postgres": 38.36,
-   "sms-service": 6.505000000000001,
-   "web": 0.13,
-   "worker": 13.73
+   "api": 3.41,
+   "crm": 1.88,
+   "email-service": 4.325,
+   "postgres": 37.495,
+   "sms-service": 4.87,
+   "web": 0.165,
+   "worker": 15.68
   },
   "container_cpu_percent_max": {
-   "api": 4.85,
-   "crm": 2.19,
-   "email-service": 8.94,
-   "postgres": 68.37,
-   "sms-service": 10.46,
-   "web": 0.21,
-   "worker": 25.92
+   "api": 4.68,
+   "crm": 2.05,
+   "email-service": 6.54,
+   "postgres": 65.88,
+   "sms-service": 7.94,
+   "web": 0.28,
+   "worker": 29.88
   },
-  "other_projects_cpu_percent_mean": 18.4,
-  "other_projects_cpu_percent_max": 26.159999999999997,
+  "other_projects_cpu_percent_mean": 12.985000000000003,
+  "other_projects_cpu_percent_max": 13.650000000000004,
   "docker_stats_samples": 2
  },
  "postgres": {
-  "active_max": 12,
-  "active_mean": 2.9285714285714284,
-  "connections_max": 122,
-  "connections_mean": 119.5,
-  "cpu_percent_max": 68.37,
-  "cpu_percent_mean": 38.36,
-  "sampler_query_ms_max": 236
+  "active_max": 26,
+  "active_mean": 5.411764705882353,
+  "connections_max": 127,
+  "connections_mean": 125.58823529411765,
+  "cpu_percent_max": 65.88,
+  "cpu_percent_mean": 37.495,
+  "sampler_query_ms_max": 403
+ },
+ "postgres_server_log": {
+  "checkpoints_occurring_too_frequently_lines": 0,
+  "checkpoint_starting_wal_lines": 0,
+  "checkpoint_starting_time_lines": 0
+ },
+ "pacer_reread_round_trip": {
+  "samples": 491,
+  "p50_ms": 0.553,
+  "p95_ms": 4.777,
+  "p99_ms": 11.721,
+  "max_ms": 19.331,
+  "how": "pgbench, the pacer's stateSQL on channel_throttle, 25/s in 10 s bursts, from a throwaway container on the backend network, over the whole run"
  }
 }

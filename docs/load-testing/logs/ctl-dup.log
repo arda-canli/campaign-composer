@@ -1,0 +1,16 @@
+02:57:42 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+02:58:57 reset: up in 1m13s
+02:58:58 clock: VM minus host = 73ms (best round trip 167ms)
+02:59:03 warmup-ctl-dup run 1: campaign 01a21f72-be16-7c1e-9581-b1419c697433, audience 1473 customers, 1185 by SMS, 1041 by email
+02:59:04 warmup-ctl-dup run 1: approved
+02:59:29 warm-up campaign 01a21f72-be16-7c1e-9581-b1419c697433 done
+02:59:29 ctl-dup run 1: campaign 01a21f73-2657-7128-a055-ed328ec2a8e8, audience 1473 customers, 1185 by SMS, 1041 by email
+02:59:30 ctl-dup run 1: approved
+02:59:37 ctl-dup run 1: consent withdrawn for 61 customers (60 head of the queue, 1 random) in 108ms; failures 0
+02:59:59 control baseline: every assertion held on the untouched campaign (so the trips below are caused by the injections)
+03:00:03 control untagged: tripped=true failed=[S2.sum.sms]
+03:00:07 control duplicate: tripped=true failed=[S2.duplicates.sms S2.reconcile.sms S2.exact.sms S2.sum.sms]
+03:00:10 control wrong id: tripped=true failed=[S1.provider.campaign.sms S2.duplicates.sms S2.reconcile.sms S2.exact.sms S1.provider.campaign.email S2.duplicates.email S2.reconcile.email S2.exact.email S2.sum.sms A2.withdrawn.sms A2.withdrawn.email A2.approval.sms A2.approval.email]
+03:00:10 control untagged           detector tripped: true (failed: [S2.sum.sms])
+03:00:10 control duplicate          detector tripped: true (failed: [S2.duplicates.sms S2.reconcile.sms S2.exact.sms S2.sum.sms])
+03:00:10 control wrong-campaign-id  detector tripped: true (failed: [S1.provider.campaign.sms S2.duplicates.sms S2.reconcile.sms S2.exact.sms S1.provider.campaign.email S2.duplicates.email S2.reconcile.email S2.exact.email S2.sum.sms A2.withdrawn.sms A2.withdrawn.email A2.approval.sms A2.approval.email])
