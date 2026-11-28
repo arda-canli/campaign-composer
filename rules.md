@@ -276,4 +276,4 @@ Bunlar geliştirme zamanındaki ajanları değil, ürünün çalışma zamanınd
 3. **Sonra ekler.**
    - Gerçek e-postalı UAT (U8), çekirdek akış demoda çalıştıktan sonra gelir.
    - Ek özellikler (B1–B4) yalnızca çekirdek akış tamamlandıktan sonra gelir.
-4. **README.** Bitmemiş her şey "Yapılmayanlar / sonraki adımlar" ("Not done / next steps") başlığı altına girer.
+4. **README.** Bitmemiş her şey "Henüz yapılmayanlar" başlığı altına girer.
