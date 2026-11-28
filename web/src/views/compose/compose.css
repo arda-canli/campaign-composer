@@ -68,7 +68,7 @@
 .cp-run__status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dp-ink-2); }
 .cp-run__err { flex-basis: 100%; font-size: 12.5px; color: var(--dp-alarm-ink); }
 .cp-refine { display: grid; gap: 8px; padding: 14px; border-radius: var(--dp-radius-lg); background: #FFFFFF; border: 1px solid var(--dp-line-card); box-shadow: var(--dp-shadow-1); }
-.cp-refine textarea { font-family: var(--dp-font-voice); font-style: italic; font-size: 18px; line-height: 1.3; min-height: 64px; }
+.cp-refine textarea { font-family: var(--dp-font-voice); font-size: 18px; line-height: 1.38; border-left: 2px solid var(--dp-signal); min-height: 64px; }
 .cp-refine__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cp-refine__row .dp-help { flex: 1 1 160px; }
 .cp-refine__count { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
@@ -78,7 +78,7 @@
 .cp-card-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 14px; }
 .cp-card-h .dp-card__aside { margin-left: auto; }
 .cp-wait { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.cp-wait__dash { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 76%; font-size: 44px; line-height: 1; letter-spacing: .08em; color: var(--dp-ink-3); }
+.cp-wait__dash { font-family: var(--dp-font-display); font-weight: 600; font-size: 44px; line-height: 1; letter-spacing: .08em; color: var(--dp-ink-3); }
 .cp-wait__sub { font-size: 13px; color: var(--dp-ink-2); }
 .cp-rule { display: grid; gap: 16px 28px; margin-top: 18px; }
 .cp-rule__h { margin-bottom: 4px; }
@@ -135,7 +135,7 @@
 .cp-mark {
   position: absolute; right: 8px; top: 40%; z-index: 3; padding: 2px 8px; border-radius: 5px; border: 1.5px solid var(--dp-alarm);
   background: rgba(255, 255, 255, .85); color: var(--dp-alarm-ink); transform: rotate(-8deg); mix-blend-mode: multiply;
-  font-family: var(--dp-font-display); font-weight: 700; font-stretch: 75%; font-size: 15px; letter-spacing: .08em; text-transform: uppercase;
+  font-family: var(--dp-font-display); font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase;
 }
 .cp-stream { margin-top: 16px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
 

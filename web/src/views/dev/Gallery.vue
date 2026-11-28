@@ -609,7 +609,7 @@ const sections = [
 .gal-toc a:hover { color: var(--dp-ink); background: #ffffff; }
 .gal-sec { padding: clamp(28px, 4vw, 44px) 0; border-top: 1px solid var(--dp-line); scroll-margin-top: 16px; }
 .gal-sec__head { display: grid; gap: 8px; max-width: 68ch; margin-bottom: 22px; }
-.gal-sec__head h2 { font-size: clamp(24px, 2.6vw, 32px); font-stretch: 80%; letter-spacing: -0.015em; line-height: 1.05; }
+.gal-sec__head h2 { font-size: clamp(24px, 2.6vw, 32px); letter-spacing: -0.015em; line-height: 1.05; }
 .gal-sec__head p { color: var(--dp-ink-2); font-size: 15px; }
 .gal-cols { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
 .gal-demo { display: grid; gap: 16px; min-width: 0; }

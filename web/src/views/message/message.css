@@ -22,7 +22,7 @@
 .msg-stage .dp-slot { width: calc(100% + 16px); }
 
 /* Side cards */
-.msg-card h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 17px; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+.msg-card h2 { font-family: var(--dp-font-display); font-weight: 600; font-size: 17px; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
 .msg-card > p { margin-top: 8px; font-size: 13.5px; color: var(--dp-ink-2); }
 .msg-note { padding: 9px 12px; border-radius: 10px; background: var(--dp-panel); font-size: 12.5px; color: var(--dp-ink-2); }
 .msg-phone { margin-top: 10px; padding: 14px; border-radius: 14px; background: linear-gradient(180deg, #FAFCFC, #F1F5F6); box-shadow: inset 0 0 0 1px var(--dp-line); display: grid; gap: 6px; }
