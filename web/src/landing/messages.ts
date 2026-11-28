@@ -302,8 +302,8 @@ export const m = defineMessages(
     copy: {
       eyebrow: 'Metin',
       title: 'Metin, sınırlarının içinde basılır.',
-      lede: 'Claude, SMS ve e-postayı tek bir yapılandırılmış öneri olarak döndürür; yazarken akıtılır. Her mesaj alıcının kendi adıyla gider ve sınırlar isim yerleştirildikten sonra sayılır.',
-      nameNote: 'İsim her alıcı için değişir; sınırlar isim yerleştirildikten sonra sayılır.',
+      lede: 'Claude, SMS ve e-postayı tek bir yapılandırılmış öneri olarak döndürür; yazarken akıtılır. Her mesaj alıcının kendi adıyla gider; sınırlar ad yerleştirildikten sonra sayılır.',
+      nameNote: 'Ad her alıcı için değişir; sınırlar ad yerleştirildikten sonra sayılır.',
       slipTitle: 'Claude · son araç çağrısı',
       slipLabel: 'Claude’un son araç çağrısı',
       propose: 'Kampanyayı öner',

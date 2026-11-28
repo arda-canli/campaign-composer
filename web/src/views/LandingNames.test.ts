@@ -72,7 +72,7 @@ describe('the landing names, wording', () => {
     expect(t).toContain('Yalnızca ad kişiselleştirilir')
     expect(t).toContain('Kişiselleştirme')
     expect(t).toContain('yalnızca ad')
-    expect(t).toContain('İsim her alıcı için değişir; sınırlar isim yerleştirildikten sonra sayılır.')
+    expect(t).toContain('Ad her alıcı için değişir; sınırlar ad yerleştirildikten sonra sayılır.')
     expect(t).not.toContain('Değişkenler')
     expect(englishLeftovers(page.text(), ['AND consent_sms OR consent_email', 'Selam Elif, sepetindeki ürünler seni bekliyor! Bugüne özel %30 indirim kodun: SEPET30. Kaçırma, gece yarısı bitiyor.'])).toEqual([])
   })
