@@ -29,6 +29,9 @@ type harness struct {
 	// provider count can be set against the sum of the per-campaign counts.
 	campaigns []string
 	toolPath  string // the linux build of test/load/tool, mounted into containers
+	// workerReplicas is how many worker containers the stack runs (R4 scales
+	// them); the worker's metrics are read from each and added up.
+	workerReplicas int
 	// withdrawn is every customer this harness has withdrawn consent for on this
 	// stack, so that "nobody else was touched" holds across consecutive runs.
 	withdrawn map[string]bool
@@ -97,6 +100,13 @@ type scenario struct {
 	NoFailures bool
 	// Control marks a run whose purpose is to trip a detector.
 	Control string
+	// The scaling runs (T12b) send for seconds, not minutes, so they read the
+	// machine from a running `docker stats` and sample the database faster.
+	// NoProbe leaves the round-trip probe out: it is information only since F1
+	// and its containers would be noise at these rates.
+	FastHost     bool
+	MonitorEvery time.Duration
+	NoProbe      bool
 }
 
 // campaignRun is a campaign in flight: what the run loop and the analysis
@@ -111,7 +121,7 @@ type campaignRun struct {
 
 	approveHost time.Time
 	mon         *monitor
-	host        *hostMonitor
+	host        interface{ finish() []hostSample }
 	before      map[string]metrics
 	after       map[string]metrics
 
@@ -172,11 +182,25 @@ func (h *harness) runCampaign(ctx context.Context, sc *scenario, index int) (*ca
 	h.log.Printf("%s run %d: campaign %s, audience %d customers, %d by SMS, %d by email", sc.Name, index, r.id, draft.Audience.Total, r.audience["sms"], r.audience["email"])
 
 	r.before = h.scrape(ctx)
-	if r.mon, err = startMonitor(ctx, h.stack, r.id, 1500*time.Millisecond, sc.Kill != nil); err != nil {
+	every := 1500 * time.Millisecond
+	if sc.MonitorEvery > 0 {
+		every = sc.MonitorEvery
+	}
+	if r.mon, err = startMonitor(ctx, h.stack, r.id, every, sc.Kill != nil); err != nil {
 		return nil, err
 	}
-	r.host = startHostMonitor(ctx, 12*time.Second)
-	r.rtt = startRTTProbe(ctx, h.log.Printf)
+	if sc.FastHost {
+		stream, serr := startStatsStream(ctx)
+		if serr != nil {
+			return nil, serr
+		}
+		r.host = stream
+	} else {
+		r.host = startHostMonitor(ctx, 12*time.Second)
+	}
+	if !sc.NoProbe {
+		r.rtt = startRTTProbe(ctx, h.log.Printf)
+	}
 	defer r.stopRTT() // an early return must not leave a probe container on the network
 
 	var viewerWG sync.WaitGroup

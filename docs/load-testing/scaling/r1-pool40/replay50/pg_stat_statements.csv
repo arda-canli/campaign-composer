@@ -1,0 +1,10 @@
+database,kind,calls,total_exec_ms,mean_exec_ms,stddev_exec_ms,rows,wal_bytes,query
+messaging,provider.insert,290377,134782.377,0.464,2.511,145139,149292810,"INSERT INTO provider_messages (id, channel, idempotency_key, request_hash, recipient, payload, campaign_ref, status, error_code, response, accepted_at, updated_..."
+messaging,provider.haskey,290377,109803.191,0.378,2.288,290377,5795570,SELECT EXISTS (SELECT 1 FROM provider_messages WHERE channel = $1 AND idempotency_key = $2)
+messaging,provider.replay,145238,75463.575,0.520,2.419,145238,49220866,UPDATE provider_messages SET replay_count = replay_count + $2 WHERE id = $1
+messaging,provider.read,145238,14963.601,0.103,1.050,145238,22078,"SELECT id, channel, idempotency_key, request_hash, recipient, payload, campaign_ref, status, error_code, response, accepted_at, updated_at, planned_status, plan..."
+messaging,other,2,1643.940,821.970,309.683,2,0,"WITH m AS (SELECT count(*) AS messages, COALESCE(sum(replay_count), 0)::bigint AS replays, count(*) FILTER (WHERE ack_lost) AS ack_lost, count(*) FILTER (WHERE ..."
+messaging,other,1,1241.161,1241.161,0.000,1,1408646,"WITH m AS (SELECT count(*) AS messages, COALESCE(sum(replay_count), $3)::bigint AS replays, count(*) FILTER (WHERE ack_lost) AS ack_lost, count(*) FILTER (WHERE..."
+messaging,other,948,51.425,0.054,0.319,0,0,"WITH due AS ( SELECT id FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight') AND callback_due_at <= $2 ORDER BY callback_due..."
+messaging,other,948,29.984,0.032,0.148,0,0,"WITH due AS ( SELECT id, next_transition_at FROM provider_messages WHERE channel = $1 AND status = 'accepted' AND planned_status IS NOT NULL AND next_transition..."
+messaging,other,26,0.378,0.015,0.010,26,0,"SELECT count(*) FROM provider_messages WHERE channel = $1 AND callback_state IN ($2 /*, ... */)"

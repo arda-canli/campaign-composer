@@ -1,0 +1,33 @@
+08:09:22 reset: down -v, up -d --wait [] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=500 EMAIL_RATE_PER_SEC=500 SMS_WORKERS=358 EMAIL_WORKERS=358 PACER_HORIZON=500ms WORKER_DB_MAX_CONNS=300 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=450 PG_SYNC_COMMIT=on PROVIDER_DB_MAX_CONNS=10])
+08:10:39 reset: up in 1m14s
+08:10:40 clock: VM minus host = 73ms (best round trip 166ms)
+08:10:44 asis-cap500-small run 1: campaign 01a22090-1b96-7e57-8838-53e65f083923, audience 1473 customers, 1185 by SMS, 1041 by email
+08:10:45 asis-cap500-small run 1: approved
+08:11:19   ok   F4.completed                       status "completed"
+08:11:19   ok   F4.terminal.sms                    audience 1185, states map[delivered:1170 undelivered:15], in flight 0
+08:11:19   ok   S1.provider.channel.sms            max_in_any_second 267 (cap 500, margin 233), over 1185 stored messages
+08:11:19   ok   S1.provider.recomputed.sms         0 of 1185 sliding windows over 500; busiest 267 (margin 233)
+08:11:19   ok   S1.provider.campaign.sms           provider 267 (cap 500), recomputed 267, on 1185 rows
+08:11:19   ok   S1.attempts.sms                    0 of 1185 sliding windows over 500; busiest 267 (margin 233)
+08:11:19   ok   S1.sender-bound.sms                busiest 267, bound 465 (margin 198); 0 of 1185 windows over the bound; rate 500 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 0.00 ms, worst 0.00 ms over 0 samples
+08:11:19   ok   G.guard.sms                        verdict acted: pacer_late_slots_total 6336, sender_post_commit_late_total 542, longest silence between starts 620 ms (stall = 100 ms)
+08:11:19   ok   S2.duplicates.sms                  accepted 1185, duplicate_recipients 0, max_per_recipient 1
+08:11:19   ok   S2.reconcile.sms                   provider rows 1185 (stats say 1185); matched 1185; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+08:11:19   ok   S2.exact.sms                       app 1185, provider 1185
+08:11:19   ok   R2.clean.sms                       rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+08:11:19   ok   F4.terminal.email                  audience 1041, states map[delivered:1029 undelivered:12], in flight 0
+08:11:19   ok   S1.provider.channel.email          max_in_any_second 194 (cap 500, margin 306), over 1041 stored messages
+08:11:19   ok   S1.provider.recomputed.email       0 of 1041 sliding windows over 500; busiest 194 (margin 306)
+08:11:19   ok   S1.provider.campaign.email         provider 194 (cap 500), recomputed 194, on 1041 rows
+08:11:19   ok   S1.attempts.email                  0 of 1041 sliding windows over 500; busiest 194 (margin 306)
+08:11:19   ok   S1.sender-bound.email              busiest 194, bound 465 (margin 271); 0 of 1041 windows over the bound; rate 500 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 0.00 ms, worst 0.00 ms over 0 samples
+08:11:19   ok   G.guard.email                      verdict acted: pacer_late_slots_total 5912, sender_post_commit_late_total 576, longest silence between starts 504 ms (stall = 100 ms)
+08:11:19   ok   S2.duplicates.email                accepted 1041, duplicate_recipients 0, max_per_recipient 1
+08:11:19   ok   S2.reconcile.email                 provider rows 1041 (stats say 1041); matched 1041; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+08:11:19   ok   S2.exact.email                     app 1041, provider 1041
+08:11:19   ok   R2.clean.email                     rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+08:11:19   ok   S2.sum.sms                         channel-wide 1185, sum over 1 campaigns 1185
+08:11:19   ok   S2.sum.email                       channel-wide 1041, sum over 1 campaigns 1041
+08:11:19   ok   A2.approval.sms                    1185 rows checked, 0 without consent []
+08:11:19   ok   A2.approval.email                  1041 rows checked, 0 without consent []
+08:11:19 asis-cap500-small run 1: sms 76/s of target 450 (17%), provider max 267 (cap 500), sender max 267 (bound 465); email 73/s of target 450 (16%), provider max 194 (cap 500), sender max 194 (bound 465)

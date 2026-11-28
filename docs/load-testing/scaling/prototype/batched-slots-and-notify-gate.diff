@@ -1,0 +1,214 @@
+--- gwt/T12b/internal/campaign/pacer/pacer.go	2026-11-28 06:49:13
++++ proto/internal/campaign/pacer/pacer.go	2026-11-28 08:50:14
+@@ -291,6 +291,8 @@
+ 	rand   func() float64
+ 	log    *slog.Logger
+ 	m      *metrics
++	// PROTOTYPE (T12b): one batcher per channel.
++	batchers map[domain.Channel]*batcher
+ }
+ 
+ // New validates o and returns the pacer.
+@@ -350,6 +352,10 @@
+ 		return nil, fmt.Errorf("pacer: %w", err)
+ 	}
+ 	p.m = m
++	p.batchers = map[domain.Channel]*batcher{}
++	for _, ch := range channels {
++		p.batchers[ch] = newBatcher(p.pool, ch, p.steps[ch], p.horizon)
++	}
+ 	return p, nil
+ }
+ 
+@@ -422,20 +428,18 @@
+ // so reading afterwards cannot disagree with it in a way that matters: the
+ // booking only moves forward, and time too.
+ func (p *Pacer) acquire(ctx context.Context, ch domain.Channel) (acquisition, error) {
+-	step, err := p.step(ch)
++	_, err := p.step(ch)
+ 	if err != nil {
+ 		return acquisition{}, err
+ 	}
+-	var (
+-		a    acquisition
+-		slot *time.Time
+-	)
+-	err = p.pool.QueryRow(ctx, acquireSQL, string(ch), step.Microseconds(), p.horizon.Microseconds()).Scan(&slot, &a.DBNow)
++	var a acquisition
++	granted, slot, dbNow, err := p.batchers[ch].reserve(ctx)
+ 	if err != nil {
+ 		return acquisition{}, fmt.Errorf("pacer: reserve a slot on %s: %w", ch, err)
+ 	}
+-	if slot != nil {
+-		a.Granted, a.Slot = true, *slot
++	a.DBNow = dbNow
++	if granted {
++		a.Granted, a.Slot = true, slot
+ 		return a, nil
+ 	}
+ 	a.PausedUntil, a.NextSlot, a.DBNow, err = p.readState(ctx, ch)
+--- /dev/null	2026-11-28 09:52:07
++++ proto/internal/campaign/pacer/batcher_proto.go	2026-11-28 07:31:01
+@@ -0,0 +1,113 @@
++package pacer
++
++import (
++	"context"
++	"time"
++
++	"github.com/jackc/pgx/v5/pgxpool"
++
++	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
++)
++
++// PROTOTYPE (T12b, throwaway): group slot reservation. Requests that arrive
++// within batchWindow of each other are served by ONE update of the channel's
++// row that books a block of consecutive slots, so the hot row is locked once
++// per batch instead of once per message.
++const (
++	batchWindow = time.Millisecond
++	batchMax    = 512
++)
++
++// acquireNSQL books up to $4 consecutive slots starting at the first free one
++// that is within the horizon, in one update. It returns the first slot, the end
++// of the block, and the database clock the decision was made on.
++const acquireNSQL = `
++WITH clk AS (SELECT clock_timestamp() AS t),
++cfg AS (SELECT $2::bigint AS step_us, $3::bigint * interval '1 microsecond' AS horizon, $4::int AS want),
++upd AS (
++  UPDATE channel_throttle c
++     SET next_slot = GREATEST(c.next_slot, c.paused_until, clk.t) + cfg.step_us * interval '1 microsecond' *
++           LEAST(cfg.want, 1 + floor(extract(epoch from (clk.t + cfg.horizon - GREATEST(c.next_slot, c.paused_until, clk.t))) * 1000000 / cfg.step_us)::int)
++    FROM clk, cfg
++   WHERE c.channel = $1
++     AND GREATEST(c.next_slot, c.paused_until, clk.t) < clk.t + cfg.horizon
++  RETURNING GREATEST(old.next_slot, old.paused_until, clk.t) AS first, new.next_slot AS last)
++SELECT upd.first, upd.last, clk.t FROM clk LEFT JOIN upd ON true`
++
++type slotReply struct {
++	granted bool
++	slot    time.Time
++	now     time.Time
++	err     error
++}
++
++type slotReq struct{ reply chan slotReply }
++
++type batcher struct {
++	pool    *pgxpool.Pool
++	ch      domain.Channel
++	step    time.Duration
++	horizon time.Duration
++	in      chan *slotReq
++}
++
++func newBatcher(pool *pgxpool.Pool, ch domain.Channel, step, horizon time.Duration) *batcher {
++	b := &batcher{pool: pool, ch: ch, step: step, horizon: horizon, in: make(chan *slotReq, 8192)}
++	go b.run()
++	return b
++}
++
++func (b *batcher) reserve(ctx context.Context) (bool, time.Time, time.Time, error) {
++	r := &slotReq{reply: make(chan slotReply, 1)}
++	select {
++	case b.in <- r:
++	case <-ctx.Done():
++		return false, time.Time{}, time.Time{}, ctx.Err()
++	}
++	select {
++	case rep := <-r.reply:
++		return rep.granted, rep.slot, rep.now, rep.err
++	case <-ctx.Done():
++		return false, time.Time{}, time.Time{}, ctx.Err()
++	}
++}
++
++func (b *batcher) run() {
++	for first := range b.in {
++		batch := []*slotReq{first}
++		timer := time.NewTimer(batchWindow)
++	fill:
++		for len(batch) < batchMax {
++			select {
++			case r := <-b.in:
++				batch = append(batch, r)
++			case <-timer.C:
++				break fill
++			}
++		}
++		timer.Stop()
++		b.flush(batch)
++	}
++}
++
++func (b *batcher) flush(batch []*slotReq) {
++	var first, last, now *time.Time
++	err := b.pool.QueryRow(context.Background(), acquireNSQL, string(b.ch), b.step.Microseconds(), b.horizon.Microseconds(), len(batch)).Scan(&first, &last, &now)
++	if err != nil {
++		for _, r := range batch {
++			r.reply <- slotReply{err: err}
++		}
++		return
++	}
++	granted := 0
++	if first != nil && last != nil {
++		granted = int(last.Sub(*first) / b.step)
++	}
++	for i, r := range batch {
++		if i < granted {
++			r.reply <- slotReply{granted: true, slot: first.Add(time.Duration(i) * b.step), now: *now}
++		} else {
++			r.reply <- slotReply{now: *now}
++		}
++	}
++}
+--- gwt/T12b/internal/campaign/store/events.go	2026-11-28 06:49:13
++++ proto/internal/campaign/store/events.go	2026-11-28 09:04:02
+@@ -4,6 +4,7 @@
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/google/uuid"
+@@ -179,8 +180,14 @@
+ 		return ResultStale, nil
+ 	}
+ 
+-	if _, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, CampaignEventsChannel, campaignID.String()); err != nil {
+-		return "", fmt.Errorf("notify campaign %s: %w", campaignID, err)
++	// PROTOTYPE (T12b, throwaway): at most one NOTIFY per campaign per 250 ms
++	// from this process. The hub debounces to 250 ms anyway and polls active
++	// campaigns every 2 s; a NOTIFY per report takes a database-wide lock at
++	// commit and serialises every commit of the campaign database.
++	if notifyGate.allow(campaignID, now) {
++		if _, err := tx.Exec(ctx, `SELECT pg_notify($1, $2)`, CampaignEventsChannel, campaignID.String()); err != nil {
++			return "", fmt.Errorf("notify campaign %s: %w", campaignID, err)
++		}
+ 	}
+ 	return ResultApplied, nil
+ }
+@@ -231,3 +238,21 @@
+ 	}
+ 	return ids, nil
+ }
++
++// notifyGate is the prototype's per-campaign NOTIFY rate limit.
++type gate struct {
++	mu   sync.Mutex
++	last map[uuid.UUID]time.Time
++}
++
++var notifyGate = &gate{last: map[uuid.UUID]time.Time{}}
++
++func (g *gate) allow(id uuid.UUID, now time.Time) bool {
++	g.mu.Lock()
++	defer g.mu.Unlock()
++	if prev, ok := g.last[id]; ok && now.Sub(prev) < 250*time.Millisecond {
++		return false
++	}
++	g.last[id] = now
++	return true
++}

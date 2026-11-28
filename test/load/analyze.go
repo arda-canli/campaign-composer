@@ -46,6 +46,10 @@ type throughput struct {
 	P5      float64 `json:"p5_per_s"`
 	Min     float64 `json:"min_per_s"`
 	Max     float64 `json:"max_per_s"`
+	// Sustained is the rate between the 10th and the 90th percentile of the
+	// acceptance times: the plateau, without the ramp at either end. For the
+	// scaling runs (T12b), whose sends are too short for the 3 s trims above.
+	Sustained float64 `json:"sustained_10_to_90_per_s"`
 }
 
 type drain struct {
@@ -405,6 +409,7 @@ func (h *harness) analyze(ctx context.Context, r *campaignRun, samples []sample,
 			}
 			cr.Through = throughput{Seconds: len(steady), Mean: sum / float64(len(f)), Median: s.Median, P5: measure.Percentile(f, 5), Min: s.Min, Max: s.Max}
 		}
+		cr.Through.Sustained = measure.SustainedRate(campTimes, 10, 90)
 		if len(campTimes) > 0 {
 			sort.Slice(campTimes, func(i, j int) bool { return campTimes[i].Before(campTimes[j]) })
 			firstAcc, lastAcc := campTimes[0], campTimes[len(campTimes)-1]

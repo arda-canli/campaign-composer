@@ -33,6 +33,15 @@ func newStack(dir string, logger *log.Logger) *stack {
 	return &stack{dir: dir, files: []string{"docker-compose.yml", "compose.load.yml"}, log: logger}
 }
 
+// newScalingStack is the stack of the scaling runs (R1, R4): the load proof's
+// two compose files and compose.scaling.yml, which makes the worker's and
+// Postgres's sizing variables.
+func newScalingStack(dir string, logger *log.Logger) *stack {
+	s := newStack(dir, logger)
+	s.files = append(s.files, "compose.scaling.yml")
+	return s
+}
+
 func (s *stack) composeArgs(args ...string) []string {
 	out := []string{"compose"}
 	for _, f := range s.files {
@@ -62,15 +71,18 @@ func tail(s string, n int) string {
 	return "..." + s[len(s)-n:]
 }
 
-// reset wipes the stack's data and brings it up again with env, then waits for
-// every service to be healthy. The seed runs as part of `up` (crm-seed).
-func (s *stack) reset(ctx context.Context, env []string) error {
-	s.log.Printf("reset: down -v, up -d --wait (env %v)", env)
+// resetWith wipes the stack's data and brings it up again with env, then waits
+// for every service to be healthy (the seed runs as part of `up`, crm-seed). up
+// names the services to start when it is not the whole demo (with what they
+// depend on), and scale is extra `up` flags such as "--scale", "worker=2".
+func (s *stack) resetWith(ctx context.Context, env []string, up, scale []string) error {
+	s.log.Printf("reset: down -v, up -d --wait %v %v (env %v)", scale, up, env)
 	if _, err := s.compose(ctx, env, "down", "-v", "--remove-orphans"); err != nil {
 		return err
 	}
 	began := time.Now()
-	if _, err := s.compose(ctx, env, "up", "-d", "--wait"); err != nil {
+	args := append([]string{"up", "-d", "--wait"}, scale...)
+	if _, err := s.compose(ctx, env, append(args, up...)...); err != nil {
 		return err
 	}
 	s.log.Printf("reset: up in %s", time.Since(began).Round(time.Second))

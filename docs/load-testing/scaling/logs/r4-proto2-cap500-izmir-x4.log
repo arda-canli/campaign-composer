@@ -1,0 +1,6 @@
+09:58:23 reset: down -v, up -d --wait [--scale worker=4] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=500 EMAIL_RATE_PER_SEC=500 SMS_WORKERS=90 EMAIL_WORKERS=90 PACER_HORIZON=500ms WORKER_DB_MAX_CONNS=120 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=1050 PG_SYNC_COMMIT=on PROVIDER_DB_MAX_CONNS=10 WORKER_IMAGE=campaign-composer/app:proto2 API_IMAGE=campaign-composer/app:proto2])
+10:00:04 reset: up in 1m15s
+10:00:05 clock: VM minus host = 73ms (best round trip 169ms)
+10:00:10 proto2-cap500-izmir-x4 run 1: campaign 01a220f4-493f-791e-9950-531ca63506e5, audience 9148 customers, 7396 by SMS, 6405 by email
+10:00:11 proto2-cap500-izmir-x4 run 1: approved
+load: the campaign did not finish: campaign 01a220f4-493f-791e-9950-531ca63506e5: still "" after 3m16s

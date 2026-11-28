@@ -1,0 +1,23 @@
+killed     Served ignores replays
+killed     Errors ignores no-answer
+killed     ErrorRate of an empty step is 0
+killed     p99 at the limit breaks
+killed     error rate at the limit breaks
+killed     achieved exactly at the limit breaks
+killed     any dropped arrival breaks
+killed     dropped share ignores the dropped in the base
+killed     FirstBreak never finds one
+killed     workers slack 120
+killed     pool 2 per worker
+killed     max_connections rounded to 100
+killed     no replica split
+killed     ValueAt interpolates backwards
+killed     DeltaBetween of a reversed window
+killed     MeanBetween excludes the end
+killed     SustainedRate does not sort
+killed     MeanWaits divides by the samples that had the kind
+killed     BucketQuantile strict
+killed     ParseK6Summary accepts a zero length
+killed     Stats ignores the order asked for
+killed     pacer.pause classified as acquire
+22 of 22 killed

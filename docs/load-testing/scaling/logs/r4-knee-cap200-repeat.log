@@ -1,0 +1,33 @@
+10:08:39 reset: down -v, up -d --wait [] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=200 EMAIL_RATE_PER_SEC=200 SMS_WORKERS=143 EMAIL_WORKERS=143 PACER_HORIZON=500ms WORKER_DB_MAX_CONNS=300 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=450 PG_SYNC_COMMIT=on PROVIDER_DB_MAX_CONNS=10])
+10:09:53 reset: up in 1m14s
+10:09:55 clock: VM minus host = 75ms (best round trip 175ms)
+10:10:00 knee-cap200-repeat run 1: campaign 01a220fd-48d3-723b-a95a-d89b4a6f4b78, audience 9148 customers, 7396 by SMS, 6405 by email
+10:10:01 knee-cap200-repeat run 1: approved
+10:11:09   ok   F4.completed                       status "completed"
+10:11:09   ok   F4.terminal.sms                    audience 7396, states map[delivered:7314 undelivered:82], in flight 0
+10:11:09   ok   S1.provider.channel.sms            max_in_any_second 185 (cap 200, margin 15), over 7396 stored messages
+10:11:09   ok   S1.provider.recomputed.sms         0 of 7396 sliding windows over 200; busiest 185 (margin 15)
+10:11:09   ok   S1.provider.campaign.sms           provider 185 (cap 200), recomputed 185, on 7396 rows
+10:11:09   ok   S1.attempts.sms                    0 of 7396 sliding windows over 200; busiest 185 (margin 15)
+10:11:09   ok   S1.sender-bound.sms                busiest 185, bound 187 (margin 2); 0 of 7396 windows over the bound; rate 200 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 0.00 ms, worst 0.00 ms over 0 samples
+10:11:09   ok   G.guard.sms                        verdict acted: pacer_late_slots_total 1746, sender_post_commit_late_total 477, longest silence between starts 257 ms (stall = 100 ms)
+10:11:09   ok   S2.duplicates.sms                  accepted 7396, duplicate_recipients 0, max_per_recipient 1
+10:11:09   ok   S2.reconcile.sms                   provider rows 7396 (stats say 7396); matched 7396; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+10:11:09   ok   S2.exact.sms                       app 7396, provider 7396
+10:11:09   ok   R2.clean.sms                       rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+10:11:09   ok   F4.terminal.email                  audience 6405, states map[delivered:6345 undelivered:60], in flight 0
+10:11:09   ok   S1.provider.channel.email          max_in_any_second 182 (cap 200, margin 18), over 6405 stored messages
+10:11:09   ok   S1.provider.recomputed.email       0 of 6405 sliding windows over 200; busiest 182 (margin 18)
+10:11:09   ok   S1.provider.campaign.email         provider 182 (cap 200), recomputed 182, on 6405 rows
+10:11:09   ok   S1.attempts.email                  0 of 6405 sliding windows over 200; busiest 181 (margin 19)
+10:11:09   ok   S1.sender-bound.email              busiest 181, bound 187 (margin 6); 0 of 6405 windows over the bound; rate 200 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 0.00 ms, worst 0.00 ms over 0 samples
+10:11:09   ok   G.guard.email                      verdict acted: pacer_late_slots_total 1794, sender_post_commit_late_total 457, longest silence between starts 202 ms (stall = 100 ms)
+10:11:09   ok   S2.duplicates.email                accepted 6405, duplicate_recipients 0, max_per_recipient 1
+10:11:09   ok   S2.reconcile.email                 provider rows 6405 (stats say 6405); matched 6405; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+10:11:09   ok   S2.exact.email                     app 6405, provider 6405
+10:11:09   ok   R2.clean.email                     rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+10:11:09   ok   S2.sum.sms                         channel-wide 7396, sum over 1 campaigns 7396
+10:11:09   ok   S2.sum.email                       channel-wide 6405, sum over 1 campaigns 6405
+10:11:09   ok   A2.approval.sms                    7396 rows checked, 0 without consent []
+10:11:09   ok   A2.approval.email                  6405 rows checked, 0 without consent []
+10:11:09 knee-cap200-repeat run 1: sms 142/s of target 180 (79%), provider max 185 (cap 200), sender max 185 (bound 187); email 138/s of target 180 (77%), provider max 182 (cap 200), sender max 181 (bound 187)

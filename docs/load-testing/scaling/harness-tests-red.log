@@ -1,0 +1,92 @@
+--- FAIL: TestStepStatDerived (0.00s)
+    scaling_test.go:20: Served = 0, want 950 (first sends and replays both count)
+    scaling_test.go:23: Errors = 0, want 50 (429, 5xx, other and no-answer)
+    scaling_test.go:26: ErrorRate = 0, want 0.05
+    scaling_test.go:29: AchievedPerSecond = 0, want 95
+    scaling_test.go:34: ErrorRate of a step that started nothing = 0, want 1
+--- FAIL: TestSLOBroken (0.00s)
+    --- FAIL: TestSLOBroken/p99_over_the_limit (0.00s)
+        scaling_test.go:61: Broken = [], want reasons containing ["p99"]
+    --- FAIL: TestSLOBroken/errors_over_the_limit (0.00s)
+        scaling_test.go:61: Broken = [], want reasons containing ["error rate"]
+    --- FAIL: TestSLOBroken/served_below_95%_of_the_offered_rate (0.00s)
+        scaling_test.go:61: Broken = [], want reasons containing ["achieved"]
+    --- FAIL: TestSLOBroken/two_misses_give_two_reasons (0.00s)
+        scaling_test.go:61: Broken = [], want reasons containing ["p99" "error rate" "achieved"]
+    --- FAIL: TestSLOBroken/a_dropped_arrival_means_the_generator_was_the_limit (0.00s)
+        scaling_test.go:61: Broken = [], want reasons containing ["generator"]
+--- FAIL: TestFirstBreak (0.00s)
+    scaling_test.go:76: FirstBreak = step 0, want 2 (the first one that misses, not the worst)
+--- FAIL: TestSize (0.00s)
+    --- FAIL: TestSize/the_load_proof's_rate (0.00s)
+        scaling_test.go:117: Size = {WorkersPerQueue:0 DBMaxConns:0 DBMinConns:0 PGMaxConns:0}, want {WorkersPerQueue:72 DBMaxConns:180 DBMinConns:64 PGMaxConns:350}
+    --- FAIL: TestSize/ten_times_the_rate_with_a_shorter_horizon (0.00s)
+        scaling_test.go:117: Size = {WorkersPerQueue:0 DBMaxConns:0 DBMinConns:0 PGMaxConns:0}, want {WorkersPerQueue:390 DBMaxConns:300 DBMinConns:64 PGMaxConns:450}
+    --- FAIL: TestSize/two_replicas_share_the_workers (0.00s)
+        scaling_test.go:117: Size = {WorkersPerQueue:0 DBMaxConns:0 DBMinConns:0 PGMaxConns:0}, want {WorkersPerQueue:195 DBMaxConns:300 DBMinConns:64 PGMaxConns:750}
+    --- FAIL: TestSize/a_small_rate_keeps_a_floor (0.00s)
+        scaling_test.go:117: Size = {WorkersPerQueue:0 DBMaxConns:0 DBMinConns:0 PGMaxConns:0}, want {WorkersPerQueue:32 DBMaxConns:80 DBMinConns:64 PGMaxConns:300}
+--- FAIL: TestSeriesHelpers (0.00s)
+    --- FAIL: TestSeriesHelpers/ValueAt_interpolates_between_readings (0.00s)
+        scaling_test.go:128: ValueAt(500 ms) = 0, want 50
+        scaling_test.go:128: ValueAt(1000 ms) = 0, want 100
+        scaling_test.go:128: ValueAt(1500 ms) = 0, want 200
+        scaling_test.go:128: ValueAt(2000 ms) = 0, want 300
+    --- FAIL: TestSeriesHelpers/ValueAt_clamps_outside_the_series (0.00s)
+        scaling_test.go:137: after the last reading = 0, want the last value 300
+        scaling_test.go:140: ValueAt of nothing = 0, want NaN, not a measurement
+    --- FAIL: TestSeriesHelpers/DeltaBetween (0.00s)
+        scaling_test.go:145: DeltaBetween = 0, want 150
+    --- FAIL: TestSeriesHelpers/MeanBetween_and_MaxBetween_use_the_readings_inside_the_window (0.00s)
+        scaling_test.go:155: MeanBetween = 0 over 0, want 40 over 2
+        scaling_test.go:158: MaxBetween = 0, want 60
+        scaling_test.go:161: an empty window = 0 over 0, want NaN over 0
+        scaling_test.go:164: MaxBetween of an empty window = 0, want NaN
+        scaling_test.go:168: edges: 0 over 0, want 40 over 2
+--- FAIL: TestSustainedRate (0.00s)
+    scaling_test.go:177: even 100/s = 0
+    scaling_test.go:186: the plateau = 0, want about 1000/s
+--- FAIL: TestMeanWaits (0.00s)
+    scaling_test.go:211: MeanWaits = map[], want map[CPU:0.5 IO:WalSync:2 Lock:tuple:3] (a sample without a wait counts as zero in it)
+--- FAIL: TestBucketQuantile (0.00s)
+    scaling_test.go:224: q0.5 = 0, want 0.001
+    scaling_test.go:224: q0.8 = 0, want 0.005
+    scaling_test.go:224: q0.9 = 0, want 0.01
+    scaling_test.go:224: q0.99 = 0, want 0.03
+    scaling_test.go:224: q1 = 0, want 0.1
+    scaling_test.go:230: shuffled buckets: 0, want 0.01
+    scaling_test.go:239: past the last finite bucket = 0, want +Inf
+    scaling_test.go:242: no buckets = 0, want NaN
+    scaling_test.go:245: an empty histogram = 0, want NaN
+--- FAIL: TestParseK6Summary (0.00s)
+    scaling_test.go:277: summary = {Seconds:0 Offsets:[] Steps:map[]}
+--- FAIL: TestParseK6SummaryRefusesWhatItCannotRead (0.00s)
+    scaling_test.go:314: no end marker: want an error, a summary of nothing would read as a clean run
+    scaling_test.go:314: not json: want an error, a summary of nothing would read as a clean run
+    scaling_test.go:314: no steps at all: want an error, a summary of nothing would read as a clean run
+    scaling_test.go:314: no length of step: want an error, a summary of nothing would read as a clean run
+    scaling_test.go:314: no markers: want an error, a summary of nothing would read as a clean run
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/test/load/measure	0.541s
+FAIL
+--- FAIL: TestClassifyStatement (0.00s)
+    --- FAIL: TestClassifyStatement/the_pacer's_slot_reservation (0.00s)
+    --- FAIL: TestClassifyStatement/the_pacer's_second_look (0.00s)
+    --- FAIL: TestClassifyStatement/the_pause_after_a_429 (0.00s)
+    --- FAIL: TestClassifyStatement/a_state_change_with_its_attempt_row (0.00s)
+    --- FAIL: TestClassifyStatement/the_provider's_insert (0.00s)
+    --- FAIL: TestClassifyStatement/the_provider's_key_lookup (0.00s)
+    --- FAIL: TestClassifyStatement/the_provider's_read_of_the_stored_row (0.00s)
+    --- FAIL: TestClassifyStatement/the_provider's_replay_count (0.00s)
+    --- FAIL: TestClassifyStatement/a_River_statement (0.00s)
+    --- FAIL: TestClassifyStatement/anything_else (0.00s)
+    --- FAIL: TestClassifyStatement/empty (0.00s)
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/test/load/measure	0.996s
+FAIL
+--- FAIL: TestSLOBroken (0.00s)
+    --- FAIL: TestSLOBroken/a_dropped_arrival_means_the_generator_was_the_limit (0.00s)
+    --- FAIL: TestSLOBroken/a_few_dropped_arrivals_are_within_the_error_allowance (0.00s)
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/test/load/measure	0.742s
+FAIL

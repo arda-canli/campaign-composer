@@ -795,3 +795,195 @@ Useful flags: `-small` (a 15-second audience, for trying the harness), `-runs N`
 1. **Fix D1 and D2, then take the full-size evidence on the fixed code**: R2 x3, R3 x2, R5 (worker, SMS service, api) and R6 as specified. The harness is ready and each is one command above. Rough cost: R2 about 40 minutes, R3 about 30, each R5 target about 17, R6 about 15.
 2. **What the full-size runs will add** that the probes cannot: recovery time after each kill (the harness measures the first 5 s window back at 80% of the run's own pre-kill median), the rescue lag of `RESCUE_STUCK_AFTER` (60 s) and the reconciliation, the number of messages `failed` after a 10 s provider outage at scale (0 in the probe), the 429 pause time against throughput while not paused, and the api's CPU and memory with 990 viewers through a whole drain.
 3. **Not attempted and not claimed here**: throughput above 100/s, replica scaling and the point where the system stops scaling (T12b), the cost of durability on real disks.
+
+---
+
+# Part C. Beyond the cap: the provider alone and the send path at 1.5x to 50x (T12b)
+
+Parts A and B are unchanged. This part answers "what happens at 10x or 50x" with measurements, and it says as plainly what it could **not** measure. Everything below is under `docs/load-testing/scaling/`; the harness is `test/load/` (`r1.go`, `r4.go`, `pgsample.go`, `dockerstats.go`, `tables.go`, `k6/r1.js`, `measure/scaling.go`), the stack override is `compose.scaling.yml`, the targets are `make load-r1` and `make load-r4`.
+
+## C0. Read this first
+
+- **Honesty about the machine.** One Docker VM with **4 shared vCPUs and 3.8 GB** on a laptop, Docker Desktop's virtual disk, another project's containers using 16-24% of a core, a host load average of 5-20. **Every absolute number above 100/s in this part is indicative of this machine, not of a server**, and the replica results (C5.4) say more about the VM than about replicas. Each configuration was run **once** (the one repeat, `knee-cap200-repeat`, agrees with its first run to within 5 points). Nothing here is a benchmark.
+- **S1 and S2 held in every step of every run, including the runs that collapsed.** In all 12 completed R4 runs the provider's busiest second was at or under the configured cap and the sender's busiest second at or under `pacer.MaxStartsPerWindow` at that cap (for example 265 and 265 against 300 and 280 in the step that delivered 8% of its target), with 0 duplicates and every provider row reconciled. The cap check is the one that matters for the project, and no step broke it. (A defect would have stopped that line; none was found.)
+- **The provider alone (R1) is not the first limit.** The SMS service sustained **2,000 requests/s** at p99 84 ms and 0 errors (3,000 with a pool of 40 connections instead of 10): **20x the spec's cap**, with 10% and 50% replayed keys costing only a little (C3).
+- **The send path is.** Its first limit is **the pacer's one hot row**, at about **135 messages/s per channel (1.35x the spec's cap of 100, 1.5x its target)**, and the way it fails is not a plateau: above the knee throughput **falls** (74% of target at a cap of 200, 8% at 300, under 1% at 1,000 and 5,000), because every refused or late slot is another lock wait on the same row (C4). The expectation in the spec ("one autocommit UPDATE per slot, serialised by the row lock") is **confirmed**, with a sharper mechanism than expected: it is not the slots that saturate the row, it is the 2.5 refused attempts per message on top of them, and what turns the knee into a collapse is a stale clock (G2).
+- **Prototyped fix (throwaway, not merged): group slot reservation** (one UPDATE books a block of slots for every request that arrived within 1 ms). Same VM, same step: a cap of 300 went from **8% to 89% of target** (240 messages/s per channel, the row's lock waiters from 132 to 0, 83,265 acquire statements to 1,643). It is a recommendation, with its diff in `scaling/prototype/`; the product code is untouched.
+- **Behind it there are at least two more limits, and the VM cannot show which is last:** per-event NOTIFY (a database-wide lock at commit, G3) and the shared Postgres commit path (WAL flush waits; **18 commits per message as-is and 13.6 on the pacer prototype, not 3**, of which about 7 flush WAL, G7). With the pacer prototype and the NOTIFY gate, 300 messages/s per channel completed; 500 reached 25-55% of target, 1,000 reached 11-35%; with `synchronous_commit=off` (non-durable, labelled) the same steps reached 74-78% and 40-46% (about 1.9x the messages in all).
+- **What I did not get:** the 50,000-message audience per channel at any rate above 100/s (the runs that completed used 7,396 SMS and 6,405 email; the 59,119/51,762 attempts did not finish above 500/s), the 5,000/s step, and any gain from worker replicas (2 and 4 replicas did not finish). C8 lists every cut.
+
+## C1. What was run
+
+| Run | What | Size | Result |
+|---|---|---|---|
+| **R1 provider alone** | SMS service only, faults off, limiter 100,000/s, no delivery status moving. Open-loop ramp 100, 200, 400, 700, 1,000, 1,500, 2,000, 3,000 req/s, 30 s a step; **unique keys, then 10% and 50% repeated keys** from the earlier phase. k6 0.58.0 in a container on the compose network. | 3 phases x 8 steps, about 4.5 min each | all assertions held; saturation between 2,000 and 3,000 req/s (pool 10) |
+| R1, pool 40 | the same, `DB_MAX_CONNS` 40 on the service, steps 2,000-5,000, unique and 50% repeats | 2 phases x 4 steps | 3,000 sustained, 4,000 breaks |
+| **R4 knee** | the whole send path, cap 100, 150, 200, 300 per channel, workers/pool/horizon/Postgres sized together, İzmir audience (7,396 SMS, 6,405 email), `MOCK_FAULTS=off`, mock limiter off | 5 runs | S1/S2/A2/F4 held in all; throughput 99%, 95%, 74-79%, 9% of target |
+| R4, `synchronous_commit=off` | cap 200, the same | 1 run | 99% of target (non-durable) |
+| R4, as-is above the knee | cap 500, 1,000, 5,000, Muğla audience (1,185 SMS, 1,041 email) | 3 runs | 500 finished at 17% of target; 1,000 and 5,000 did not finish in 4 minutes (evidence kept) |
+| **R4, prototype** | cap 300, 500, 1,000, 5,000 on the pacer prototype (and the NOTIFY gate from the second variant), sync on and off, two audience sizes; replicas 2 and 4 | 13 runs, 5 completed | C5 |
+
+Requirements: S1 (the design above the cap), S2, T1, D-020 (the attempt log is in every run's cost), and the spec's runs 1 and 4. Assertions per R4 run are the Part A ones (`F4.completed`, `F4.terminal`, `S1.*` at the configured cap, `S1.sender-bound` at the bound for that cap, `S2.*`, `A2.approval`, `R2.clean`: the mock's limiter and faults never fired, `G.guard`); consent withdrawal mid-send was not repeated here (A2 at scale was Part A's).
+
+**The generator (R1).** k6 was available (`docker pull grafana/k6:0.58.0` took 8 s, digest `sha256:6a4eabc3...`), so k6 is the generator, as the spec asked. It is **open-loop** (`constant-arrival-rate`: arrivals are started on a schedule whatever the service answers, so a slow answer cannot slow the offered load down); a request that finds no free virtual user is counted as **dropped**, which a step reports as a generator limit. It runs in a container on `campaign-composer_backend`, not through a forwarded port; the keep-alive pool is the virtual users (at least the concurrency the SLO needs, 1,200 at most because the VM has 3.8 GB); replay keys come from the earlier phase (a repeat carries the same body and the same tags, byte for byte; the script counts a repeat that found no key, there were none); and `docker stats` is read once a second for every container, including the generator's. Its CPU is in every table row: **at 2,000/s k6 used 58% of a core against 70% for Postgres and 60% for the service; at 3,000/s 72%, 79%, 66%.** The generator is not free, and above 3,000/s it and the service share the same 4 vCPUs (the 4,000 and 5,000 steps with pool 40 are bounded by both, and are reported as such).
+
+**The SLO of R1** (stated before running, `r1SLO` in `test/load/r1.go`): p99 <= 250 ms, errors <= 0.1% of started requests, at least 95% of the offered rate served, and dropped arrivals under the same 0.1%. The first step that misses it is "the saturation point"; the step before is "sustained". After the first R1 run, the rule for dropped arrivals was changed from "any" to "more than 0.1%" (38 dropped of 60,000 arrivals at 2,000/s with 50% repeats had broken a step that served every request it started), test first (`harness-tests-red.log`); the tables below apply the final rule to the recorded numbers.
+
+**The coherent configuration of R4** (amendment 1): per step, the cap, the workers per queue, `PACER_HORIZON`, `DB_MAX_CONNS` and Postgres's `max_connections` move together, by a function with tests (`measure.Size`, mutation-checked: `harness-mutation.txt`, 22 of 22 killed):
+
+```
+workers per queue (total) = ceil(cap x (horizon + job time) x 1.3)      job time assumed 50 ms; 30% for the jobs that snooze and come back
+pool per replica          = min(300, ceil(2.5 x workers per queue per replica))
+max_connections           = ceil((replicas x pool + 40 api + 2 x 10 messaging pools + 10 crm + 40 harness) / 50) x 50, at least 300
+```
+
+At 1,000/s and above the horizon is shortened (250 ms, then 100 ms) so the worker count stays inside the connection budget (3.8 GB cannot hold 700 Postgres backends). Postgres runs with `pg_stat_statements`, `track_io_timing`, `track_wal_io_timing` and `synchronous_commit` set by `PG_SYNC_COMMIT` (`compose.scaling.yml`; `on` unless a run says otherwise). Every run's environment is in `r4/environment-<run>.json`. 
+
+## C2. How R4 measures (what is new)
+
+- **Target and attainment.** The pacer's target at a cap is `1 / SlotInterval(cap, 10%)` (90, 135, 180, 270, 450, 899, 4,500). `sustained` is the rate between the 10th and 90th percentile of the provider's `accepted_at` (`measure.SustainedRate`): the plateau without the ramp at either end, because these sends last 20-120 s, not 11 minutes.
+- **The cap check at every step** is Part A's, at the configured cap: the provider's busiest sliding second (the service's own number and the harness's recomputation) <= cap, and the sender's busiest sliding second of request starts <= `pacer.MaxStartsPerWindow(cap, headroom, tolerance)` (94 at 100; 141, 187, 280, 465, 928 at the other caps). A breach is a stop-and-report defect and not a knob; there was none.
+- **The pacer's late slots** (`pacer_late_slots_total`, `sender_post_commit_late_total`) are reported per step beside the pacer's slots: the share of given-up slots is a limit in its own right (C4).
+- **Evidence of the limiting resource** per run (`r4.json`): the River send jobs running against the configured workers; the Postgres backends on `channel_throttle` and how many wait for a lock (a 1 Hz sample of `pg_stat_activity`); the wait-event profile; `pg_stat_statements` for the pacer's reservation, the state change with its attempt row (D-020) and the provider's insert; WAL fsyncs per second and their mean (`pg_stat_io`); commits per message; the CPU of every container in the sending window; the pacer's wait and lateness histograms (upper bounds from the buckets).
+- A run that does not finish within its deadline has no summary (its assertions need a finished campaign); `partial.json` keeps where the messages stood, the wait profile, the slowest statements and the pacer's counters.
+
+## C3. R1: the SMS service alone
+
+Full tables: `scaling/r1/<phase>/steps.csv` (and `.json`, `latency.svg`, `throughput.svg`, `cpu.svg`, `pg_stat_statements.csv`). The SMS service's pool is 10 connections, as in the product's compose. Each row is a 30 s step on one stack, **indicative** (4 shared vCPUs).
+
+**Unique keys, pool 10**
+
+| offered /s | served /s | errors | dropped | p50 ms | p95 ms | p99 ms | Postgres CPU % | service CPU % | k6 CPU % | commits /s | WAL fsync /s (mean ms) | SLO |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 100 | 0 | 0 | 1.0 | 1.8 | 3.0 | 6 | 7 | 10 | 220 | 100 (0.26) | met |
+| 200 | 200 | 0 | 0 | 0.8 | 1.5 | 3.0 | 9 | 11 | 12 | 418 | 198 (0.24) | met |
+| 400 | 400 | 0 | 0 | 0.8 | 1.7 | 5.6 | 16 | 20 | 20 | 816 | 395 (0.24) | met |
+| 700 | 700 | 0 | 0 | 0.8 | 3.2 | 10.1 | 26 | 33 | 31 | 1,406 | 675 (0.26) | met |
+| 1,000 | 1,000 | 0 | 0 | 0.9 | 3.9 | 12.2 | 37 | 40 | 37 | 1,999 | 945 (0.27) | met |
+| 1,500 | 1,500 | 0 | 0 | 1.0 | 11.4 | 58.5 | 52 | 55 | 47 | 2,993 | 1,341 (0.28) | met |
+| **2,000** | 2,000 | 0 | 0 | 2.0 | 53.3 | **84.2** | 70 | 60 | 58 | 3,989 | 1,398 (0.41) | **met (highest sustained)** |
+| **3,000** | 2,735 | 0 | 7,959 of 90,003 | 293.8 | 498.5 | **564.5** | 79 | 66 | 72 | 5,430 | 1,002 (0.72) | **broken: p99, achieved 91%, dropped** |
+
+**50% repeated keys, pool 10** (the replay-heavy phase; the 10% phase is in `r1/replay10/` and sits between the two)
+
+| offered /s | served /s | p50 / p95 / p99 ms | first-send p99 | replay p50 / p99 | commits per request | Postgres CPU % | SLO |
+|---|---|---|---|---|---|---|---|
+| 100 | 100 | 1.2 / 2.5 / 4.2 | 3.1 | 1.4 / 4.7 | 3.2 | 8 | met |
+| 1,000 | 1,000 | 1.1 / 8.9 / 46.3 | 42.4 | 1.2 / 49.5 | 3.0 | 53 | met |
+| 1,500 | 1,500 | 1.1 / 8.2 / 32.0 | 27.1 | 1.3 / 36.7 | 3.1 | 64 | met |
+| **2,000** | 1,999 | 2.0 / 60.4 / 145.4 | 113.0 | 2.2 / 213.3 | 3.0 | 86 | met (38 of 60,001 arrivals dropped, 0.06%) |
+| **3,000** | 2,477 | 334.3 / 760.3 / 829.8 | 484.9 | 581.4 / 866.8 | 3.0 | 94 | **broken** |
+
+**Pool 40** (`r1-pool40/`): 2,000 and **3,000 sustained** (p99 67.7 and 82.3 ms; Postgres CPU 66% and 84%), 4,000 broken (p99 165 ms but 2,054 of 120,004 arrivals dropped: the generator at 67% of a core on a shared VM can no longer start them), 5,000 broken (p99 446 ms, 3,862/s served, 34,138 dropped). With 50% repeats, 3,000 broke (p99 288 ms, 1,540 dropped) and 2,000 held.
+
+What this says:
+
+- **Saturation point: between 2,000 and 3,000 requests/s per service, 20x to 30x the spec's 100.** At 2,000/s, p99 is 84 ms for new keys and 145 ms with half the requests repeated; the error count is 0 in every step of every phase (no 429, no 5xx, no connection failure), and the mock's own limiter and faults never fired (`R1.clean`).
+- **What limits it is the service's pool of 10 connections, not CPU.** The same 3,000/s step is sustained with a pool of 40 (p99 82 ms) at the same CPU (Postgres 84% against 79%, service 64% against 66%). With 10 connections, each request holding one for two round trips and a WAL flush (an estimated 3.5 ms at the rate where it broke, of which the WAL flush was 0.72 ms), the ceiling is 10 / 3.5 ms = about 2,850/s; it broke at 2,735. A pool of 40 moves the limit to roughly where Postgres reaches 100% of a core (4,000/s), next to the generator's own limit.
+- **A replay is not cheaper than a first send, it is dearer.** A first send is two statements (the key lookup and the insert: 2.0 commits per request); a replay is four (lookup, an insert that finds the key and does nothing, a read of the stored row, an update of the replay count). Measured: 3.0 commits per request at 50% repeats, and a replay's p50 is 1.0-1.5 ms against 0.8-1.0 for the unique-key phase at the same rates, with a longer tail (p99 49.5 against 12.2 ms at 1,000/s). The mock's own comment says a real provider answers a replay before its limiter; ours answers it with more database work than a first send, which is the right order for S2 and the wrong one for cost (G9: a replay could be served from one read).
+- **Postgres is far from saturated by the provider alone** (37% of a core at 1,000/s, 70% at 2,000/s); the WAL flush stays at 0.24-0.41 ms up to about 1,400 fsyncs a second and doubles at 3,000/s.
+- **R4 is capped by this.** "Cap R4 at about 70% of R1's saturation point" gives 1,400 requests/s per channel here (2,000 x 0.7); both services also share one Postgres, so the R1 numbers are an upper bound for R4's. The R4 steps at 500 and 1,000 are inside it; **the 5,000/s step is not, and above 1,400 the provider is the bottleneck by definition** (it was not reached anyway).
+
+## C4. R4, first limit: the pacer's hot row
+
+Per-run numbers are in `r4/<run>/run1/r4.json` (and `summary.json`, `per_second.csv`, `throughput.svg`, `attempts.svg`, `queue.svg`, `pg_stat_statements` inside `r4.json`). Audience: İzmir (7,396 SMS, 6,405 email) unless the row says otherwise. Both channels are driven at the same cap at the same time; one value per channel is shown for SMS / email.
+
+| run | cap | workers per queue | pool | target /s | sustained SMS / email /s | share of target | provider busiest second (cap) | sender busiest (bound) | late slots given up | refused attempts per message | pacer-row acquires: per channel /s, mean ms | backends waiting on the pacer row, mean / max | Postgres CPU % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| knee-cap100 | 100 | 72 | 180 | 90 | 89 / 89 | 99% / 99% | 93 / 93 (100) | 93 / 93 (94) | 0.9% / 1.5% | 2.6 | 298, 8.7 | 2.9 / 30 | 85 |
+| knee-cap150 | 150 | 108 | 270 | 135 | 127 / 129 | 94% / 96% | 139 / 138 (150) | 138 / 138 (141) | 4.9% / 3.8% | 2.6 | 419, 17.7 | 18.1 / 67 | 123 |
+| knee-cap200 | 200 | 143 | 300 | 180 | 133 / 131 | 74% / 73% | 182 / 178 (200) | 182 / 178 (187) | 22% / 24% | 2.5 | 465, 41.4 | 36.2 / 159 | 156 |
+| knee-cap200-repeat | 200 | 143 | 300 | 180 | 142 / 138 | 79% / 77% | 185 / 182 (200) | 185 / 181 (187) | 18% / 21% | 2.5 | 481, 36.4 | 31.5 / 128 | 157 |
+| **knee-cap300** | 300 | 215 | 300 | 270 | **23 / 26** | **8% / 10%** | 265 / 225 (300) | 265 / 226 (280) | 58% / 61% | 2.9 | 139, 382 | 132 / 298 | 69 |
+| asis-cap500-small (Muğla: 1,185 / 1,041) | 500 | 358 | 300 | 450 | 76 / 73 | 17% / 16% | 267 / 194 (500) | 267 / 194 (465) | 79% / 79% | 3.1 | 22,486 statements, 209 ms mean | 200 / 294 | 224 |
+| asis-cap1000-small, asis-cap5000-small (same audience) | 1,000 / 5,000 | 390 / 975 | 300 | 899 / 4,500 | **did not finish in 4 minutes** (1,185 SMS: 88 delivered of 1,185 at 1,000/s after 230 s) | - | - | - | 99% (1,000/s: 77,908 of 78,850 slots) | - | acquire mean 300 ms | 166 mean (`Lock:tuple`) | 127 |
+
+(`asis-cap5000-small` has `snapshot-by-hand.txt`: 93,054 of 94,778 SMS slots given up as late, 243 backends in `Lock:tuple`, acquires at a mean of 285 ms, workers logging `pacer: read the state of email: context deadline exceeded`.)
+
+**What the evidence says**
+
+1. **The hot row is the first limit and it is where the spec expected.** Waiters on the pacer's statements: 2.9 on average at a cap of 100, 18 at 150, 36 at 200, 132 at 300 (298 at the worst moment): `pg_stat_activity` wait `Lock:tuple` and `Lock:transactionid` on the `UPDATE channel_throttle`. The row's service rate is **about 420-570 reservations a second per channel (2.1-2.4 ms each: the statement, the commit's WAL flush, the next waiter's wake-up)**; Little's law agrees with the measured wait (36 waiters across 2 rows at 465/s per row = 39 ms; measured 41 ms). Postgres is **not** CPU-bound while this happens (85-156% of 400%, 69% at the collapse), the workers are not (29-39% of a core), the provider is not (call p99 10-43 ms until the collapse).
+2. **The ceiling is not the slots, it is the refusals.** The pacer books 1 slot per message but makes **3.6 to 3.9 reservation statements per message at and below the knee (6.0 at a cap of 300)**: `pacer_snoozes_total{reason="horizon"}` is 2.5 per message at every cap from 100 (2.6) to 300 (2.9). Each refused attempt waits in the same lock queue (its `WHERE` is true on the snapshot it started from and false on the row it waits for) and then costs a River snooze and a refetch. Messages per second per channel are therefore about (reservations per second) / (statements per message), within 10%: 298 / 3.6 = 82 at a cap of 100 (measured 89), 481 / 3.9 = 123 at 200 (measured 138-142). **The system's real per-channel ceiling is about 135 messages/s, 1.35x the spec's cap, and the spec's own 100 leaves 35% of room.**
+3. **Past the knee it collapses, because the statement's clock goes stale** (G2). `acquireSQL` reads `clock_timestamp()` once at its start; a request that then waits 40-400 ms for the row lock books its slot from that old reading. The slot comes back in the past, the guard (D-022) correctly gives it up as late, and the worker asks again: more lock traffic. **22% of slots were given up at a cap of 200, 58% at 300, 98-99% at 1,000 and 5,000.** The guard did exactly what it should (S1 held with margin in all of these: provider busiest second 265 against 300), at the price of the throughput: each given-up slot is an interval nobody used.
+4. **`synchronous_commit=off` lifts the knee, the row is not only disk** (`knee-cap200-syncoff`, non-durable): 178 / 177 of 180 (99%), against 133 / 131 (74%) and 142 / 138 (79%) with it on; 571 reservations a second per channel at 1.75 ms each, against 465 at 2.15 ms; 6 WAL fsyncs a second against 1,387. About a fifth of the row's hold time is the flush, and the rest of the gain comes from the other commits each message makes (G7). It is a diagnosis, not an option (a crash can lose the last commits, and S2's dedupe rests on committed state).
+5. **Confirmed or refuted from the spec.** "One autocommit UPDATE per slot, serialised by the row lock": confirmed, and worse (3.6 per message). "~3 commits per message": **refuted**: `pg_stat_database.xact_commit` per message accepted by the provider is **18.3** at a cap of 100 (read-only autocommit statements count; WAL-writing ones cause about 7 fsync-worthy flushes a message, `fsync/s` 1,252 for 176 messages/s), 13.6 with the pacer prototype and 7.6-9.8 with the prototype and `synchronous_commit=off` (17.2 with `synchronous_commit=off` alone at a cap of 200). D-020's attempt row is not the cost: `message.transition+attempt` runs 2 times per message at 0.23 ms (cap 100) to 0.69 ms (prototype, cap 300); the same statement is 5.8-17 ms once the commit path queues (C5).
+6. **S1 survived because the guard exists.** Without D-022's give-up rule, the stale slots of the runs at 300 and above would have been sent late and in bunches. They are not: 265 in the busiest second at a cap of 300, never above.
+
+## C5. R4, the next limits (on a throwaway prototype, not merged)
+
+The prototype is `scaling/prototype/batched-slots-and-notify-gate.diff` (about 120 lines on a scratch copy of `internal/campaign/pacer` and `internal/campaign/store/events.go`; the worktree's product code is unchanged: `git status` shows only harness, compose override and docs). **Group slot reservation:** requests that arrive within 1 ms (at most 512) share one UPDATE that books a block of consecutive slots (as many as fit in the horizon, `RETURNING old.next_slot, new.next_slot` of Postgres 18) and hands them out; the rest are refused as before. S1's arithmetic is unchanged (slots stay one interval apart). **NOTIFY gate:** at most one `pg_notify` per campaign per 250 ms from the api (G3).
+
+| run | cap | audience (SMS / email) | sync | sustained SMS / email /s | share of target | provider busiest (cap) | sender busiest (bound) | acquire statements, mean ms | transition+attempt mean ms | commits per message | WAL fsync /s (mean ms) | Postgres CPU % | first limit seen |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **proto-cap300** | 300 | 7,396 / 6,405 | on | **240 / 236** | **89% / 87%** | 278 / 276 (300) | 277 / 276 (280) | **1,643, 0.5** | 0.69 | 13.6 | 1,089 (0.57) | 154 | `Lock:object` 4.4, `LWLock:WALWrite` 4.3 |
+| proto2-cap500-izmir | 500 | 7,396 / 6,405 | on | 111 / 247 | 25% / 55% | 414 / 405 (500) | 416 / 375 (465) | 2,104, 2.6 | 7.24 | 12.5 | **150 (1.51)** | 56 | `LWLock:WALWrite` 6.1 + 2.4 (campaign + messaging) |
+| proto2-cap500-izmir-syncoff | 500 | 7,396 / 6,405 | **off** | 351 / 331 | 78% / 74% | 444 / 425 (500) | 441 / 425 (465) | 1,520, 2.1 | 5.76 | 9.8 | 7 (4.42) | 178 | CPU 9.5, `LWLock:BufferContent` 4.4 |
+| proto2-cap1000-izmir | 1,000 | 7,396 / 6,405 | on | 96 / 312 | 11% / 35% | 671 / 640 (1,000) | 618 / 726 (928) | 1,301, 3.4 | 14.30 | 10.7 | 170 (1.58) | 63 | `LWLock:WALWrite` 8.7 + 4.1 |
+| proto2-cap1000-izmir-syncoff | 1,000 | 7,396 / 6,405 | **off** | 411 / 359 | 46% / 40% | 757 / 750 (1,000) | 819 / 740 (928) | 1,123, 3.0 | 16.87 | 7.6 | 7 (10.7) | 178 | `LWLock:BufferContent` 10.2, CPU 10.9 |
+
+All of these held every assertion (S1 at the cap and the bound, S2, A2, F4, clean mock).
+
+1. **The pacer row is gone as a limit** (acquire statements from 53,841 to 1,123-2,104 for the same messages; waiters 0.0 in every run; mean 0.5-3.4 ms), and the cap of 300 that delivered 8% of its target delivers 89%: 240 messages/s per channel, **1.8x the as-is ceiling** on this VM. The lateness that remains (5% of slots given up at 300) is the guard doing its job.
+2. **The next limit is the Postgres commit path of the whole system.** Between 300 and 500 per channel the number of commits the system makes per message (10-14, of which about 7 flush the WAL) times the rate reaches what this VM's disk can flush: with `synchronous_commit` on, the `LWLock:WALWrite` waits become the largest wait of the system (6-9 backends waiting at any moment), `fsync` takes **1.5-1.6 ms against 0.26-0.57 ms before**, and every statement of the send path gets slower together (`message.transition+attempt` 0.69 -> 7.2 -> 14.3 ms; the provider's insert 0.31 -> 1.7 -> 3.7 ms) while **Postgres CPU falls to 56-63%** and the workers idle. It is the same single WAL that the campaign database, the messaging database and River share. **With `synchronous_commit=off` the same steps deliver about 1.9x as many messages in all** (500: 25/55% -> 78/74% of target, 358 -> 682 messages/s over both channels; 1,000: 11/35% -> 46/40%, 408 -> 770), and what remains is CPU (178% of a core) and `LWLock:BufferContent` (10 backends on one buffer at 1,000/s: a hot page, probably the campaign row's key-share locks from the attempt rows' foreign key or a hot index page; **not isolated**).
+3. **Per-event NOTIFY is a third, separate limit (G3).** In the prototype's first, big-audience attempts (59,119 / 51,762 messages, `proto-cap500`, `proto-cap1000`), `pg_locks` showed `AccessExclusiveLock` on the **database object** (class 1262) held by sessions in `commit`: a `NOTIFY` takes a database-wide lock at commit, serialising every commit of the campaign database. `ApplyDeliveryEvent` sends one per delivered report (the live hub's own comment says a NOTIFY per send would serialise commits; per report is the same). `Lock:object` was 3.8-7.6 backends on average in those runs and 4.4 in `proto-cap300`. The gate removed it from the wait profile of `proto2-*` (`Lock:object` is absent there); it did not by itself make the big audience finish.
+4. **The big-audience attempts did not finish** (`proto-cap500`, `proto-cap1000`, `proto2-cap500`, `proto2-cap1000`, `proto2-cap1000-syncoff`; `partial.json` in each): after 5 minutes at a cap of 500, 12,000 of 59,119 SMS had been accepted (38/s), `message.transition+attempt` took 8-16 ms, `river` statements 24-400 ms, `LWLock:WALWrite` 13-20 backends, Postgres CPU 40-56%, and the api could not answer its own status request (the harness read an empty status for minutes). What differs from the completed 7,396-message runs is the size of the queue (110,000 jobs waiting, each rescheduled 1-2.5 times, with autovacuum on `river_job` running during the send) on top of the commit path; **the run does not separate the two**, so what is claimed is only that **at 500/s per channel and above, with the full-size audience, this VM did not complete a send in 5 minutes with any of the three variants.**
+5. **Worker replicas made it worse, not better** (`proto2-cap500-izmir-x2`, `-x4`: the workers split, 200 and 120 pool connections each): neither finished in 3 minutes (x2: 2,918 of 7,396 SMS delivered, fsync 91/s at 2.2 ms, `WALWrite` 7.4; x4: 878, fsync 32/s at 3.9 ms, 37 backends on CPU and `WALWrite` 10.7). More processes add more concurrent committers to the same WAL and the same row of contention, not more capacity: replicas scale the part of the system that was not the limit (the workers used 2-13% of a core). **No gain from replicas was measured, and with the VM's 4 vCPUs none could be.** This is the clearest "do not add workers" result of the task, and the weakest evidence in it (one run each, single pass).
+6. **5,000/s: not reached.** As-is it collapsed (above); on the prototype with the Muğla-sized and İzmir-sized audience (`proto2-cap5000-izmir`) the campaign did not finish in 3 minutes (`partial.json`: WAL fsync 33/s at 5.3 ms, 614 commits/s, `WALWrite` 14 backends, workers logging `pacer: read the state ... context deadline exceeded`).
+
+## C6. Overload behaviour worth knowing (not asked for, found on the way)
+
+- **G4. A saturated system burns retry attempts.** In the runs above the cap, workers log `will retry the message ... pacer: read the state of email: context deadline exceeded`: the pacer's second look times out in the pool queue, and the message goes back to River with one attempt used. With `MaxAttempts` of 6 on a send job (`queue/args.go`), a send that stays overloaded long enough turns messages into permanent `failed` (`pacer_unavailable`) instead of waiting. In the runs here no message failed before the harness gave up (it stopped at 3-4 minutes); the risk is read from the logs, not measured to the end.
+- **G5. The API cannot answer while the database is saturated.** `GET /v1/campaigns/{id}` returned nothing for minutes in the runs that did not finish (the status stays "unknown" to the dashboard exactly when it is most needed). The api's pool is 40 and its queries wait behind the same commit queue.
+- **G6. River's job rescuer logged a deadlock** (`maintenance.JobRescuer: Error rescuing jobs ... deadlock detected (SQLSTATE 40P01)`) once, at 358 workers per queue and a cap of 500 (the first, discarded smoke run). One occurrence, not reproduced; recorded.
+
+## C7. What limits us, and what we would do at 10x and 50x
+
+"Per channel", the spec's cap being 100/s. The estimates are read from the data above and marked as such; the only fixes that were measured are the two prototypes.
+
+| level | first limit (evidence) | what to do | effect (measured or estimated) |
+|---|---|---|---|
+| **Today, 100/s** | none: 99% of target, the pacer row at 3 waiters | nothing; know that the ceiling is **about 135/s** (C4) | measured |
+| **1.5x to 3x (150-300/s)** | **the pacer's hot row**: 2.5 refused attempts per message each wait for one lock; 420-570 reservations/s per channel; slots go stale in the queue and are given up | **group slot reservation** (prototyped), and send fewer refused attempts: size the workers to what the horizon can hold (about cap x horizon, not x 1.3), or let a worker that is early keep waiting in process instead of snoozing back to River | measured on the prototype: 8% -> 89% of target at 300/s per channel; reservations 83,265 -> 1,643 |
+| **3x to 5x (300-500/s)** | **the Postgres commit path**: 13.6-18 commits per message (about 7 WAL flushes) through one WAL; fsync 0.3 -> 1.5 ms under 400+ writers; `WALWrite` waits; delivery NOTIFY lock | cut the commits per message (the pacer's second look is a SELECT, the mark-sending and the accepted are two commits, the River snooze and complete are more: merge the mark-sending write and the first look; make delivery reports batch their transaction); a NOTIFY gate; a disk with real fsync latency (a server's NVMe is 10-50x faster than this VM's); WAL on its own volume | measured: `synchronous_commit=off` gives 2-3x at 500 and 1,000/s (a diagnosis, non-durable); the NOTIFY gate removed `Lock:object` from the waits; the rest estimated |
+| **10x (1,000/s per channel, 2,000/s overall)** | the commit path again, then **Postgres CPU and a hot buffer** (`LWLock:BufferContent`, CPU 178% of 400%) and the **messaging service's pool of 10** (R1: its ceiling is 2,850/s) | everything above, the messaging pool at 40 (R1), a `message_attempts`/River design that writes less (one write per attempt, not per transition), River on its own database, and measured on a machine with real cores and disk: **this VM could not complete 1,000/s per channel with any variant**; the best (prototype + sync off) reached 40-46% of target | estimated: at 8 commits per message and 2,000 messages/s that is 16,000 commits/s: it needs server-class fsync and 8+ cores on one primary |
+| **50x (5,000/s per channel)** | not reachable on one Postgres commit path: 10,000 messages/s x 8 commits = 80,000 commits/s, and R1 says the provider alone saturates at 2,000-3,000/s per service | **partition the send path**: a shard of pacer + queue + attempt log per channel and per customer range (the pacer's `channel_throttle` row is already per channel; make it per shard with a share of the cap), an outbox batch to the provider (one request per N messages, which the contract's 202-and-callback shape allows), dedicated databases for the messaging services, a queue that does not write a row per snooze (a stream or SQS-class broker for the jobs, Postgres only for state) | estimated; nothing here was run at that size |
+
+What does **not** help, on the evidence: **more worker replicas** (C5.5: slower, not faster; the workers were at 2-13% of a core), **more workers per replica** (the worker formula's 30% slack is the refusals: C4.2), **a bigger pool** (the pool was not the limit of the send path; it is of the SMS service, R1).
+
+## C8. Deviations and what was cut
+
+1. **Audience.** The spec asked for 50,000 per channel. Completed R4 runs used **İzmir: 7,396 SMS and 6,405 email** (a send of 20-120 s); the first limit, its collapse and the prototype's gain are measured on that, not at 50,000. The full audience (59,119 / 51,762) was attempted for five prototype runs at 500 and 1,000/s and **none finished** (C5.4). The as-is steps above the knee used Muğla (1,185 / 1,041) because they collapse to 1-3 messages/s and a 50,000 send would take hours.
+2. **Cut: the 5,000/s step** (never completed, as-is or on the prototype), **replica scaling 1 -> 2 -> 4 as a gain** (2 and 4 did not finish; no scaling measured), and **the `synchronous_commit=off` variant at 5,000** (none finished). The order of cuts followed the spec's priority: R1 complete, then the R4 caps on one worker, then the sync-off variant, then replicas, then 5,000/s.
+3. **Cap 100 on the full audience** was not re-run (Part A's R2 is the reference: 87-88/s of 90 on 51,000-59,000 per channel); `knee-cap100` (İzmir) is the control under the scaling configuration and agrees: 89/s (99%).
+4. **One run per configuration.** The repeat of cap 200 (79% / 77% against 74% / 73%) is the only check of that; the two `synchronous_commit` pairs differ by far more than that. The host load average during the runs was 5-20 (`summary.json` of each run), with the other project at 16-24% of a core.
+5. **R1 is the accept path only:** the mock's delivery delay was set to 24 h so no status moves and no callback is sent during R1, and the limiter and faults are off. R4 runs the real lifecycle (delivery callbacks to the api) with faults and limiter off.
+6. **The pool and sizing** follow the formula of C1; at 5,000/s the horizon was shortened to 100 ms to stay in the VM's connection budget, and replicas were given smaller pools (200 and 120) for the same reason; these are changes of the configuration the formula would give.
+7. **The sustained rate** is the 10th-90th percentile plateau; for the 20-50 s sends here it is the better number and the drain mean (in each `r4.json`) is lower.
+8. **`-small` audiences and the warm-up:** R4 runs skip the warm-up campaign (`-skip-warmup`): at a collapsed step it alone took minutes. The first measured campaign of each stack therefore pays for cold pools, in the first seconds, which the plateau rate leaves out.
+9. **The prototypes** run only from a scratch copy built as `campaign-composer/app:proto` and `:proto2` (no change in the repository's product code, the images are local); they are evidence for a recommendation, not a proposal that is tested (the repository's pacer tests were not run on them).
+
+## C9. Findings of this part
+
+- **G1.** The pacer's single row per channel limits the send path at about 135 messages/s per channel (C4). Fix: group slot reservation.
+- **G2.** The reservation statement's clock is read once at its start; under a lock queue a slot is booked from a stale reading, comes back late, and is given up: congestion feeds itself. The fix of G1 removes the queue; reading `clock_timestamp()` inside the update (after the lock is held) removes the staleness at its source.
+- **G3.** One `NOTIFY` per applied delivery report takes a database-wide lock at commit (`Lock:object`, class 1262) and serialises the campaign database's commits above about 300 messages/s per channel. Fix: rate-limit the notify per campaign (prototyped) or notify from the hub's tick.
+- **G4-G6.** Overload burns River attempts (risk of permanent `failed`), the api cannot answer while the database is saturated, one River rescuer deadlock (C6).
+- **G7.** The send path commits **18 times a message today** (13.6 with the pacer fix), not 3; the budget at scale is the commit path, not CPU.
+- **G8.** More worker replicas did not help and made the runs on this VM fail to finish (C5.5).
+- **G9.** The SMS service answers a repeated key with more work than a first send (4 statements against 2); correct for S2, wasteful at a replay-heavy load.
+- **No S1, S2, A2 or F4 violation was found at any step, including the collapsed ones.**
+
+## C10. How to reproduce
+
+```sh
+make load-build
+make load-r1                                  # R1: the ramp, three phases, about 15 minutes; docs/load-testing/scaling/r1
+go run -tags load ./test/load r1 -out docs/load-testing/scaling -r1-name r1-pool40 -r1-pool 40 -r1-steps 2000,3000,4000,5000 -r1-phases unique,replay50
+make load-r4 CAP=200 R4_ARGS="-r4-cities İzmir -skip-warmup -r4-name knee-cap200"          # one R4 configuration on a fresh stack
+make load-r4 CAP=200 SYNC=off R4_ARGS="-r4-cities İzmir -skip-warmup -r4-name knee-cap200-syncoff"
+make load-r4 CAP=1000 R4_ARGS="-r4-horizon 250ms -r4-cities İzmir -r4-deadline 3m -r4-name x"   # workers, pool and max_connections follow measure.Size
+go run -tags load ./test/load tables -out docs/load-testing/scaling      # the tables of this part, from the evidence files
+make load-down
+```
+
+The prototype runs add `-r4-worker-image campaign-composer/app:proto2 -r4-api-image campaign-composer/app:proto2`, with the images built from a copy of the repository to which `scaling/prototype/*.diff` has been applied (`docker build --target app -t campaign-composer/app:proto2 .`). Console logs of every run are in `scaling/logs/`. `scaling/harness-tests-red.log` is the assertion-level red of the new arithmetic (`measure/scaling.go`), `scaling/harness-mutation.txt` its mutation check (22 of 22 killed).

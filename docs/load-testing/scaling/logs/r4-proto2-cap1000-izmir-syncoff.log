@@ -1,0 +1,33 @@
+09:49:31 reset: down -v, up -d --wait [] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=1000 EMAIL_RATE_PER_SEC=1000 SMS_WORKERS=390 EMAIL_WORKERS=390 PACER_HORIZON=250ms WORKER_DB_MAX_CONNS=300 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=450 PG_SYNC_COMMIT=off PROVIDER_DB_MAX_CONNS=10 WORKER_IMAGE=campaign-composer/app:proto2 API_IMAGE=campaign-composer/app:proto2])
+09:50:45 reset: up in 1m14s
+09:50:46 clock: VM minus host = 72ms (best round trip 163ms)
+09:50:50 proto2-cap1000-izmir-syncoff run 1: campaign 01a220eb-c059-7e4c-b97d-a8e1a9917526, audience 9148 customers, 7396 by SMS, 6405 by email
+09:50:51 proto2-cap1000-izmir-syncoff run 1: approved
+09:51:25   ok   F4.completed                       status "completed"
+09:51:25   ok   F4.terminal.sms                    audience 7396, states map[delivered:7308 undelivered:88], in flight 0
+09:51:25   ok   S1.provider.channel.sms            max_in_any_second 757 (cap 1000, margin 243), over 7396 stored messages
+09:51:25   ok   S1.provider.recomputed.sms         0 of 7396 sliding windows over 1000; busiest 757 (margin 243)
+09:51:25   ok   S1.provider.campaign.sms           provider 757 (cap 1000), recomputed 757, on 7396 rows
+09:51:25   ok   S1.attempts.sms                    0 of 7396 sliding windows over 1000; busiest 819 (margin 181)
+09:51:25   ok   S1.sender-bound.sms                busiest 819, bound 928 (margin 109); 0 of 7396 windows over the bound; rate 1000 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 0.00 ms, worst 0.00 ms over 0 samples
+09:51:25   ok   G.guard.sms                        verdict acted: pacer_late_slots_total 1227, sender_post_commit_late_total 1424, longest silence between starts 692 ms (stall = 100 ms)
+09:51:25   ok   S2.duplicates.sms                  accepted 7396, duplicate_recipients 0, max_per_recipient 1
+09:51:25   ok   S2.reconcile.sms                   provider rows 7396 (stats say 7396); matched 7396; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+09:51:25   ok   S2.exact.sms                       app 7396, provider 7396
+09:51:25   ok   R2.clean.sms                       rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+09:51:25   ok   F4.terminal.email                  audience 6405, states map[delivered:6352 undelivered:53], in flight 0
+09:51:25   ok   S1.provider.channel.email          max_in_any_second 750 (cap 1000, margin 250), over 6405 stored messages
+09:51:25   ok   S1.provider.recomputed.email       0 of 6405 sliding windows over 1000; busiest 750 (margin 250)
+09:51:25   ok   S1.provider.campaign.email         provider 750 (cap 1000), recomputed 750, on 6405 rows
+09:51:25   ok   S1.attempts.email                  0 of 6405 sliding windows over 1000; busiest 740 (margin 260)
+09:51:25   ok   S1.sender-bound.email              busiest 740, bound 928 (margin 188); 0 of 6405 windows over the bound; rate 1000 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 0.00 ms, worst 0.00 ms over 0 samples
+09:51:25   ok   G.guard.email                      verdict acted: pacer_late_slots_total 1407, sender_post_commit_late_total 1798, longest silence between starts 1103 ms (stall = 100 ms)
+09:51:25   ok   S2.duplicates.email                accepted 6405, duplicate_recipients 0, max_per_recipient 1
+09:51:25   ok   S2.reconcile.email                 provider rows 6405 (stats say 6405); matched 6405; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+09:51:25   ok   S2.exact.email                     app 6405, provider 6405
+09:51:25   ok   R2.clean.email                     rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0}
+09:51:25   ok   S2.sum.sms                         channel-wide 7396, sum over 1 campaigns 7396
+09:51:25   ok   S2.sum.email                       channel-wide 6405, sum over 1 campaigns 6405
+09:51:25   ok   A2.approval.sms                    7396 rows checked, 0 without consent []
+09:51:25   ok   A2.approval.email                  6405 rows checked, 0 without consent []
+09:51:25 proto2-cap1000-izmir-syncoff run 1: sms 411/s of target 899 (46%), provider max 757 (cap 1000), sender max 819 (bound 928); email 359/s of target 899 (40%), provider max 750 (cap 1000), sender max 740 (bound 928)

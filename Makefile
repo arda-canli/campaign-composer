@@ -1,7 +1,7 @@
 # Targets are POSIX-make friendly: no GNU extensions, plain recipes.
 .DEFAULT_GOAL := help
 
-.PHONY: load-build load-controls load-r2 load-r3 load-r5 load-r5-provider load-r6 load-down eval record-cassette help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
+.PHONY: load-build load-controls load-r2 load-r3 load-r5 load-r5-provider load-r6 load-r1 load-r4 load-down eval record-cassette help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
 
 TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable
 
@@ -28,6 +28,8 @@ help: ## Show this help
 	@echo "  load-r5       Load proof with crashes: SIGKILL of the worker, then the api, mid-send"
 	@echo "  load-r5-provider  The same for the SMS service (kept apart: it is the run most likely to find a defect)"
 	@echo "  load-r6       Load proof with 990 live viewers and 20 concurrent compose runs"
+	@echo "  load-r1       The SMS service alone: an open-loop ramp (k6 in a container), unique keys then 10% and 50% replays"
+	@echo "  load-r4       The send path above the cap: make load-r4 CAP=500 [REPLICAS=2] [SYNC=off] (one configuration, fresh stack)"
 	@echo "  eval          Run the live mini-eval against the real Claude API (needs ANTHROPIC_API_KEY; costs money)"
 	@echo "  record-cassette  Record a real streaming response as a test cassette (needs ANTHROPIC_API_KEY)"
 	@echo "  web-install   Install the web app's dependencies (npm ci, only when the lockfile changed)"
@@ -143,5 +145,20 @@ load-r5-provider: load-build ## Load proof with a crash of the SMS service
 load-r6: load-build ## Load proof with 990 live viewers
 	$(LOAD) r6
 
+# T12b: the scaling runs. R1 pulls grafana/k6 (a pinned version) and drives the
+# SMS service alone; R4 moves the cap, the worker sizing and the replicas
+# together (see docs/load-testing.md Part C). Both write under
+# docs/load-testing/scaling/ and use compose.scaling.yml.
+CAP ?= 500
+REPLICAS ?= 1
+SYNC ?= on
+R4_ARGS ?=
+
+load-r1: load-build ## R1: the SMS service alone, 100 to 3,000 requests per second
+	$(LOAD) r1 -out docs/load-testing/scaling
+
+load-r4: load-build ## R4: the whole send path at CAP messages per second per channel
+	$(LOAD) r4 -out docs/load-testing/scaling -cap $(CAP) -replicas $(REPLICAS) -r4-sync $(SYNC) $(R4_ARGS)
+
 load-down: ## Stop the load stack and delete its data
-	docker compose -f docker-compose.yml -f compose.load.yml down -v
+	docker compose -f docker-compose.yml -f compose.load.yml -f compose.scaling.yml down -v

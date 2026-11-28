@@ -1,0 +1,65 @@
+# Scaling override (T12b): use it on top of docker-compose.yml and compose.load.yml,
+#
+#   docker compose -f docker-compose.yml -f compose.load.yml -f compose.scaling.yml up -d --wait
+#
+# The load proof's compose files keep the product's own sizing (64 send workers
+# per queue, a pool of 160, max_connections 300). The scaling runs (R1, R4) move
+# those together with the rate they test, so this file turns the fixed values
+# into variables, and nothing else: with no variable set the stack is the one
+# the load proof ran on, apart from the Postgres additions below.
+#
+# Postgres. `command` replaces the base file's, so its three settings are
+# repeated (max_wal_size, checkpoint_timeout, max_connections). What is new:
+#   - pg_stat_statements, to isolate the pacer's UPDATE and the attempt insert;
+#   - track_io_timing and track_wal_io_timing, so the cost of the WAL flush is
+#     measured, not guessed;
+#   - synchronous_commit from PG_SYNC_COMMIT. "off" is the one non-durable
+#     variant of R4: a crash can lose the last commits. It exists to tell a disk
+#     limit (the flush) from a lock or CPU limit, and its numbers are never
+#     presented as the product's.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-300}
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - synchronous_commit=${PG_SYNC_COMMIT:-on}
+      - -c
+      - track_io_timing=on
+      - -c
+      - track_wal_io_timing=on
+
+  # API_IMAGE: the same for the api, which applies the delivery callbacks.
+  api:
+    image: ${API_IMAGE:-campaign-composer/app:dev}
+
+  # The messaging services' pool is 10 unless a run says otherwise (R1 varies
+  # it), and the mock's delivery delay can be pushed out of the run (R1 measures
+  # the accept path alone: no delivery status moves, no callback is sent).
+  sms-service:
+    environment:
+      DB_MAX_CONNS: ${PROVIDER_DB_MAX_CONNS:-10}
+      MOCK_DELAY_MIN: ${MOCK_DELAY_MIN:-300ms}
+      MOCK_DELAY_MAX: ${MOCK_DELAY_MAX:-3s}
+  email-service:
+    environment:
+      DB_MAX_CONNS: ${PROVIDER_DB_MAX_CONNS:-10}
+      MOCK_DELAY_MIN: ${MOCK_DELAY_MIN:-300ms}
+      MOCK_DELAY_MAX: ${MOCK_DELAY_MAX:-3s}
+
+  # The worker's pool and its warm connections follow its send workers (R4
+  # sets them per step, see docs/load-testing.md Part C).
+  worker:
+    # WORKER_IMAGE lets a run use another build of the worker (T12b's prototype
+    # of a pacer change) without touching the image the other services run.
+    image: ${WORKER_IMAGE:-campaign-composer/app:dev}
+    environment:
+      DB_MAX_CONNS: ${WORKER_DB_MAX_CONNS:-160}
+      DB_MIN_CONNS: ${WORKER_DB_MIN_CONNS:-64}

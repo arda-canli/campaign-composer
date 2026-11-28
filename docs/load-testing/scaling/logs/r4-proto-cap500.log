@@ -1,0 +1,6 @@
+08:53:01 reset: down -v, up -d --wait [] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=500 EMAIL_RATE_PER_SEC=500 SMS_WORKERS=358 EMAIL_WORKERS=358 PACER_HORIZON=500ms WORKER_DB_MAX_CONNS=300 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=450 PG_SYNC_COMMIT=on PROVIDER_DB_MAX_CONNS=10 WORKER_IMAGE=campaign-composer/app:proto])
+08:54:17 reset: up in 1m13s
+08:54:18 clock: VM minus host = 70ms (best round trip 166ms)
+08:54:23 proto-cap500 run 1: campaign 01a220b8-1110-7983-9755-37deb4095ea8, audience 73359 customers, 59119 by SMS, 51762 by email
+08:54:25 proto-cap500 run 1: approved
+load: the campaign did not finish: campaign 01a220b8-1110-7983-9755-37deb4095ea8: still "" after 5m11s
