@@ -133,3 +133,9 @@ helper must never cache a translated string in a module-level constant.
 
 I18N-1 runs first; I18N-2…6 run in parallel worktrees after it merges (disjoint files). Each area task
 may read but not edit another task's files; a string it needs from a shared component is I18N-1's.
+
+**Added after I18N-1 (2026-11-28):** I18N-7 owns `motion/slip.ts`, `motion/conveyor.ts`, `motion/chips.ts`,
+`motion/ui.ts` and `components/ds/*`: the English those motion modules write (slip stamps, conveyor
+aria-labels and `RESUMED`, chip "Remove rule:" labels, the toast's "Dismiss") becomes an option the ds
+wrapper passes in translated, with today's English as the default so the motion parity tests hold.
+Route titles: `meta.title` stays the English title and is the key into `router.ts`'s titles table.
