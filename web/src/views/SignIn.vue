@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } f
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api'
 import { safeNext } from '@/auth/next'
+import BrandMark from '@/components/BrandMark.vue'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import DpField from '@/components/ds/DpField.vue'
@@ -132,7 +133,7 @@ async function explain(e: unknown) {
   <main class="si-wrap">
     <section class="si-story dp-stage" aria-labelledby="si-title">
       <div>
-        <RouterLink class="dp-brand" :to="{ name: 'landing' }"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></RouterLink>
+        <RouterLink class="dp-brand" :to="{ name: 'landing' }"><BrandMark /><span class="dp-brand__word">Composer</span></RouterLink>
         <p class="dp-eyebrow" style="margin-top: 28px">{{ m().eyebrow }}</p>
         <h2 id="si-title" class="dp-display">{{ m().title }}</h2>
       </div>

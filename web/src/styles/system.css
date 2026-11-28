@@ -346,11 +346,19 @@ a:hover { color: var(--dp-ink); }
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 .dp-brand {
-  display: inline-flex; align-items: center; gap: 11px; padding: 4px 8px; border-radius: 10px;
+  display: inline-flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 10px;
   color: var(--dp-ink); text-decoration: none;
   font-family: var(--dp-font-display); font-weight: 620; font-size: 21px; letter-spacing: -.01em; line-height: 1;
 }
 .dp-brand:hover { color: var(--dp-ink); }
+.dp-brand__mark {
+  flex: none; display: block; width: 26px; height: 26px; border-radius: 7px;
+  box-shadow: 0 2px 6px -2px rgba(15, 37, 48, .28);
+  transition: transform var(--dp-dur-fast) var(--dp-ease-human);
+}
+/* Newsreader's em-box carries deep descender room, so flex-centering pushes the caps above the mark's optical axis. */
+.dp-brand__word { display: inline-block; transform: translateY(.12em); }
+a.dp-brand:hover .dp-brand__mark { transform: translateY(-.5px); }
 .dp-brand__dot {
   flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dp-signal);
   box-shadow: 0 0 0 4px rgba(242, 90, 29, .16), 0 0 18px 4px rgba(242, 90, 29, .25);
@@ -438,7 +446,8 @@ a:hover { color: var(--dp-ink); }
 @container dp-app (max-width: 999px) {
   .dp-shell { --dp-rail-w: 72px; }
   .dp-rail { align-items: center; padding: 18px 10px 16px; }
-  .dp-brand { padding: 8px; }
+  .dp-brand { justify-content: center; padding: 6px; }
+  .dp-brand__mark { width: 32px; height: 32px; border-radius: 8px; }
   .dp-brand__word, .dp-rail__foot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .dp-nav__item { justify-content: center; width: 44px; height: 44px; padding: 0; }
   .dp-nav__item[aria-current="page"]::before { left: -10px; }
@@ -463,6 +472,7 @@ a:hover { color: var(--dp-ink); }
   }
   .dp-brand__word { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .dp-brand { padding: 6px 4px; font-size: 19px; }
+  .dp-brand__mark { width: 24px; height: 24px; border-radius: 6px; }
   .dp-nav { flex-direction: row; gap: 4px; margin-left: auto; }
   .dp-nav__item { width: 40px; height: 40px; }
   .dp-nav__item--new { margin: 0 2px; }

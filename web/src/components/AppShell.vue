@@ -4,6 +4,7 @@
 // and the mock; this component only fills them with live data.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import BrandMark from '@/components/BrandMark.vue'
 import DpToastHost from '@/components/ds/DpToastHost.vue'
 import LocaleSwitch from '@/components/LocaleSwitch.vue'
 import { shell as m } from '@/components/messages'
@@ -86,7 +87,7 @@ async function signOut() {
       <aside class="dp-rail" :aria-label="m().rail">
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'campaigns' }" custom>
           <a class="dp-brand" :href="href" @click="navigate">
-            <i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span>
+            <BrandMark /><span class="dp-brand__word">Composer</span>
           </a>
         </RouterLink>
         <nav class="dp-nav" :aria-label="m().main">

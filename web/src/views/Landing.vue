@@ -4,6 +4,7 @@
 // /app, where the guard sends a visitor who is signed out to sign-in. Everything it shows is example
 // data and says so; nothing here talks to the backend.
 import { RouterLink } from 'vue-router'
+import BrandMark from '@/components/BrandMark.vue'
 import LocaleSwitch from '@/components/LocaleSwitch.vue'
 import LandingGuarantees from '@/landing/LandingGuarantees.vue'
 import LandingHow from '@/landing/LandingHow.vue'
@@ -22,7 +23,7 @@ const { cine, settled } = useLayout()
 
     <header class="lp-top">
       <!-- The brand is not a link: this is the top of the page, and the first thing to tab to is the way in. -->
-      <span class="dp-brand"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></span>
+      <span class="dp-brand"><BrandMark /><span class="dp-brand__word">Composer</span></span>
       <RouterLink class="dp-btn dp-btn--primary dp-btn--sm lp-open" :to="{ name: 'campaigns' }">{{ m().openApp }}<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></RouterLink>
       <nav class="lp-nav" :aria-label="m().nav.label">
         <a href="#story">{{ m().nav.story }}</a>

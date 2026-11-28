@@ -2,6 +2,7 @@
    Everything else is system.css. Light only (U10). */
 .si-wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .si-story { position: relative; padding: clamp(28px, 5vw, 64px); display: grid; align-content: space-between; gap: 32px; overflow: hidden; }
+.si-story .dp-brand { padding-left: 0; }
 .si-story .dp-display { max-width: 11ch; margin-top: 14px; }
 .si-quote { max-width: 34rem; font-size: clamp(1.2rem, 2vw, 1.6rem); color: var(--dp-ink); }
 .si-quote small { display: block; margin-top: 10px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); font-style: normal; }
