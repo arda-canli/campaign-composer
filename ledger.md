@@ -472,7 +472,7 @@ Kaynak: `claude-api` skill'i, model tablosu 2026-10-06'da önbelleğe alınmış
     2. **Çok uzun mesajı yedek render'ı saydı** (204), sayaçlar ise en kötü durumu gösterdi (206). Büyük olanı raporla.
     3. **PATCH/approve canlı bir compose lease'i için `conflict` yanıtı veriyor.** Gerçek `composing` kodunu ekle.
     4. **Örnek seed'i sürümü içeriyordu,** bu yüzden her kayıt önizleme kişilerini yeniden karıştırıyordu. Kurala göre anahtarla.
-  - **Uygulanmadı ve not edildi:** RFC 8058 tek tıkla List-Unsubscribe başlığı ve bir izin geri çekme rotası (2026-11-22 alan adı notları "ilk günden" diyordu; İYS aynı kanaldan izin geri çekmeyi zorunlu tutuyor). FE5 sayfası artık bunu iddia etmiyor. Bir T18 adayı ya da README'deki Not done.
+  - **Uygulanmadı ve not edildi:** RFC 8058 tek tıkla List-Unsubscribe başlığı ve bir izin geri çekme rotası (2026-11-22 alan adı notları "ilk günden" diyordu; İYS aynı kanaldan izin geri çekmeyi zorunlu tutuyor). FE5 sayfası artık bunu iddia etmiyor. Bir T18 adayı ya da README'deki "Henüz yapılmayanlar" bölümü.
 
 - **2026-11-27 — FE6, FE7, T12a ve T12b spec'leri yazıldı; danışman T12'yi inceledi ve yük kanıtını çürük hâle getirecek kusurlar buldu.** Orkestratör tarafından kodda doğrulandı.
   - **Sağlayıcı `accepted_at`'ı mock'un gecikme uykusundan sonra damgalıyor.** Hatalar açıkken S1 penceresi varışları değil, titreşimli (jitter) damgaları ölçüyor. R3 sabit bir gecikme kullanıyor ve `message_attempts.started_at` varış tarafındaki seri.
