@@ -5,6 +5,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import DpSignature from '@/components/ds/DpSignature.vue'
 import { strokePath, type Point } from './ink'
+import { parts as t } from './messages'
 
 const props = defineProps<{
   /** The signature has been given, or is being: the line takes no more ink. */
@@ -83,14 +84,14 @@ defineExpose({ sign, reset, hasInk })
     class="dp-signoff__line ap-pad"
     :class="{ 'is-locked': locked }"
     role="img"
-    aria-label="Signature line. Draw on it with a pointer, or use the Sign and approve button."
+    :aria-label="t().pad.label"
     data-ap="pad"
     @pointerdown="down"
     @pointermove="move"
     @pointerup="end"
     @pointercancel="end"
   >
-    <span v-if="!hasInk && !showAuto" class="ap-pad__hint" aria-hidden="true"><b>✕</b>Sign here</span>
+    <span v-if="!hasInk && !showAuto" class="ap-pad__hint" aria-hidden="true"><b>✕</b>{{ t().pad.hint }}</span>
     <DpSignature ref="sig" :name="name" :hidden="showAuto ? undefined : ''" data-ap="sig" />
     <svg ref="ink" class="ap-ink" aria-hidden="true" :viewBox="viewBox"><path v-for="(s, i) in strokes" :key="i" :d="strokePath(s)" /></svg>
   </div>

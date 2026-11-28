@@ -6,6 +6,7 @@
 import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { KNOWN_VARIABLES } from '@/components/ds/template'
 import { highlight, langOf } from './highlight'
+import { parts as t } from './messages'
 
 const props = defineProps<{
   id: string
@@ -81,7 +82,7 @@ defineExpose({ focus: () => box.value?.focus() })
   <div class="rv-field">
     <div class="rv-field__top">
       <label class="dp-label" :for="id">{{ label }}</label>
-      <span v-if="edited" class="dp-tag dp-tag--signal" :data-rv="`${hook}-edited`">{{ checking ? 'edited · checking…' : 'edited · re-checked' }}</span>
+      <span v-if="edited" class="dp-tag dp-tag--signal" :data-rv="`${hook}-edited`">{{ checking ? t().editor.checking : t().editor.rechecked }}</span>
     </div>
     <div class="rv-ed" :class="{ 'rv-ed--line': line }">
       <div class="rv-ed__hl" aria-hidden="true" :lang="lang"><template v-for="(p, i) in pieces" :key="i"><span v-if="p.kind === 'var'" class="rv-v">{{ p.text }}</span><span v-else-if="p.kind === 'badvar'" class="rv-v rv-v--bad">{{ p.text }}</span><span v-else-if="p.kind === 'stray'" class="rv-stray">{{ p.text }}</span><mark v-else-if="p.kind === 'nongsm'" class="dp-nongsm">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template>{{ '\n' }}</div>
@@ -104,10 +105,10 @@ defineExpose({ focus: () => box.value?.focus() })
     <div aria-live="polite">
       <p v-if="errors.length > 0" :id="errorId" class="dp-error" :data-rv="errorId"><span v-for="(e, i) in errors" :key="i">{{ e }}{{ ' ' }}</span></p>
     </div>
-    <div class="rv-vars" role="group" :aria-label="`Insert a variable into ${label.toLowerCase()}`" :data-rv="`${hook}-insert`">
-      <span :id="helpId" class="dp-help">{{ help ?? 'Insert' }}</span>
+    <div class="rv-vars" role="group" :aria-label="t().editor.insertInto(label)" :data-rv="`${hook}-insert`">
+      <span :id="helpId" class="dp-help">{{ help ?? t().editor.insert }}</span>
       <button v-for="v in KNOWN_VARIABLES" :key="v" class="rv-ins" type="button" :disabled="disabled" @click="insert(token(v))">{{ token(v) }}</button>
-      <span class="dp-help">· the only known variable</span>
+      <span class="dp-help">{{ t().editor.onlyKnown }}</span>
     </div>
   </div>
 </template>

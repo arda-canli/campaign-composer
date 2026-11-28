@@ -9,9 +9,11 @@ import DpDieSet from '@/components/ds/DpDieSet.vue'
 import DpFlap from '@/components/ds/DpFlap.vue'
 import DpMeter from '@/components/ds/DpMeter.vue'
 import { format } from '@/motion'
+import { common } from '@/i18n'
 import type { ConditionView } from '@/stores/draft'
 import { describeCondition } from '@/utils/rule'
 import { langOf } from './highlight'
+import { parts as t } from './messages'
 
 const props = defineProps<{
   conditions: ConditionView[]
@@ -34,43 +36,43 @@ const chips = computed(() => [
     const label = describeCondition(c.condition)
     return { key: `${i}:${label}`, label, removed: c.removed, lang: langOf(label) }
   }),
-  { key: 'consent', label: 'consent: SMS / email', system: true },
+  { key: 'consent', label: t().rule.consent, system: true },
 ])
 const removedCount = computed(() => props.conditions.filter((c) => c.removed).length)
 const pending = computed(() => {
   const n = removedCount.value
-  const head = `${n} rule${n === 1 ? '' : 's'} taken off, not saved yet.`
-  if (!props.counted || !props.audience || props.savedTotal === null) return `${head} Counting the new audience…`
-  return `${head} Without ${n === 1 ? 'it' : 'them'}: ${format(props.audience.total)} people, was ${format(props.savedTotal)}.`
+  const head = t().rule.head(n)
+  if (!props.counted || !props.audience || props.savedTotal === null) return t().rule.counting(head)
+  return t().rule.without(head, n, props.audience.total, props.savedTotal)
 })
 </script>
 
 <template>
   <section class="dp-card rv-rule dp-cq" aria-labelledby="rule-h" data-rv="rule">
     <div class="rv-card-h">
-      <h2 id="rule-h" class="dp-card__title">Audience</h2>
-      <span class="dp-card__aside">counted by the crm, with consent</span>
+      <h2 id="rule-h" class="dp-card__title">{{ t().rule.title }}</h2>
+      <span class="dp-card__aside">{{ t().rule.aside }}</span>
     </div>
 
     <div v-if="audience" class="rv-aud">
       <p class="rv-aud__total" data-rv="audience-total">
         <DpFlap aria-hidden="true" :value="audience.total" size="lg" /><span class="dp-sr">{{ format(audience.total) }}</span>
-        <span>people</span>
+        <span>{{ t().rule.people }}</span>
       </p>
       <div class="rv-aud__meters">
-        <DpMeter label="SMS" :value="audience.sms" :total="audience.total" channel="sms" />
-        <DpMeter label="Email" :value="audience.email" :total="audience.total" channel="email" />
+        <DpMeter :label="common().channel.sms" :value="audience.sms" :total="audience.total" channel="sms" />
+        <DpMeter :label="common().channel.email" :value="audience.email" :total="audience.total" channel="email" />
       </div>
     </div>
-    <p v-else class="rv-card-note" data-rv="audience-none">No audience counted yet.</p>
+    <p v-else class="rv-card-note" data-rv="audience-none">{{ t().rule.none }}</p>
 
-    <p v-if="words" class="rv-words" data-rv="rule-words">In words: <span>{{ words }}</span></p>
+    <p v-if="words" class="rv-words" data-rv="rule-words">{{ t().rule.inWords }}<span>{{ words }}</span></p>
 
-    <DpDieSet :chips="chips" label="Segment rule" :removable="removable" enter="none" @remove="emit('remove', $event)" @restore="emit('restore', $event)" />
+    <DpDieSet :chips="chips" :label="t().rule.label" :removable="removable" enter="none" @remove="emit('remove', $event)" @restore="emit('restore', $event)" />
 
     <p v-if="removedCount > 0" class="rv-pending" data-rv="rule-pending" role="status">
       <span>{{ pending }}</span>
-      <DpButton size="sm" data-rv="rule-undo" @click="emit('undo')">Undo</DpButton>
+      <DpButton size="sm" data-rv="rule-undo" @click="emit('undo')">{{ t().rule.undo }}</DpButton>
     </p>
     <ul v-if="errors.length > 0" class="rv-errs" data-rv="rule-errors">
       <li v-for="(e, i) in errors" :key="i" class="dp-error"><span>{{ e }}</span></li>

@@ -14,7 +14,6 @@ import DpMail from '@/components/ds/DpMail.vue'
 import DpPhone from '@/components/ds/DpPhone.vue'
 import DpSegmented from '@/components/ds/DpSegmented.vue'
 import { useToast } from '@/components/ds/useToast'
-import { format } from '@/motion'
 import { useAppStore } from '@/stores/app'
 import { useDraftStore, type CopyField } from '@/stores/draft'
 import { copyChoice, languageName, uncoveredLine } from '@/utils/language'
@@ -30,7 +29,9 @@ import DiffView from './review/DiffView.vue'
 import { langOf } from './review/highlight'
 import AltSection from './review/AltSection.vue'
 import LimitCount from './review/LimitCount.vue'
+import { m as t } from './review/messages'
 import RuleCard from './review/RuleCard.vue'
+import { issueText, ruleWords, warningText } from './review/serverText'
 import './review/review.css'
 
 const route = useRoute()
@@ -86,7 +87,7 @@ watch(() => store.composing, (on) => (on ? lease.start({ immediate: false }) : l
 // --- unsaved changes ----------------------------------------------------------------------------------
 onBeforeRouteLeave(() => {
   if (leaving || !store.dirty) return true
-  return window.confirm('You have changes that are not saved. Leave without saving them?')
+  return window.confirm(t().confirmLeave)
 })
 function beforeUnload(event: BeforeUnloadEvent) {
   if (!store.dirty) return
@@ -126,10 +127,10 @@ const bodyText = computed(() => shown('email').email_body)
 const mainLanguage = computed(() => store.campaign?.language ?? null)
 function copyTag(channel: 'sms' | 'email'): { text: string; fallback: boolean } {
   const lang = person.value?.language ?? null
-  if (copyChoice(lang, channel, altOn.value) === 'alt') return { text: `${languageName(store.alt.language)} copy`, fallback: false }
-  const main = mainLanguage.value ? `${languageName(mainLanguage.value)} copy` : 'Main copy'
+  if (copyChoice(lang, channel, altOn.value) === 'alt') return { text: t().copyOf(languageName(store.alt.language)), fallback: false }
+  const main = mainLanguage.value ? t().copyOf(languageName(mainLanguage.value)) : t().mainCopy
   // Someone whose language is known, is not the main copy's, and has no copy of their own is told so; one with no recorded language is not.
-  if (person.value && lang && mainLanguage.value && lang !== mainLanguage.value) return { text: `${main} · no ${languageName(lang)} copy for ${person.value.first_name}`, fallback: true }
+  if (person.value && lang && mainLanguage.value && lang !== mainLanguage.value) return { text: t().noCopyFor(main, languageName(lang), person.value.first_name), fallback: true }
   return { text: main, fallback: false }
 }
 const smsTag = computed(() => copyTag('sms'))
@@ -140,9 +141,9 @@ const languageRow = (code: string) => audience.value?.languages?.find((l) => l.l
 const reachOf = (code: string): string | null => {
   const row = languageRow(code)
   if (!row) return null
-  const parts = [`${format(row.total)} ${row.total === 1 ? 'person speaks' : 'people speak'} ${languageName(code)}`]
-  if (smsOn.value) parts.push(`${format(row.sms)} reached by SMS`)
-  if (emailOn.value) parts.push(`${format(row.email)} by email`)
+  const parts = [t().reach.speak(row.total, languageName(code))]
+  if (smsOn.value) parts.push(t().reach.sms(row.sms))
+  if (emailOn.value) parts.push(t().reach.email(row.email))
   return parts.join(' · ')
 }
 const altReach = computed(() => reachOf(store.alt.language))
@@ -162,22 +163,26 @@ const checked = computed(() => store.check !== null)
 // An answer for older text is stale: shown, marked, and replaced when the new one arrives.
 const stale = computed(() => store.check !== null && !store.fresh)
 const letters = (channel: 'sms' | 'email') => store.check?.audience?.max_first_name_len[channel] ?? 0
-const issuesOf = (field: string) => store.issues.filter((i) => i.field === field).map((i) => i.message)
-const ruleIssues = computed(() => store.issues.filter((i) => i.field === 'rule' || i.field.startsWith('rule.')).map((i) => i.message))
+const issuesOf = (field: string) => store.issues.filter((i) => i.field === field).map(issueText)
+const ruleIssues = computed(() => store.issues.filter((i) => i.field === 'rule' || i.field.startsWith('rule.')).map(issueText))
 const NAMED = ['name', 'sms_body', 'email_subject', 'email_body', 'alt_language', 'alt_sms_body', 'alt_email_subject', 'alt_email_body']
-const otherIssues = computed(() => store.issues.filter((i) => !NAMED.includes(i.field) && i.field !== 'rule' && !i.field.startsWith('rule.')).map((i) => i.message))
+const otherIssues = computed(() => store.issues.filter((i) => !NAMED.includes(i.field) && i.field !== 'rule' && !i.field.startsWith('rule.')).map(issueText))
 const worstNote = computed(() => {
   const a = store.check?.audience
   if (!a) return null
   const sms = a.max_first_name_len.sms
   const email = a.max_first_name_len.email
   if (sms === 0 && email === 0) return null
-  if (sms > 0 && email > 0 && sms !== email) {
-    return `The longest first name has ${sms} letters among the SMS recipients and ${email} among the email recipients; each limit is checked against its own.`
-  }
-  return `The longest first name in this audience has ${sms > 0 ? sms : email} letters; limits are checked against it.`
+  if (sms > 0 && email > 0 && sms !== email) return t().worstBoth(sms, email)
+  return t().worstOne(sms > 0 ? sms : email)
 })
 const warnings = computed(() => store.check?.warnings ?? [])
+const words = computed(() =>
+  ruleWords(
+    store.conditions.filter((c) => !c.removed).map((c) => c.condition),
+    store.check?.rule_description ?? store.campaign?.rule_description ?? '',
+  ),
+)
 const editedField = (field: CopyField) => store.campaign !== null && store.working[field] !== store.campaign[field]
 const checking = computed(() => !store.fresh || store.checkState !== 'idle')
 
@@ -203,22 +208,22 @@ const notice = computed<Notice | null>(() => {
     case 'conflict':
       return {
         tone: 'warning',
-        title: 'This draft changed since you opened it',
-        text: 'Someone saved a newer version, or it was edited in another tab. Your text is still here: copy anything you want to keep, then reload to continue from the latest version.',
-        action: { label: 'Reload', hook: 'notice-reload', run: () => void store.reload() },
+        title: t().notice.conflictTitle,
+        text: t().notice.conflictText,
+        action: { label: t().notice.reload, hook: 'notice-reload', run: () => void store.reload() },
       }
     case 'composing':
-      return { tone: 'info', title: `${who.value} is drafting this campaign right now`, text: 'Editing is paused until it finishes. This page looks again every few seconds.' }
+      return { tone: 'info', title: t().notice.composingTitle(who.value), text: t().notice.composingText }
     case 'invalid':
-      return { tone: 'error', title: 'Nothing was saved', text: 'The draft has problems. They are marked on the fields, and your text is still here.' }
+      return { tone: 'error', title: t().notice.invalidTitle, text: t().notice.invalidText }
     case 'unavailable':
-      return { tone: 'error', title: 'The save did not go through', text: `${problemText(store.noticeError)} Your text is still here: press Save changes to try again.` }
+      return { tone: 'error', title: t().notice.unavailableTitle, text: t().notice.unavailableText(problemText(store.noticeError)) }
     case 'missing':
-      return { tone: 'error', title: 'This campaign no longer exists', text: 'It may have been deleted. Go back to the list of campaigns.' }
+      return { tone: 'error', title: t().notice.missingTitle, text: t().notice.missingText }
     default:
       // A draft opened while Claude holds it has no failed press behind it, so the lease itself is the notice.
       return store.composing
-        ? { tone: 'info', title: `${who.value} is drafting this campaign right now`, text: 'Editing is paused until it finishes. This page looks again every few seconds.' }
+        ? { tone: 'info', title: t().notice.composingTitle(who.value), text: t().notice.composingText }
         : null
   }
 })
@@ -229,27 +234,26 @@ async function save() {
 }
 function reset() {
   store.resetToProposal()
-  toast.show(`Back to ${who.value}'s draft. Save changes to keep it.`, { tone: 'info', timeout: 3200 })
+  toast.show(t().resetToast(who.value), { tone: 'info', timeout: 3200 })
 }
 const consentOff = (channel: 'sms' | 'email') => {
   const p = person.value
   if (!p || (channel === 'sms' ? p.sms_consent : p.email_consent)) return null
   const other = channel === 'sms' ? p.email_consent : p.sms_consent
-  const gets = other ? (channel === 'sms' ? 'the email only' : 'the SMS only') : 'nothing from this campaign'
-  return `${personName(p)} has not agreed to ${channel === 'sms' ? 'SMS' : 'email'}, so they get ${gets}. The consent filter keeps them out of the ${channel === 'sms' ? 'SMS' : 'email'} send, and consent is checked again right before each message.`
+  return t().consentOff(personName(p), channel, other)
 }
 </script>
 
 <template>
   <div class="rv-head">
     <div class="rv-head__lead">
-      <p class="dp-eyebrow"><span :lang="langOf(store.working.name)">{{ store.working.name }}</span> · draft<template v-if="audience"> · {{ format(audience.total) }} people</template></p>
-      <h1 class="dp-pagehead__title">Review and edit</h1>
-      <p class="dp-pagehead__sub">What each person will receive, rendered with their own name. Every edit is checked again, after personalisation, before you can approve.</p>
+      <p class="dp-eyebrow"><span :lang="langOf(store.working.name)">{{ store.working.name }}</span> · {{ t().draftTag }}<template v-if="audience"> · {{ t().people(audience.total) }}</template></p>
+      <h1 class="dp-pagehead__title">{{ t().title }}</h1>
+      <p class="dp-pagehead__sub">{{ t().sub }}</p>
       <DpField
         id="campaign-name"
         data-rv="name"
-        label="Campaign name"
+        :label="t().campaignName"
         :model-value="store.working.name"
         :error="issuesOf('name').join(' ')"
         :disabled="store.locked || store.loadStatus !== 'ready'"
@@ -257,21 +261,21 @@ const consentOff = (channel: 'sms' | 'email') => {
       />
     </div>
     <div class="rv-head__side">
-      <ol class="rv-steps" aria-label="Campaign steps">
-        <li class="is-done"><RouterLink :to="{ name: 'compose', params: { id: String(route.params.id) } }">1 Draft ✓</RouterLink></li>
-        <li aria-current="step">2 Review</li>
-        <li>3 Approve</li>
-        <li>4 Send</li>
+      <ol class="rv-steps" :aria-label="t().steps.label">
+        <li class="is-done"><RouterLink :to="{ name: 'compose', params: { id: String(route.params.id) } }">{{ t().steps.draft }}</RouterLink></li>
+        <li aria-current="step">{{ t().steps.review }}</li>
+        <li>{{ t().steps.approve }}</li>
+        <li>{{ t().steps.send }}</li>
       </ol>
-      <DpButton size="sm" :to="{ name: 'compose', params: { id: String(route.params.id) } }">Back to draft</DpButton>
+      <DpButton size="sm" :to="{ name: 'compose', params: { id: String(route.params.id) } }">{{ t().backToDraft }}</DpButton>
     </div>
   </div>
 
-  <div v-if="store.loadStatus === 'loading'" class="rv-quiet" role="status">Loading the draft…</div>
+  <div v-if="store.loadStatus === 'loading'" class="rv-quiet" role="status">{{ t().loading }}</div>
 
-  <DpBanner v-else-if="store.loadStatus === 'error'" class="rv-notice" tone="error" title="This campaign could not be opened" role="alert" data-rv="load-error">
+  <DpBanner v-else-if="store.loadStatus === 'error'" class="rv-notice" tone="error" :title="t().loadFailed" role="alert" data-rv="load-error">
     {{ problemText(store.loadError) }}
-    <template #actions><DpButton size="sm" data-rv="load-retry" @click="begin(String(route.params.id))">Try again</DpButton></template>
+    <template #actions><DpButton size="sm" data-rv="load-retry" @click="begin(String(route.params.id))">{{ t().tryAgain }}</DpButton></template>
   </DpBanner>
 
   <template v-else-if="store.loadStatus === 'ready'">
@@ -287,14 +291,14 @@ const consentOff = (channel: 'sms' | 'email') => {
     <DpBanner v-if="notice" class="rv-notice" :tone="notice.tone" :title="notice.title" :role="notice.tone === 'error' ? 'alert' : 'status'" data-rv="notice">
       {{ notice.text }}
       <template v-if="notice.action" #actions><DpButton size="sm" :data-rv="notice.action.hook" @click="notice.action.run()">{{ notice.action.label }}</DpButton></template>
-      <template v-else-if="store.notice === 'missing'" #actions><DpButton size="sm" :to="{ name: 'campaigns' }">Campaigns</DpButton></template>
+      <template v-else-if="store.notice === 'missing'" #actions><DpButton size="sm" :to="{ name: 'campaigns' }">{{ t().notice.campaigns }}</DpButton></template>
     </DpBanner>
 
     <RuleCard
       :conditions="store.conditions"
       :audience="audience"
       :saved-total="store.campaign?.audience?.total ?? null"
-      :words="store.check?.rule_description ?? store.campaign?.rule_description ?? ''"
+      :words="words"
       :counted="store.fresh"
       :errors="ruleIssues"
       :removable="!store.locked && !store.saving"
@@ -303,8 +307,8 @@ const consentOff = (channel: 'sms' | 'email') => {
       @undo="store.restoreAll()"
     />
 
-    <ul v-if="warnings.length > 0" class="rv-notes" data-rv="notes" aria-label="Notes from the check">
-      <li v-for="w in warnings" :key="w.code"><b>{{ warningTitle(w.code) }}.</b> {{ w.message }}<template v-if="uncoveredLine(w.languages)"> {{ uncoveredLine(w.languages) }}.</template></li>
+    <ul v-if="warnings.length > 0" class="rv-notes" data-rv="notes" :aria-label="t().notesLabel">
+      <li v-for="w in warnings" :key="w.code"><b>{{ warningTitle(w.code) }}.</b> {{ warningText(w) }}<template v-if="uncoveredLine(w.languages)"> {{ uncoveredLine(w.languages) }}.</template></li>
     </ul>
     <ul v-if="otherIssues.length > 0" class="rv-notes" data-rv="other-issues">
       <li v-for="(m, i) in otherIssues" :key="i" class="dp-error"><span>{{ m }}</span></li>
@@ -312,18 +316,18 @@ const consentOff = (channel: 'sms' | 'email') => {
 
     <div class="rv-toolbar">
       <template v-if="choices.length > 0">
-        <span id="as-h" class="dp-label">Preview as</span>
-        <DpSegmented v-model="chosen" :options="choices" label="Preview as" data-rv="preview-as" />
+        <span id="as-h" class="dp-label">{{ t().previewAs }}</span>
+        <DpSegmented v-model="chosen" :options="choices" :label="t().previewAs" data-rv="preview-as" />
         <p v-if="worstNote" class="rv-toolbar__note" data-rv="worst-note">{{ worstNote }}</p>
       </template>
       <p v-else-if="sampleFailed" class="rv-toolbar__note" data-rv="sample-error" role="status">
-        A sample of the audience could not be drawn just now, so the copy is shown with its variables.
-        <DpButton size="sm" data-rv="sample-retry" @click="store.retrySample()">Try again</DpButton>
+        {{ t().sampleFailed }}
+        <DpButton size="sm" data-rv="sample-retry" @click="store.retrySample()">{{ t().tryAgain }}</DpButton>
       </p>
       <p v-else-if="worstNote" class="rv-toolbar__note" data-rv="worst-note">{{ worstNote }}</p>
-      <p v-if="store.removed.length > 0 && choices.length > 0" class="rv-sample-note" data-rv="sample-note">These people come from the saved rule; save the change to draw them again.</p>
-      <DpButton v-if="store.proposal" size="sm" variant="ghost" :disabled="!store.differsFromProposal || store.locked" tip="Already the same as the draft" data-rv="reset" @click="reset">
-        <i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reset to {{ who }}'s draft
+      <p v-if="store.removed.length > 0 && choices.length > 0" class="rv-sample-note" data-rv="sample-note">{{ t().sampleNote }}</p>
+      <DpButton v-if="store.proposal" size="sm" variant="ghost" :disabled="!store.differsFromProposal || store.locked" :tip="t().resetTip" data-rv="reset" @click="reset">
+        <i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>{{ t().reset(who) }}
       </DpButton>
     </div>
 
@@ -331,12 +335,12 @@ const consentOff = (channel: 'sms' | 'email') => {
       <!-- SMS editor -->
       <section class="dp-card rv-ed-card dp-cq" aria-labelledby="sms-h">
         <div class="rv-ed-card__h">
-          <h2 id="sms-h" class="dp-card__title">SMS</h2>
-          <span v-if="audience" class="dp-card__aside">{{ format(audience.sms) }} recipients with SMS consent</span>
+          <h2 id="sms-h" class="dp-card__title">{{ t().smsTitle }}</h2>
+          <span v-if="audience" class="dp-card__aside">{{ t().smsConsent(audience.sms) }}</span>
         </div>
         <CopyEditor
           id="sms-body"
-          label="SMS text"
+          :label="t().smsText"
           hook="sms"
           sms
           :model-value="store.working.sms_body"
@@ -362,33 +366,33 @@ const consentOff = (channel: 'sms' | 'email') => {
       </section>
 
       <!-- SMS preview -->
-      <div class="dp-stage rv-stage" aria-label="SMS preview">
+      <div class="dp-stage rv-stage" :aria-label="t().smsPreview">
         <div class="dp-panel dp-panel--tilt rv-pv">
           <p class="rv-pv__h">
-            <span class="dp-eyebrow">What <span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? 'a recipient' }}</span> receives</span>
+            <span class="dp-eyebrow">{{ t().receivesBefore }}<span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? t().aRecipient }}</span>{{ t().receivesAfter }}</span>
             <span v-if="smsOn" class="dp-tag rv-copytag" :class="{ 'is-fallback': smsTag.fallback }" data-rv="copy-tag-sms">{{ smsTag.text }}</span>
           </p>
           <div v-if="smsOn" class="rv-pv__mail" :class="{ 'is-off': consentOff('sms') !== null }" data-rv="phone-wrap">
             <DpPhone data-rv="phone" :text="smsText" :vars="vars" :tilt="false" :time="phoneTime" :lang="langOf(smsText)" />
             <div v-if="consentOff('sms')" class="rv-off" data-rv="consent-off-sms">
-              <span class="dp-state dp-state--skipped">no SMS consent</span>
+              <span class="dp-state dp-state--skipped">{{ t().noConsent.sms }}</span>
               <p>{{ consentOff('sms') }}</p>
             </div>
           </div>
-          <p v-else class="rv-pv__note" data-rv="phone-none">No SMS in this campaign. Write one in the editor to preview it.</p>
+          <p v-else class="rv-pv__note" data-rv="phone-none">{{ t().noSms }}</p>
         </div>
       </div>
 
       <!-- Email editor -->
       <section class="dp-card rv-ed-card dp-cq" aria-labelledby="mail-h">
         <div class="rv-ed-card__h">
-          <h2 id="mail-h" class="dp-card__title">Email</h2>
-          <span v-if="audience" class="dp-card__aside">{{ format(audience.email) }} recipients with email consent</span>
+          <h2 id="mail-h" class="dp-card__title">{{ t().emailTitle }}</h2>
+          <span v-if="audience" class="dp-card__aside">{{ t().emailConsent(audience.email) }}</span>
         </div>
         <div class="rv-field-group">
           <CopyEditor
             id="email-subject"
-            label="Subject"
+            :label="t().subject"
             hook="subject"
             line
             :rows="1"
@@ -416,10 +420,10 @@ const consentOff = (channel: 'sms' | 'email') => {
         <div class="rv-field-group">
           <CopyEditor
             id="email-body"
-            label="Body"
+            :label="t().body"
             hook="body"
             :rows="5"
-            help="Variables are checked as you type. Insert"
+            :help="t().bodyHelp"
             :model-value="store.working.email_body"
             :errors="issuesOf('email_body')"
             :edited="editedField('email_body')"
@@ -432,9 +436,9 @@ const consentOff = (channel: 'sms' | 'email') => {
       </section>
 
       <!-- Email preview -->
-      <div class="dp-stage rv-stage" aria-label="Email preview">
+      <div class="dp-stage rv-stage" :aria-label="t().emailPreview">
         <div class="dp-panel dp-panel--tilt-r rv-pv rv-pv--mail">
-          <p class="rv-pv__h"><span class="dp-eyebrow">What <span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? 'a recipient' }}</span> receives</span><span v-if="emailOn" class="dp-tag rv-copytag" :class="{ 'is-fallback': emailTag.fallback }" data-rv="copy-tag-email">{{ emailTag.text }}</span><span class="dp-tag dp-tag--cobalt">email</span></p>
+          <p class="rv-pv__h"><span class="dp-eyebrow">{{ t().receivesBefore }}<span :lang="langOf(person?.first_name ?? '')">{{ person?.first_name ?? t().aRecipient }}</span>{{ t().receivesAfter }}</span><span v-if="emailOn" class="dp-tag rv-copytag" :class="{ 'is-fallback': emailTag.fallback }" data-rv="copy-tag-email">{{ emailTag.text }}</span><span class="dp-tag dp-tag--cobalt">{{ t().emailTag }}</span></p>
           <div v-if="emailOn" class="rv-pv__mail" :class="{ 'is-off': consentOff('email') !== null }" data-rv="mail-wrap">
             <DpMail
               data-rv="mail"
@@ -442,16 +446,16 @@ const consentOff = (channel: 'sms' | 'email') => {
               :body="bodyText"
               :vars="vars"
               :to="person?.email"
-              foot="Preview · addresses masked"
+              :foot="t().mailFoot"
               :tilt="false"
               :lang="langOf(bodyText)"
             />
             <div v-if="consentOff('email')" class="rv-off" data-rv="consent-off">
-              <span class="dp-state dp-state--skipped">no email consent</span>
+              <span class="dp-state dp-state--skipped">{{ t().noConsent.email }}</span>
               <p>{{ consentOff('email') }}</p>
             </div>
           </div>
-          <p v-else class="rv-pv__note" data-rv="mail-none">No email in this campaign. Write a subject and a body to preview it.</p>
+          <p v-else class="rv-pv__note" data-rv="mail-none">{{ t().noEmail }}</p>
         </div>
       </div>
     </div>
@@ -475,8 +479,8 @@ const consentOff = (channel: 'sms' | 'email') => {
       @remove="store.removeAlt()"
     />
     <div v-else-if="offerLanguage && !store.locked" class="rv-alt--offer" data-rv="alt-offer">
-      <p>{{ reachOf(offerLanguage) }}. Until you add {{ languageName(offerLanguage) }} copy they get the main copy.</p>
-      <DpButton size="sm" data-rv="alt-add" @click="store.addAlt()">Add {{ languageName(offerLanguage) }} copy</DpButton>
+      <p>{{ t().altOffer(reachOf(offerLanguage) ?? '', languageName(offerLanguage)) }}</p>
+      <DpButton size="sm" data-rv="alt-add" @click="store.addAlt()">{{ t().altAdd(languageName(offerLanguage)) }}</DpButton>
     </div>
 
     <ChecksBar
