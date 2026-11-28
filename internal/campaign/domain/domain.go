@@ -25,10 +25,12 @@ func (c Channel) Valid() bool { return c == ChannelSMS || c == ChannelEmail }
 type CampaignStatus string
 
 // Campaign statuses. The normal path is draft, approving, sending, completed;
-// approving can end in failed when the audience cannot be materialised, and
+// a scheduled campaign waits between draft and approving for its send time
+// and can go back to draft; approving can end in failed when the audience cannot be materialised, and
 // in completed when there turns out to be nothing to send.
 const (
 	StatusDraft     CampaignStatus = "draft"
+	StatusScheduled CampaignStatus = "scheduled"
 	StatusApproving CampaignStatus = "approving"
 	StatusSending   CampaignStatus = "sending"
 	StatusCompleted CampaignStatus = "completed"
@@ -40,7 +42,9 @@ const (
 func (s CampaignStatus) CanBecome(next CampaignStatus) bool {
 	switch s {
 	case StatusDraft:
-		return next == StatusApproving
+		return next == StatusApproving || next == StatusScheduled
+	case StatusScheduled:
+		return next == StatusApproving || next == StatusDraft
 	case StatusApproving:
 		return next == StatusSending || next == StatusFailed || next == StatusCompleted
 	case StatusSending:

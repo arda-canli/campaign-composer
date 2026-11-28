@@ -31,7 +31,7 @@ func TestApprove_MovesTheDraftToApprovingAndQueuesOneMaterialiseJobPerChannel(t 
 	f.Clock.Advance(time.Hour)
 	approvedAt := f.Clock.Now()
 
-	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
@@ -85,7 +85,7 @@ func TestApprove_SMSOnlyCampaignQueuesOneJobAndIgnoresTheEmailFields(t *testing.
 	f.crm.count = crmclient.Count{Total: 50, SMS: 40, Email: 45, MaxFirstNameLen: crmclient.ChannelInts{SMS: 8, Email: 200}}
 	draft := f.draft(t, 1, draftSpec{emailSubject: ptr(""), emailBody: ptr("")})
 
-	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
@@ -112,7 +112,7 @@ func TestApprove_AnSMSThatFitsItsOwnAudienceIsApprovedWhateverTheEmailNames(t *t
 	f.crm.count.MaxFirstNameLen = crmclient.ChannelInts{SMS: 5, Email: 12}
 	draft := f.draft(t, 1, draftSpec{smsBody: ptr(padded(151))})
 
-	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
@@ -127,7 +127,7 @@ func TestApprove_EmailOnlyCampaignQueuesOneEmailJob(t *testing.T) {
 	svc := f.service(t)
 	draft := f.draft(t, 1, draftSpec{smsBody: ptr("")})
 
-	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version); err != nil {
+	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
 
@@ -289,7 +289,7 @@ func TestApprove_Refusals(t *testing.T) {
 			}
 			listener := campaigntest.Listen(t, f.Pool)
 
-			got, err := svc.Approve(t.Context(), id, marketer, version)
+			got, err := svc.Approve(t.Context(), id, marketer, version, nil)
 
 			if err == nil {
 				t.Fatalf("Approve succeeded: %+v", got)
@@ -335,11 +335,11 @@ func TestApprove_AnApprovedCampaignIsAConflict(t *testing.T) {
 	f := newFixture(t)
 	svc := f.service(t)
 	draft := f.draft(t, 1, draftSpec{})
-	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version); err != nil {
+	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	if !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("second approve: err = %v, want ErrConflict", err)
@@ -366,7 +366,7 @@ func TestApprove_ADraftEditedWhileCountingIsRefused(t *testing.T) {
 		}
 	}
 
-	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	if !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("err = %v, want ErrConflict", err)
@@ -385,7 +385,7 @@ func TestApprove_NeedsAnApprover(t *testing.T) {
 	svc := f.service(t)
 	draft := f.draft(t, 1, draftSpec{})
 
-	_, err := svc.Approve(t.Context(), draft.ID, "  ", draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, "  ", draft.Version, nil)
 
 	if err == nil {
 		t.Fatal("approved without saying who approved")
@@ -400,7 +400,7 @@ func TestApprove_DoesNotLogTheApprover(t *testing.T) {
 	svc := f.service(t)
 	draft := f.draft(t, 1, draftSpec{})
 
-	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version); err != nil {
+	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -424,7 +424,7 @@ func TestApprove_ConcurrentApprovalsExactlyOneWins(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, errs[i] = svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+			_, errs[i] = svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 		}()
 	}
 	close(start)
@@ -481,7 +481,7 @@ func TestApprove_RefusesAWhileAComposeRunHoldsTheDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	var le *store.LeaseError
 	if !errors.As(err, &le) || le.Reason != store.LeaseComposing {
@@ -510,7 +510,7 @@ func TestApprove_RefusesAComposeRunThatBeganWhileCounting(t *testing.T) {
 		}
 	}
 
-	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	var le *store.LeaseError
 	if !errors.As(err, &le) || le.Reason != store.LeaseComposing {
@@ -533,14 +533,14 @@ func TestApprove_ALapsedComposeLeaseDoesNotBlock(t *testing.T) {
 	}
 
 	f.Clock.Set(until)
-	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 	var le *store.LeaseError
 	if !errors.As(err, &le) {
 		t.Fatalf("at the deadline: err = %v, want the lease to still hold", err)
 	}
 
 	f.Clock.Set(until.Add(time.Nanosecond))
-	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version); err != nil {
+	if _, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil); err != nil {
 		t.Fatalf("a nanosecond after the deadline: %v", err)
 	}
 }
@@ -557,7 +557,7 @@ func TestApprove_AnEmptyDraftBeingComposedIsAConflictNotAValidationError(t *test
 		t.Fatal(err)
 	}
 
-	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+	_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 	var le *store.LeaseError
 	if !errors.As(err, &le) || le.Reason != store.LeaseComposing {
@@ -586,7 +586,7 @@ func TestApprove_StoresTheNonGSMNamesAsCounted(t *testing.T) {
 			svc := f.service(t)
 			draft := f.draft(t, 1, draftSpec{})
 
-			got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+			got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 			if err != nil {
 				t.Fatalf("Approve: %v", err)

@@ -30,6 +30,10 @@ var (
 	// an edge of the state machine. It is a programming error, reported
 	// before anything reaches the database.
 	ErrInvalidTransition = errors.New("invalid transition")
+	// ErrScheduled means the campaign is scheduled, so it cannot be edited,
+	// composed or approved until the marketer unschedules it. It is a
+	// conflict, but one that reloading does not fix, so an API names it.
+	ErrScheduled = fmt.Errorf("the campaign is scheduled: %w", ErrConflict)
 	// ErrBriefLocked means the brief cannot change any more: Claude has
 	// drafted from it. It is a conflict, so an API answers it with a 409.
 	ErrBriefLocked = fmt.Errorf("the brief is locked once Claude has drafted from it: %w", ErrConflict)

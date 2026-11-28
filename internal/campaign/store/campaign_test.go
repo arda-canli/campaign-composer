@@ -275,7 +275,7 @@ func TestListCampaigns_TheStatementReturnsNoCopyBriefOrRule(t *testing.T) {
 		}
 		rows.Close()
 
-		want := []string{"id", "name", "status", "audience", "compose_lease_until", "failure_reason", "has_rule", "has_sms", "has_email", "created_at", "updated_at"}
+		want := []string{"id", "name", "status", "audience", "compose_lease_until", "failure_reason", "send_at", "has_rule", "has_sms", "has_email", "created_at", "updated_at"}
 		if diff := cmp.Diff(want, cols); diff != "" {
 			t.Errorf("columns of the list statement (before cursor %v) (-want +got):\n%s", before, diff)
 		}

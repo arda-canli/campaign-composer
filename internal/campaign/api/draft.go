@@ -296,6 +296,9 @@ func warnings(ev evaluation, smsOn, emailOn bool, count *crmclient.Count) []warn
 // editable refuses a campaign that is not a draft at version (version 0 means
 // any version: the check does not care which).
 func editable(c domain.Campaign, version int) error {
+	if c.Status == domain.StatusScheduled {
+		return fmt.Errorf("campaign %s is scheduled; unschedule it first: %w", c.ID, store.ErrScheduled)
+	}
 	if c.Status != domain.StatusDraft || (version != 0 && c.Version != version) {
 		return fmt.Errorf("campaign %s is %s at version %d, not a draft at version %d: %w", c.ID, c.Status, c.Version, version, store.ErrConflict)
 	}

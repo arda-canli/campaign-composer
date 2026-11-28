@@ -36,6 +36,8 @@ type Store interface {
 	GetCampaign(ctx context.Context, id uuid.UUID) (domain.Campaign, error)
 	GetCampaignForUpdate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (domain.Campaign, error)
 	TransitionCampaign(ctx context.Context, tx pgx.Tx, id uuid.UUID, from, to domain.CampaignStatus, patch domain.CampaignPatch) error
+	ScheduleCampaign(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int, sc store.Schedule) error
+	RevertSchedule(ctx context.Context, tx pgx.Tx, id, scheduleID uuid.UUID, reason string) error
 	InsertMessages(ctx context.Context, tx pgx.Tx, msgs []domain.Message) ([]uuid.UUID, error)
 	MergeMaterializeCursor(ctx context.Context, tx pgx.Tx, id uuid.UUID, patch json.RawMessage) error
 	HasUnfinishedMessages(ctx context.Context, tx pgx.Tx, id uuid.UUID) (bool, error)
@@ -58,6 +60,20 @@ type Inserter interface {
 	InsertManyFastTx(ctx context.Context, tx pgx.Tx, params []river.InsertManyParams) (int, error)
 }
 
+// Scheduling bounds (D-023). A send time must be at least MinLead away, so a
+// job is never due before the transaction that queued it is visible and the
+// marketer can still change their mind, and at most MaxLead, so a forgotten
+// schedule cannot sit in the queue for ever.
+const (
+	DefaultMinLead = time.Minute
+	MaxLead        = 30 * 24 * time.Hour
+)
+
+// SendAtOutOfRange is the ValidationError code (not named Code*: the label
+// test reads those as codes written on messages) of a send time outside
+// [now+MinLead, now+MaxLead].
+const SendAtOutOfRange = "send_at_out_of_range"
+
 // Options are what the service and the worker both need.
 type Options struct {
 	Store Store
@@ -68,6 +84,11 @@ type Options struct {
 	// Log defaults to a logger that discards. Nothing here logs an address,
 	// a name or an approver: campaign ids and counts only.
 	Log *slog.Logger
+	// MinLead is how far ahead a scheduled send time must be; DefaultMinLead
+	// when zero. A test lowers it so it need not wait.
+	MinLead time.Duration
+	// NewID makes the id of a scheduling; uuid.New when nil.
+	NewID func() uuid.UUID
 }
 
 func (o Options) withDefaults() Options {
@@ -76,6 +97,12 @@ func (o Options) withDefaults() Options {
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	if o.MinLead == 0 {
+		o.MinLead = DefaultMinLead
+	}
+	if o.NewID == nil {
+		o.NewID = uuid.New
 	}
 	return o
 }
@@ -91,6 +118,9 @@ func (o Options) validate() error {
 	if o.CRM == nil {
 		errs = append(errs, errors.New("a crm client is required"))
 	}
+	if o.MinLead < 0 || o.MinLead >= MaxLead {
+		errs = append(errs, fmt.Errorf("MinLead must be from 0 up to but not including %s, got %s", MaxLead, o.MinLead))
+	}
 	return errors.Join(errs...)
 }
 
@@ -104,6 +134,9 @@ type ValidationError struct {
 	Rule []segment.FieldError
 	// Reason explains the rest: no rule, no copy, an empty audience.
 	Reason string
+	// Code is set when the problem is one the API names on its own: today only
+	// SendAtOutOfRange.
+	Code string
 }
 
 // Error implements error. It lists fields and codes, never the issues'
@@ -142,6 +175,9 @@ type Service struct {
 	log    *slog.Logger
 	vars   map[string]content.Var
 	limits content.Limits
+
+	minLead time.Duration
+	newID   func() uuid.UUID
 }
 
 // NewService validates o and returns the service.
@@ -153,6 +189,7 @@ func NewService(o Options) (*Service, error) {
 	return &Service{
 		store: o.Store, jobs: o.Jobs, crm: o.CRM, clock: o.Clock, log: o.Log,
 		vars: content.DefaultVars(), limits: content.DefaultLimits(),
+		minLead: o.MinLead, newID: o.NewID,
 	}, nil
 }
 
@@ -165,15 +202,31 @@ func NewService(o Options) (*Service, error) {
 // validated against the longest first name among the people it will reach
 // (C1), so that if the longest name fits, every recipient's message does.
 //
+// With sendAt the campaign is not materialised now but scheduled: it moves to
+// scheduled, and its materialise jobs are queued to fire at sendAt, which must
+// be from MinLead to MaxLead ahead (SendAtOutOfRange). Everything checked
+// here is then an estimate: the audience is counted again when the time comes
+// (A2), and only an empty one stops the campaign (D-023). The copy cannot
+// change while scheduled, so it is not checked again.
+//
 // Errors: store.ErrNotFound for an unknown id; store.ErrConflict when the
 // campaign is not a draft at version (including a draft edited, or approved by
 // someone else, while this call was counting) or a compose run holds it (a
 // *store.LeaseError, reason store.LeaseComposing); *ValidationError when the
 // marketer has something to fix; *DependencyError when the CRM cannot answer.
 // Whatever the error, nothing was written.
-func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, version int) (domain.Campaign, error) {
+func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, version int, sendAt *time.Time) (domain.Campaign, error) {
 	if strings.TrimSpace(approver) == "" {
 		return domain.Campaign{}, errors.New("approve campaign: the approver is required")
+	}
+	if sendAt != nil {
+		now := s.clock.Now()
+		if sendAt.Before(now.Add(s.minLead)) || sendAt.After(now.Add(MaxLead)) {
+			return domain.Campaign{}, &ValidationError{
+				Code:   SendAtOutOfRange,
+				Reason: fmt.Sprintf("the send time must be from %s to %s from now", s.minLead, MaxLead),
+			}
+		}
 	}
 	c, err := s.store.GetCampaign(ctx, id)
 	if err != nil {
@@ -211,11 +264,7 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 		return domain.Campaign{}, &ValidationError{Content: issues}
 	}
 
-	audience := domain.Audience{
-		Total: count.Total, SMS: count.SMS, Email: count.Email, Both: &count.Both,
-		MaxFirstNameLen: domain.ChannelInts{SMS: count.MaxFirstNameLen.SMS, Email: count.MaxFirstNameLen.Email},
-		NonGSMNames:     nonGSMNames(count.NonGSMNames),
-	}
+	audience := audienceOf(count)
 	var approved domain.Campaign
 	err = s.store.InTx(ctx, func(tx pgx.Tx) error {
 		// Re-check under the row lock: what was validated above is the draft
@@ -236,7 +285,17 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 		if err := checkNotComposing(cur, now); err != nil {
 			return err
 		}
-		patch := domain.CampaignPatch{ApprovedBy: &approver, ApprovedAt: &now, Audience: &audience}
+		if sendAt != nil {
+			if err := s.schedule(ctx, tx, id, version, approver, now, *sendAt, audience, channels); err != nil {
+				return err
+			}
+			var err error
+			approved, err = s.store.GetCampaignForUpdate(ctx, tx, id)
+			return err
+		}
+		// ClearFailureReason: a reason left by a schedule that could not start
+		// described that attempt, not this one.
+		patch := domain.CampaignPatch{ApprovedBy: &approver, ApprovedAt: &now, Audience: &audience, ClearFailureReason: true}
 		if err := s.store.TransitionCampaign(ctx, tx, id, domain.StatusDraft, domain.StatusApproving, patch); err != nil {
 			return err
 		}
@@ -251,11 +310,48 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, approver string, ve
 	if err != nil {
 		return domain.Campaign{}, err
 	}
-	s.log.InfoContext(ctx, "campaign approved",
+	msg := "campaign approved"
+	if sendAt != nil {
+		msg = "campaign scheduled"
+	}
+	s.log.InfoContext(ctx, msg,
 		slog.String("campaign_id", id.String()),
 		slog.Int("audience_sms", audience.SMS), slog.Int("audience_email", audience.Email),
 		slog.Any("channels", channels))
 	return approved, nil
+}
+
+// schedule is the scheduling half of the approval transaction: the campaign
+// moves to scheduled and one materialise job per channel is queued for sendAt,
+// carrying the new schedule's id.
+func (s *Service) schedule(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int, approver string, now, sendAt time.Time, audience domain.Audience, channels []domain.Channel) error {
+	scheduleID := s.newID()
+	sc := store.Schedule{ApprovedBy: approver, ApprovedAt: now, Audience: audience, SendAt: sendAt, ScheduleID: scheduleID}
+	if err := s.store.ScheduleCampaign(ctx, tx, id, version, sc); err != nil {
+		return err
+	}
+	for _, ch := range channels {
+		res, err := s.jobs.InsertTx(ctx, tx, queue.MaterializeArgs{CampaignID: id, Channel: ch, ScheduleID: &scheduleID},
+			&river.InsertOpts{ScheduledAt: sendAt})
+		if err != nil {
+			return fmt.Errorf("queue the scheduled materialisation of %s: %w", ch, err)
+		}
+		// A dropped duplicate would leave a scheduled campaign nothing to start
+		// it. The schedule id is new, so this means River's keys collided.
+		if res.UniqueSkippedAsDuplicate {
+			return fmt.Errorf("queue the scheduled materialisation of %s: River dropped the job as a duplicate", ch)
+		}
+	}
+	return nil
+}
+
+// audienceOf is the audience the campaign stores for a count.
+func audienceOf(count crmclient.Count) domain.Audience {
+	return domain.Audience{
+		Total: count.Total, SMS: count.SMS, Email: count.Email, Both: &count.Both,
+		MaxFirstNameLen: domain.ChannelInts{SMS: count.MaxFirstNameLen.SMS, Email: count.MaxFirstNameLen.Email},
+		NonGSMNames:     nonGSMNames(count.NonGSMNames),
+	}
 }
 
 // nonGSMNames is the count's non_gsm_names as the audience stores it: a copy,
@@ -269,6 +365,9 @@ func nonGSMNames(c *crmclient.ChannelInts) *domain.ChannelInts {
 
 // checkDraft refuses a campaign that is not a draft at the expected version.
 func checkDraft(c domain.Campaign, version int) error {
+	if c.Status == domain.StatusScheduled {
+		return fmt.Errorf("campaign %s is scheduled; unschedule it first: %w", c.ID, store.ErrScheduled)
+	}
 	if c.Status != domain.StatusDraft || c.Version != version {
 		return fmt.Errorf("campaign %s is %s at version %d, not a draft at version %d: %w",
 			c.ID, c.Status, c.Version, version, store.ErrConflict)

@@ -206,6 +206,7 @@ func leaseRefusal(err error) *refusal {
 	detail := map[string]string{
 		store.LeaseComposing: "Claude is already working on this campaign; wait for it to finish",
 		store.LeaseNotDraft:  "only a draft can be composed",
+		store.LeaseScheduled: "this campaign is scheduled; unschedule it to have Claude change it",
 		store.LeaseRunLimit:  "this campaign has reached its limit of 30 compose runs; start a new campaign",
 	}[le.Reason]
 	return &refusal{status: http.StatusConflict, code: le.Reason, detail: detail, reason: le.Reason}

@@ -57,6 +57,7 @@ type Store interface {
 	GetCampaign(ctx context.Context, id uuid.UUID) (domain.Campaign, error)
 	ListCampaigns(ctx context.Context, limit int, before *uuid.UUID) ([]domain.CampaignSummary, error)
 	UpdateDraft(ctx context.Context, id uuid.UUID, version int, d domain.Draft) (domain.Campaign, error)
+	Unschedule(ctx context.Context, id uuid.UUID, version int) (domain.Campaign, error)
 	CountsByState(ctx context.Context, campaignID uuid.UUID) (domain.Counts, error)
 	TotalsForCampaigns(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.Counts, error)
 	GetMessage(ctx context.Context, id uuid.UUID) (domain.Message, error)
@@ -65,11 +66,12 @@ type Store interface {
 	AttemptsFor(ctx context.Context, messageID uuid.UUID) ([]domain.Attempt, error)
 }
 
-// Approver approves a draft campaign. *approval.Service implements it. Its
-// errors are the approval package's typed ones (ValidationError,
-// DependencyError) and the store's ErrNotFound and ErrConflict.
+// Approver approves a draft campaign, for now or, with a send time, for later.
+// *approval.Service implements it. Its errors are the approval package's typed
+// ones (ValidationError, DependencyError) and the store's ErrNotFound,
+// ErrConflict and ErrScheduled.
 type Approver interface {
-	Approve(ctx context.Context, id uuid.UUID, approver string, version int) (domain.Campaign, error)
+	Approve(ctx context.Context, id uuid.UUID, approver string, version int, sendAt *time.Time) (domain.Campaign, error)
 }
 
 // Counter sizes an audience rule. *crmclient.Client implements it.
@@ -306,6 +308,7 @@ func (a *API) routes() []route {
 		{"PATCH /v1/campaigns/{id}", a.patch},
 		{"POST /v1/campaigns/{id}/check", a.check},
 		{"POST /v1/campaigns/{id}/approve", a.approve},
+		{"POST /v1/campaigns/{id}/unschedule", a.unschedule},
 		{"GET /v1/campaigns/{id}/messages", a.listMessages},
 		{"GET /v1/campaigns/{id}/messages/{mid}", a.getMessage},
 		{"GET /v1/system", a.system},

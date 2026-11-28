@@ -21,7 +21,7 @@ const (
 
 const campaignColumns = `id, name, brief, status, rule, rule_description, sms_body, email_subject, email_body,
 	audience, approved_by, approved_at, materialize_cursor, materialized_at, completed_at, failure_reason,
-	compose_lease_until, version, created_at, updated_at`
+	compose_lease_until, send_at, schedule_id, version, created_at, updated_at`
 
 func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	var (
@@ -32,7 +32,7 @@ func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	)
 	err := row.Scan(&c.ID, &c.Name, &c.Brief, &status, &c.Rule, &ruleDescription, &smsBody, &emailSubject, &emailBody,
 		&c.Audience, &approvedBy, &c.ApprovedAt, &c.MaterializeCursor, &c.MaterializedAt, &c.CompletedAt, &failureReason,
-		&c.ComposeLeaseUntil, &c.Version, &c.CreatedAt, &c.UpdatedAt)
+		&c.ComposeLeaseUntil, &c.SendAt, &c.ScheduleID, &c.Version, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return domain.Campaign{}, err
 	}
@@ -40,7 +40,7 @@ func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	c.RuleDescription, c.SMSBody, c.EmailSubject, c.EmailBody = orEmpty(ruleDescription), orEmpty(smsBody), orEmpty(emailSubject), orEmpty(emailBody)
 	c.ApprovedBy, c.FailureReason = orEmpty(approvedBy), orEmpty(failureReason)
 	c.ApprovedAt, c.MaterializedAt, c.CompletedAt = utcPtr(c.ApprovedAt), utcPtr(c.MaterializedAt), utcPtr(c.CompletedAt)
-	c.ComposeLeaseUntil = utcPtr(c.ComposeLeaseUntil)
+	c.ComposeLeaseUntil, c.SendAt = utcPtr(c.ComposeLeaseUntil), utcPtr(c.SendAt)
 	c.CreatedAt, c.UpdatedAt = utc(c.CreatedAt), utc(c.UpdatedAt)
 	return c, nil
 }
@@ -92,7 +92,7 @@ func hasText(column string) string { return column + ` ~ '[^` + blankCopy + `]'`
 // $2 the cursor. It answers the channels and whether there is a rule as
 // booleans, so that no copy text, brief or rule leaves the database for a list.
 func listCampaignsQuery(before bool) string {
-	query := `SELECT id, name, status, audience, compose_lease_until, failure_reason,
+	query := `SELECT id, name, status, audience, compose_lease_until, failure_reason, send_at,
 	       rule IS NOT NULL AS has_rule,
 	       coalesce(` + hasText("sms_body") + `, false) AS has_sms,
 	       coalesce(` + hasText("email_subject") + ` OR ` + hasText("email_body") + `, false) AS has_email,
@@ -135,7 +135,7 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 			failureReason    *string
 			hasSMS, hasEmail bool
 		)
-		if err := rows.Scan(&c.ID, &c.Name, &status, &c.Audience, &c.ComposeLeaseUntil, &failureReason, &c.HasRule,
+		if err := rows.Scan(&c.ID, &c.Name, &status, &c.Audience, &c.ComposeLeaseUntil, &failureReason, &c.SendAt, &c.HasRule,
 			&hasSMS, &hasEmail, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("list campaigns: %w", err)
 		}
@@ -148,7 +148,7 @@ func (s *Store) ListCampaigns(ctx context.Context, limit int, before *uuid.UUID)
 		if hasEmail {
 			c.Channels = append(c.Channels, domain.ChannelEmail)
 		}
-		c.ComposeLeaseUntil = utcPtr(c.ComposeLeaseUntil)
+		c.ComposeLeaseUntil, c.SendAt = utcPtr(c.ComposeLeaseUntil), utcPtr(c.SendAt)
 		c.CreatedAt, c.UpdatedAt = utc(c.CreatedAt), utc(c.UpdatedAt)
 		out = append(out, c)
 	}
@@ -240,12 +240,12 @@ func (s *Store) TransitionCampaign(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 		       materialize_cursor = COALESCE($7::jsonb, materialize_cursor),
 		       materialized_at = COALESCE($8::timestamptz, materialized_at),
 		       completed_at = COALESCE($9::timestamptz, completed_at),
-		       failure_reason = COALESCE($10::text, failure_reason),
+		       failure_reason = CASE WHEN $10::text IS NULL AND $12::boolean THEN NULL ELSE COALESCE($10::text, failure_reason) END,
 		       version = version + 1,
 		       updated_at = $11
 		 WHERE id = $1 AND status = $2`,
 		id, string(from), string(to), patch.ApprovedBy, patch.ApprovedAt, patch.Audience, rawOrNil(patch.MaterializeCursor),
-		patch.MaterializedAt, patch.CompletedAt, patch.FailureReason, s.clock.Now())
+		patch.MaterializedAt, patch.CompletedAt, patch.FailureReason, s.clock.Now(), patch.ClearFailureReason)
 	if err != nil {
 		return fmt.Errorf("transition campaign %s %s -> %s: %w", id, from, to, err)
 	}
@@ -356,6 +356,8 @@ func (s *Store) refusal(ctx context.Context, q queryRower, id uuid.UUID, what st
 		return fmt.Errorf("campaign %s: %w", id, ErrNotFound)
 	case err != nil:
 		return fmt.Errorf("campaign %s: %w", id, err)
+	case status == string(domain.StatusScheduled):
+		return fmt.Errorf("campaign %s is %s at version %d, %s: %w", id, status, version, what, ErrScheduled)
 	default:
 		return fmt.Errorf("campaign %s is %s at version %d, %s: %w", id, status, version, what, ErrConflict)
 	}

@@ -125,6 +125,8 @@ func (w *Worker) NextRetry(job *river.Job[queue.MaterializeArgs]) time.Time {
 //
 //  1. Load the campaign. One that is no longer approving is done: the job is
 //     a late retry or a duplicate, and doing nothing is the idempotent answer.
+//     A scheduled campaign's first page starts it (promote); a job whose
+//     schedule is over cancels itself.
 //  2. Fetch the page from the CRM. A CRM that cannot answer fails the attempt
 //     (River retries with backoff); one that rejects the rule fails the
 //     campaign, since no retry can fix that.
@@ -143,25 +145,31 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.MaterializeArgs]
 	if err != nil {
 		return fmt.Errorf("load campaign: %w", err)
 	}
-	if c.Status != domain.StatusApproving {
-		log.DebugContext(ctx, "materialise job for a campaign that is not approving; nothing to do", slog.String("status", string(c.Status)))
-		w.m.pages.WithLabelValues(string(ch), pageStale).Inc()
-		return nil
+	switch {
+	case !sameSchedule(c.ScheduleID, args.ScheduleID):
+		return w.stale(ctx, log, args, c.Status)
+	case c.Status == domain.StatusScheduled && args.After == nil:
+		proceed, err := w.promote(ctx, log, job, c)
+		if !proceed {
+			return err
+		}
+	case c.Status != domain.StatusApproving:
+		return w.stale(ctx, log, args, c.Status)
 	}
 	tpl, problem := w.templates(c, ch)
 	if problem != "" {
-		return w.failCampaign(ctx, log, c.ID, ch, problem, errors.New(problem))
+		return w.failCampaign(ctx, log, c.ID, args.ScheduleID, ch, problem, errors.New(problem))
 	}
 
 	page, next, err := w.crm.Export(ctx, *c.Rule, string(ch), args.After, w.pageSize)
 	var invalid *crmclient.InvalidRuleError
 	switch {
 	case errors.As(err, &invalid):
-		return w.failCampaign(ctx, log, c.ID, ch, "the audience rule was rejected: "+ruleProblems(invalid), err)
+		return w.failCampaign(ctx, log, c.ID, args.ScheduleID, ch, "the audience rule was rejected: "+ruleProblems(invalid), err)
 	case err != nil && job.Attempt >= job.MaxAttempts:
 		// The last attempt: River would discard the job and leave the campaign
 		// approving for ever, with nobody told.
-		return w.failCampaign(ctx, log, c.ID, ch, fmt.Sprintf("the audience could not be loaded after %d attempts: %v", job.Attempt, err), err)
+		return w.failCampaign(ctx, log, c.ID, args.ScheduleID, ch, fmt.Sprintf("the audience could not be loaded after %d attempts: %v", job.Attempt, err), err)
 	case err != nil:
 		log.WarnContext(ctx, "the crm could not serve a page; it will be retried",
 			slog.Int("attempt", job.Attempt), slog.String("error", err.Error()))
@@ -183,7 +191,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.MaterializeArgs]
 		if err != nil {
 			return err
 		}
-		if cur.Status != domain.StatusApproving {
+		if cur.Status != domain.StatusApproving || !sameSchedule(cur.ScheduleID, args.ScheduleID) {
 			res.stale = true
 			return nil
 		}
@@ -198,7 +206,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.MaterializeArgs]
 			}
 		}
 		if next != nil {
-			if _, err := w.jobs.InsertTx(ctx, tx, queue.MaterializeArgs{CampaignID: c.ID, Channel: ch, After: next}, nil); err != nil {
+			if _, err := w.jobs.InsertTx(ctx, tx, queue.MaterializeArgs{CampaignID: c.ID, Channel: ch, After: next, ScheduleID: args.ScheduleID}, nil); err != nil {
 				return fmt.Errorf("queue the next page: %w", err)
 			}
 			return nil
@@ -210,8 +218,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.MaterializeArgs]
 	}
 
 	if res.stale {
-		w.m.pages.WithLabelValues(string(ch), pageStale).Inc()
-		return nil
+		return w.stale(ctx, log, args, "")
 	}
 	w.m.pages.WithLabelValues(string(ch), pageWritten).Inc()
 	w.m.messages.WithLabelValues(string(ch), string(domain.StateQueued)).Add(float64(res.queued))
@@ -401,15 +408,16 @@ const CodeCampaignFailed = "campaign_failed"
 // failed too; the send worker skips a message that is no longer queued.
 // Messages already sending or accepted cannot be recalled (the provider has
 // them, or may by now) and finish normally.
-func (w *Worker) failCampaign(ctx context.Context, log *slog.Logger, id uuid.UUID, ch domain.Channel, reason string, cause error) error {
+func (w *Worker) failCampaign(ctx context.Context, log *slog.Logger, id uuid.UUID, scheduleID *uuid.UUID, ch domain.Channel, reason string, cause error) error {
 	var stopped int64
 	err := w.store.InTx(ctx, func(tx pgx.Tx) error {
 		cur, err := w.store.GetCampaignForUpdate(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if cur.Status != domain.StatusApproving {
-			// Another page got here first, or the campaign finished.
+		if cur.Status != domain.StatusApproving || !sameSchedule(cur.ScheduleID, scheduleID) {
+			// Another page got here first, the campaign finished, or this job
+			// belongs to a schedule that is over: not its campaign to fail.
 			return nil
 		}
 		if err := w.store.TransitionCampaign(ctx, tx, id, domain.StatusApproving, domain.StatusFailed, domain.CampaignPatch{FailureReason: &reason}); err != nil {
@@ -425,4 +433,175 @@ func (w *Worker) failCampaign(ctx context.Context, log *slog.Logger, id uuid.UUI
 		slog.Int64("queued_messages_failed", stopped))
 	w.m.pages.WithLabelValues(string(ch), pageCampaignFailed).Inc()
 	return river.JobCancel(cause)
+}
+
+// sameSchedule reports whether a campaign and a job are on the same schedule.
+// Nil means "sent at once", which is a schedule of its own: a nil never
+// matches an id, so a job left over from a schedule cannot work a campaign that
+// was unscheduled and sent now, nor the other way round.
+func sameSchedule(campaign, job *uuid.UUID) bool {
+	if campaign == nil || job == nil {
+		return campaign == nil && job == nil
+	}
+	return *campaign == *job
+}
+
+// stale ends a job that has nothing to do. For a send-now job that is the
+// idempotent answer it always was. A job of a schedule cancels itself: it is a
+// leftover of a schedule that was unscheduled, replaced or already started,
+// and River should not retry it.
+func (w *Worker) stale(ctx context.Context, log *slog.Logger, args queue.MaterializeArgs, status domain.CampaignStatus) error {
+	w.m.pages.WithLabelValues(string(args.Channel), pageStale).Inc()
+	if args.ScheduleID == nil {
+		log.DebugContext(ctx, "materialise job for a campaign that is not approving; nothing to do", slog.String("status", string(status)))
+		return nil
+	}
+	w.m.stale.Inc()
+	log.InfoContext(ctx, "scheduled materialise job is stale; cancelling it", slog.String("campaign_status", string(status)))
+	return river.JobCancel(errors.New("the schedule this job belongs to is over"))
+}
+
+// Reasons a schedule returns to a draft with (campaign.failure_reason). The UI
+// switches on them.
+const (
+	// ReasonScheduleAudienceEmpty: when the time came nobody could be reached.
+	ReasonScheduleAudienceEmpty = "schedule_audience_empty"
+	// ReasonScheduleCRMUnavailable: the CRM did not answer through every attempt.
+	ReasonScheduleCRMUnavailable = "schedule_crm_unavailable"
+	// ReasonScheduleRuleRejected: the CRM no longer accepts the audience rule.
+	ReasonScheduleRuleRejected = "schedule_rule_rejected"
+)
+
+// promote starts a scheduled campaign from the first page of one channel. It
+// reports whether the caller should go on and materialise the page; when it
+// should not, the error (nil when the job is simply finished) is the job's
+// result.
+//
+// The audience is counted before the row lock is taken, because the CRM call
+// must not run inside the transaction. The decision is then made under the
+// lock and only if the campaign is still the scheduling this job was queued
+// for, at the version read before counting: an unschedule, or an unschedule and
+// a new schedule, that landed meanwhile makes this job stale. The other
+// channel's job may have promoted the campaign first; this one then joins it
+// instead of writing the audience again.
+//
+// Only an empty audience stops a start. The copy cannot change while the
+// campaign is scheduled, and the render guard of every page covers a name that
+// is longer than approval saw, so the copy is not validated again.
+func (w *Worker) promote(ctx context.Context, log *slog.Logger, job *river.Job[queue.MaterializeArgs], c domain.Campaign) (bool, error) {
+	args := job.Args
+	ch := args.Channel
+	if c.Rule == nil {
+		return false, w.revertSchedule(ctx, log, args, ReasonScheduleRuleRejected, promotionRuleRejected, errors.New("the scheduled campaign has no audience rule"))
+	}
+	count, err := w.crm.Count(ctx, *c.Rule)
+	var invalid *crmclient.InvalidRuleError
+	switch {
+	case errors.As(err, &invalid):
+		return false, w.revertSchedule(ctx, log, args, ReasonScheduleRuleRejected, promotionRuleRejected, err)
+	case err != nil && job.Attempt >= job.MaxAttempts:
+		// The last attempt: River would discard the job and leave the campaign
+		// scheduled for ever, with nobody told.
+		return false, w.revertSchedule(ctx, log, args, ReasonScheduleCRMUnavailable, promotionCRMUnavailable, err)
+	case err != nil:
+		log.WarnContext(ctx, "the crm could not count a scheduled campaign's audience; it will be retried",
+			slog.Int("attempt", job.Attempt), slog.String("error", err.Error()))
+		w.m.pages.WithLabelValues(string(ch), pageRetry).Inc()
+		return false, fmt.Errorf("count the audience of the scheduled campaign: %w", err)
+	}
+
+	var result string
+	err = w.store.InTx(ctx, func(tx pgx.Tx) error {
+		result = ""
+		cur, err := w.store.GetCampaignForUpdate(ctx, tx, c.ID)
+		if err != nil {
+			return err
+		}
+		switch {
+		case !sameSchedule(cur.ScheduleID, args.ScheduleID):
+		case cur.Status == domain.StatusScheduled && cur.Version == c.Version:
+			if reach(count, enabledChannels(cur)) == 0 {
+				result = promotionEmpty
+				return w.store.RevertSchedule(ctx, tx, cur.ID, *args.ScheduleID, ReasonScheduleAudienceEmpty)
+			}
+			audience := audienceOf(count)
+			result = promotionPromoted
+			return w.store.TransitionCampaign(ctx, tx, cur.ID, domain.StatusScheduled, domain.StatusApproving, domain.CampaignPatch{Audience: &audience})
+		case cur.Status == domain.StatusApproving:
+			result = promotionJoined
+		}
+		return nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("start the scheduled campaign: %w", err)
+	}
+	switch result {
+	case "":
+		return false, w.stale(ctx, log, args, "")
+	case promotionEmpty:
+		w.m.promotions.WithLabelValues(result).Inc()
+		log.InfoContext(ctx, "scheduled campaign has nobody to send to; it is a draft again")
+		return false, nil
+	}
+	w.m.promotions.WithLabelValues(result).Inc()
+	return true, nil
+}
+
+// revertSchedule sends a scheduled campaign that cannot start back to a draft
+// with a reason, and cancels the job: retrying cannot help. It does nothing to
+// a campaign that is no longer on this job's schedule.
+func (w *Worker) revertSchedule(ctx context.Context, log *slog.Logger, args queue.MaterializeArgs, reason, result string, cause error) error {
+	reverted, failed := false, false
+	var stopped int64
+	err := w.store.InTx(ctx, func(tx pgx.Tx) error {
+		reverted, failed = false, false
+		cur, err := w.store.GetCampaignForUpdate(ctx, tx, args.CampaignID)
+		if err != nil {
+			return err
+		}
+		if cur.Status == domain.StatusApproving && sameSchedule(cur.ScheduleID, args.ScheduleID) {
+			// The other channel promoted the campaign while this job was
+			// counting, so this channel will never materialise. Returning to a
+			// draft is no longer possible, and a quiet cancel would leave the
+			// campaign approving for ever: fail it, as the send-now path does
+			// on the same error.
+			failed = true
+			reason := failureText(cause)
+			if err := w.store.TransitionCampaign(ctx, tx, cur.ID, domain.StatusApproving, domain.StatusFailed, domain.CampaignPatch{FailureReason: &reason}); err != nil {
+				return err
+			}
+			stopped, err = w.store.FailQueuedMessages(ctx, tx, cur.ID, CodeCampaignFailed)
+			return err
+		}
+		if cur.Status != domain.StatusScheduled || !sameSchedule(cur.ScheduleID, args.ScheduleID) {
+			return nil
+		}
+		reverted = true
+		return w.store.RevertSchedule(ctx, tx, cur.ID, *args.ScheduleID, reason)
+	})
+	if err != nil {
+		return fmt.Errorf("return campaign %s to a draft: %w", args.CampaignID, err)
+	}
+	if failed {
+		w.m.pages.WithLabelValues(string(args.Channel), pageCampaignFailed).Inc()
+		log.ErrorContext(ctx, "the other channel started the scheduled campaign and this one could not load its audience; the campaign is marked failed",
+			slog.Int64("queued_messages_failed", stopped))
+		return river.JobCancel(cause)
+	}
+	if !reverted {
+		return w.stale(ctx, log, args, "")
+	}
+	w.m.promotions.WithLabelValues(result).Inc()
+	log.ErrorContext(ctx, "the scheduled campaign could not start; it is a draft again", slog.String("reason", reason))
+	return river.JobCancel(cause)
+}
+
+// failureText is the campaign's failure reason for an audience that could not
+// be loaded, worded like the export path's.
+func failureText(cause error) string {
+	var invalid *crmclient.InvalidRuleError
+	if errors.As(cause, &invalid) {
+		return "the audience rule was rejected: " + ruleProblems(invalid)
+	}
+	return fmt.Sprintf("the audience could not be loaded: %v", cause)
 }

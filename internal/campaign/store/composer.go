@@ -27,6 +27,9 @@ const (
 	// LeaseComposing: another run holds the campaign, or a manual edit was
 	// attempted while one does.
 	LeaseComposing = "composing"
+	// LeaseScheduled: the campaign is waiting for its send time and cannot be
+	// composed until it is unscheduled.
+	LeaseScheduled = "scheduled"
 	// LeaseNotDraft: only a draft is composed, and the campaign is not one.
 	LeaseNotDraft = "not_draft"
 	// LeaseRunLimit: MaxComposeRuns runs have already started on the campaign.
@@ -154,6 +157,8 @@ func (s *Store) AcquireComposeLease(ctx context.Context, id, runID uuid.UUID, un
 		return fmt.Errorf("campaign %s: %w", id, ErrNotFound)
 	case err != nil:
 		return fmt.Errorf("acquire compose lease on campaign %s: %w", id, err)
+	case status == string(domain.StatusScheduled):
+		return fmt.Errorf("campaign %s is %s: %w", id, status, &LeaseError{Reason: LeaseScheduled})
 	case status != string(domain.StatusDraft):
 		return fmt.Errorf("campaign %s is %s: %w", id, status, &LeaseError{Reason: LeaseNotDraft})
 	case lease != nil && !lease.Before(now):

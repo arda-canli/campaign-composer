@@ -101,7 +101,7 @@ func TestComposerAndApprovalAgreeOnContent(t *testing.T) {
 			f.crm.count = count
 			svc := f.service(t)
 			draft := f.draft(t, 1, draftSpec{smsBody: ptr(tc.sms), emailSubject: ptr(tc.subject), emailBody: ptr(tc.body)})
-			_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+			_, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 			var approvalIssues []content.Issue
 			if err != nil {
 				var ve *approval.ValidationError
@@ -213,7 +213,7 @@ func TestComposerApprovalAndContentAgreeOnTheWorstCaseSMS(t *testing.T) {
 				f.crm.count = count
 				svc := f.service(t)
 				draft := f.draft(t, 1, draftSpec{smsBody: ptr(tpl), emailSubject: ptr(""), emailBody: ptr("")})
-				approved, aerr := svc.Approve(t.Context(), draft.ID, marketer, draft.Version)
+				approved, aerr := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
 
 				if len(composerIssues) != 0 || aerr != nil {
 					t.Fatalf("composer issues %+v, approval error %v; want both to accept: the copy fits", composerIssues, aerr)

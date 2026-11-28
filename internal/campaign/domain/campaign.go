@@ -41,6 +41,14 @@ type Campaign struct {
 	CompletedAt       *time.Time
 	FailureReason     string
 
+	// SendAt is when a scheduled campaign is due to start, nil for one that is
+	// not scheduled. ScheduleID names that scheduling: the materialise jobs
+	// carry it, so a job left over from an earlier scheduling is told apart.
+	// Both stay set while the campaign is approving (the second channel's job
+	// needs the id) and are cleared when it goes back to a draft.
+	SendAt     *time.Time
+	ScheduleID *uuid.UUID
+
 	// ComposeLeaseUntil is when the lease of a compose run on this draft
 	// lapses unless renewed; nil when no run has ever held it. The value of a
 	// finished run is cleared, but a lease that lapsed by itself stays here, in
@@ -118,6 +126,8 @@ type CampaignSummary struct {
 	Audience *Audience
 	// FailureReason is as on Campaign.
 	FailureReason string
+	// SendAt is as on Campaign.
+	SendAt *time.Time
 	// Channels are the channels with copy (SMS first), worked out where the
 	// copy is stored so the list never carries the texts. Never nil.
 	Channels []Channel
@@ -157,4 +167,9 @@ type CampaignPatch struct {
 	MaterializedAt    *time.Time
 	CompletedAt       *time.Time
 	FailureReason     *string
+	// ClearFailureReason sets the failure reason to NULL (FailureReason wins
+	// when both are given). A nil FailureReason leaves the stored one alone, so
+	// this is the only way a transition can drop a reason left by a schedule
+	// that could not start.
+	ClearFailureReason bool
 }

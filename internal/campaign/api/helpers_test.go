@@ -122,6 +122,7 @@ type approveCall struct {
 	ID       uuid.UUID
 	Approver string
 	Version  int
+	SendAt   *time.Time
 }
 
 // fakeApprover records what it is asked and answers from a script. By default
@@ -132,8 +133,8 @@ type fakeApprover struct {
 	result func(approveCall) (domain.Campaign, error)
 }
 
-func (f *fakeApprover) Approve(_ context.Context, id uuid.UUID, approver string, version int) (domain.Campaign, error) {
-	call := approveCall{id, approver, version}
+func (f *fakeApprover) Approve(_ context.Context, id uuid.UUID, approver string, version int, sendAt *time.Time) (domain.Campaign, error) {
+	call := approveCall{id, approver, version, sendAt}
 	f.mu.Lock()
 	f.calls = append(f.calls, call)
 	result := f.result
@@ -551,6 +552,7 @@ type campaignJSON struct {
 	Audience        *domain.Audience          `json:"audience"`
 	ApprovedBy      *string                   `json:"approved_by"`
 	ApprovedAt      *string                   `json:"approved_at"`
+	SendAt          *string                   `json:"send_at"`
 	MaterializedAt  *string                   `json:"materialized_at"`
 	CompletedAt     *string                   `json:"completed_at"`
 	FailureReason   *string                   `json:"failure_reason"`
@@ -562,7 +564,7 @@ type campaignJSON struct {
 
 // campaignKeys are the keys of a Campaign, as the task spec lists them.
 var campaignKeys = sorted("id", "name", "brief", "status", "version", "rule", "rule_description", "sms_body", "email_subject",
-	"email_body", "channels", "audience", "approved_by", "approved_at", "materialized_at", "completed_at", "failure_reason",
+	"email_body", "channels", "audience", "approved_by", "approved_at", "send_at", "materialized_at", "completed_at", "failure_reason",
 	"created_at", "updated_at", "counts", "composing", "pending_question")
 
 // stateNames are the seven states of a message, as JSON keys of counts.

@@ -21,6 +21,7 @@ const (
 	CodeNotFound       = "not_found"
 	CodeConflict       = "conflict"
 	CodeComposing      = "composing" // a 409 the marketer waits out; the compose route answers with it too
+	CodeScheduled      = "scheduled" // a 409 the marketer ends by unscheduling; the compose route answers with it too
 	CodeUnavailable    = "unavailable"
 	CodeInternal       = "internal"
 	CodeUnauthorized   = "unauthenticated"
@@ -123,6 +124,11 @@ func (a *API) storeFailure(w http.ResponseWriter, r *http.Request, op, what stri
 	case errors.Is(err, store.ErrBriefLocked):
 		// Before ErrConflict, which it is one of: "reload it" would not help.
 		problem(w, r, http.StatusConflict, CodeConflict, "the brief can't change once Claude has drafted from it; start a new campaign")
+		return resultConflict
+	case errors.Is(err, store.ErrScheduled):
+		// Before ErrConflict, which it is one of: reloading would not help,
+		// unscheduling does.
+		problem(w, r, http.StatusConflict, CodeScheduled, "the campaign is scheduled; unschedule it to change it")
 		return resultConflict
 	case isComposing(err):
 		// Before ErrConflict, which a lease refusal is one of: reloading would
