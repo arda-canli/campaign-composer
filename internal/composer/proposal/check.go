@@ -311,6 +311,12 @@ func (r *run) languageCoverage(in Input, sel channels, c crmclient.Count) {
 	if c.Languages == nil {
 		return
 	}
+	// A main copy in the wrong language is reported alone: the coverage of the
+	// alternate is judged again once the main copy is right.
+	if want := requiredPrimary(c.Languages, sel); want != "" && (in.Language == "tr" || in.Language == "en") && in.Language != want {
+		r.primaryLanguage(want, sel, c.Languages)
+		return
+	}
 	langs := make([]domain.LanguageCount, len(c.Languages))
 	for i, l := range c.Languages {
 		langs[i] = domain.LanguageCount{Language: l.Language, Total: l.Total, SMS: l.SMS, Email: l.Email}
@@ -361,4 +367,50 @@ func altUnused(in Input, sel channels, c crmclient.Count) bool {
 		}
 	}
 	return true
+}
+
+// requiredPrimary is the language of the main copy that the audience calls
+// for (D-024, amended): Turkish when Turkish speakers have consented on a
+// chosen channel, English when only English speakers have. "" when no known
+// language is reached, which leaves the brief's language alone.
+func requiredPrimary(langs []crmclient.LanguageCount, sel channels) string {
+	reached := func(language string) bool {
+		for _, l := range langs {
+			if l.Language == language && ((sel.sms && l.SMS > 0) || (sel.email && l.Email > 0)) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case reached("tr"):
+		return "tr"
+	case reached("en"):
+		return "en"
+	}
+	return ""
+}
+
+// primaryLanguage reports a main copy in a language the audience does not call
+// for, with the split, so one repair can fix it.
+func (r *run) primaryLanguage(want string, sel channels, langs []crmclient.LanguageCount) {
+	var parts []string
+	for _, l := range langs {
+		var per []string
+		if sel.sms {
+			per = append(per, fmt.Sprintf("%d on sms", l.SMS))
+		}
+		if sel.email {
+			per = append(per, fmt.Sprintf("%d on email", l.Email))
+		}
+		parts = append(parts, fmt.Sprintf("%q: %s", l.Language, strings.Join(per, ", ")))
+	}
+	other := "en"
+	if want == "en" {
+		other = "tr"
+	}
+	r.add("language", CodePrimaryLanguage,
+		"the copy languages follow the audience, not the brief: the consented customers speak %s. Write the main copy in %q and set language to %q; "+
+			"if the audience also has consented %q speakers on a chosen channel, write alt_language %q with its alt_ texts. name and audience_summary stay in the brief's language",
+		strings.Join(parts, "; "), want, want, other, other)
 }

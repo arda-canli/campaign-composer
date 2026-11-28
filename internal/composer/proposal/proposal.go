@@ -78,6 +78,9 @@ const (
 	// CodeMissingLanguageCopy marks an audience with consented customers in a
 	// language that neither the primary nor the alternate copy covers.
 	CodeMissingLanguageCopy = "missing_language_copy"
+	// CodePrimaryLanguage marks a main copy whose language is not the one the
+	// audience's languages call for.
+	CodePrimaryLanguage = "primary_language"
 	// CodeAudienceEmpty marks a rule that reaches nobody on the selected
 	// channels.
 	CodeAudienceEmpty = "audience_empty"

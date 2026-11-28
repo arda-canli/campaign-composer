@@ -44,6 +44,9 @@ type plan struct {
 	// language was uncovered that the split did not show (a newer count).
 	langs    []langReach
 	forceAlt bool
+	// flipped says validation refused the main language the plan chose: the
+	// count the demo read was older than the one validation used.
+	flipped bool
 }
 
 // langReach is the consented reach of one language, per channel.
@@ -115,13 +118,14 @@ func (p plan) wants(c string) bool { return slices.Contains(p.in.channels, c) }
 // proposal builds the propose_campaign input. Its field order is the order
 // the tool schema serialises, so the audience streams before the copy.
 func (p plan) proposal() proposal.Input {
-	texts := renderCopy(p.in.lang, p.theme(), p.variant, p.in.discount)
+	copyLang := p.copyLanguage()
+	texts := renderCopy(copyLang, p.theme(), p.variant, p.in.discount)
 	in := proposal.Input{
 		Name:            p.name(),
 		Rule:            p.rule(),
 		AudienceSummary: p.summary(),
 		Channels:        slices.Clone(p.in.channels),
-		Language:        string(p.in.lang),
+		Language:        string(copyLang),
 	}
 	if p.wants(channelSMS) {
 		in.SMSBody = texts.sms
@@ -142,12 +146,42 @@ func (p plan) proposal() proposal.Input {
 	return in
 }
 
+// copyLanguage is the language of the main copy. It follows the audience, not
+// the brief (D-024, amended): Turkish when Turkish speakers have consented on
+// a channel the proposal uses, English when only English speakers have, and
+// the brief's language when the count showed no languages. name and
+// audience_summary stay in the brief's language, for the marketer.
+func (p plan) copyLanguage() language {
+	lang := p.in.lang
+	reached := func(l language) bool {
+		for _, r := range p.langs {
+			if r.language == l && ((p.wants(channelSMS) && r.sms > 0) || (p.wants(channelEmail) && r.email > 0)) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case reached(langTR):
+		lang = langTR
+	case reached(langEN):
+		lang = langEN
+	}
+	if p.flipped {
+		if lang == langTR {
+			return langEN
+		}
+		return langTR
+	}
+	return lang
+}
+
 // otherLanguage is the language the copy must also be written in: the one
 // that is not the brief's, when the audience has consented customers who speak
 // it on a channel the proposal uses, or validation has asked for it.
 func (p plan) otherLanguage() (language, bool) {
 	other := langEN
-	if p.in.lang == langEN {
+	if p.copyLanguage() == langEN {
 		other = langTR
 	}
 	if p.forceAlt {
@@ -360,6 +394,14 @@ func (p plan) refine(text string) plan {
 //     failure path shows in the demo.
 func (p plan) repair(issues []proposal.Issue, raw string) plan {
 	sig := signature(issues, raw)
+	if slices.ContainsFunc(issues, func(i proposal.Issue) bool { return i.Code == proposal.CodePrimaryLanguage }) {
+		if p.flipped {
+			p.stuck = true
+			return p
+		}
+		p.lastIssues, p.flipped = sig, true
+		return p
+	}
 	if slices.ContainsFunc(issues, func(i proposal.Issue) bool { return i.Code == proposal.CodeMissingLanguageCopy }) {
 		if p.forceAlt {
 			p.stuck = true

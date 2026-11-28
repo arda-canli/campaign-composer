@@ -84,7 +84,7 @@ func TestRun_ReportsWhatHeldAndWhatDidNot(t *testing.T) {
 		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_2", nil)), 5000)),
 		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_3", func(in *proposal.Input) { in.SMSBody = "Selam {{first_name}}, %30 indirim seni bekliyor." })), 5300)),
 		// The English brief asks for Bursa and email only; the model answers with İstanbul and both.
-		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_4", func(in *proposal.Input) { in.Language = "en" })), 5000)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_4", nil)), 5000)),
 	)
 
 	rep := eval.Run(t, eval.Options{LLM: script, Model: "claude-test-1", Effort: "medium", Cases: twoCases(), Customers: 300})
@@ -176,6 +176,41 @@ func withoutAlt(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// D-024, amended: the copy languages follow the audience, not the brief. An
+// English brief for the mixed İstanbul audience gets Turkish copy with an
+// English alternate; the English main copy is sent back, and the eval expects
+// the repaired Turkish one.
+func TestRun_TheMainLanguageFollowsTheAudienceNotTheBrief(t *testing.T) {
+	english := func(in *proposal.Input) {
+		in.Language = "en"
+		in.SMSBody = "Hi {{first_name}}, your cart is waiting! 15% off."
+		in.EmailSubject = "{{first_name}}, your cart is waiting"
+		in.EmailBody = "Hello {{first_name}},\n\n15% off the items in your cart today."
+		in.AltLanguage = "tr"
+		in.AltSMSBody = "Selam {{first_name}}, sepetin seni bekliyor! %15 indirim."
+		in.AltEmailSubject = "{{first_name}}, sepetin seni bekliyor"
+		in.AltEmailBody = "Merhaba {{first_name}},\n\nSepetinde bugün %15 indirim var."
+	}
+	script := llm.NewScript(
+		llm.Reply(cached(llm.ToolUseTurn(countCall("toolu_1")), 0)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_2", english)), 5000)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_3", nil)), 5300)),
+	)
+	one := []eval.Case{eval.DefaultCases()[3]}
+
+	rep := eval.Run(t, eval.Options{LLM: script, Model: "claude-test-1", Effort: "medium", Cases: one, Customers: 300})
+
+	c := rep.Cases[0]
+	if !c.Passed() || c.Repairs != 1 {
+		t.Fatalf("passed = %t, repairs = %d; want a pass after one repair:\n%s", c.Passed(), c.Repairs, rep.Table())
+	}
+	for _, ch := range c.Checks {
+		if ch.Name == "language" && !strings.Contains(ch.Detail, "tr") {
+			t.Errorf("the language check = %+v, want it to expect the audience's Turkish", ch)
+		}
+	}
 }
 
 // What no model can excuse is reported apart: dropped thinking, a cold cache

@@ -201,3 +201,34 @@ func TestLanguages_TheProposalEventCarriesTheAlternateAndTheSplit(t *testing.T) 
 		}
 	}
 }
+
+func englishMainTurkishAlt(in *proposal.Input) {
+	in.Language = "en"
+	in.SMSBody = "Hi {{first_name}}, your cart is waiting! 30% off."
+	in.EmailSubject = "{{first_name}}, your cart is waiting"
+	in.EmailBody = "Hello {{first_name}},\n\nThere is 30% off the items in your cart today."
+	in.AltLanguage = "tr"
+	in.AltSMSBody = "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim."
+	in.AltEmailSubject = "{{first_name}}, sepetin seni bekliyor"
+	in.AltEmailBody = "Merhaba {{first_name}},\n\nSepetinde bugün %30 indirim var."
+}
+
+// An English main copy for an audience with Turkish speakers is sent back, and
+// the repaired proposal is Turkish with the English alternate.
+func TestLanguages_AnEnglishMainCopyForAMixedAudienceIsRepaired(t *testing.T) {
+	_, res := runMixed(t, mixedLanguages,
+		llm.Reply(tools(countCall("toolu_1"))),
+		llm.Reply(tools(proposeCall("toolu_2", englishMainTurkishAlt))),
+		llm.Reply(tools(proposeCall("toolu_3", withEnglishAlt))),
+	)
+	p := proposalOf(t, res)
+	if res.Repairs != 1 {
+		t.Errorf("Repairs = %d, want 1", res.Repairs)
+	}
+	if diff := cmp.Diff([]string{"language primary_language"}, issueKeys(t, results(res.Appended[5])[0].Content)); diff != "" {
+		t.Errorf("issues (-want +got):\n%s", diff)
+	}
+	if p.Language != "tr" || p.AltCopy == nil || p.AltCopy.Language != "en" {
+		t.Errorf("Language = %q, AltCopy = %+v; want tr with the English alternate", p.Language, p.AltCopy)
+	}
+}

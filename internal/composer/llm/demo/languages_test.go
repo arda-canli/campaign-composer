@@ -1,6 +1,8 @@
 package demo_test
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -45,9 +47,7 @@ func TestTheDemoWritesTheOtherLanguageWhenTheAudienceSpeaksIt(t *testing.T) {
 		langs                string
 	}{
 		{caseBrief, "tr", "en", trAndENCounts, trAndEN},
-		{englishBothChannels, "en", "tr", []crmclient.LanguageCount{
-			{Language: "en", Total: 984, SMS: 850, Email: 920}, {Language: "tr", Total: 300, SMS: 250, Email: 280}},
-			`[{"language":"en","total":984,"sms":850,"email":920},{"language":"tr","total":300,"sms":250,"email":280}]`},
+		{englishBothChannels, "tr", "en", trAndENCounts, trAndEN},
 	}
 	for _, tc := range cases {
 		c, turn := proposeWithSplit(t, tc.brief, tc.langs)
@@ -120,5 +120,69 @@ func TestTheDemoAddsTheAlternateWhenValidationAsksForIt(t *testing.T) {
 	c.reply(result(call(t, turn).ToolUseID, issues, true))
 	if got := c.next(); got.StopReason != llm.StopEndTurn {
 		t.Errorf("a repeated missing_language_copy must not loop: stop = %q", got.StopReason)
+	}
+}
+
+const onlyEN = `[{"language":"en","total":1284,"sms":1100,"email":1200}]`
+
+// The copy languages follow the audience (D-024, amended): an English brief
+// for an audience with Turkish speakers gets Turkish copy and an English
+// alternate, while name and summary stay in the brief's language.
+func TestTheDemoCopyLanguagesFollowTheAudience(t *testing.T) {
+	cases := []struct {
+		name, brief, langs, main, alt string
+	}{
+		{"english brief, mixed audience", englishBothChannels, trAndEN, "tr", "en"},
+		{"turkish brief, mixed audience", caseBrief, trAndEN, "tr", "en"},
+		{"english brief, english speakers only", englishBothChannels, onlyEN, "en", ""},
+		{"turkish brief, english speakers only", caseBrief, onlyEN, "en", ""},
+		{"english brief, turkish speakers only", englishBothChannels, onlyTR, "tr", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, turn := proposeWithSplit(t, tc.brief, tc.langs)
+			in := proposalOf(t, call(t, turn).Input)
+			if in.Language != tc.main || in.AltLanguage != tc.alt {
+				t.Errorf("language %q / alt %q, want %q / %q", in.Language, in.AltLanguage, tc.main, tc.alt)
+			}
+			if (tc.main == "tr") != strings.Contains(in.SMSBody+in.EmailBody, "seni") {
+				t.Errorf("the main copy is not in %q: %q", tc.main, in.SMSBody)
+			}
+			// name and audience_summary are for the marketer: the brief's language.
+			if tc.brief == englishBothChannels && !strings.Contains(in.AudienceSummary, "Demo mode") {
+				t.Errorf("an English brief's summary is not in English: %q", in.AudienceSummary)
+			}
+			counter := fakeCounter{total: 1284, sms: 1100, email: 1200, names: 20, languages: countsOf(tc.langs)}
+			if _, issues, err := proposal.Validate(t.Context(), call(t, turn).Input, segment.DefaultCatalog(cities), counter, tc.brief); err != nil || len(issues) != 0 {
+				t.Errorf("err %v, issues %+v", err, issues)
+			}
+		})
+	}
+}
+
+func countsOf(raw string) []crmclient.LanguageCount {
+	var out []crmclient.LanguageCount
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		panic(err)
+	}
+	return out
+}
+
+// An old count can disagree with validation; the demo then follows what
+// validation says, once, and ends its turn if that does not help.
+func TestTheDemoSwitchesTheMainLanguageWhenValidationAsksForIt(t *testing.T) {
+	c, turn := proposeWithSplit(t, englishBothChannels, onlyEN)
+	if got := proposalOf(t, call(t, turn).Input).Language; got != "en" {
+		t.Fatalf("language = %q, want en from the count", got)
+	}
+	issues := `{"issues":[{"field":"language","code":"primary_language","message":"m"}]}`
+	c.reply(result(call(t, turn).ToolUseID, issues, true))
+	turn = c.next()
+	if got := proposalOf(t, wantCall(t, turn, "propose_campaign").Input).Language; got != "tr" {
+		t.Errorf("after primary_language the main copy is %q, want tr", got)
+	}
+	c.reply(result(call(t, turn).ToolUseID, issues, true))
+	if got := c.next(); got.StopReason != llm.StopEndTurn {
+		t.Errorf("a repeated primary_language must not loop: stop = %q", got.StopReason)
 	}
 }

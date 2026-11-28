@@ -701,7 +701,7 @@
           "type": "array"
         },
         "language": {
-          "description": "tr or en, matching the brief.",
+          "description": "tr or en: the language of the main copy. Turkish when consented Turkish speakers are on a chosen channel, English when only English speakers are; the brief's language when the count shows no languages.",
           "enum": [
             "tr",
             "en"

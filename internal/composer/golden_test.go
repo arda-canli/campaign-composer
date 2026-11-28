@@ -100,7 +100,7 @@ func TestTools_VerbatimDescriptions(t *testing.T) {
 				"name":              "A short campaign title in the brief's language, at most 80 characters.",
 				"audience_summary":  "One to three sentences, at most 400 characters, naming every assumption you made.",
 				"channels":          "sms, email or both. Both unless the brief names one.",
-				"language":          "tr or en, matching the brief.",
+				"language":          "tr or en: the language of the main copy. Turkish when consented Turkish speakers are on a chosen channel, English when only English speakers are; the brief's language when the count shows no languages.",
 				"sms_body":          "The SMS text, at most 160 characters with {{first_name}} at its longest; the empty string when sms is not a channel.",
 				"email_subject":     "At most 80 characters with {{first_name}} at its longest; the empty string when email is not a channel.",
 				"email_body":        "Plain text; the empty string when email is not a channel.",

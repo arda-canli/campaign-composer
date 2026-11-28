@@ -177,3 +177,83 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+// asEnglish makes a fixture's main copy English, with the Turkish copy as the
+// alternate when withAlt is set.
+func asEnglish(in obj, withAlt bool) obj {
+	in["language"] = "en"
+	in["sms_body"] = "Hi {{first_name}}, your cart is waiting! 30% off."
+	in["email_subject"] = "{{first_name}}, your cart is waiting"
+	in["email_body"] = "Hello {{first_name}},\n\nThere is 30% off the items in your cart today."
+	in["alt_language"], in["alt_sms_body"], in["alt_email_subject"], in["alt_email_body"] = "", "", "", ""
+	if withAlt {
+		in["alt_language"] = "tr"
+		in["alt_sms_body"] = "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim."
+		in["alt_email_subject"] = "{{first_name}}, sepetin seni bekliyor"
+		in["alt_email_body"] = "Merhaba {{first_name}},\n\nSepetinde bugün %30 indirim var."
+	}
+	return in
+}
+
+func counterWith(langs ...crmclient.LanguageCount) *fakeCounter {
+	c := newCounter()
+	c.count.Languages = langs
+	return c
+}
+
+var (
+	trSpeakers = crmclient.LanguageCount{Language: "tr", Total: 984, SMS: 850, Email: 920}
+	enSpeakers = crmclient.LanguageCount{Language: "en", Total: 300, SMS: 250, Email: 280}
+)
+
+// The copy languages follow the audience, not the brief (D-024, amended):
+// Turkish speakers on a chosen channel make Turkish the main copy.
+func TestValidatePrimaryLanguageFollowsTheAudience(t *testing.T) {
+	cases := []struct {
+		name  string
+		in    obj
+		count *fakeCounter
+		want  []string
+	}{
+		{"mixed audience, english main with the turkish alternate", asEnglish(validInput(), true), counterWith(enSpeakers, trSpeakers),
+			[]string{"language primary_language"}},
+		{"mixed audience, english main and no alternate: one issue, not two", asEnglish(validInput(), false), counterWith(enSpeakers, trSpeakers),
+			[]string{"language primary_language"}},
+		{"mixed audience, turkish main with the english alternate", withAlt(validInput()), counterWith(enSpeakers, trSpeakers), nil},
+		{"english speakers only, turkish main", validInput(), counterWith(enSpeakers),
+			[]string{"language primary_language"}},
+		{"english speakers only, english main", asEnglish(validInput(), false), counterWith(enSpeakers), nil},
+		{"turkish speakers only, english main", asEnglish(validInput(), false), counterWith(trSpeakers),
+			[]string{"language primary_language"}},
+		{"unknown split, english main", asEnglish(validInput(), false), newCounter(), nil},
+		{"turkish speakers only on email, an sms-only proposal needs english", func() obj {
+			in := asEnglish(validInput(), false)
+			in["channels"] = []any{"sms"}
+			in["email_subject"], in["email_body"] = "", ""
+			return in
+		}(), counterWith(crmclient.LanguageCount{Language: "tr", Total: 100, SMS: 0, Email: 100}, enSpeakers), nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, issues, err := validate(t, tc.count, tc.in, caseBrief)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(tc.want, keys(issues)); diff != "" {
+				t.Errorf("issues (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestValidatePrimaryLanguageMessageNamesTheSplit(t *testing.T) {
+	_, issues, err := validate(t, counterWith(enSpeakers, trSpeakers), asEnglish(validInput(), true), caseBrief)
+	if err != nil || len(issues) != 1 {
+		t.Fatalf("err = %v, issues = %+v", err, issues)
+	}
+	for _, want := range []string{`"tr"`, "850", "920", `"en"`, "250", "280", "alt_language"} {
+		if !strings.Contains(issues[0].Message, want) {
+			t.Errorf("message %q lacks %q", issues[0].Message, want)
+		}
+	}
+}

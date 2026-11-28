@@ -165,7 +165,7 @@ func buildTools(cat segment.Catalog) []llm.Tool {
 					"items":       map[string]any{"type": "string", "enum": []string{contract.ChannelSMS, contract.ChannelEmail}},
 					"description": "sms, email or both. Both unless the brief names one.",
 				}},
-				property{"language", enumOf("tr or en, matching the brief.", "tr", "en")},
+				property{"language", enumOf("tr or en: the language of the main copy. Turkish when consented Turkish speakers are on a chosen channel, English when only English speakers are; the brief's language when the count shows no languages.", "tr", "en")},
 				property{"alt_language", enumOf("tr or en: the language of the alt_ texts, the one the count's languages show besides language; the empty string when no consented customer needs it.", "", "tr", "en")},
 				property{"sms_body", str("The SMS text, at most 160 characters with {{first_name}} at its longest; the empty string when sms is not a channel.")},
 				property{"email_subject", str("At most 80 characters with {{first_name}} at its longest; the empty string when email is not a channel.")},
