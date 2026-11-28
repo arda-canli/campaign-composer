@@ -11,7 +11,7 @@ const props = withDefaults(
     modelValue: string
     label: string
     as?: 'input' | 'textarea' | 'select'
-    /** The brief's own look: a big serif italic textarea on frosted paper. */
+    /** The brief's own look: a big upright serif textarea on frosted paper. */
     voice?: boolean
     type?: string
     rows?: number

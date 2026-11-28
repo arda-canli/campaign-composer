@@ -32,7 +32,7 @@
 .lp-hero { margin-top: 14px; font-size: clamp(2.5rem, 5.3vw, 5.1rem); max-width: 11em; }
 .lp-h2 {
   margin-top: 10px; max-width: 15ch;
-  font-family: var(--dp-font-display); font-weight: 600; font-stretch: 78%;
+  font-family: var(--dp-font-display); font-weight: 600;
   font-size: clamp(2rem, 3.5vw, 3.3rem); line-height: .98; letter-spacing: -.02em; text-wrap: balance;
 }
 .lp-lede { margin-top: 16px; max-width: 34rem; color: var(--dp-ink-2); font-size: clamp(15px, 1.15vw, 17.5px); line-height: 1.55; }
@@ -261,7 +261,7 @@ ol.lp-s4__log { margin-top: 22px; max-width: 30rem; }
 .lp-g__row:last-child { border-bottom: 1px solid var(--dp-line-2); }
 .lp-g__id { display: grid; gap: 10px; justify-items: start; }
 .lp-g__n { font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); }
-.lp-g__title { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 80%; font-size: clamp(22px, 2.1vw, 29px); line-height: 1.04; letter-spacing: -.012em; }
+.lp-g__title { font-family: var(--dp-font-display); font-weight: 600; font-size: clamp(22px, 2.1vw, 29px); line-height: 1.04; letter-spacing: -.012em; }
 .lp-g__body { color: var(--dp-ink-2); max-width: 48ch; font-size: 15px; }
 .lp-g__body .dp-mono { color: var(--dp-ink); font-size: 13px; }
 .lp-art { display: grid; gap: 12px; min-width: 0; }
@@ -297,7 +297,7 @@ ol.lp-s4__log { margin-top: 22px; max-width: 30rem; }
 .lp-flow__step--human { border-top-color: var(--dp-signal); }
 .lp-flow__no { font-family: var(--dp-font-mono); font-size: 11px; color: var(--dp-ink-3); }
 .lp-flow__step--human .lp-flow__no { color: var(--dp-signal-ink); }
-.lp-flow__name { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 82%; font-size: 25px; line-height: 1.05; }
+.lp-flow__name { font-family: var(--dp-font-display); font-weight: 600; font-size: 25px; line-height: 1.05; }
 .lp-flow__step p { font-size: 14px; color: var(--dp-ink-2); }
 .lp-flow__voice { font-size: 17px; color: var(--dp-ink); }
 .lp-flow__step > .dp-tag, .lp-flow__step > .dp-llm { justify-self: start; }

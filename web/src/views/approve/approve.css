@@ -20,7 +20,7 @@
 /* The signature line doubles as a pad: draw with a pointer, or let the button sign. */
 .ap-pad { cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; }
 .ap-pad.is-locked { cursor: default; }
-.ap-pad__hint { position: absolute; left: 2px; bottom: 8px; display: inline-flex; align-items: baseline; gap: 8px; font-family: var(--dp-font-voice); font-style: italic; font-size: 22px; color: var(--dp-ink-3); pointer-events: none; }
+.ap-pad__hint { position: absolute; left: 2px; bottom: 8px; display: inline-flex; align-items: baseline; gap: 8px; font-family: var(--dp-font-voice); font-size: 22px; color: var(--dp-ink-3); pointer-events: none; }
 .ap-pad__hint b { font-family: var(--dp-font-body); font-style: normal; font-weight: 500; font-size: 15px; color: var(--dp-signal); }
 .ap-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .ap-ink path { fill: none; stroke: var(--dp-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

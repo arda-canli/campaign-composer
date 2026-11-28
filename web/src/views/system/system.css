@@ -97,7 +97,7 @@ html[data-dp-reduced] .sy-map .sy-svg .e { animation: none !important; }
 .sy-env { display: grid; gap: 18px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
 @container dp-main (max-width: 940px) { .sy-env { grid-template-columns: minmax(0, 1fr); } }
 .sy-env__now { display: grid; gap: 12px; justify-items: start; }
-.sy-env__now h3 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 84%; font-size: 22px; line-height: 1.1; }
+.sy-env__now h3 { font-family: var(--dp-font-display); font-weight: 600; font-size: 22px; line-height: 1.1; }
 .sy-env__now p { font-size: 14px; color: var(--dp-ink-2); }
 .sy-env .dp-table td, .sy-env .dp-table th { vertical-align: top; }
 .sy-env .dp-table tr[aria-current="true"] > * { background: rgba(242, 90, 29, .06); }

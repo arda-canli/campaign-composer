@@ -9,8 +9,9 @@
 
    FONTS. Self-hosted: src/styles/fonts.ts imports the @fontsource packages, so no page makes an
    external font request and `docker compose up` works offline. The variable faces are named
-   "Bricolage Grotesque Variable" and "Instrument Sans Variable" by fontsource; the two tokens below
-   list those names first. (The only change from the approved mock stylesheet, with this comment.)
+   "Newsreader Variable" (display and the marketer's voice) and "Hanken Grotesk Variable" (text) by
+   fontsource, declared in src/styles/faces.css; the tokens below list those names first. Upright
+   only, with no width axis (D-028).
 
    TURKISH CASING. Uppercase labels (eyebrows, receipt heads, stamps) follow the lang of their
    element, and lang="tr" uppercases i as İ ("EMAİL"). Put lang="tr" on the Turkish words only,
@@ -139,9 +140,9 @@
   --dp-gutter: clamp(16px, 3.2vw, 36px);
 
   /* Type */
-  --dp-font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif;
-  --dp-font-body: "Instrument Sans Variable", "Instrument Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
-  --dp-font-voice: "Instrument Serif", "Iowan Old Style", Georgia, serif;   /* the marketer's own words */
+  --dp-font-display: "Newsreader Variable", "Newsreader", Georgia, serif;
+  --dp-font-body: "Hanken Grotesk Variable", "Hanken Grotesk", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --dp-font-voice: var(--dp-font-display);   /* the marketer's own words */
   --dp-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --dp-text-xs: 11.5px;
   --dp-text-sm: 13px;
@@ -190,8 +191,8 @@ body {
 }
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--dp-font-display);
+  font-optical-sizing: auto;
   font-weight: 600;
-  font-stretch: 85%;
   line-height: 1.12;
   letter-spacing: -.01em;
   color: var(--dp-ink);
@@ -227,14 +228,15 @@ a:hover { color: var(--dp-ink); }
   letter-spacing: .08em; text-transform: uppercase; color: var(--dp-ink-3);
 }
 .dp-display {
-  font-family: var(--dp-font-display); font-weight: 600; font-stretch: 78%;
-  font-size: var(--dp-text-hero); line-height: .96; letter-spacing: -.022em; text-wrap: balance;
+  font-family: var(--dp-font-display); font-weight: 600;
+  font-size: var(--dp-text-hero); line-height: 1.02; letter-spacing: -.02em; text-wrap: balance;
 }
-.dp-h1 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 80%; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.02; letter-spacing: -.02em; }
-.dp-h2 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 85%; font-size: var(--dp-text-xl); line-height: 1.15; }
-.dp-h3 { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 88%; font-size: 17px; line-height: 1.2; }
-/* The marketer's own words are always serif italic: briefs, quotes, refine requests. */
-.dp-voice-text { font-family: var(--dp-font-voice); font-style: italic; font-weight: 400; line-height: 1.3; letter-spacing: 0; }
+.dp-h1 { font-family: var(--dp-font-display); font-weight: 600; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.05; letter-spacing: -.015em; }
+.dp-h2 { font-family: var(--dp-font-display); font-weight: 600; font-size: var(--dp-text-xl); line-height: 1.15; }
+.dp-h3 { font-family: var(--dp-font-display); font-weight: 600; font-size: 17px; line-height: 1.2; }
+/* The marketer's own words: the upright serif at regular weight with a signal rule, as in the
+   approved type mock. Briefs, quotes, refine requests. */
+.dp-voice-text { font-family: var(--dp-font-voice); font-style: normal; font-weight: 400; line-height: 1.38; letter-spacing: 0; padding-left: 14px; border-left: 2px solid var(--dp-signal); }
 
 /* Film grain on daylight: dark noise multiplied at 5%. Static by default; --live animates it. */
 .dp-grain {
@@ -344,7 +346,7 @@ a:hover { color: var(--dp-ink); }
 .dp-brand {
   display: inline-flex; align-items: center; gap: 11px; padding: 4px 8px; border-radius: 10px;
   color: var(--dp-ink); text-decoration: none;
-  font-family: var(--dp-font-display); font-weight: 620; font-stretch: 82%; font-size: 21px; letter-spacing: -.01em; line-height: 1;
+  font-family: var(--dp-font-display); font-weight: 620; font-size: 21px; letter-spacing: -.01em; line-height: 1;
 }
 .dp-brand:hover { color: var(--dp-ink); }
 .dp-brand__dot {
@@ -423,7 +425,7 @@ a:hover { color: var(--dp-ink); }
 .dp-avatar--lg { width: 40px; height: 40px; font-size: 14px; }
 
 .dp-pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 24px; }
-.dp-pagehead__title { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 80%; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.02; letter-spacing: -.02em; }
+.dp-pagehead__title { font-family: var(--dp-font-display); font-weight: 600; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.05; letter-spacing: -.015em; }
 .dp-pagehead__sub { margin-top: 6px; color: var(--dp-ink-2); font-size: var(--dp-text-md); max-width: 60ch; }
 .dp-pagehead__actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; }
 .dp-foot {
@@ -542,7 +544,7 @@ a:hover { color: var(--dp-ink); }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.2'/%3E%3Cpath d='M8 4.7v4.1M8 11v.3' stroke-width='1.8'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* The brief input: the marketer's voice, big and serif italic, on frosted paper. */
+/* The brief input: the marketer's voice, big and upright serif, on frosted paper. */
 .dp-voice {
   display: block; width: 100%; min-height: 150px; resize: vertical;
   padding: 20px 22px; border-radius: var(--dp-radius-xl);
@@ -550,7 +552,8 @@ a:hover { color: var(--dp-ink); }
   background: var(--dp-glass-bg);
   box-shadow: var(--dp-shadow-lift), inset 0 1px 0 rgba(255, 255, 255, .95), 0 0 0 1px rgba(15, 37, 48, .08);
   -webkit-backdrop-filter: var(--dp-glass-blur); backdrop-filter: var(--dp-glass-blur);
-  font-family: var(--dp-font-voice); font-style: italic; font-size: clamp(1.3rem, 2.1vw, 1.8rem); line-height: 1.3; color: var(--dp-ink);
+  font-family: var(--dp-font-voice); font-weight: 400; font-size: clamp(1.3rem, 2.1vw, 1.8rem); line-height: 1.38; color: var(--dp-ink);
+  border-left: 2px solid var(--dp-signal);
   caret-color: var(--dp-signal);
 }
 .dp-voice::placeholder { color: var(--dp-ink-3); opacity: .85; }
@@ -587,7 +590,7 @@ a:hover { color: var(--dp-ink); }
 .dp-card--quiet { background: var(--dp-panel); border-color: #DDE6E9; box-shadow: none; }
 .dp-card--flush { padding: 0; overflow: hidden; }
 .dp-panel__head, .dp-card__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 12px; }
-.dp-panel__title, .dp-card__title { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 17px; line-height: 1.2; }
+.dp-panel__title, .dp-card__title { font-family: var(--dp-font-display); font-weight: 600; font-size: 17px; line-height: 1.2; }
 .dp-panel__aside, .dp-card__aside { margin-left: auto; font-size: var(--dp-text-sm); color: var(--dp-ink-2); }
 
 .dp-details { border-radius: var(--dp-radius-md); }
@@ -798,8 +801,8 @@ a:hover { color: var(--dp-ink); }
    --alarm / --leaf / --signal (digit colour). */
 .dp-flap {
   display: inline-flex; align-items: stretch; gap: .05em; vertical-align: baseline;
-  font-family: var(--dp-font-display); font-weight: 600; font-stretch: 76%; line-height: 1;
-  font-variant-numeric: tabular-nums; color: var(--dp-ink); white-space: nowrap;
+  font-family: var(--dp-font-display); font-weight: 600; line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums; color: var(--dp-ink); white-space: nowrap;
 }
 .dp-flap__cells { display: inline-flex; align-items: stretch; gap: inherit; }
 .dp-flap__d {
@@ -814,7 +817,7 @@ a:hover { color: var(--dp-ink); }
 }
 .dp-flap__sep { align-self: flex-end; padding: 0 .02em .06em; font-style: normal; color: var(--dp-ink-2); }
 /* Tiles are <b>/<i>: take the flap's type even if a page styles "b" or "i" in a container. */
-.dp-flap .dp-flap__d, .dp-flap .dp-flap__sep { font-family: inherit; font-size: inherit; font-weight: inherit; font-stretch: inherit; letter-spacing: inherit; line-height: inherit; }
+.dp-flap .dp-flap__d, .dp-flap .dp-flap__sep { font-family: inherit; font-size: inherit; font-weight: inherit; letter-spacing: inherit; line-height: inherit; }
 .dp-flap--xl { font-size: clamp(56px, 7vw, 96px); }
 .dp-flap--lg { font-size: 44px; }
 .dp-flap--md { font-size: 28px; }
@@ -984,7 +987,7 @@ a:hover { color: var(--dp-ink); }
   padding: 14px 18px; border-bottom: 1px solid var(--dp-line);
   background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
-.dp-drawer__title { flex: 1; min-width: 0; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 86%; font-size: 18px; }
+.dp-drawer__title { flex: 1; min-width: 0; font-family: var(--dp-font-display); font-weight: 600; font-size: 18px; }
 .dp-drawer__body { padding: 18px; display: grid; gap: 18px; }
 .dp-drawer__foot { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--dp-line); background: rgba(255, 255, 255, .9); }
 /* --inline renders the drawer in the page flow, for static frames and galleries. */
@@ -998,7 +1001,7 @@ a:hover { color: var(--dp-ink); }
   background: repeating-linear-gradient(-45deg, rgba(15, 37, 48, .08) 0 1px, transparent 1px 6px);
 }
 .dp-empty__art i:nth-child(1) { width: 112px; } .dp-empty__art i:nth-child(2) { width: 156px; } .dp-empty__art i:nth-child(3) { width: 84px; }
-.dp-empty__title { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 82%; font-size: 24px; line-height: 1.1; }
+.dp-empty__title { font-family: var(--dp-font-display); font-weight: 600; font-size: 24px; line-height: 1.1; }
 .dp-empty__text { color: var(--dp-ink-2); font-size: var(--dp-text-md); }
 
 /* Busy: a mechanical stepper, not a smooth spinner (the machine is working). */
@@ -1102,7 +1105,7 @@ button.dp-ticket:hover { border-color: var(--dp-ink-3); }
   grid-area: slot; position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 2px;
   padding: 10px 14px; background: var(--dp-panel-2); border-right: 1px solid var(--dp-line);
 }
-.dp-conveyor__slot b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--dp-font-display); font-weight: 600; font-stretch: 85%; font-size: 18px; line-height: 1.1; }
+.dp-conveyor__slot b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--dp-font-display); font-weight: 600; font-size: 18px; line-height: 1.1; }
 .dp-conveyor__slot b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dp-sms); }
 .dp-conveyor[data-channel="email"] .dp-conveyor__slot b::before { background: var(--dp-email); }
 .dp-conveyor__slot span { font-family: var(--dp-font-mono); font-size: 10.5px; color: var(--dp-ink-3); }
@@ -1162,7 +1165,7 @@ button.dp-ticket:hover { border-color: var(--dp-ink-3); }
 .dp-slip__stamp {
   position: absolute; right: 64px; top: 50%; transform: translateY(-50%) rotate(-7deg);
   padding: 0 6px; border: 1.5px solid var(--dp-leaf); border-radius: 4px; color: var(--dp-leaf-ink);
-  font-family: var(--dp-font-display); font-weight: 700; font-stretch: 75%; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.35;
+  font-family: var(--dp-font-display); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.35;
   mix-blend-mode: multiply; opacity: .9; pointer-events: none;
 }
 .dp-slip__row[data-state="pending"] { color: var(--dp-ink-3); }
@@ -1222,7 +1225,7 @@ button.dp-ticket:hover { border-color: var(--dp-ink-3); }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23i)'/%3E%3C/svg%3E") 0 0 / 220px 120px;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23i)'/%3E%3C/svg%3E") 0 0 / 220px 120px;
 }
-.dp-stamp__big { font-family: var(--dp-font-display); font-weight: 700; font-stretch: 75%; font-size: 34px; line-height: .95; letter-spacing: .06em; text-transform: uppercase; }
+.dp-stamp__big { font-family: var(--dp-font-display); font-weight: 700; font-size: 34px; line-height: .95; letter-spacing: .06em; text-transform: uppercase; }
 .dp-stamp__small { font-family: var(--dp-font-mono); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 .dp-stamp--leaf { border-color: var(--dp-leaf); outline-color: var(--dp-leaf); color: var(--dp-leaf); }
 .dp-stamp.is-pending { visibility: hidden; }
@@ -1287,7 +1290,7 @@ button.dp-ticket:hover { border-color: var(--dp-ink-3); }
 .dp-mail__dots { display: inline-flex; gap: 6px; }
 .dp-mail__dots i { width: 9px; height: 9px; border-radius: 50%; background: #D3DDE1; }
 .dp-mail__meta { display: grid; gap: 8px; padding: 16px 20px 12px; border-bottom: 1px solid var(--dp-line); }
-.dp-mail__subject { font-family: var(--dp-font-display); font-weight: 600; font-stretch: 88%; font-size: 19px; line-height: 1.25; }
+.dp-mail__subject { font-family: var(--dp-font-display); font-weight: 600; font-size: 19px; line-height: 1.25; }
 .dp-mail__from { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; color: var(--dp-ink-2); min-width: 0; }
 .dp-mail__from b { color: var(--dp-ink); font-weight: 600; }
 .dp-mail__body { padding: 18px 20px 22px; font-size: 15px; line-height: 1.6; color: var(--dp-ink); overflow-wrap: anywhere; }
