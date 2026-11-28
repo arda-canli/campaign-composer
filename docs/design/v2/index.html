@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Composer v2 mocks · business-first</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+<style>
+.hub { max-width: 1120px; margin: 0 auto; padding: 44px 20px 64px; display: grid; gap: 36px; }
+.hub header { display: grid; gap: 14px; max-width: 74ch; }
+.hub h1 em { font-family: var(--dp-font-voice); font-weight: 400; font-style: italic; color: var(--dp-signal-ink); }
+.flow { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); counter-reset: step; }
+.flow li { counter-increment: step; }
+.flow a { display: grid; gap: 8px; height: 100%; padding: 16px 18px; background: #FFFFFF; border: 1px solid var(--dp-line-card); border-radius: 14px; color: inherit; text-decoration: none; box-shadow: var(--dp-shadow-1); }
+.flow a:hover { border-color: var(--dp-line-ctl-hover); }
+.flow .n { font: 500 11px/1 var(--dp-font-mono); color: var(--dp-signal-ink); }
+.flow .n::before { content: counter(step, decimal-leading-zero) " · "; }
+.flow b { font: 600 19px/1.15 var(--dp-font-display); font-stretch: 88%; }
+.flow p { color: var(--dp-ink-2); font-size: 14px; }
+.keys { display: grid; gap: 10px; max-width: 80ch; }
+.keys li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 14.5px; color: var(--dp-ink-2); }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<div class="hub">
+  <header>
+    <span class="dp-eyebrow">Gate A · v2 mocks · UX2 · 2026-11-28</span>
+    <h1 class="dp-display" style="font-size:clamp(34px,5vw,56px)">Composer, <em>for the people who send</em></h1>
+    <p class="v2-lede" style="font-size:17px">Same app, same Daylight Press look, reordered for marketers. Every page now opens with one sentence that answers its question (is it ready? is it going well? did it work?), counts people before messages, and says who was left out and why. The developer evidence is not removed. It sits under each card's <b>How we know</b>, and one <b>Technical details</b> switch in the top bar opens all of it on every page and remembers the choice.</p>
+    <p class="v2-lede">Two approved features are drawn in: <span class="v2-new">New · scheduling</span> (send now or schedule; cancellable until it starts; audience and consent evaluated at start) and <span class="v2-new">New · language</span> (Turkish and English copy, each person in their own language, Turkish as the fallback). A/B variants are not mocked (skipped by the owner).</p>
+    <ul class="keys">
+      <li><span class="v2-nbtag">Needs backend</span> data the API can't give today, with the endpoint and a size (S/M/L). The full list is in the report and in <code>docs/research/02-business-ui.md</code>.</li>
+      <li><span class="v2-ex">example</span> illustrative numbers. Everything unmarked comes from the demo run of 2026-11-28 (1,148 people; 980 SMS / 878 email / 811 both; 98.7% delivered).</li>
+      <li>Research, principles and the audit of the built app: <code>docs/research/02-business-ui.md</code>.</li>
+    </ul>
+    <div class="v2-pill-row"><a class="dp-btn dp-btn--primary" href="signin.html">Start at sign-in</a><a class="dp-btn dp-btn--secondary" href="campaigns.html">Open the app</a></div>
+  </header>
+
+  <section aria-labelledby="flow-h">
+    <h2 id="flow-h" class="dp-h2" style="margin-bottom:14px">The flow, in order, and what changed</h2>
+    <ol class="flow">
+      <li><a href="signin.html"><span class="n">Sign in</span><b>Sign in</b><p>The left side now says what the product does in four plain steps instead of a slogan. The help line no longer names <code>.env</code> keys; those moved under "How we know". Error states say what to do next.</p></a></li>
+      <li><a href="campaigns.html"><span class="n">Home</span><b>Campaigns</b><p>A "Needs you" list with the reason for each item replaces the service strip at the top. Rows show the result in words (98.7% delivered, 25 didn't arrive), channels and languages, and scheduled campaigns with "Cancel schedule". Service health moved into the evidence.</p></a></li>
+      <li><a href="compose.html"><span class="n">Create</span><b>Draft with Claude</b><p>The answer first: "1,148 match, 1,047 can be reached". Who's left out is spelled out (101 said no to both). The rule is in plain words, Claude's tool calls are "What Claude did", and its note is shown as a quote. The tool slip, rule JSON and SQL claim are under "How we know". Turkish/English copy tabs.</p></a></li>
+      <li><a href="review.html"><span class="n">Create</span><b>Review the messages</b><p>Counters became "fits: 106 of 160". Encoding became money: "each Turkish SMS costs 2 parts, ≈ 1,960 in total". A plain pre-send checklist (ready / worth knowing) replaces the check bar. Preview as a person, in either language.</p></a></li>
+      <li><a href="approve.html"><span class="n">Create</span><b>Sign off</b><p>One sentence of what will happen (who, channels, languages, how long). <b>Send now / Schedule</b>, with the "count again at start" promise. The sign-off sheet rows are in plain words, and "what happens when you sign" is explained. Signature and stamp kept.</p></a></li>
+      <li><a href="live.html"><span class="n">Run</span><b>Sending</b><p>"Going well: 901 of 1,858 sent, about 6 s left." Progress per channel in people terms, and a "Handled for you" feed that turns 429s, retries and replays into news. The conveyor, state tallies and rate are one switch away.</p></a></li>
+      <li><a href="report.html"><span class="n">Run</span><b>Report</b><p>The outcome first, then why 25 didn't arrive, grouped by what you can do about it. The proof claims became "Promises kept". There is a comparison with recent campaigns, the split by language, and how the draft was made (no corrections needed). Receipts, percentiles and the rate chart are evidence.</p></a></li>
+      <li><a href="message.html"><span class="n">Run</span><b>Message detail</b><p>Titled by person ("Message to Doğan"), not id. The story is in five plain lines and the email as he got it. Next to it, a "find a person / didn't arrive / retried" list. The HTTP receipt and the key are under "How we know".</p></a></li>
+      <li><a href="system.html"><span class="n">Ops</span><b>Health</b><p>Renamed from System. A verdict ("Everything is working"), each part in business terms, and "if something goes wrong, what it means for your campaigns". The probes table, queues, pacer and endpoints are evidence.</p></a></li>
+      <li><a href="states.html"><span class="n">Edge cases</span><b>When things don't go to plan</b><p>14 states, each answering: what happened, what you can do, was anything sent. New: scheduled and cancelling, the audience changed at the scheduled start, a provider down (breaker), and the language fallback.</p></a></li>
+    </ol>
+  </section>
+
+  <section class="dp-card" aria-labelledby="how-h">
+    <h2 id="how-h" class="dp-h2">How to review</h2>
+    <ul class="keys" style="margin-top:10px">
+      <li>Walk the flow once with <b>Technical details</b> off (the marketer's view), then switch it on in the top bar and walk it again (the reviewer's view). The switch remembers your choice across pages.</li>
+      <li>Check the orange "Needs backend" notes. Each one is a cost you approve together with the screen.</li>
+      <li>Look and components: an unchanged copy of the approved <code>system.css</code> and <code>motion.js</code>, plus <code>v2.css</code> (answer line, evidence, checklist, composition bar, schedule picker) and <code>v2.js</code> (the switch and toggles).</li>
+    </ul>
+  </section>
+  <footer class="dp-help">v2 mock · Daylight Press · index · static prototypes, not the working app</footer>
+</div>
+<script src="v2.js"></script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>New campaign · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the draft</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html" aria-current="page"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="campaigns.html">Campaigns</a></li><li><span aria-current="page" lang="tr">Sepet hatırlatması</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow">New campaign · draft</p>
+            <h1 class="v2-title" style="margin-top:6px" lang="tr">İstanbul sepet hatırlatması · %30 indirim</h1>
+          </div>
+          <ol class="v2-steps" aria-label="Campaign steps">
+            <li aria-current="step">1 Draft</li><li><a href="review.html">2 Review</a></li><li><a href="approve.html">3 Sign off</a></li><li>4 Send</li>
+          </ol>
+        </div>
+        <p class="v2-answer"><i aria-hidden="true"></i><span>Claude's draft is ready. <b>1,148 people</b> match your brief and <b>1,047</b> of them can be reached. <small>Check who is in it, then review the messages. Nothing is sent until you sign off.</small></span></p>
+      </header>
+
+      <div class="v2-split">
+        <!-- Left: the conversation -->
+        <div class="v2-stack">
+          <section class="dp-card v2-card" aria-labelledby="brief-h">
+            <div class="v2-card__h"><h2 id="brief-h">Your brief</h2><span class="v2-card__aside">Elif K. · 11:20</span></div>
+            <p class="v2-quote" lang="tr">Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.</p>
+
+            <h3 class="dp-h3" style="margin-top:18px">What Claude did <span class="v2-ex">timings example</span></h3>
+            <ol class="v2-checklist" style="margin-top:6px">
+              <li><span class="dp-check" role="img" aria-label="done"></span><span>Looked up what we know about customers<small>cities, cart and purchase history, channel consent</small></span><span class="dp-mono v2-muted" style="font-size:12px">0.4 s</span></li>
+              <li><span class="dp-check" role="img" aria-label="done"></span><span>Counted who matches: <b>1,148 people</b><small>İstanbul · added to cart in 30 days · didn't buy in 30 days</small></span><span class="dp-mono v2-muted" style="font-size:12px">0.3 s</span></li>
+              <li><span class="dp-check" role="img" aria-label="done"></span><span>Looked at 5 of them<small>to write for real names, including the longest one</small></span><span class="dp-mono v2-muted" style="font-size:12px">0.2 s</span></li>
+              <li><span class="dp-check" role="img" aria-label="done"></span><span>Wrote the SMS and the email, in Turkish and English <span class="v2-new">New · language</span><small>every limit checked after the names are filled in</small></span><span class="dp-mono v2-muted" style="font-size:12px">7.9 s</span></li>
+            </ol>
+            <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+              <div class="v2-ev__body">
+                <div class="dp-slip">
+                  <p class="dp-slip__head"><span>Claude · tool calls</span><span>2 turns · 0 repairs · 8.9 s</span></p>
+                  <ol class="dp-slip__rows">
+                    <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole"></span><span class="dp-slip__body"><code class="dp-slip__tool">count_audience</code><span class="dp-slip__label">rule with 3 conditions → total 1,148 · sms 980 · email 878 · both 811</span></span><span class="dp-slip__time">0.3 s</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                    <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole"></span><span class="dp-slip__body"><code class="dp-slip__tool">sample_audience</code><span class="dp-slip__label">limit 5 · masked names, districts, consent</span></span><span class="dp-slip__time">0.2 s</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                    <li class="dp-slip__row" data-state="done"><span class="dp-slip__hole"></span><span class="dp-slip__body"><code class="dp-slip__tool">propose_campaign</code><span class="dp-slip__label">strict JSON, streamed; validated in Go: schema, rule allow-list, C1 after personalisation, C2 variables</span></span><span class="dp-slip__time">7.9 s</span><span class="dp-slip__stamp" aria-hidden="true">done</span></li>
+                  </ol>
+                </div>
+                <p>Claude never touches data. It asks for tools; the backend runs them, validates every input and returns the result. The proposal is accepted only after schema and business-rule validation; a failure goes back to Claude with the reasons, at most 2 repairs. Tokens: 4 in · 1,331 out · 14,697 read from cache.</p>
+                <p class="v2-src">Source: compose stream (<code>POST /v1/campaigns/{id}/compose</code>, SSE <code>step</code> events with <code>seq</code>) · <code>GET /v1/campaigns/{id}/runs</code> → <code>turns</code>, <code>repairs</code>, <code>tokens</code>. The "looked up what we know" row is the catalog Claude gets in its first message; the step names are plain-language labels for the tools.</p>
+              </div>
+            </details>
+          </section>
+
+          <section class="dp-card v2-card" aria-labelledby="note-h">
+            <div class="v2-card__h"><h2 id="note-h">Claude's note</h2><span class="v2-card__aside">in its own words</span></div>
+            <div class="v2-claude">
+              <span class="v2-claude__who"><i class="dp-ico dp-ico--spark dp-ico--sm" aria-hidden="true"></i>Claude</span>
+              <p>I read "didn't buy" as no purchase in the same 30 days, so people who came back and bought are left out. "Kısa" kept the SMS to one sentence; with Turkish letters it still needs 2 SMS parts. 112 people prefer English, so I wrote an English version too.</p>
+            </div>
+            <form class="v2-stack" style="--dp-gap:10px;margin-top:14px" onsubmit="return false">
+              <label class="dp-label" for="refine">Ask Claude to change something</label>
+              <textarea class="dp-textarea dp-voice-text" id="refine" rows="2" placeholder="For example: make the SMS shorter" style="font-size:18px"></textarea>
+              <div class="v2-pill-row">
+                <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Make the SMS fit 1 part</button>
+                <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Add Ankara too</button>
+                <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Warmer tone</button>
+                <button class="dp-btn dp-btn--primary dp-btn--sm" type="submit" style="margin-left:auto"><i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i>Send to Claude</button>
+              </div>
+              <p class="dp-help">Claude redrafts with the same checks. Your edits on the next page are kept unless you ask for new copy.</p>
+            </form>
+            <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+              <div class="v2-ev__body">
+                <p>The note is <code>audience_summary</code> from the proposal (≤ 400 characters, checked in Go). It is Claude's opinion, so it is styled as a quote; every number on this page comes from the backend instead. A refine continues the stored conversation, replayed byte-for-byte so prompt caching and thinking signatures stay valid.</p>
+                <p class="v2-src">Source: <code>GET /v1/campaigns/{id}/proposal</code> → <code>audience_summary</code> · refine: <code>POST /v1/campaigns/{id}/compose</code> with <code>message</code></p>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <!-- Right: the audience -->
+        <section class="dp-card v2-card" aria-labelledby="aud-h">
+          <div class="v2-card__h"><h2 id="aud-h">Who gets it</h2><span class="v2-card__aside">of 5,000 customers</span></div>
+          <div class="v2-figs">
+            <div class="v2-fig v2-fig--ink"><span class="v2-fig__label">Match your brief</span><span class="v2-fig__value">1,148 <small>people</small></span></div>
+            <div class="v2-fig v2-fig--leaf"><span class="v2-fig__label">Can be reached</span><span class="v2-fig__value">1,047 <small>people</small></span><span class="v2-fig__sub">agreed to SMS, email or both</span></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <div class="v2-compo" role="img" aria-label="811 by SMS and email, 169 by SMS only, 67 by email only, 101 not reachable"><i class="is-both" style="flex:811"></i><i class="is-sms" style="flex:169"></i><i class="is-email" style="flex:67"></i><i class="is-none" style="flex:101"></i></div>
+            <ul class="v2-keys">
+              <li><span class="v2-key is-both"></span>SMS and email <b>811</b></li>
+              <li><span class="v2-key is-sms"></span>SMS only <b>169</b></li>
+              <li><span class="v2-key is-email"></span>Email only <b>67</b></li>
+              <li><span class="v2-key is-none"></span>Said no to both <b>101</b></li>
+            </ul>
+            <p class="v2-lede" style="margin-top:8px">So <b>980</b> get an SMS and <b>878</b> get an email. The 101 who said no to both are left out, and we check consent again right before each message goes.</p>
+          </div>
+
+          <hr class="v2-hr">
+          <h3 class="dp-h3">The rule, in plain words</h3>
+          <p class="dp-help" style="margin:4px 0 6px">Remove a condition to see how the audience changes. You can also do it on the next page.</p>
+          <ul class="dp-dies" aria-label="Audience rule">
+            <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:-1.2deg"><span class="dp-chip__no" aria-hidden="true">1</span><span class="dp-chip__text" style="font-family:var(--dp-font-body)">Lives in <span lang="tr">İstanbul</span></span><button class="dp-chip__x" type="button" aria-label="Remove: lives in İstanbul"></button></span></li>
+            <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:.8deg"><span class="dp-chip__no" aria-hidden="true">2</span><span class="dp-chip__text" style="font-family:var(--dp-font-body)">Added to cart in the last 30 days</span><button class="dp-chip__x" type="button" aria-label="Remove: added to cart in the last 30 days"></button></span></li>
+            <li class="dp-die"><span class="dp-chip" style="--dp-chip-r:-.6deg"><span class="dp-chip__no" aria-hidden="true">3</span><span class="dp-chip__text" style="font-family:var(--dp-font-body)">No purchase in the last 30 days</span><button class="dp-chip__x" type="button" aria-label="Remove: no purchase in the last 30 days"></button></span></li>
+            <li class="dp-die"><span class="dp-chip dp-chip--sys dp-chip--flat"><span class="dp-chip__no" aria-hidden="true">+</span><span class="dp-chip__text" style="font-family:var(--dp-font-body)">Agreed to hear from us on that channel</span><span class="dp-chip__lock" aria-hidden="true"></span></span></li>
+          </ul>
+
+          <h3 class="dp-h3" style="margin-top:18px">Where people drop out</h3>
+          <ol class="v2-funnel" style="margin-top:8px">
+            <li><span>All customers</span><span class="v2-funnel__bar"><i style="--p:1"></i></span><span class="v2-funnel__n">5,000</span></li>
+            <li class="is-narrow"><span>Lives in <span lang="tr">İstanbul</span><small>the biggest cut: 2 in 3 leave here</small></span><span class="v2-funnel__bar"><i style="--p:.337"></i></span><span class="v2-funnel__n">1,685</span></li>
+            <li><span>Added to cart in 30 days</span><span class="v2-funnel__bar"><i style="--p:.28"></i></span><span class="v2-funnel__n">1,399</span></li>
+            <li><span>No purchase in 30 days</span><span class="v2-funnel__bar"><i style="--p:.23"></i></span><span class="v2-funnel__n">1,148</span></li>
+          </ol>
+
+          <h3 class="dp-h3" style="margin-top:18px">Language <span class="v2-new">New · language</span></h3>
+          <div class="v2-compo" style="margin-top:8px" role="img" aria-label="1,036 prefer Turkish, 112 prefer English"><i class="is-tr" style="flex:1036"></i><i class="is-en" style="flex:112"></i></div>
+          <ul class="v2-keys"><li><span class="v2-key is-tr"></span>Turkish <b>1,036</b> <span class="v2-ex">example</span></li><li><span class="v2-key is-en"></span>English <b>112</b> <span class="v2-ex">example</span></li></ul>
+          <p class="dp-help" style="margin-top:6px">Each person gets the version in their language. Anyone without one gets Turkish.</p>
+          <span class="v2-nb"><b>Language split.</b> The CRM has <code>customers.language</code> but no count by language. Add <code>languages: {tr, en}</code> (and per channel) to the audience in <code>count</code>, the campaign view, <code>check</code> and the funnel's last step. Size M, part of the approved language work.</span>
+
+          <h3 class="dp-h3" style="margin-top:18px">A few of them</h3>
+          <div class="dp-table-wrap" style="margin-top:8px">
+            <table class="dp-table dp-table--compact">
+              <caption class="dp-sr">Five people from the audience, contact details masked</caption>
+              <thead><tr><th scope="col">Name</th><th scope="col">District</th><th scope="col">Gets</th></tr></thead>
+              <tbody>
+                <tr><td lang="tr">Esra Ç.</td><td lang="tr">Esenyurt</td><td>SMS</td></tr>
+                <tr><td>Cihan T.</td><td lang="tr">Ümraniye</td><td>SMS and email</td></tr>
+                <tr><td>Simge G.</td><td lang="tr">Üsküdar</td><td>Email</td></tr>
+                <tr><td>Arda T.</td><td lang="tr">Ataşehir</td><td>SMS and email</td></tr>
+                <tr><td lang="tr">Yağmur K.</td><td>Kartal</td><td>SMS</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>"Can be reached" = sms + email − both (980 + 878 − 811 = 1,047); "said no to both" = total − reachable. The rule Claude proposed is a flat AND-list in our own DSL, validated against an allow-list of fields and compiled to parameterised SQL in the CRM. It never runs as SQL text (A1). Consent is a system condition per channel, added after Claude and re-checked at send time (A2).</p>
+              <pre class="dp-code">{"conditions":[
+  {"type":"attribute","field":"city","op":"in","values":["İstanbul"]},
+  {"type":"event","op":"occurred_within_days","event":"cart_add","days":30,"min_count":1},
+  {"type":"event","op":"not_occurred_within_days","event":"purchase","days":30}]}</pre>
+              <p>Funnel, condition by condition, and without each one: without "İstanbul" 3,459 · without "cart" 1,434 · without "no purchase" 1,399. The narrowest condition is <code>narrowest: 0</code>.</p>
+              <p class="v2-src">Source: <code>GET /v1/campaigns/{id}</code> → <code>audience.{total,sms,email,both}</code>, <code>rule</code>, <code>rule_description</code> · <code>GET …/funnel</code> → <code>steps</code>, <code>without</code>, <code>narrowest</code> · <code>GET …/sample</code> → <code>customers[]</code> (masked by the server)</p>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <section class="dp-card v2-card" aria-labelledby="msg-h" style="margin-top:16px">
+        <div class="v2-card__h"><h2 id="msg-h">The messages</h2>
+          <div class="v2-lang" data-v2-toggle role="group" aria-label="Language version">
+            <button type="button" aria-pressed="true" data-target="#copy-tr">Turkish<span>1,036</span></button><button type="button" aria-pressed="false" data-target="#copy-en">English<span>112</span></button>
+          </div>
+          <span class="v2-new">New · language</span>
+        </div>
+        <div id="copy-tr" class="v2-grid v2-grid--2" lang="tr">
+          <div>
+            <div class="v2-copy"><span class="v2-copy__label" lang="en">SMS · to 884 people <span class="v2-ex">example</span></span><span class="dp-var">{{first_name}}</span>, sepetinde bıraktığın ürünlerde %30 indirim seni bekliyor. Alışverişine devam etmek ister misin?</div>
+            <div class="v2-fit" lang="en"><span class="v2-fit__bar" style="--p:.6625"><i></i></span><span>Fits: <b>106 of 160</b> characters for the longest name (Gülşahnur). <b>2 SMS parts</b> per person, because ı, ş and ğ use the Turkish character set.</span></div>
+          </div>
+          <div>
+            <div class="v2-copy"><span class="v2-copy__label" lang="en">Email subject</span><span class="dp-var">{{first_name}}</span>, sepetinde bıraktıkların için %30 indirim</div>
+            <div class="v2-fit" lang="en"><span class="v2-fit__bar" style="--p:.6375"><i></i></span><span>Fits: <b>51 of 80</b> characters for the longest name.</span></div>
+            <div class="v2-copy"><span class="v2-copy__label" lang="en">Email</span>Merhaba <span class="dp-var">{{first_name}}</span>, sepetinde bıraktığın ürünler seni bekliyor. Şimdi alışverişine devam edersen %30 indirim senin. …</div>
+          </div>
+        </div>
+        <div id="copy-en" class="v2-grid v2-grid--2" hidden>
+          <div>
+            <div class="v2-copy"><span class="v2-copy__label">SMS · to 96 people <span class="v2-ex">example</span></span><span class="dp-var">{{first_name}}</span>, the items in your cart are 30% off for you. Want to finish your order?</div>
+            <div class="v2-fit"><span class="v2-fit__bar" style="--p:.506"><i></i></span><span>Fits: <b>81 of 160</b> for the longest name. <b>1 SMS part</b> for most people; 2 when the name has ş, ğ or ı.</span></div>
+          </div>
+          <div>
+            <div class="v2-copy"><span class="v2-copy__label">Email subject</span><span class="dp-var">{{first_name}}</span>, 30% off what you left in your cart</div>
+            <div class="v2-fit"><span class="v2-fit__bar" style="--p:.5625"><i></i></span><span>Fits: <b>45 of 80</b> for the longest name.</span></div>
+            <div class="v2-copy"><span class="v2-copy__label">Email</span>Hi <span class="dp-var">{{first_name}}</span>, the items you left in your cart are waiting, and they are 30% off for you now. …</div>
+          </div>
+        </div>
+        <span class="v2-nb"><b>Per-language copy.</b> The proposal has one <code>language</code> and one set of fields today. Needs <code>copy.{tr,en}.{sms_body,email_subject,email_body}</code> in <code>propose_campaign</code>, the validator, the stored draft and the check (worst case per language), and the people count per language and channel ("to 884 people"). Size L, the approved language feature itself.</span>
+        <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+          <div class="v2-ev__body">
+            <p>The copy streams in as Claude writes the <code>propose_campaign</code> input (eager input streaming); the final JSON is validated in Go. Lengths are counted after personalisation for the longest first name in the audience (<code>max_first_name_len</code> = 9). Encoding: UCS-2 (70 per single part, 67 per part when split), so 106 characters = 2 parts. 119 people in the SMS audience have names with ş, ğ or ı (<code>non_gsm_names.sms</code>).</p>
+            <p class="v2-src">Source: <code>GET /v1/campaigns/{id}</code> → <code>sms_body</code>, <code>email_subject</code>, <code>email_body</code>, <code>audience.max_first_name_len</code>, <code>audience.non_gsm_names</code> · <code>POST …/check</code> → <code>worst_case</code>, <code>sms.{encoding,parts,chars}</code></p>
+          </div>
+        </details>
+      </section>
+
+      <div class="dp-checks" style="margin-top:16px;justify-content:space-between">
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Ready for review: every message fits its limit and only uses <span class="dp-var">{{first_name}}</span>.</span>
+        <a class="dp-btn dp-btn--primary" href="review.html">Review the messages<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></a>
+      </div>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Compose · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>

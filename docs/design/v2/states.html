@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Edge states · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+<style>
+.st-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.st-card { display: grid; gap: 12px; scroll-margin-top: 80px; }
+.st-card:target { box-shadow: 0 0 0 3px var(--dp-cobalt-tint), var(--dp-shadow-1); border-color: var(--dp-cobalt-line); }
+.st-tag { font-family: var(--dp-font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dp-ink-3); }
+.st-what { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
+.st-what dt { color: var(--dp-ink-3); }
+.st-what dd { color: var(--dp-ink); }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the states</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Edge states</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow">Edge states · each one as the marketer sees it</p>
+            <h1 class="v2-title" style="margin-top:6px">When things don't go to plan</h1>
+          </div>
+        </div>
+        <p class="v2-lede">Every state answers three questions in words: what happened, what you can do, and whether anything was sent. Codes and causes are under "How we know". Numbers here are <span class="v2-ex">example</span> data unless the frame says otherwise.</p>
+      </header>
+
+      <h2 class="dp-h2" style="margin:8px 0 12px">While drafting</h2>
+      <div class="st-grid">
+        <section class="dp-card st-card" id="drafting" aria-labelledby="s1">
+          <span class="st-tag">Claude is working</span>
+          <h3 class="dp-h3" id="s1">Step 2 of 4: counting who matches</h3>
+          <div class="dp-banner"><span class="dp-spinner" aria-hidden="true"><i></i><i></i><i></i></span><div class="dp-banner__body"><span class="dp-banner__title">Claude is counting people in İstanbul who added to cart…</span><span class="dp-banner__text">Usually under 15 seconds. You can leave this page; the draft keeps going.</span></div><div class="dp-banner__actions"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button"><i class="dp-ico dp-ico--stop dp-ico--sm" aria-hidden="true"></i>Stop</button></div></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>No. Nothing is sent while drafting.</dd><dt>Stop does</dt><dd>Ends this draft; your previous draft stays as it was.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>Compose stream <code>step</code> events (<code>count_audience</code> running). Stop = <code>POST …/compose/cancel</code> → <code>done{end: canceled}</code>, the lease released, the draft unchanged.</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="repair" aria-labelledby="s2">
+          <span class="st-tag">Claude fixed its own draft</span>
+          <h3 class="dp-h3" id="s2">The first SMS was too long; Claude shortened it</h3>
+          <div class="dp-banner dp-banner--ok"><i class="dp-ico dp-ico--check" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Checked and corrected before you saw it</span><span class="dp-banner__text">Claude's first SMS came to 171 characters for the longest name. Our check sent it back; the version you see is 121.</span></div></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>No.</dd><dt>You do</dt><dd>Nothing. Review as usual.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>Validation issue <code>sms_body · too_long</code> (worst case 171 &gt; 160) fed back to Claude as a <code>tool_result</code> with <code>is_error</code>; repair 1 of 2 passed. Counted in <code>runs[].repairs</code>.</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="question" aria-labelledby="s3">
+          <span class="st-tag">Claude has a question</span>
+          <h3 class="dp-h3" id="s3">"Which cities do you mean by büyükşehir?"</h3>
+          <div class="v2-claude"><span class="v2-claude__who"><i class="dp-ico dp-ico--spark dp-ico--sm" aria-hidden="true"></i>Claude asks</span><p lang="tr">"Büyükşehir" could mean the 3 largest cities or all 30 metropolitan municipalities. Which one?</p></div>
+          <div class="dp-row"><input class="dp-input" style="flex:1 1 200px" aria-label="Your answer" placeholder="Your answer"><button class="dp-btn dp-btn--primary dp-btn--sm" type="button">Answer</button></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>No. The draft waits for you, even if you reload.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p><code>ask_marketer</code> tool; <code>pending_question</code> on the campaign survives a reload; the answer goes back as user text after a neutral <code>tool_result</code>.</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="refused" aria-labelledby="s4">
+          <span class="st-tag">Claude declined</span>
+          <h3 class="dp-h3" id="s4">Claude didn't write this one</h3>
+          <div class="dp-banner dp-banner--warning"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Claude declined to draft this brief</span><span class="dp-banner__text">Rephrase the brief, for example describe the offer more plainly, and draft again.</span></div><div class="dp-banner__actions"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Edit the brief</button></div></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>No. Nothing was saved from this attempt.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p><code>stop_reason: "refusal"</code>; the run records <code>failure_code: refusal</code> and appends nothing to the conversation.</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="invalid" aria-labelledby="s5">
+          <span class="st-tag">No valid draft</span>
+          <h3 class="dp-h3" id="s5">Claude couldn't make the messages fit</h3>
+          <div class="dp-banner dp-banner--error"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">After 3 tries the SMS was still over 160 characters</span><span class="dp-banner__text">Your brief asks for a lot in one SMS. Ask for a shorter SMS, drop a detail, or write the SMS yourself on the next page.</span></div><div class="dp-banner__actions"><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button">Try again</button></div></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>No. Your brief is kept; the last good draft (if any) is unchanged.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>Repairs exhausted (2): <code>failure_code: invalid_proposal</code>, last issues listed. AI1: invalid output is never saved.</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="practice" aria-labelledby="s6">
+          <span class="st-tag">No Claude key</span>
+          <h3 class="dp-h3" id="s6">Practice drafts</h3>
+          <div class="dp-banner dp-banner--mock"><i class="dp-ico dp-ico--info" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Drafts are written by a practice stand-in, not Claude</span><span class="dp-banner__text">No Claude key is set up. Audience counts, checks and sending are all real.</span></div></div>
+          <dl class="st-what"><dt>Top bar</dt><dd>The Claude badge reads "Practice drafts".</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p><code>/v1/app</code> → <code>llm.mode: "mock"</code> (D-010). The scripted LLM satisfies the same tool loop and validation.</p></div></details>
+        </section>
+      </div>
+
+      <h2 class="dp-h2" style="margin:24px 0 12px">Signing off and scheduling</h2>
+      <div class="st-grid">
+        <section class="dp-card st-card" id="crm-down" aria-labelledby="s7">
+          <span class="st-tag">Customer data unreachable</span>
+          <h3 class="dp-h3" id="s7" lang="tr">Kış koleksiyonu duyurusu didn't start</h3>
+          <div class="dp-banner dp-banner--error"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Nothing was sent</span><span class="dp-banner__text">We couldn't reach customer data to build the audience, so we stopped before sending anything. It's back now; sign off again to send.</span></div><div class="dp-banner__actions"><a class="dp-btn dp-btn--secondary dp-btn--sm" href="approve.html">Sign off again</a></div></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>No messages.</dd><dt>We're watching</dt><dd>The banner turns green when customer data is back; we never retry a send on your behalf.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>Materialise failed on its last attempt → campaign <code>failed</code>, <code>failure_reason: crm_unavailable</code>, still-queued messages → <code>failed/campaign_failed</code> in the same transaction.</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="scheduled" aria-labelledby="s8">
+          <span class="st-tag">Scheduled <span class="v2-new">New · scheduling</span></span>
+          <h3 class="dp-h3" id="s8" lang="tr">Ankara mağaza açılışı starts Monday 10:00</h3>
+          <div class="dp-banner"><i class="dp-ico dp-ico--calendar" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Starts Mon 1 Dec at 10:00 (Istanbul)</span><span class="dp-banner__text">About 2,140 people today. We count again and check consent at 10:00.</span></div><div class="dp-banner__actions"><button class="dp-btn dp-btn--danger dp-btn--sm" type="button">Cancel schedule</button></div></div>
+          <div class="dp-card dp-card--quiet" role="group" aria-label="Confirm cancel"><p><b>Cancel this schedule?</b> The campaign goes back to draft with your messages and sign-off removed. Nothing has been sent.</p><div class="dp-row" style="margin-top:10px"><button class="dp-btn dp-btn--danger dp-btn--sm" type="button">Yes, cancel</button><button class="dp-btn dp-btn--ghost dp-btn--sm" type="button">Keep it</button></div></div>
+          <dl class="st-what"><dt>Sent?</dt><dd>Not yet. Cancellable until 10:00.</dd><dt>At 10:00</dt><dd>Becomes "Sending" and shows the live view.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>Status <code>scheduled</code>, <code>scheduled_for</code>; cancel → draft (approval cleared). Once the scheduled job starts, cancel answers 409 and the UI says "it already started".</p></div></details>
+          <span class="v2-nb"><b>Scheduling</b>, as on the sign-off page (M).</span>
+        </section>
+
+        <section class="dp-card st-card" id="sched-start" aria-labelledby="s9">
+          <span class="st-tag">Scheduled campaign started <span class="v2-new">New</span></span>
+          <h3 class="dp-h3" id="s9">The audience grew a little before it started</h3>
+          <div class="dp-banner"><i class="dp-ico dp-ico--info" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Started at 10:00 with 2,163 people</span><span class="dp-banner__text">2,140 were estimated when you scheduled it; 23 more now match the rule and agreed to hear from us.</span></div></div>
+          <dl class="st-what"><dt>Messages</dt><dd>Re-checked for the new longest name before sending.</dd></dl>
+          <span class="v2-nb"><b>Estimate vs actual.</b> Store the audience at scheduling (<code>estimated_audience</code>) next to the one counted at start. Size S.</span>
+        </section>
+
+        <section class="dp-card st-card" id="unknown-var" aria-labelledby="s10">
+          <span class="st-tag">An edit that can't be signed</span>
+          <h3 class="dp-h3" id="s10">Unknown personal field</h3>
+          <div class="v2-copy"><span class="v2-copy__label">SMS</span>Merhaba <span class="dp-var">{{first_name}}</span> <span class="dp-var dp-var--invalid">{{last_name}}</span>, sepetin seni bekliyor…</div>
+          <p class="dp-error">We only know first names. Remove {{last_name}} to continue.</p>
+          <dl class="st-what"><dt>Sign-off</dt><dd>Disabled until it's fixed; the reason shows on the button.</dd></dl>
+        </section>
+      </div>
+
+      <h2 class="dp-h2" style="margin:24px 0 12px">While sending</h2>
+      <div class="st-grid">
+        <section class="dp-card st-card" id="opt-out" aria-labelledby="s11">
+          <span class="st-tag">Someone opted out after you signed</span>
+          <h3 class="dp-h3" id="s11">3 people skipped</h3>
+          <div class="dp-banner dp-banner--ok"><i class="dp-ico dp-ico--check" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">We respected 3 opt-outs</span><span class="dp-banner__text">They said no to SMS after you signed off, so they didn't get one.</span></div></div>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>Consent re-checked before each send (A2): state <code>skipped</code>, reason <code>consent_withdrawn</code>. Bound: a withdrawal can take up to ~1.5 s to apply (İYS allows 3 business days).</p></div></details>
+        </section>
+
+        <section class="dp-card st-card" id="sms-down" aria-labelledby="s12">
+          <span class="st-tag">A sending service is down</span>
+          <h3 class="dp-h3" id="s12">SMS paused, email carries on</h3>
+          <div class="dp-banner dp-banner--warning"><i class="dp-ico dp-ico--pause" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">SMS is paused: the SMS service isn't answering</span><span class="dp-banner__text">We try again by ourselves every few seconds. Nothing is lost and nobody will get a message twice. Email keeps going.</span></div></div>
+          <dl class="st-what"><dt>You do</dt><dd>Nothing. If it lasts more than a few minutes, the live page says so in red.</dd></dl>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary><div class="v2-ev__body"><p>D-022 breaker: dial failures are "not sent", the channel pauses 1 s doubling to 10 s, a half-open probe; no River attempt used. Metric <code>sender_breaker_pauses_total{channel}</code>.</p></div></details>
+          <span class="v2-nb"><b>Pause reason in the live snapshot.</b> <code>pacing.paused</code> exists, but not why (429 vs breaker). Add <code>pacing.{ch}.reason</code>. Size S.</span>
+        </section>
+
+        <section class="dp-card st-card" id="lang-fallback" aria-labelledby="s13">
+          <span class="st-tag">No language on file <span class="v2-new">New · language</span></span>
+          <h3 class="dp-h3" id="s13">18 people get Turkish by default</h3>
+          <p class="v2-lede">They have no language in customer data, so they get the Turkish version. Shown on the sign-off sheet and in the report.</p>
+          <span class="v2-nb"><b>Fallback count.</b> Count customers with no or an unsupported language in the audience (<code>languages.fallback</code>). Size S, with the language split.</span>
+        </section>
+
+        <section class="dp-card st-card" id="empty" aria-labelledby="s14">
+          <span class="st-tag">First visit</span>
+          <h3 class="dp-h3" id="s14">No campaigns yet</h3>
+          <div class="dp-empty"><div class="dp-empty__art" aria-hidden="true"><i></i><i></i><i></i></div><p class="dp-empty__title">Write what you want to send</p><p class="dp-empty__text">One sentence is enough. Claude proposes who gets it and writes the SMS and email; you check every word before anything goes out.</p><a class="dp-btn dp-btn--primary" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</a></div>
+        </section>
+      </div>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Edge states · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Review the messages · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the review</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="campaigns.html">Campaigns</a></li><li><a href="compose.html" lang="tr">Sepet hatırlatması</a></li><li><span aria-current="page">Review</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow" lang="tr">İstanbul sepet hatırlatması · draft · 1,148 people</p>
+            <h1 class="v2-title" style="margin-top:6px">Review the messages</h1>
+          </div>
+          <ol class="v2-steps" aria-label="Campaign steps">
+            <li class="is-done"><a href="compose.html">1 Draft ✓</a></li><li aria-current="step">2 Review</li><li><a href="approve.html">3 Sign off</a></li><li>4 Send</li>
+          </ol>
+        </div>
+        <p class="v2-answer"><i aria-hidden="true"></i><span>Ready to sign off. Every message fits its limit for every name, in both languages. <small>One thing to know: each Turkish SMS costs 2 parts, so this campaign uses about <b>1,960 SMS parts</b>.</small></span></p>
+      </header>
+
+      <div class="dp-row" style="margin-bottom:14px;--dp-gap:10px 18px">
+        <span class="dp-label">Preview as</span>
+        <div class="dp-segmented" data-v2-toggle role="group" aria-label="Preview as">
+          <button type="button" aria-pressed="false" data-target=".pv-esra">Esra</button><button type="button" aria-pressed="false" data-target=".pv-cihan">Cihan</button><button type="button" aria-pressed="true" data-target=".pv-long">Longest name (9 letters)</button>
+        </div>
+        <span class="dp-label">Language <span class="v2-new">New</span></span>
+        <div class="v2-lang" data-v2-toggle role="group" aria-label="Language version">
+          <button type="button" aria-pressed="true" data-target=".lang-tr">Turkish<span>1,036</span></button><button type="button" aria-pressed="false" data-target=".lang-en">English<span>112</span></button>
+        </div>
+      </div>
+
+      <div class="v2-grid v2-grid--2">
+        <!-- SMS -->
+        <section class="dp-card v2-card" aria-labelledby="sms-h">
+          <div class="v2-card__h"><h2 id="sms-h">SMS</h2><span class="v2-card__aside">980 people agreed to SMS</span></div>
+          <div class="dp-stage" style="padding:18px;display:grid;place-items:center">
+            <div class="dp-phone" aria-label="SMS preview">
+              <div class="dp-phone__screen" style="min-height:300px">
+                <div class="dp-phone__status"><span>11:24</span><span class="dp-phone__notch"></span><span>5G</span></div>
+                <div class="dp-phone__head"><b>DEMOSHOP</b><small>Text message</small></div>
+                <div class="dp-phone__thread">
+                  <div class="pv-long"><p class="dp-bubble lang-tr" lang="tr">Gülşahnur, sepetinde bıraktığın ürünlerde %30 indirim seni bekliyor. Alışverişine devam etmek ister misin?</p><p class="dp-bubble lang-en" hidden>Gülşahnur, the items in your cart are 30% off for you. Want to finish your order?</p></div>
+                  <div class="pv-esra" hidden><p class="dp-bubble lang-tr" lang="tr">Esra, sepetinde bıraktığın ürünlerde %30 indirim seni bekliyor. Alışverişine devam etmek ister misin?</p><p class="dp-bubble lang-en" hidden>Esra, the items in your cart are 30% off for you. Want to finish your order?</p></div>
+                  <div class="pv-cihan" hidden><p class="dp-bubble lang-tr" lang="tr">Cihan, sepetinde bıraktığın ürünlerde %30 indirim seni bekliyor. Alışverişine devam etmek ister misin?</p><p class="dp-bubble lang-en" hidden>Cihan, the items in your cart are 30% off for you. Want to finish your order?</p></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="dp-field lang-tr" style="margin-top:14px" lang="tr">
+            <label class="dp-label" for="sms-tr" lang="en">Turkish SMS text</label>
+            <textarea class="dp-textarea" id="sms-tr" rows="3">{{first_name}}, sepetinde bıraktığın ürünlerde %30 indirim seni bekliyor. Alışverişine devam etmek ister misin?</textarea>
+          </div>
+          <div class="dp-field lang-en" style="margin-top:14px" hidden>
+            <label class="dp-label" for="sms-en">English SMS text</label>
+            <textarea class="dp-textarea" id="sms-en" rows="3">{{first_name}}, the items in your cart are 30% off for you. Want to finish your order?</textarea>
+          </div>
+          <div class="v2-fit lang-tr"><span class="v2-fit__bar" style="--p:.6625"><i></i><b style="--seam:.4375" title="1 part ends at 70"></b></span><span><b>106 of 160</b> characters for the longest name · fits.</span><span><b>2 parts per SMS</b>: ı, ş and ğ switch the phone to the Turkish character set, where one part holds 70 characters. <a href="compose.html">Ask Claude for a 1-part version</a></span></div>
+          <div class="v2-fit lang-en" hidden><span class="v2-fit__bar" style="--p:.506"><i></i></span><span><b>81 of 160</b> for the longest name · fits. <b>1 part</b> for most people; 2 when the name itself has ş, ğ or ı.</span></div>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>Counted after personalisation, the same way the backend enforces C1 at approval and again at send. Turkish worst case: 106 characters, UCS-2, 2 parts (67 per part when split). The first-part seam on the bar is at 70. The browser counter and Go's <code>AnalyzeSMS</code> agree on a shared golden file (83 cases).</p>
+              <p class="v2-src">Source: <code>POST /v1/campaigns/{id}/check</code> (debounced, latest wins) → <code>worst_case.sms_body</code> = 106, <code>sms</code> = {"encoding":"UCS-2","parts":2,"chars":106} · total parts ≈ parts × <code>audience.sms</code> (980 × 2)</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- Email -->
+        <section class="dp-card v2-card" aria-labelledby="mail-h">
+          <div class="v2-card__h"><h2 id="mail-h">Email</h2><span class="v2-card__aside">878 people agreed to email</span></div>
+          <div class="dp-mail" aria-label="Email preview">
+            <div class="dp-mail__bar"><span class="dp-mail__dots"><i></i><i></i><i></i></span>Inbox</div>
+            <div class="dp-mail__meta">
+              <div class="pv-long"><p class="dp-mail__subject lang-tr" lang="tr">Gülşahnur, sepetinde bıraktıkların için %30 indirim</p><p class="dp-mail__subject lang-en" hidden>Gülşahnur, 30% off what you left in your cart</p></div>
+              <div class="pv-esra" hidden><p class="dp-mail__subject lang-tr" lang="tr">Esra, sepetinde bıraktıkların için %30 indirim</p><p class="dp-mail__subject lang-en" hidden>Esra, 30% off what you left in your cart</p></div>
+              <div class="pv-cihan" hidden><p class="dp-mail__subject lang-tr" lang="tr">Cihan, sepetinde bıraktıkların için %30 indirim</p><p class="dp-mail__subject lang-en" hidden>Cihan, 30% off what you left in your cart</p></div>
+              <p class="dp-mail__from"><b>DEMOSHOP</b> to <span class="dp-mask">recipient, masked</span></p>
+            </div>
+            <div class="pv-long">
+              <div class="dp-mail__body lang-tr" lang="tr"><p>Merhaba Gülşahnur,</p><p>Sepetinde bıraktığın ürünler seni bekliyor. Şimdi alışverişine devam edersen %30 indirim senin.</p><p>Sepetine geri dönmek için uygulamamızı ya da sitemizi açman yeterli.</p><p>Keyifli alışverişler dileriz.</p></div>
+              <div class="dp-mail__body lang-en" hidden><p>Hi Gülşahnur,</p><p>The items you left in your cart are waiting, and they are 30% off for you now.</p><p>Open our app or website to pick up where you left off.</p><p>Happy shopping.</p></div>
+            </div>
+            <div class="pv-esra" hidden>
+              <div class="dp-mail__body lang-tr" lang="tr"><p>Merhaba Esra,</p><p>Sepetinde bıraktığın ürünler seni bekliyor. Şimdi alışverişine devam edersen %30 indirim senin.</p><p>Sepetine geri dönmek için uygulamamızı ya da sitemizi açman yeterli.</p><p>Keyifli alışverişler dileriz.</p></div>
+              <div class="dp-mail__body lang-en" hidden><p>Hi Esra,</p><p>The items you left in your cart are waiting, and they are 30% off for you now.</p><p>Open our app or website to pick up where you left off.</p><p>Happy shopping.</p></div>
+            </div>
+            <div class="pv-cihan" hidden>
+              <div class="dp-mail__body lang-tr" lang="tr"><p>Merhaba Cihan,</p><p>Sepetinde bıraktığın ürünler seni bekliyor. Şimdi alışverişine devam edersen %30 indirim senin.</p><p>Sepetine geri dönmek için uygulamamızı ya da sitemizi açman yeterli.</p><p>Keyifli alışverişler dileriz.</p></div>
+              <div class="dp-mail__body lang-en" hidden><p>Hi Cihan,</p><p>The items you left in your cart are waiting, and they are 30% off for you now.</p><p>Open our app or website to pick up where you left off.</p><p>Happy shopping.</p></div>
+            </div>
+          </div>
+          <div class="dp-field lang-tr" style="margin-top:14px" lang="tr">
+            <label class="dp-label" for="subj-tr" lang="en">Turkish subject</label>
+            <input class="dp-input" id="subj-tr" value="{{first_name}}, sepetinde bıraktıkların için %30 indirim">
+          </div>
+          <div class="dp-field lang-en" style="margin-top:14px" hidden>
+            <label class="dp-label" for="subj-en">English subject</label>
+            <input class="dp-input" id="subj-en" value="{{first_name}}, 30% off what you left in your cart">
+          </div>
+          <div class="v2-fit lang-tr"><span class="v2-fit__bar" style="--p:.6375"><i></i></span><span><b>51 of 80</b> characters for the longest name · fits.</span></div>
+          <div class="v2-fit lang-en" hidden><span class="v2-fit__bar" style="--p:.5625"><i></i></span><span><b>45 of 80</b> for the longest name · fits.</span></div>
+          <div class="dp-field" style="margin-top:12px">
+            <label class="dp-label" for="body-x">Add a personal field</label>
+            <p class="dp-help">Only <span class="dp-var">{{first_name}}</span> is available. Anything else, like <span class="dp-var dp-var--invalid">{{last_name}}</span>, is flagged as you type and can't be signed off.</p>
+            <select class="dp-select" id="body-x" style="max-width:240px"><option>First name</option></select>
+          </div>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>Subject limit C1 (≤ 80) is checked after personalisation for the longest first name (9). Variables are an allow-list (C2): an unknown <code>{{…}}</code> is an issue on the field, and approve refuses it.</p>
+              <p class="v2-src">Source: <code>POST …/check</code> → <code>worst_case.email_subject</code> = 51, <code>issues[]</code> · preview names: <code>GET …/sample</code></p>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <div class="v2-grid v2-grid--2" style="margin-top:16px">
+        <section class="dp-card v2-card" aria-labelledby="ready-h">
+          <div class="v2-card__h"><h2 id="ready-h">Before you sign off</h2><span class="v2-card__aside">5 ready · 1 to know</span></div>
+          <ul class="v2-checklist">
+            <li><span class="dp-check" role="img" aria-label="ready"></span><span>Every SMS is within 160 characters<small>longest name: 106 Turkish · 81 English</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="ready"></span><span>Every subject fits in 80 characters<small>51 Turkish · 45 English</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="ready"></span><span>Only known personal fields<small><span class="dp-var">{{first_name}}</span> in all six texts</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="ready"></span><span>Both languages written and checked <span class="v2-new">New</span><small>English for 112 people, Turkish for everyone else</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="ready"></span><span>Only people who agreed<small>101 who said no to both are left out; consent is checked again right before each send</small></span><span></span></li>
+            <li><span class="v2-warnmark" aria-label="worth knowing">!</span><span>Each Turkish SMS costs 2 parts<small>≈ 1,960 parts for 980 SMS · without ı, ş, ğ it would be 1 part each</small></span><a class="dp-btn dp-btn--ghost dp-btn--sm" href="compose.html">Ask Claude</a></li>
+          </ul>
+          <span class="v2-nb"><b>Money.</b> We can count parts, not lira. To show "≈ ₺ cost", add a per-part SMS price and per-email price to config and expose it in <code>/v1/app</code> (<code>pricing</code>). Size S.</span>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>One verdict from the dry-run check: <code>ok: true</code>, no <code>issues</code>, warnings rendered as "to know" items (<code>sms_ucs2</code>, <code>brief_city_not_in_rule</code>, tiny audience). The same check runs inside approve, so this list can't disagree with what sign-off accepts.</p>
+              <p class="v2-src">Source: <code>POST …/check</code> → <code>ok</code>, <code>issues[]</code>, <code>warnings[]</code>, <code>audience</code></p>
+            </div>
+          </details>
+        </section>
+
+        <section class="dp-card v2-card" aria-labelledby="chg-h">
+          <div class="v2-card__h"><h2 id="chg-h">Your changes</h2><span class="v2-card__aside">compared with Claude's draft</span></div>
+          <p class="v2-lede">No changes yet. Edit any text above and we'll show what you changed here, word by word. You can always go back to Claude's draft.</p>
+          <div class="v2-pill-row" style="margin-top:10px"><button class="dp-btn dp-btn--ghost dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="Already the same as the draft"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reset to Claude's draft</button></div>
+          <h3 class="dp-h3" style="margin-top:16px">Who gets it</h3>
+          <ul class="dp-dies" aria-label="Audience rule" style="margin-top:6px">
+            <li class="dp-die"><span class="dp-chip dp-chip--flat"><span class="dp-chip__text" style="font-family:var(--dp-font-body)">Lives in <span lang="tr">İstanbul</span></span><button class="dp-chip__x" type="button" aria-label="Remove: lives in İstanbul"></button></span></li>
+            <li class="dp-die"><span class="dp-chip dp-chip--flat"><span class="dp-chip__text" style="font-family:var(--dp-font-body)">Cart in 30 days</span><button class="dp-chip__x" type="button" aria-label="Remove: added to cart in the last 30 days"></button></span></li>
+            <li class="dp-die"><span class="dp-chip dp-chip--flat"><span class="dp-chip__text" style="font-family:var(--dp-font-body)">No purchase in 30 days</span><button class="dp-chip__x" type="button" aria-label="Remove: no purchase in the last 30 days"></button></span></li>
+          </ul>
+          <p class="dp-help" style="margin-top:8px">Removing "Lives in İstanbul" would make it 3,459 people.</p>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>The diff is word-level against the sticky <code>last_proposed</code>. Saving is a versioned <code>PATCH</code> (409 if someone else saved first, or while Claude is composing). "Would make it 3,459" is the funnel's leave-one-out count.</p>
+              <p class="v2-src">Source: <code>GET …/proposal</code> · <code>PATCH /v1/campaigns/{id}</code> (<code>version</code>) · <code>GET …/funnel</code> → <code>without[0].total</code></p>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <div class="dp-checks" style="margin-top:16px;justify-content:space-between">
+        <span class="dp-checks__item"><span class="dp-check" aria-hidden="true"></span>Saved · everything checked</span>
+        <span class="dp-row"><a class="dp-btn dp-btn--secondary" href="compose.html">Back to the draft</a><a class="dp-btn dp-btn--primary" href="approve.html">Continue to sign-off<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></a></span>
+      </div>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Review · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>

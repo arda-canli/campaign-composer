@@ -563,3 +563,18 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
     - Unknown split → the brief's language.
   - The campaign name and summary stay in the brief's language.
   - It is enforced by a new proposal issue `primary_language` (repair loop), so the outcome doesn't depend on the model.
+
+## D-026: Gate A on the business-first redesign: keep the current UI (2026-11-28)
+
+**Context.**
+- The user asked for research on a more business-friendly UI.
+- UX2 produced a cited research note and 10 app mocks (`docs/design/v2/`, `docs/research/02-business-ui.md`). Their direction: a plain answer first, people before messages, developer evidence behind "How we know" and a "Technical details" switch.
+
+**Decision (user).**
+- Keep the current (D-018) UI. Add scheduling (D-023) and copy per language (D-024) to the existing screens, using the v2 mocks' widgets only as a behavioural reference.
+- Rename "System" to "Health" in the navigation.
+- Of the backend extras the mocks needed, build only "people reached" and "estimated vs actual audience" for scheduled campaigns.
+
+**Consequences.**
+- The v2 mocks stay in the repo as a record, marked not adopted.
+- Not built: undelivered CSV, message filters, the pause reason, the DEMO badge on sign-in, SMS cost.

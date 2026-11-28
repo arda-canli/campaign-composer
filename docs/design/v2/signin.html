@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Sign in · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+<style>
+/* Page layout only; components come from system.css and v2.css. Light only (U10). */
+.si-wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.si-story { position: relative; padding: clamp(24px, 5vw, 64px); display: grid; align-content: space-between; gap: 28px; border-radius: 0; }
+.si-story .dp-display { max-width: 12ch; margin-top: 14px; }
+.si-steps { display: grid; gap: 10px; max-width: 34rem; }
+.si-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 15px; color: var(--dp-ink); }
+.si-steps b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1px var(--dp-line-2); font: 600 12px/1 var(--dp-font-mono); }
+.si-side { display: grid; place-items: center; padding: clamp(16px, 4vw, 48px); background: var(--dp-mist); }
+.si-card { width: 100%; max-width: 400px; }
+.si-card h1 { font-size: 26px; margin: 6px 0 18px; }
+.si-card form { display: grid; gap: 14px; }
+.si-states { margin-top: 24px; display: grid; gap: 10px; }
+.si-states > p { font-size: 11.5px; color: var(--dp-ink-3); font-family: var(--dp-font-mono); text-transform: uppercase; letter-spacing: .06em; }
+@media (max-width: 860px) { .si-wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<main class="si-wrap">
+  <section class="si-story dp-stage" aria-labelledby="si-title">
+    <div>
+      <a class="dp-brand" href="index.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <p class="dp-eyebrow" style="margin-top:28px">SMS and email campaigns, drafted with Claude</p>
+      <h2 class="dp-display" id="si-title">Say what you want to send.</h2>
+    </div>
+    <ol class="si-steps">
+      <li><b>1</b><span>Write one sentence: who, what, and the tone.</span></li>
+      <li><b>2</b><span>Claude proposes the audience and writes the SMS and email, in each customer's language.</span></li>
+      <li><b>3</b><span>You check every word, then sign off. Send now or schedule it.</span></li>
+      <li><b>4</b><span>Watch it go out, and get a plain report of what arrived.</span></li>
+    </ol>
+    <div class="v2-pill-row">
+      <span class="dp-env"><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+    </div>
+  </section>
+
+  <section class="si-side">
+    <div class="dp-card si-card">
+      <p class="dp-eyebrow">Sign in</p>
+      <h1>Welcome back</h1>
+      <form action="campaigns.html" method="get">
+        <div class="dp-field">
+          <label class="dp-label" for="si-user">Username</label>
+          <input class="dp-input" id="si-user" name="u" autocomplete="username" value="elif" required>
+        </div>
+        <div class="dp-field">
+          <label class="dp-label" for="si-pass">Password</label>
+          <input class="dp-input" id="si-pass" name="p" type="password" autocomplete="current-password" aria-describedby="si-pass-help">
+          <p class="dp-help" id="si-pass-help">This is a demo workspace with one account. The username and password are in the project's README.</p>
+        </div>
+        <button class="dp-btn dp-btn--primary dp-btn--block" type="submit">Sign in<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></button>
+      </form>
+      <p class="dp-help" style="margin-top:14px">Your sign-offs are recorded under your name. You stay signed in for 12 hours.</p>
+      <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+        <div class="v2-ev__body">
+          <p>Credentials come from <code>DEMO_USERNAME</code> / <code>DEMO_PASSWORD</code> in <code>.env</code> (D-017). The session is a signed HttpOnly cookie; same-origin checks on every write; the sign-in throttle counts attempts per client behind nginx (<code>TRUSTED_PROXIES</code>). After sign-in, only same-app return paths are allowed (no open redirect).</p>
+          <p class="v2-src">Source: <code>POST /v1/session</code> → 200 {display_name, expires_at} · 401 · 429 with <code>Retry-After</code></p>
+        </div>
+      </details>
+
+      <div class="si-states" aria-label="Other states of this form">
+        <p>Other states</p>
+        <div class="dp-banner dp-banner--error" role="alert"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">That didn't match</span><span class="dp-banner__text">Check the username and password and try again.</span></div></div>
+        <div class="dp-banner dp-banner--warning"><i class="dp-ico dp-ico--clock" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Too many tries</span><span class="dp-banner__text">For your account's safety, wait <b>42 seconds</b> before trying again.</span></div></div>
+        <div class="dp-banner"><i class="dp-ico dp-ico--info" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">You were signed out</span><span class="dp-banner__text">It's been 12 hours. Sign in again and you'll return to the page you were on.</span></div></div>
+        <div class="dp-banner dp-banner--error"><i class="dp-ico dp-ico--alert" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Can't reach Composer right now</span><span class="dp-banner__text">Check your connection and try again in a moment.</span></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="dp-foot" style="padding:12px 20px">v2 mock · Daylight Press · Sign in · static prototype, not the working app · <a href="index.html">all screens</a></footer>
+<script src="v2.js"></script>
+</body>
+</html>

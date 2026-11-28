@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Message to Doğan · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the message</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="campaigns.html">Campaigns</a></li><li><a href="report.html" lang="tr">Sepet hatırlatması</a></li><li><span aria-current="page" lang="tr">Message to Doğan</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow">Email · <span lang="tr">İstanbul sepet hatırlatması</span></p>
+            <h1 class="v2-title" style="margin-top:6px">Message to <span lang="tr">Doğan</span></h1>
+          </div>
+          <div class="v2-head__actions"><a class="dp-btn dp-btn--secondary" href="report.html"><i class="dp-ico dp-ico--arrow" aria-hidden="true" style="transform:scaleX(-1)"></i>Back to the report</a></div>
+        </div>
+        <p class="v2-answer"><i aria-hidden="true"></i><span>Delivered to Doğan's inbox at 11:20:27, on the second try. <small>The first try hit a temporary problem at the email service. We tried again 1.4 seconds later with the same message, so it could not arrive twice.</small></span></p>
+      </header>
+
+      <div class="v2-split">
+        <div class="v2-stack">
+          <section class="dp-card v2-card" aria-labelledby="story-h">
+            <div class="v2-card__h"><h2 id="story-h">What happened</h2><span class="v2-card__aside">times in Istanbul</span></div>
+            <ol class="v2-feed">
+              <li class="is-you"><time>11:20:12</time><span>Queued, right after you signed off</span></li>
+              <li><time>before</time><span>Consent checked again: Doğan still agrees to email.</span></li>
+              <li class="is-bad"><time>11:20:25</time><span>First try: the email service had a temporary problem and didn't take the message.<small>nothing was sent; this happens and is retried automatically</small></span></li>
+              <li><time>11:20:27</time><span>Second try, with the same message. The email service took it.</span></li>
+              <li class="is-ok"><time>11:20:27</time><span>Delivered to the inbox. The service's report was signed and checked.</span></li>
+            </ol>
+            <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+              <div class="v2-ev__body">
+                <div class="dp-receipt-unit" style="width:100%">
+                  <div class="dp-receipt" style="width:100%"><div class="dp-receipt__paper">
+                    <span class="dp-receipt__row dp-receipt__head">Message fd5dc55d · email</span>
+                    <span class="dp-receipt__row dp-receipt__kv"><span>Idempotency-Key</span><span>fd5dc55d-c98a-548e-ab81-ea290d5ba767</span></span>
+                    <span class="dp-receipt__row dp-receipt__lab">attempt log</span>
+                    <span class="dp-receipt__row dp-receipt__kv"><span>11:20:25.615 #1</span><span class="dp-receipt__err">503 · 79 ms · unavailable</span></span>
+                    <span class="dp-receipt__row dp-receipt__kv"><span>11:20:27.019 #2</span><span class="dp-receipt__ok">202 · 21 ms · accepted</span></span>
+                    <span class="dp-receipt__row dp-receipt__kv"><span>provider id</span><span>email_01a2213d-c920-716c-…</span></span>
+                    <span class="dp-receipt__row dp-receipt__kv"><span>11:20:27.437 report</span><span>delivered · evt_f433982c… · applied</span></span>
+                    <span class="dp-receipt__row dp-receipt__total dp-receipt__kv"><span>provider sends</span><span>1</span></span>
+                    <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true">cut</span>
+                  </div></div>
+                </div>
+                <p>The key is <code>uuid5(campaign · recipient · channel)</code> and is also the message id; the email service keeps its first answer per key, so a retry can't become a second email. A 5xx is retried with exponential backoff and full jitter; a 429 would pause the whole channel instead; a 4xx rejection is never retried. The delivery report is an HMAC-signed callback, applied once by <code>event_id</code>, states only move forward.</p>
+                <p class="v2-src">Source: <code>GET /v1/campaigns/{id}/messages/{mid}</code> → <code>attempt_log[]</code>, <code>idempotency_key</code>, <code>provider_message_id</code>, <code>events[]</code>, <code>rendered</code></p>
+              </div>
+            </details>
+          </section>
+
+          <section class="dp-card v2-card" aria-labelledby="find-h">
+            <div class="v2-card__h"><h2 id="find-h">Other messages in this campaign</h2></div>
+            <div class="dp-row" style="--dp-gap:8px 12px">
+              <div class="dp-filter" role="group" aria-label="Show messages"><button type="button" aria-pressed="false">Didn't arrive <b>25</b></button><button type="button" aria-pressed="true">Retried</button><button type="button" aria-pressed="false">All <b>1,858</b></button></div>
+              <div style="flex:1 1 180px"><label class="dp-sr" for="who">Find a person</label><input class="dp-input" id="who" type="search" placeholder="Find a person by first name"></div>
+            </div>
+            <div class="dp-table-wrap" style="margin-top:10px">
+              <table class="dp-table dp-table--compact">
+                <caption class="dp-sr">Retried messages, example rows</caption>
+                <thead><tr><th scope="col">Person</th><th scope="col">Channel</th><th scope="col">Result</th></tr></thead>
+                <tbody>
+                  <tr aria-current="true"><td lang="tr"><b>Doğan</b></td><td>Email</td><td><span class="dp-state dp-state--delivered">delivered</span> 2nd try</td></tr>
+                  <tr><td>Cem <span class="v2-ex">example</span></td><td>SMS</td><td><span class="dp-state dp-state--delivered">delivered</span> 2nd try</td></tr>
+                  <tr><td>Koray <span class="v2-ex">example</span></td><td>Email</td><td><span class="dp-state dp-state--undelivered">didn't arrive</span> 3rd try</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <span class="v2-nb"><b>Find and filter.</b> The messages list filters by channel and state today. "Retried" needs <code>min_attempts=2</code> and "find a person" needs <code>q=</code> (first name) on <code>GET …/messages</code>. Size S each. The count per filter comes from <code>stats.attempts</code> (messages by number of tries).</span>
+          </section>
+        </div>
+
+        <section class="dp-card v2-card" aria-labelledby="got-h">
+          <div class="v2-card__h"><h2 id="got-h">What Doğan received</h2><span class="v2-card__aside">Turkish</span></div>
+          <div class="dp-mail">
+            <div class="dp-mail__bar"><span class="dp-mail__dots"><i></i><i></i><i></i></span>Inbox</div>
+            <div class="dp-mail__meta"><p class="dp-mail__subject" lang="tr">Doğan, sepetinde bıraktıkların için %30 indirim</p><p class="dp-mail__from"><b>DEMOSHOP</b> to <span class="dp-mask">d***@example.com</span></p></div>
+            <div class="dp-mail__body" lang="tr"><p>Merhaba Doğan,</p><p>Sepetinde bıraktığın ürünler seni bekliyor. Şimdi alışverişine devam edersen %30 indirim senin.</p><p>Sepetine geri dönmek için uygulamamızı ya da sitemizi açman yeterli.</p><p>Keyifli alışverişler dileriz.</p></div>
+          </div>
+          <p class="dp-help" style="margin-top:10px">Subject: 47 of 80 characters with his name. The address is masked; nobody in this app sees full contact details.</p>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body"><p>The text as rendered for this person, with his first name filled in; the C1 limit is checked on this rendered text, not only on the template.</p><p class="v2-src">Source: <code>…/messages/{mid}</code> → <code>rendered.email_subject</code>, <code>rendered.email_body</code>, <code>to</code> (masked by the server)</p></div>
+          </details>
+        </section>
+      </div>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Message detail · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Sign off · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the sign-off</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="campaigns.html">Campaigns</a></li><li><a href="compose.html" lang="tr">Sepet hatırlatması</a></li><li><span aria-current="page">Sign off</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow" lang="tr">İstanbul sepet hatırlatması · draft</p>
+            <h1 class="v2-title" style="margin-top:6px">Sign off</h1>
+          </div>
+          <ol class="v2-steps" aria-label="Campaign steps">
+            <li class="is-done"><a href="compose.html">1 Draft ✓</a></li><li class="is-done"><a href="review.html">2 Review ✓</a></li><li aria-current="step">3 Sign off</li><li>4 Send</li>
+          </ol>
+        </div>
+        <p class="v2-answer v2-answer--wait"><i aria-hidden="true"></i><span>You're about to send <b>1,858 messages</b> to <b>1,047 people</b>: 980 by SMS and 878 by email, in Turkish and English. <small>At full speed it takes about 11 seconds. Nothing goes out until you sign.</small></span></p>
+      </header>
+
+      <div class="v2-split">
+        <div class="v2-stack">
+          <section class="dp-card v2-card" aria-labelledby="when-h">
+            <div class="v2-card__h"><h2 id="when-h">When</h2><span class="v2-new">New · scheduling</span></div>
+            <div class="v2-when">
+              <div class="v2-when__opts" role="radiogroup" aria-labelledby="when-h">
+                <label class="v2-when__opt"><input type="radio" name="when" value="now" data-v2-name checked data-v2-label="Sign and send now" data-v2-label-target="#sign-btn-label"><b>Send now</b><small>Starts the moment you sign.</small></label>
+                <label class="v2-when__opt"><input type="radio" name="when" value="later" data-v2-name data-v2-reveal="#when-later" data-v2-label="Sign and schedule" data-v2-label-target="#sign-btn-label"><b>Schedule for later</b><small>Any time from 1 minute to 30 days ahead.</small></label>
+              </div>
+              <div id="when-later" class="v2-stack" style="--dp-gap:10px" hidden>
+                <div class="v2-when__pick">
+                  <div class="dp-field"><label class="dp-label" for="d">Date</label><input class="dp-input" type="date" id="d" value="2026-12-01" min="2026-11-28" max="2026-12-28"></div>
+                  <div class="dp-field"><label class="dp-label" for="t">Time</label><input class="dp-input" type="time" id="t" value="10:00"></div>
+                  <div class="dp-field"><span class="dp-label">Time zone</span><p style="padding:9px 0">Istanbul (UTC+3)</p></div>
+                </div>
+                <div class="dp-banner"><i class="dp-ico dp-ico--clock" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Starts Monday 1 December at 10:00</span><span class="dp-banner__text">At 10:00 we count the audience again and check everyone's consent at that moment, so 1,047 is today's estimate. You can change or cancel it until it starts.</span></div></div>
+              </div>
+            </div>
+            <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+              <div class="v2-ev__body">
+                <p>Approved design: <code>approve</code> takes an optional <code>send_at</code> (1 min to 30 days ahead). The campaign goes to status <code>scheduled</code>; a River job scheduled for <code>send_at</code> runs the same materialise step as "send now", so the audience and consent are evaluated then, not at signing. Cancel moves it back to draft until the job starts.</p>
+                <p class="v2-src">Source: <code>POST /v1/campaigns/{id}/approve</code> → <code>{version, send_at?}</code> · <code>POST …/schedule/cancel</code></p>
+              </div>
+            </details>
+            <span class="v2-nb"><b>Scheduling.</b> <code>send_at</code> on approve, the <code>scheduled</code> status, <code>scheduled_for</code> on the campaign and the list, and the cancel route. Size M, the approved scheduling feature.</span>
+          </section>
+
+          <article class="dp-signoff" aria-labelledby="sheet-h">
+            <header class="dp-signoff__head"><span id="sheet-h">Sign-off sheet · <span lang="tr">İstanbul sepet hatırlatması</span></span><span>ready to sign</span></header>
+            <dl class="dp-signoff__rows">
+              <div class="dp-signoff__row"><dt>Who</dt><dd>1,047 people<small>who live in İstanbul, added to cart in the last 30 days and haven't bought since</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Channels</dt><dd>980 SMS · 878 email<small>811 people get both; 101 who said no to both are left out</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Languages</dt><dd>Turkish 1,036 · English 112 <span class="v2-ex">example</span><small>each person in their own language; Turkish if none is known</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Messages</dt><dd>SMS up to 106 of 160 · subject up to 51 of 80<small>for the longest name, in both languages · first name is the only personal field</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Cost</dt><dd>≈ 1,960 SMS parts + 878 emails<small>2 parts per Turkish SMS</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Consent</dt><dd>Checked again right before each message<small>anyone who opts out after you sign is skipped</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Speed</dt><dd>About 11 seconds<small>up to 90 a second per channel, safely under the providers' limit of 100</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+              <div class="dp-signoff__row"><dt>Where to</dt><dd>Practice services only<small>demo mode: nothing reaches a real phone or inbox</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+            </dl>
+            <div class="dp-signoff__foot">
+              <div class="dp-signoff__sign">
+                <div class="dp-signoff__line" aria-label="Signature area: draw your signature here" role="img"><span class="dp-help" style="position:absolute;left:0;bottom:8px">Sign here with your mouse or finger</span></div>
+                <p class="dp-signoff__name">Elif K.</p>
+              </div>
+              <div class="dp-signoff__slot" data-label="stamp"><span class="dp-help">The stamp lands here when you sign</span></div>
+            </div>
+            <div class="dp-row" style="padding:0 18px 18px">
+              <button class="dp-btn dp-btn--primary dp-btn--lg" type="button"><i class="dp-ico dp-ico--check" aria-hidden="true"></i><span id="sign-btn-label">Sign and send now</span></button>
+              <p class="dp-help">Signing is recorded under your name and time.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="v2-stack">
+          <section class="dp-card v2-card" aria-labelledby="next-h">
+            <div class="v2-card__h"><h2 id="next-h">What happens when you sign</h2></div>
+            <ol class="v2-checklist">
+              <li><span class="dp-chip__no" style="margin-top:2px">1</span><span>We count the audience one last time<small>and check the messages still fit every name in it</small></span><span></span></li>
+              <li><span class="dp-chip__no" style="margin-top:2px">2</span><span>One message per person per channel is queued<small>that's what guarantees nobody gets it twice</small></span><span></span></li>
+              <li><span class="dp-chip__no" style="margin-top:2px">3</span><span>Messages go out at a steady pace<small>if a provider asks us to slow down, we pause and carry on</small></span><span></span></li>
+              <li><span class="dp-chip__no" style="margin-top:2px">4</span><span>You watch it live, then get the report</span><span></span></li>
+            </ol>
+            <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+              <div class="v2-ev__body">
+                <p>Approve re-counts with the CRM, re-runs C1/C2 worst case on enabled channels and, in one transaction with a version re-check, moves the campaign to <code>approving</code> and enqueues the first materialise page. Each message's id is <code>uuid5(campaign · recipient · channel)</code> and doubles as the provider's <code>Idempotency-Key</code>. The pacer reserves slots at 90/s per channel (cap 100/s, headroom 0.10); a 429 pauses the whole channel for <code>Retry-After</code>.</p>
+                <p class="v2-src">Source: <code>POST /v1/campaigns/{id}/approve</code> (409 on version change or while composing) · <code>GET /v1/app</code> → <code>pacing</code> {"sms_per_sec":100,"target_sms_per_sec":90,…} · ETA = max(980, 878) ÷ 90 ≈ 11 s</p>
+              </div>
+            </details>
+          </section>
+          <div class="dp-banner dp-banner--ok"><i class="dp-ico dp-ico--info" aria-hidden="true"></i><div class="dp-banner__body"><span class="dp-banner__title">Demo mode</span><span class="dp-banner__text">The SMS and email services here are practice versions that behave like the real ones (including the occasional slow-down or error) but never deliver to a person.</span></div></div>
+          <a class="dp-btn dp-btn--secondary" href="review.html">Back to the review</a>
+          <p class="dp-help">After signing, this page hands over to <a href="live.html">the live view</a>.</p>
+        </div>
+      </div>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Sign off · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Report · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the report</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><a href="campaigns.html">Campaigns</a></li><li><a href="live.html" lang="tr">Sepet hatırlatması</a></li><li><span aria-current="page">Report</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow">Finished · signed by Elif K. at 11:20:12 · last report 11:20:31</p>
+            <h1 class="v2-title" style="margin-top:6px" lang="tr">İstanbul sepet hatırlatması · %30 indirim</h1>
+          </div>
+          <div class="v2-head__actions"><a class="dp-btn dp-btn--secondary" href="campaigns.html">All campaigns</a></div>
+        </div>
+        <p class="v2-answer"><i aria-hidden="true"></i><span>Delivered <b>98.7%</b>: 1,833 of 1,858 messages, in 19 seconds. <small>25 didn't arrive: 16 email addresses bounced, and 9 phone numbers were unknown or switched off. Nobody got anything twice.</small></span></p>
+      </header>
+
+      <section aria-label="Results" style="margin-bottom:18px">
+        <div class="v2-figs">
+          <div class="v2-fig v2-fig--leaf"><span class="v2-fig__label">Delivered</span><span class="v2-fig__value">98.7<small>%</small></span><span class="v2-fig__sub">SMS 99.1% (971 of 980) · email 98.2% (862 of 878)</span></div>
+          <div class="v2-fig v2-fig--ink"><span class="v2-fig__label">People reached</span><span class="v2-fig__value">1,045 <small>of 1,047</small></span><span class="v2-fig__sub">got at least one message <span class="v2-ex">example</span></span></div>
+          <div class="v2-fig"><span class="v2-fig__label">Time</span><span class="v2-fig__value">19 <small>seconds</small></span><span class="v2-fig__sub">from signing to the last delivery report</span></div>
+          <div class="v2-fig v2-fig--ink"><span class="v2-fig__label">Sent twice to the same person</span><span class="v2-fig__value"><span data-dp-circle>0</span></span><span class="v2-fig__sub">checked at the services, across 46 automatic retries</span></div>
+        </div>
+        <span class="v2-nb"><b>People reached.</b> Stats count messages, not people. Add <code>people: {reached, sms_only, email_only, both}</code> (distinct customers with at least one delivered message) to <code>GET …/stats</code>. Size S.</span>
+      </section>
+
+      <div class="v2-grid v2-grid--2">
+        <section class="dp-card v2-card" aria-labelledby="why-h">
+          <div class="v2-card__h"><h2 id="why-h">Why 25 didn't arrive</h2><span class="v2-card__aside">reported by the services</span></div>
+          <ol class="v2-funnel">
+            <li><span>Email address doesn't exist or can't receive mail<small>email · bounced</small></span><span class="v2-funnel__bar"><i style="--p:1"></i></span><span class="v2-funnel__n">16</span></li>
+            <li><span>Phone number unknown or no longer in use<small>SMS</small></span><span class="v2-funnel__bar"><i style="--p:.3125"></i></span><span class="v2-funnel__n">5</span></li>
+            <li><span>Phone switched off or out of coverage<small>SMS · may work later</small></span><span class="v2-funnel__bar"><i style="--p:.25"></i></span><span class="v2-funnel__n">4</span></li>
+          </ol>
+          <h3 class="dp-h3" style="margin-top:16px">What you can do</h3>
+          <ul class="v2-next" style="margin-top:8px">
+            <li><div><b>See the 25 messages</b><small>who they were for and what the service said</small></div><a class="dp-btn dp-btn--secondary dp-btn--sm" href="message.html">Open the list</a></li>
+            <li><div><b>Clean up 21 bad addresses and numbers</b><small>so the next campaign doesn't pay for them</small></div><button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" aria-disabled="true" data-dp-tip="Needs backend">Download the list</button></li>
+          </ul>
+          <span class="v2-nb"><b>Fix list.</b> The messages list can filter by <code>state=undelivered</code> today. A download needs <code>GET …/messages?state=undelivered&amp;format=csv</code> with masked contacts and reasons. Size S. Updating the CRM from it is out of scope.</span>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>Reasons are the providers' codes, labelled by the backend: SMS <code>30005</code> ×5 "Unknown or inactive phone number", <code>30003</code> ×4 "Phone unreachable"; email bounces ×16. "Didn't arrive" = <code>undelivered</code> (the provider took it, then reported it could not reach the person). <code>failed</code> (never left us) and <code>skipped</code> (consent withdrawn) are both 0.</p>
+              <p class="v2-src">Source: <code>GET /v1/campaigns/{id}/stats</code> → <code>channels.*.reasons[]</code> {state, code, label, count} · list: <code>GET …/messages?state=undelivered</code></p>
+            </div>
+          </details>
+        </section>
+
+        <section class="dp-card v2-card" aria-labelledby="kept-h">
+          <div class="v2-card__h"><h2 id="kept-h">Promises kept</h2><span class="v2-card__aside">checked, not assumed</span></div>
+          <ul class="v2-checklist">
+            <li><span class="dp-check" role="img" aria-label="kept"></span><span>Nobody got the same message twice<small>46 automatic retries and 3 repeated sends after a lost answer, all under the same keys</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="kept"></span><span>Never faster than the providers allow<small>busiest second: 93 against a limit of 100, on both channels</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="kept"></span><span>Only people who agreed<small>consent checked again right before each message; nobody had opted out</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="kept"></span><span>Every message is accounted for<small>1,858 of 1,858 have a final answer</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="kept"></span><span>Every delivery report was signed and applied once<small>1,858 reports, none late</small></span><span></span></li>
+          </ul>
+          <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+            <div class="v2-ev__body">
+              <p>Duplicates are measured by the SMS and email services (recipients with more than one accepted message), not by our own records: <code>duplicate_recipients: 0</code>, <code>max_per_recipient: 1</code>. Retries by cause: 429 ×6 (channel paused for <code>Retry-After</code>), 5xx or unreadable answer ×35, replays after a lost acknowledgement ×3, timeouts 0. Rate: <code>max_in_any_second</code> = 93 per channel at the provider (sliding 1 s window); 89 and 88 in our records. Reports: 1,858 applied, 0 stale.</p>
+              <p class="v2-src">Source: <code>GET …/provider-stats</code> → <code>{sms,email}.duplicate_recipients</code>, <code>max_in_any_second</code>, <code>replays</code> · <code>GET …/stats</code> → <code>retries_by_cause</code>, <code>states</code>, <code>reports</code></p>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <div class="v2-grid v2-grid--2" style="margin-top:16px">
+        <section class="dp-card v2-card" aria-labelledby="lang-h">
+          <div class="v2-card__h"><h2 id="lang-h">By language</h2><span class="v2-new">New · language</span></div>
+          <div class="dp-table-wrap">
+            <table class="dp-table dp-table--compact">
+              <caption class="dp-sr">Delivery by language, example data</caption>
+              <thead><tr><th scope="col">Language</th><th scope="col" class="is-num">Sent</th><th scope="col" class="is-num">Delivered</th><th scope="col" class="is-num">Rate</th></tr></thead>
+              <tbody><tr><td>Turkish</td><td class="is-num">1,676</td><td class="is-num">1,654</td><td class="is-num">98.7%</td></tr><tr><td>English</td><td class="is-num">182</td><td class="is-num">179</td><td class="is-num">98.4%</td></tr></tbody>
+            </table>
+          </div>
+          <p class="dp-help" style="margin-top:6px"><span class="v2-ex">example</span> No one fell back to Turkish for lack of a language.</p>
+          <span class="v2-nb"><b>By language.</b> <code>stats.channels.*.by_language</code> once messages carry <code>language</code>. Size S on top of the language feature.</span>
+        </section>
+
+        <section class="dp-card v2-card" aria-labelledby="cmp-h">
+          <div class="v2-card__h"><h2 id="cmp-h">Compared with your recent campaigns</h2></div>
+          <ul class="v2-checklist">
+            <li><span class="dp-check" role="img" aria-label="better"></span><span>Delivery 98.7% · your last 3 averaged 97.9%<small>bounced email addresses are the main loss, as before</small></span><span></span></li>
+            <li><span class="dp-check" role="img" aria-label="same"></span><span>Sending took 19 s for 1,858 messages<small>the pace alone predicts about 11 s; the rest is the pauses and retries the services asked for</small></span><span></span></li>
+          </ul>
+          <p class="dp-help" style="margin-top:6px"><span class="v2-ex">example</span> Computed in the browser from the campaign list's totals; no new endpoint.</p>
+        </section>
+      </div>
+
+      <section class="dp-card v2-card" aria-labelledby="ai-h" style="margin-top:16px">
+        <div class="v2-card__h"><h2 id="ai-h">How the draft was made</h2><span class="v2-card__aside">AI output, checked</span></div>
+        <p class="v2-lede">Claude drafted the audience and both messages in one go (8.9 s). The backend checked the draft before saving it: the rule only used allowed fields, every message fit its limit for every name, and the only personal field was the first name. <b>No corrections were needed.</b> You signed it unchanged.</p>
+        <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+          <div class="v2-ev__body">
+            <div class="dp-table-wrap"><table class="dp-table dp-table--compact"><caption>Compose runs, oldest first</caption><thead><tr><th scope="col">Run</th><th scope="col">Ended</th><th scope="col" class="is-num">Turns</th><th scope="col" class="is-num">Repairs</th><th scope="col" class="is-num">Tokens in / out</th><th scope="col" class="is-num">Cache read</th><th scope="col" class="is-num">Time</th></tr></thead>
+            <tbody><tr><td>Brief · Elif K. · 11:20:03</td><td>proposed</td><td class="is-num">2</td><td class="is-num">0</td><td class="is-num">4 / 1,331</td><td class="is-num">14,697</td><td class="is-num">8.9 s</td></tr></tbody></table></div>
+            <p>"Signed unchanged" = the approved text equals <code>last_proposed</code>.</p>
+            <p class="v2-src">Source: <code>GET …/runs</code> → <code>kind</code>, <code>end</code>, <code>turns</code>, <code>repairs</code>, <code>tokens</code>, <code>started_at</code>/<code>finished_at</code> · <code>GET …/proposal</code> vs <code>GET /v1/campaigns/{id}</code></p>
+          </div>
+        </details>
+      </section>
+
+      <section class="v2-techonly" aria-labelledby="rate-h" style="margin-top:16px">
+        <div class="v2-techblock">
+          <span class="v2-techblock__label">Technical details · rate and timing</span>
+          <h2 id="rate-h" class="dp-h2">SMS messages per second against the limit</h2>
+          <figure style="margin-top:10px">
+            <svg viewBox="0 0 560 168" width="100%" role="img" aria-labelledby="rate-t" style="max-width:640px;display:block">
+              <title id="rate-t">SMS per second from 11:20:12 to 11:20:28: busiest second 89 in our records, under the 100 per second limit</title>
+              <line x1="0" x2="560" y1="31.8" y2="31.8" stroke="#B42318" stroke-dasharray="4 3"/>
+              <line x1="0" x2="560" y1="43.6" y2="43.6" stroke="#46606A" stroke-dasharray="2 3"/>
+              <line x1="0" x2="560" y1="150" y2="150" stroke="rgba(15,37,48,.2)"/>
+              <rect x="2.0" y="111.0" width="28.9" height="39.0" fill="#F25A1D"/><rect x="34.9" y="53.1" width="28.9" height="96.9" fill="#F25A1D"/><rect x="67.9" y="122.8" width="28.9" height="27.2" fill="#F25A1D"/><rect x="100.8" y="90.9" width="28.9" height="59.1" fill="#F25A1D"/><rect x="133.8" y="46.0" width="28.9" height="104.0" fill="#F25A1D"/><rect x="166.7" y="46.0" width="28.9" height="104.0" fill="#F25A1D"/><rect x="199.6" y="103.9" width="28.9" height="46.1" fill="#F25A1D"/><rect x="232.6" y="88.5" width="28.9" height="61.5" fill="#F25A1D"/><rect x="265.5" y="132.3" width="28.9" height="17.7" fill="#F25A1D"/><rect x="298.5" y="79.1" width="28.9" height="70.9" fill="#F25A1D"/><rect x="331.4" y="66.1" width="28.9" height="83.9" fill="#F25A1D"/><rect x="364.4" y="57.8" width="28.9" height="92.2" fill="#F25A1D"/><rect x="397.3" y="44.8" width="28.9" height="105.2" fill="#F25A1D"/><rect x="430.2" y="47.2" width="28.9" height="102.8" fill="#F25A1D"/><rect x="463.2" y="44.8" width="28.9" height="105.2" fill="#F25A1D"/><rect x="496.1" y="116.9" width="28.9" height="33.1" fill="#F25A1D"/><rect x="529.1" y="147.6" width="28.9" height="2.4" fill="#F25A1D"/>
+              <text x="556" y="27" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#B42318">limit 100/s</text>
+              <text x="556" y="56" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#46606A">target 90/s</text>
+              <text x="2" y="164" font-family="IBM Plex Mono, monospace" font-size="10" fill="#536A73">11:20:12</text>
+              <text x="558" y="164" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#536A73">11:20:28</text>
+            </svg>
+            <figcaption class="dp-help">Dips are the pauses after each "slow down" (429) and the retries' backoff. Email looks the same: busiest second 88 in our records, 93 at the provider.</figcaption>
+          </figure>
+          <div class="dp-table-wrap" style="margin-top:12px"><table class="dp-table dp-table--compact"><caption>SMS timing (milliseconds)</caption><thead><tr><th scope="col">Span</th><th scope="col" class="is-num">p50</th><th scope="col" class="is-num">p95</th><th scope="col" class="is-num">max</th></tr></thead>
+          <tbody><tr><td>queued → accepted by the provider</td><td class="is-num">9,253</td><td class="is-num">14,569</td><td class="is-num">16,009</td></tr><tr><td>accepted → delivered</td><td class="is-num">1,694</td><td class="is-num">2,934</td><td class="is-num">3,089</td></tr></tbody></table></div>
+          <p class="v2-src" style="margin-top:8px">Source: <code>GET …/stats</code> → <code>channels.sms.rate.series</code>, <code>latency_ms</code>, <code>timing</code> · drain: SMS 15.6 s, email 14.6 s</p>
+        </div>
+      </section>
+      <p class="dp-help v2-techhint" style="margin-top:10px">The per-second chart and timing percentiles are under <b>Technical details</b> in the top bar. One message's full story: <a href="message.html">message to Doğan</a>.</p>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Report · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>

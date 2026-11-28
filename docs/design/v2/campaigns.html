@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Campaigns · Composer v2 mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<div class="dp-grain" aria-hidden="true"></div>
+<a class="dp-skip" href="#main">Skip to the campaigns</a>
+<div class="dp-app">
+  <div class="dp-shell">
+    <aside class="dp-rail" aria-label="App">
+      <a class="dp-brand" href="campaigns.html"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></a>
+      <nav class="dp-nav" aria-label="Main"><a class="dp-nav__item" href="campaigns.html" aria-current="page"><i class="dp-ico dp-ico--list" aria-hidden="true"></i><span class="dp-nav__label">Campaigns</span></a><a class="dp-nav__item dp-nav__item--new" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i><span class="dp-nav__label">New campaign</span></a><a class="dp-nav__item" href="system.html"><i class="dp-ico dp-ico--system" aria-hidden="true"></i><span class="dp-nav__label">Health</span></a></nav>
+      <p class="dp-rail__foot">v2 mock · <a href="index.html">all screens</a></p>
+    </aside>
+    <header class="dp-topbar">
+      <div class="dp-topbar__lead"><nav class="dp-crumbs" aria-label="Breadcrumb"><ol><li><span aria-current="page">Campaigns</span></li></ol></nav></div>
+      <div class="dp-topbar__meta">
+        <span class="dp-env" title="Demo environment: SMS and email go to practice services, never to a real phone or inbox."><b>DEMO</b><span>practice mode · nothing reaches a real person</span></span>
+        <span class="dp-llm" title="Drafts are written by Claude (model claude-opus-5-5)"><i class="dp-ico dp-ico--spark" aria-hidden="true"></i>Claude</span>
+        <button class="v2-techswitch" type="button" aria-pressed="false" title="Show the evidence behind every number, on every page">Technical details<span class="v2-techswitch__track" aria-hidden="true"></span></button>
+        <span class="dp-avatar" role="img" aria-label="Signed in as Elif K." title="Elif K.">EK</span>
+      </div>
+    </header>
+    <main class="dp-main" id="main">
+      <header class="v2-head">
+        <div class="v2-head__row">
+          <div>
+            <p class="dp-eyebrow">Good afternoon, Elif</p>
+            <h1 class="v2-title" style="margin-top:6px">Campaigns</h1>
+          </div>
+          <div class="v2-head__actions"><a class="dp-btn dp-btn--primary" href="compose.html"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</a></div>
+        </div>
+        <p class="v2-answer v2-answer--live"><i aria-hidden="true"></i><span>One campaign is sending now, one starts on Monday, and one draft is waiting for your review. <small>Everything else is finished. The last one reached 98.7% of its messages and nobody got anything twice.</small></span></p>
+      </header>
+
+      <section class="dp-card v2-card" aria-labelledby="todo-h" style="margin-bottom:16px">
+        <div class="v2-card__h"><h2 id="todo-h">Needs you</h2><span class="v2-card__aside">2 things · <span class="v2-ex">example</span></span></div>
+        <ul class="v2-next">
+          <li>
+            <div><b lang="tr">Yeni üyelere hoş geldin</b><small>Claude's draft is ready: 412 people, email only, in Turkish and English. Review the messages, then sign off.</small></div>
+            <a class="dp-btn dp-btn--secondary dp-btn--sm" href="review.html">Review the draft<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></a>
+          </li>
+          <li>
+            <div><b lang="tr">Kış koleksiyonu duyurusu</b><small>Didn't start: customer data was unreachable when you signed off. <b style="display:inline">Nothing was sent.</b> Sign off again when you're ready.</small></div>
+            <a class="dp-btn dp-btn--secondary dp-btn--sm" href="states.html#crm-down">See what happened</a>
+          </li>
+        </ul>
+        <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+          <div class="v2-ev__body">
+            <p>"Needs you" = a draft with an audience and no compose in progress, or a failed campaign. One predicate, the same one the built app uses (<code>views/campaigns/rows.ts</code>). A failure reason is shown in words from its code (<code>crm_unavailable</code> → "customer data was unreachable").</p>
+            <p class="v2-src">Source: <code>GET /v1/campaigns</code> → <code>status</code>, <code>has_rule</code>, <code>composing</code>, <code>failure_reason</code>, <code>channels</code></p>
+          </div>
+        </details>
+      </section>
+
+      <section aria-label="At a glance" style="margin-bottom:20px">
+        <div class="v2-figs">
+          <div class="v2-fig v2-fig--sms"><span class="v2-fig__label">Sending now</span><span class="v2-fig__value">1</span><span class="v2-fig__sub" lang="tr">Doğum günü hediye çeki · 62% <span class="v2-ex">example</span></span></div>
+          <div class="v2-fig v2-fig--email"><span class="v2-fig__label">Scheduled <span class="v2-new">New · scheduling</span></span><span class="v2-fig__value">1</span><span class="v2-fig__sub">Mon 1 Dec, 10:00 <span class="v2-ex">example</span></span></div>
+          <div class="v2-fig v2-fig--leaf"><span class="v2-fig__label">Delivered, last 7 days</span><span class="v2-fig__value">98.7<small>%</small></span><span class="v2-fig__sub">1,833 of 1,858 messages · 1 campaign</span></div>
+          <div class="v2-fig v2-fig--ink"><span class="v2-fig__label">Sent twice to the same person</span><span class="v2-fig__value"><span data-dp-circle>0</span></span><span class="v2-fig__sub">checked at the providers, every campaign</span></div>
+        </div>
+        <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+          <div class="v2-ev__body">
+            <p>Delivered % = delivered ÷ (delivered + not delivered) over campaigns that finished in the last 7 days. "Sent twice" is not our own count: the SMS and email services report <code>duplicate_recipients</code> per campaign, measured on their side.</p>
+            <p class="v2-src">Source: <code>GET /v1/campaigns</code> → <code>totals</code> · <code>GET /v1/campaigns/{id}/provider-stats</code> → <code>sms.duplicate_recipients</code>, <code>email.duplicate_recipients</code></p>
+            <p class="v2-pill-row"><span class="dp-health dp-health--up">customer data <b>up</b></span><span class="dp-health dp-health--mock">sms-service <b>mock</b></span><span class="dp-health dp-health--mock">email-service <b>mock</b></span><span class="dp-health dp-health--up">queue <b>0 jobs</b></span><a href="system.html">Health</a></p>
+          </div>
+        </details>
+      </section>
+
+      <div class="dp-row" style="margin-bottom:12px;justify-content:space-between">
+        <div class="dp-filter" role="group" aria-label="Show campaigns">
+          <button type="button" aria-pressed="true">All <b>5</b></button><button type="button" aria-pressed="false">Needs you <b>2</b></button><button type="button" aria-pressed="false">Sending <b>1</b></button><button type="button" aria-pressed="false">Scheduled <b>1</b></button><button type="button" aria-pressed="false">Finished <b>1</b></button>
+        </div>
+        <div style="flex:1 1 220px;max-width:320px"><label class="dp-sr" for="q">Search campaigns</label><input class="dp-input" type="search" id="q" placeholder="Search campaigns"></div>
+      </div>
+
+      <div class="v2-rows" role="table" aria-label="Campaigns, most recent first">
+        <div class="v2-row v2-row--head" role="row"><span role="columnheader">Campaign</span><span role="columnheader">Status</span><span role="columnheader">Who</span><span role="columnheader">Result</span><span role="columnheader"><span class="dp-sr">Action</span></span></div>
+
+        <div class="v2-row" role="row">
+          <div class="v2-row__name" role="cell"><a href="live.html" lang="tr">Doğum günü · %15 hediye çeki</a><small>SMS and email · Turkish <span class="v2-ex">example</span></small></div>
+          <div role="cell"><span class="dp-status dp-status--sending">Sending · 62%</span><small>about 7 seconds left</small></div>
+          <div role="cell">964 people</div>
+          <div class="v2-row__result" role="cell"><div class="v2-compo" style="height:8px" aria-hidden="true"><i class="is-del" style="flex:55"></i><i class="is-und" style="flex:1"></i><i class="is-wait" style="flex:38"></i></div><small>1,021 of 1,640 messages sent so far</small></div>
+          <div class="v2-row__act" role="cell"><a class="dp-btn dp-btn--secondary dp-btn--sm" href="live.html">Watch</a></div>
+        </div>
+
+        <div class="v2-row" role="row">
+          <div class="v2-row__name" role="cell"><a href="approve.html" lang="tr">Ankara mağaza açılışı</a><small>SMS and email · Turkish and English <span class="v2-new">New</span></small></div>
+          <div role="cell"><span class="dp-status dp-status--scheduled">Scheduled</span><small>Mon 1 Dec, 10:00 (Istanbul)</small></div>
+          <div role="cell">≈ 2,140 people<small>estimate · re-counted at 10:00</small></div>
+          <div class="v2-row__result" role="cell"><small>Not started. You can change or cancel it until 10:00.</small></div>
+          <div class="v2-row__act" role="cell"><a class="dp-btn dp-btn--danger dp-btn--sm" href="states.html#scheduled">Cancel schedule</a></div>
+        </div>
+
+        <div class="v2-row" role="row">
+          <div class="v2-row__name" role="cell"><a href="review.html" lang="tr">Yeni üyelere hoş geldin</a><small>Email · Turkish and English <span class="v2-ex">example</span></small></div>
+          <div role="cell"><span class="dp-status dp-status--draft">Draft</span><small>ready for your review</small></div>
+          <div role="cell">412 people</div>
+          <div class="v2-row__result" role="cell"><small>Not sent yet</small></div>
+          <div class="v2-row__act" role="cell"><a class="dp-btn dp-btn--primary dp-btn--sm" href="review.html">Review</a></div>
+        </div>
+
+        <div class="v2-row" role="row">
+          <div class="v2-row__name" role="cell"><a href="report.html" lang="tr">İstanbul sepet hatırlatması · %30 indirim</a><small>SMS and email · Turkish</small></div>
+          <div role="cell"><span class="dp-status dp-status--completed">Finished</span><small>today 11:20 · took 19 s</small></div>
+          <div role="cell">1,148 people</div>
+          <div class="v2-row__result" role="cell"><div class="v2-compo" style="height:8px" aria-hidden="true"><i class="is-del" style="flex:1833"></i><i class="is-und" style="flex:25"></i></div><small><b>98.7%</b> delivered · 25 didn't arrive</small></div>
+          <div class="v2-row__act" role="cell"><a class="dp-btn dp-btn--secondary dp-btn--sm" href="report.html">Report</a></div>
+        </div>
+
+        <div class="v2-row" role="row">
+          <div class="v2-row__name" role="cell"><a href="states.html#crm-down" lang="tr">Kış koleksiyonu duyurusu</a><small>Email · Turkish <span class="v2-ex">example</span></small></div>
+          <div role="cell"><span class="dp-status dp-status--failed">Didn't start</span><small>customer data unreachable</small></div>
+          <div role="cell">≈ 3,020 people</div>
+          <div class="v2-row__result" role="cell"><small>Nothing was sent</small></div>
+          <div class="v2-row__act" role="cell"><a class="dp-btn dp-btn--secondary dp-btn--sm" href="approve.html">Sign off again</a></div>
+        </div>
+      </div>
+      <details class="v2-ev"><summary>How we know <span>technical</span></summary>
+        <div class="v2-ev__body">
+          <p>Each row is one campaign summary. The bar is delivered / not delivered / still in flight, from the per-state totals. "About 7 seconds left" = messages still queued ÷ the channel's paced rate (90/s per channel, from <code>/v1/app</code> <code>pacing</code>).</p>
+          <p class="v2-src">Source: <code>GET /v1/campaigns</code> → <code>name</code>, <code>status</code>, <code>audience.total</code>, <code>totals.{delivered,undelivered,failed,skipped,queued,sending,accepted}</code>, <code>channels</code>, <code>updated_at</code> · <code>GET /v1/app</code> → <code>pacing.target_*_per_sec</code></p>
+        </div>
+      </details>
+      <span class="v2-nb">The list needs <b>languages</b> (which copy languages a campaign uses) and <b>scheduled_for</b> on each summary, plus the <code>scheduled</code> status and <code>POST /v1/campaigns/{id}/schedule/cancel</code>. All part of the approved scheduling and language work. Size: S once those features exist.</span>
+
+      <p class="v2-footnote">v2 mock · Daylight Press · Campaigns · static prototype, not the working app. Real numbers come from the demo run of 2026-11-28; anything marked <span class="v2-ex">example</span> is illustrative, and <span class="v2-nbtag">Needs backend</span> marks data the API can't give yet.</p>
+    </main>
+  </div>
+</div>
+<script src="motion.js"></script>
+<script src="v2.js"></script>
+</body>
+</html>
