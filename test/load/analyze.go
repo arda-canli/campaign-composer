@@ -153,6 +153,7 @@ type killOutcome struct {
 	NotSent             float64            `json:"sender_not_sent_total,omitempty"`
 	ChannelPaused       float64            `json:"sender_channel_paused_total,omitempty"`
 	PausedSamples       int                `json:"samples_with_the_channel_paused,omitempty"`
+	BreakerPauses       float64            `json:"sender_breaker_pauses_total,omitempty"`
 	RiverAttemptMax     int                `json:"river_send_job_attempt_max_on_the_channel,omitempty"`
 	OtherRateInOutage   float64            `json:"other_channel_rate_during_the_outage_per_s,omitempty"`
 	OtherBaseline       float64            `json:"other_channel_pre_kill_median_per_s,omitempty"`
@@ -252,16 +253,11 @@ func (h *harness) analyze(ctx context.Context, r *campaignRun, samples []sample,
 	// ---- the campaign finished ------------------------------------------------
 	cs.add("F4.completed", "the campaign reached `completed` (not failed, not stuck)", d.Status == "completed", "status %q", d.Status)
 
-	// The pacer's second look at the clock, measured under the run's own load:
-	// the sender-side bound allows for exactly this round trip.
+	// The round trip of the pacer's second look is information only since the
+	// pacer counts from the moment it asks (F1): the bound has no rtt term.
 	res.RTT = r.rttReport
-	rtt := pacer.DefaultRereadRTT
-	if res.RTT.Samples > 0 {
-		rtt = res.RTT.P99()
-	}
 	headroom := headroomOf(sc.Env)
-	bound := pacer.MaxStartsPerWindow(sc.Cap, headroom, pacer.DefaultLateTolerance, rtt)
-	boundAtMax := pacer.MaxStartsPerWindow(sc.Cap, headroom, pacer.DefaultLateTolerance, max(res.RTT.Max(), rtt))
+	bound := pacer.MaxStartsPerWindow(sc.Cap, headroom, pacer.DefaultLateTolerance)
 	wdelta, wreset := diffMetrics(r.before["worker"], r.after["worker"])
 
 	var totalAccepted int64
@@ -318,17 +314,10 @@ func (h *harness) analyze(ctx context.Context, r *campaignRun, samples []sample,
 
 		cr.SenderBound = bound
 		cr.WinBound = measure.SlidingWindow(d.ChannelAttempts[ch], time.Second, bound)
-		cs.add("S1.sender-bound."+ch, ch+": the busiest sliding second of request starts is within the bound the pacer's arithmetic gives (pacer.MaxStartsPerWindow: ceil((1 s + tolerance + rtt) / step) + 1), with the rtt measured under this run's load",
+		cs.add("S1.sender-bound."+ch, ch+": the busiest sliding second of request starts is within the bound the pacer's arithmetic gives (pacer.MaxStartsPerWindow: ceil((1 s + tolerance) / step) + 1; there is no round-trip term since the reference is taken before the re-read)",
 			cr.WinBound.Over == 0 && cr.WinBound.Max > 0,
-			"busiest %d, bound %d (margin %d); %d of %d windows over the bound; rate %d at %.0f%% headroom, tolerance %s, rtt p99 %.2f ms over %d probe samples (with the worst sample, %.2f ms, the bound would be %d)",
-			cr.WinBound.Max, bound, bound-cr.WinBound.Max, cr.WinBound.Over, cr.WinBound.Windows, sc.Cap, headroom*100, pacer.DefaultLateTolerance, rtt.Seconds()*1000, res.RTT.Samples, res.RTT.MaxMS, boundAtMax)
-
-		// The bound with the worst re-read round trip the probe saw: the bound is
-		// a function of the round trip of the request that happened to be slowest,
-		// so the p99 above is the specified check and this is the honest one.
-		cs.add("S1.sender-bound-worst."+ch, ch+": the same, with the worst re-read round trip the probe measured in the run instead of its p99",
-			cr.WinAtt.Max <= boundAtMax && cr.WinAtt.Max > 0,
-			"busiest %d, bound at the worst sample (%.2f ms) %d (margin %d)", cr.WinAtt.Max, res.RTT.MaxMS, boundAtMax, boundAtMax-cr.WinAtt.Max)
+			"busiest %d, bound %d (margin %d); %d of %d windows over the bound; rate %d at %.0f%% headroom, tolerance %s; for information, the re-read round trip seen by the probe: p99 %.2f ms, worst %.2f ms over %d samples",
+			cr.WinBound.Max, bound, bound-cr.WinBound.Max, cr.WinBound.Over, cr.WinBound.Windows, sc.Cap, headroom*100, pacer.DefaultLateTolerance, res.RTT.P99MS, res.RTT.MaxMS, res.RTT.Samples)
 
 		// ---- the guard's counters -------------------------------------------------
 		const stall = 100 * time.Millisecond

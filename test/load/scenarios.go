@@ -436,10 +436,10 @@ func (c *cli) ctlBreach(ctx context.Context) error {
 		return err
 	}
 	cr := judgeControl("breach", "SMS_RATE_PER_SEC=130 on the worker while the harness asserts a cap of 100",
-		cs, []string{"S1.provider.channel.sms", "S1.provider.recomputed.sms", "S1.attempts.sms", "S1.sender-bound.sms", "S1.sender-bound-worst.sms"},
+		cs, []string{"S1.provider.channel.sms", "S1.provider.recomputed.sms", "S1.attempts.sms", "S1.sender-bound.sms"},
 		// The email channel is untouched: its S1 checks must still pass, or the
 		// detector is just failing everything.
-		[]string{"S1.provider.channel.email", "S1.provider.recomputed.email", "S1.attempts.email", "S1.sender-bound.email", "S1.sender-bound-worst.email", "S2.duplicates.sms", "F4.terminal.sms"})
+		[]string{"S1.provider.channel.email", "S1.provider.recomputed.email", "S1.attempts.email", "S1.sender-bound.email", "S2.duplicates.sms", "F4.terminal.sms"})
 	if c.raw {
 		// What an operator sees when the cap is breached: the plain failure.
 		var fs []string

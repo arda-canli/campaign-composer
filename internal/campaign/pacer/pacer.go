@@ -84,9 +84,15 @@
 // skew still cannot matter.
 //
 // What that buys is arithmetic, not a margin: every send starts between its
-// slot and the slot plus the tolerance plus the round trip of the look, and the
-// slots are one interval apart, so a sliding second holds at most
-// MaxStartsPerWindow starts (94 at the defaults) whatever the database does.
+// slot and the slot plus the tolerance, and the slots are one interval apart,
+// so a sliding second holds at most MaxStartsPerWindow starts (94 at the
+// defaults) whatever the database does. The local reference of the lateness is
+// the moment the look was started, not the moment its answer arrived: the
+// database's reading lies between the two, so the estimate errs late and never
+// early, and the time the query took (the network, a starved scheduler) is
+// counted as lateness instead of being a term the bound would have to assume.
+// The one residual is the code between the guard's check and the first byte of
+// the request, which does no I/O.
 // What happens between the start of the request and its arrival at the
 // provider is not ours to bound; that is what the headroom is left for.
 //
@@ -516,13 +522,18 @@ func (p *Pacer) attempt(ctx context.Context, ch domain.Channel) (slot Slot, snoo
 		}
 	}
 
+	// Taken before the question is asked, not when the answer is in. The
+	// database reads its clock somewhere between the two, so the lateness
+	// measured below was true at some local moment at or after rereadAt, never
+	// before it. Counting from here can only overestimate how late a send is,
+	// whatever the network, the scheduler or the garbage collector do in
+	// between; counting from the answer would leave all of that out (F1 in
+	// docs/load-testing.md: 98 starts in a second against a bound of 95).
+	rereadAt := p.clock.Now()
 	until, now, err := p.reread(ctx, ch, a.Slot)
 	if err != nil {
 		return Slot{}, 0, false, err
 	}
-	// Taken as soon as the answer is in: this is the local reading that goes
-	// with the lateness measured below.
-	rereadAt := p.clock.Now()
 	// A pause decides before lateness: a paused channel is snoozed whatever
 	// the clock says, and its slot is not a late one.
 	if until.After(now) {

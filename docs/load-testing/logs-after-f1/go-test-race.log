@@ -1,0 +1,55 @@
+ok  	github.com/arda-canli/campaign-composer/cmd/app	98.627s
+ok  	github.com/arda-canli/campaign-composer/cmd/crm	9.823s
+ok  	github.com/arda-canli/campaign-composer/cmd/provider	10.846s
+ok  	github.com/arda-canli/campaign-composer/internal/auth	4.099s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign	17.111s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/api	96.314s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/approval	59.972s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/callbacks	9.176s
+?   	github.com/arda-canli/campaign-composer/internal/campaign/campaigntest	[no test files]
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/completer	4.525s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/domain	1.480s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/live	16.774s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/pacer	30.174s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/queue	17.822s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/reconciler	22.477s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/sender	60.236s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/store	109.484s
+ok  	github.com/arda-canli/campaign-composer/internal/composer	3.667s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/eval	4.473s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/jsonscan	1.551s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/llm	1.467s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/llm/anthropic	3.840s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/llm/anthropic/anthropictest	2.070s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/llm/demo	1.999s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/proposal	1.569s
+ok  	github.com/arda-canli/campaign-composer/internal/composer/runner	24.048s
+ok  	github.com/arda-canli/campaign-composer/internal/content	2.179s
+ok  	github.com/arda-canli/campaign-composer/internal/crm	2.292s
+ok  	github.com/arda-canli/campaign-composer/internal/crm/api	14.975s
+?   	github.com/arda-canli/campaign-composer/internal/crm/apitest	[no test files]
+?   	github.com/arda-canli/campaign-composer/internal/crm/contract	[no test files]
+?   	github.com/arda-canli/campaign-composer/internal/crm/crmtest	[no test files]
+ok  	github.com/arda-canli/campaign-composer/internal/crm/seed	11.120s
+ok  	github.com/arda-canli/campaign-composer/internal/crm/segmentsql	2.937s
+ok  	github.com/arda-canli/campaign-composer/internal/crm/store	10.286s
+ok  	github.com/arda-canli/campaign-composer/internal/crmclient	4.965s
+ok  	github.com/arda-canli/campaign-composer/internal/messaging/contract	1.440s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/clock	1.386s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/config	1.409s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/health	1.550s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/httpx	1.706s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/logging	1.771s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/metrics	1.818s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/postgres	6.565s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/postgres/pgtest	2.263s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/retry	1.641s
+ok  	github.com/arda-canli/campaign-composer/internal/platform/service	3.531s
+?   	github.com/arda-canli/campaign-composer/internal/platform/service/servicetest	[no test files]
+ok  	github.com/arda-canli/campaign-composer/internal/provider	31.516s
+?   	github.com/arda-canli/campaign-composer/internal/provider/providertest	[no test files]
+ok  	github.com/arda-canli/campaign-composer/internal/providerclient	4.495s
+ok  	github.com/arda-canli/campaign-composer/internal/segment	1.662s
+ok  	github.com/arda-canli/campaign-composer/internal/signing	1.383s
+ok  	github.com/arda-canli/campaign-composer/test/load/measure	2.181s
+ok  	github.com/arda-canli/campaign-composer/test/load/viewer	1.748s

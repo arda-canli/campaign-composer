@@ -1,0 +1,45 @@
+06:12:28 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1])
+06:13:44 reset: up in 1m14s
+06:13:45 clock: VM minus host = 72ms (best round trip 163ms)
+06:13:50 warmup-r2 run 1: campaign 01a22025-129a-7dd8-b406-68275eef9173, audience 1473 customers, 1185 by SMS, 1041 by email
+06:13:51 warmup-r2 run 1: approved
+06:14:16 warm-up campaign 01a22025-129a-7dd8-b406-68275eef9173 done
+06:14:16 r2 run 1: campaign 01a22025-7a22-77bc-accd-e9bdd2a3f0d5, audience 73359 customers, 59119 by SMS, 51762 by email
+06:14:17 r2 run 1: approved
+06:17:34 r2 run 1: consent withdrawn for 614 customers (300 head of the queue, 314 random) in 966ms; failures 0
+06:25:51   ok   F4.completed                       status "completed"
+06:25:51   ok   F4.terminal.sms                    audience 59119, states map[delivered:58089 skipped:470 undelivered:560], in flight 0
+06:25:51   ok   S1.provider.channel.sms            max_in_any_second 94 (cap 100, margin 6), over 59834 stored messages
+06:25:51   ok   S1.provider.recomputed.sms         0 of 58649 sliding windows over 100; busiest 94 (margin 6)
+06:25:51   ok   S1.provider.campaign.sms           provider 94 (cap 100), recomputed 94, on 58649 rows
+06:25:51   ok   S1.attempts.sms                    0 of 58650 sliding windows over 100; busiest 93 (margin 7)
+06:25:51   ok   S1.sender-bound.sms                busiest 93, bound 94 (margin 1); 0 of 58650 windows over the bound; rate 100 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 4.60 ms, worst 40.25 ms over 15933 samples
+06:25:51   ok   G.guard.sms                        verdict acted: pacer_late_slots_total 1145, sender_post_commit_late_total 781, longest silence between starts 865 ms (stall = 100 ms)
+06:25:51   ok   S2.duplicates.sms                  accepted 58649, duplicate_recipients 0, max_per_recipient 1
+06:25:51   ok   S2.reconcile.sms                   provider rows 58649 (stats say 58649); matched 58649; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+06:25:51   ok   S2.exact.sms                       app 58649, provider 58649
+06:25:51   FAIL R2.clean.sms                       rate_limited {Limiter:1 Random:0}, faults {FiveXX:0 AckLost:0}
+06:25:51   ok   F4.terminal.email                  audience 51762, states map[delivered:50897 skipped:383 undelivered:482], in flight 0
+06:25:51   ok   S1.provider.channel.email          max_in_any_second 93 (cap 100, margin 7), over 52420 stored messages
+06:25:51   ok   S1.provider.recomputed.email       0 of 51379 sliding windows over 100; busiest 93 (margin 7)
+06:25:51   ok   S1.provider.campaign.email         provider 93 (cap 100), recomputed 93, on 51379 rows
+06:25:51   ok   S1.attempts.email                  0 of 51380 sliding windows over 100; busiest 93 (margin 7)
+06:25:51   ok   S1.sender-bound.email              busiest 93, bound 94 (margin 1); 0 of 51380 windows over the bound; rate 100 at 10% headroom, tolerance 30ms; for information, the re-read round trip seen by the probe: p99 4.60 ms, worst 40.25 ms over 15933 samples
+06:25:51   ok   G.guard.email                      verdict acted: pacer_late_slots_total 1116, sender_post_commit_late_total 733, longest silence between starts 864 ms (stall = 100 ms)
+06:25:51   ok   S2.duplicates.email                accepted 51379, duplicate_recipients 0, max_per_recipient 1
+06:25:51   ok   S2.reconcile.email                 provider rows 51379 (stats say 51379); matched 51379; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 0
+06:25:51   ok   S2.exact.email                     app 51379, provider 51379
+06:25:51   FAIL R2.clean.email                     rate_limited {Limiter:1 Random:0}, faults {FiveXX:0 AckLost:0}
+06:25:51   ok   S2.sum.sms                         channel-wide 59834, sum over 2 campaigns 59834
+06:25:51   ok   S2.sum.email                       channel-wide 52420, sum over 2 campaigns 52420
+06:25:51   ok   A2.withdrawn.sms                   581 withdrawn on this channel: map[sent_before_withdrawal:111 skipped_clean:470]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+06:25:51   ok   A2.withdrawn.email                 542 withdrawn on this channel: map[sent_before_withdrawal:159 skipped_clean:383]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms
+06:25:51   ok   A2.withdrawn.all                   614 patched, 0 failed, read back withdrawn: true
+06:25:51   ok   A2.untouched                       0 other consent rows changed since the approval
+06:25:51   ok   A2.approval.sms                    58649 rows checked, 0 without consent []
+06:25:51   ok   A2.approval.email                  51379 rows checked, 0 without consent []
+06:25:51 r2 run 1: ASSERTION FAILED
+load: ASSERTIONS FAILED:
+  run 1: R2.clean.sms: rate_limited {Limiter:1 Random:0}, faults {FiveXX:0 AckLost:0}
+  run 1: R2.clean.email: rate_limited {Limiter:1 Random:0}, faults {FiveXX:0 AckLost:0}
+exit status 1

@@ -235,8 +235,10 @@ func (h *harness) checkProviderOutage(ctx context.Context, r *campaignRun, d *ca
 			}
 		}
 		out.PausedSamples = pausedSamples
-		cs.add("R5.breaker."+ch, ch+": the sender saw the outage as not-sent calls (sender_not_sent_total) and the channel was paused (channel_throttle.paused_until in the future in the samples taken from the kill to 15 s after the restart)",
-			out.NotSent > 0 && pausedSamples > 0, "sender_not_sent_total %.0f; %d samples with the channel paused; sender_channel_paused_total %.0f (it counts 429 pauses only)", out.NotSent, pausedSamples, out.ChannelPaused)
+		out.BreakerPauses = delta[`sender_breaker_pauses_total{channel="`+ch+`"}`]
+		cs.add("R5.breaker."+ch, ch+": the sender saw the outage as not-sent calls (sender_not_sent_total), the breaker paused the channel (sender_breaker_pauses_total) and the database's flag showed it (channel_throttle.paused_until in the future in the samples taken from the kill to 15 s after the restart)",
+			out.NotSent > 0 && out.BreakerPauses > 0 && pausedSamples > 0,
+			"sender_not_sent_total %.0f; sender_breaker_pauses_total %.0f; %d samples with the channel paused; sender_channel_paused_total %.0f (429 pauses only)", out.NotSent, out.BreakerPauses, pausedSamples, out.ChannelPaused)
 
 		queue := "send_" + ch
 		seen := 0

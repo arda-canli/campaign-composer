@@ -1,13 +1,13 @@
-# Load proof (T12a, re-run T12a-2 after the fix)
+# Load proof (T12a, re-runs T12a-2 and T12a-3)
 
 The real `docker compose` stack, driven through nginx at the spec's own limit, with the assertions written as code. The harness is `test/load/` (Go, build tag `load`, never part of `make test`); it exits non-zero when a property is violated, and everything it measured is under `docs/load-testing/`.
 
-**The story in three steps.** The first runs (2026-11-27, kept in full as Part B and in `docs/load-testing/before/`) found two S1 defects: a stall of the whole system pushed 101-102 messages into one second (D1), and a provider outage released a burst of 141 (D2). The fix (T18, D-022: a send-time guard that gives up a late slot right before the call, and an outage breaker that stops sending into a service that is not answering) merged on 2026-11-28. This document, Part A, is the full-size evidence on the fixed code: the same harness, plus the assertions D-022 promised.
+**The story in four steps.** The first runs (2026-11-27, kept in full as Part B and in `docs/load-testing/before/`) found two S1 defects: a stall of the whole system pushed 101-102 messages into one second (D1), and a provider outage released a burst of 141 (D2). The fix (T18, D-022: a send-time guard that gives up a late slot right before the call, and an outage breaker that stops sending into a service that is not answering) merged on 2026-11-28. This document, Part A, is the full-size evidence on the fixed code: the same harness, plus the assertions D-022 promised. That evidence (T12a-2) found a third problem: the derived sender-side bound did not hold under host CPU starvation (F1). The pacer was changed (the local reference of the lateness is taken before the re-read query, so the bound has no round-trip term), and R3, R5 and R2 were re-run on it (T12a-3, section 5.8): the sender's busiest window was 93 in all 6 runs, against the bound of 94.
 
 **Read this first.**
 
 - **S1 held in every full-size run on the fixed code.** 9 runs (3 clean, 2 with faults, 3 with a crash, 1 with 990 viewers), 906,383 messages stored at the provider: **0 of 906,383 sliding one-second windows at the provider held more than 100, the busiest held 97** (margin 3); the sender's own request starts: 0 of 911,464 over 100, busiest 98. In the first runs the clean runs alone had windows of 102 and 101. After a provider outage the provider's busiest second was 93 (the first runs' small probe: 141).
-- **The derived sender-side bound did not hold in 2 of the 9 runs.** `pacer.MaxStartsPerWindow` gives 95 at the measured re-read round trip (p99 about 5 ms); the sender's request starts reached **98** in one R3 run (email) and **97** in the R5 api-kill run (both channels). Both are under the cap of 100 and the provider's own windows stayed at 97 or less, so S1 itself held, but "at most about 94 by construction" is not true under host CPU starvation. Cause and a one-line fix are proposed in finding F1; the claim in section 7 is worded to match what was measured.
+- **The derived sender-side bound failed in 2 of the first 9 full-size runs (T18, before F1), and was fixed.** With the p99 re-read round trip (about 5 ms) `pacer.MaxStartsPerWindow` gave 95; the sender's request starts reached **98** in one R3 run (email) and **97** in the R5 api-kill run (both channels). The cap held, but "at most about 94 by construction" was not true under host CPU starvation. F1's fix (section 6) takes the pacer's local reference before the re-read query, so the time the query took is counted as lateness and the bound loses its round-trip term: **94 at the defaults**. After it, in 6 full-size runs (R3 x2, R5 SMS-service and api kills, R2 x2; 579,626 messages), **the sender's busiest sliding second was 93, 0 of 584,704 windows over 94**, and the provider's busiest was 95, even though the probe saw re-read round trips of up to 135 ms (which would have put the old bound above 100).
 - **Everything else that was asserted held:** nobody was messaged twice (0 duplicates at the provider, at most 1 message per recipient, for 906,383 messages); every message ended in one final state; every provider row reconciles with a message of its campaign; the outage breaker did its work (the SMS service killed for 10 s: 5 not-sent calls instead of the 133 requests that hung in the first runs' small probe, the channel paused, no River job above its first attempt, 0 messages failed, the email channel kept 89/s against its median of 90/s); consent withdrawn mid-send was honoured (9,010 withdrawals judged, 0 violations of the 1500 ms grace; the longest lag 534 ms), though the grace had to be widened from 700 ms (F2).
 - **The guard is not decoration:** in the three clean runs it gave up 7,359 late slots and re-took 4,009 stale sends (both channels, 3 runs). Whole-system silences of 0.3-0.5 s between request starts happened on both channels at the same instant in every run, and S1 still held.
 - **What it costs:** about 2-3% of throughput (mean 86.3 / 86.7 / 88.1 messages/s against 89.1-89.7 before) because late slots are given up.
@@ -21,6 +21,7 @@ The real `docker compose` stack, driven through nginx at the spec's own limit, w
 | **R3 faults** | The same under 3% 503, 1% lost acknowledgement, 0.2% random 429 and an SMS mock limit below the pacer's target (real 429s, channel pauses) | about 70,000 messages per run, 2 runs | 1 of 2; one run failed the sender-bound assertion (F1) |
 | **R5 chaos** | SIGKILL of the worker, the SMS service, and the api mid-send, 10 s down each | about 110,000 messages, one run per target | 2 of 3; the api-kill run failed the sender-bound assertion (F1) |
 | **R6 viewers** | 990 live viewers and 20 concurrent compose runs beside a send | about 110,000 messages | every assertion held |
+| **After F1 (T12a-3)** | The same, on the pacer with the local reference taken before the re-read (section 5.8) | R3 x2, R5 kill SMS service and api, R2 x2 | 5 of 6 runs held every assertion; the others: r2 run 1: R2.clean.sms, R2.clean.email (F6: the mock's own limiter, not S1/S2/A2); sender windows at most 93 against a bound of 94 in all |
 | T12b (R1, R4) | The provider alone and rates above the cap | | not this task |
 
 Requirements: S1, S2, A2, F4/F5, T1, D-020, D-022.
@@ -31,7 +32,7 @@ Same machine and stack as the first runs (Part B, B2): a MacBook (Apple M1 Pro, 
 
 What is different from the first runs:
 
-- **The code.** Commit `b226ec9` of branch `task/T12a2` (T18 merged), app image `sha256:8f7d5bb3...`; the harness changes of this task are uncommitted on top (`git.dirty` in `environment.json` only watches the product's paths). `environment-<run>.json` has the images, digests, Postgres settings and seeds of each stack.
+- **The code.** The T12a-2 runs: commit `b226ec9` of branch `task/T12a2` (T18 merged), app image `sha256:8f7d5bb3...`. The T12a-3 runs (`after-f1/`): the same plus the pacer change of F1 and the breaker-pause metric of F4, uncommitted, image in `after-f1/environment-*.json`; the harness changes of this task are uncommitted on top (`git.dirty` in `environment.json` only watches the product's paths). `environment-<run>.json` has the images, digests, Postgres settings and seeds of each stack.
 - **Postgres** now runs with `max_wal_size=4GB` and `checkpoint_timeout=15min` (D-022's hygiene; before: 1GB and 5min). Both are recorded in `environment.json`. The server log is searched for "checkpoints are occurring too frequently" after every run (section 5.1).
 - **A round-trip probe** runs beside every campaign (section 3).
 - **The consent grace G is 1,500 ms**, not 700 ms (section 5.7).
@@ -42,6 +43,8 @@ What is different from the first runs:
 Everything in Part B, B3 still applies (two S1 series, sliding windows, nothing passes vacuously, consent as a real test). New in this re-run:
 
 **S1 has a third series: the sender-side bound (`S1.sender-bound.<channel>`).** The busiest sliding second of `message_attempts.started_at` must not exceed `pacer.MaxStartsPerWindow(rate, headroom, DefaultLateTolerance, rtt)` = `ceil((1 s + 30 ms + rtt) / step) + 1`, with the step 11.112 ms (a cap of 100, 10% headroom): **95 for an rtt of 3-6 ms**. The `rtt` is the one thing the formula leaves to measurement: the time between the database's clock reading in the pacer's second look and the worker's own timestamp after the answer arrives. The harness measures it with a probe: the pacer's exact `stateSQL` statement, run by `pgbench` at 25/s in 10 s bursts from a throwaway container on the backend network (so the request crosses the bridge as the worker's does), over the whole run, 15,448 / 16,227 / 17,986 samples per run. The bound is judged at its **p99** (the specified check; p99 was 4.4-5.4 ms in every run) and, as an extra check added after F1 (`S1.sender-bound-worst`, in the R6 and later runs; computed from the summaries for the earlier ones), at the **worst sample** of the run. The probe is an approximation of the worker's own round trip: it does not see the worker's goroutine scheduling or the worker's pool (F1).
+
+**Since F1's fix (T12a-3)** the bound has no round-trip term: `S1.sender-bound` compares the busiest window of request starts with `pacer.MaxStartsPerWindow(rate, headroom, tolerance)` = `ceil((1 s + tolerance) / step) + 1` = **94** at the defaults, and `S1.sender-bound-worst` is gone. The pgbench probe still runs and is reported (`pacer_reread_round_trip`), for information only. R5 on a provider additionally requires `sender_breaker_pauses_total` > 0 (F4), beside the `paused_until` samples.
 
 **The guard's counters** (`pacer_late_slots_total`, `sender_post_commit_late_total`, from the worker's `/metrics` before and after each run) are reported per channel. In a clean run (`G.guard.<channel>`) a silence of 100 ms or more between request starts (the first and last 3 s left out) with both counters at zero would fail: the stall would not be explained by the guard. A run with no stall and no counter would say "not exercised"; none did.
 
@@ -217,9 +220,9 @@ Each target runs on its own fresh stack (the provider's lifetime counters start 
 | messages `sending` / River jobs running at the kill | 0 / 112 | 7 / 127 | 0 / 178 |
 | service down (kill to start command returned, s) | 12.5 | 11.1 | 12.7 |
 | sms: provider busiest 1 s window (cap 100) | 94 | 93 | 97 |
-| sms: sender busiest window / bound at the p99 rtt | 93 / 95 | 93 / 95 | 97 / 95 |
+| sms: sender busiest window / bound | 93 / 95 | 93 / 95 | 97 / 95 |
 | email: provider busiest 1 s window (cap 100) | 93 | 94 | 97 |
-| email: sender busiest window / bound at the p99 rtt | 93 / 95 | 93 / 95 | 97 / 95 |
+| email: sender busiest window / bound | 93 / 95 | 93 / 95 | 97 / 95 |
 | duplicates at the provider (both channels) | 0 | 0 | 0 |
 | messages `failed` / `status_unknown` | 0 / 0 | 0 / 0 | 0 / 0 |
 | recovery: kill to throughput back at 80% of the pre-kill median, sustained 5 s (s), SMS / email | 13.3 / 13.3 | 16.7 / n/a | n/a / n/a |
@@ -227,6 +230,7 @@ Each target runs on its own fresh stack (the provider's lifetime counters start 
 | River send jobs rescued after the kill | 10 | 0 | 0 |
 | `reconcile:*` delivery events | 0 | 0 | 0 |
 | breaker: `sender_not_sent_total` (SMS) | - | 5 | - |
+| breaker: `sender_breaker_pauses_total` (SMS) | - | - | - |
 | breaker: samples with the SMS channel paused (every 1.5 s) | - | 11 | - |
 | highest River attempt on the SMS queue | - | 1 | - |
 | email rate during the outage window / its pre-kill median (/s) | - | 88.9 / 90 | - |
@@ -302,22 +306,27 @@ Each target runs on its own fresh stack (the provider's lifetime counters start 
 
 ### 5.5 S1 before and after
 
-Every full-size run of both series. "Before" is the first runs (the code before T18); the bound columns are computed from each run's probe (`pacer.MaxStartsPerWindow` at the p99 and at the worst re-read round trip).
+Every full-size run of both series. "Before the fix" is the first runs (the code before T18); "T18, before F1" is T12a-2 (the bound column is computed from each run's probe: `pacer.MaxStartsPerWindow` at the p99 and at the worst re-read round trip); "after F1" is T12a-3, where the bound is 94 whatever the round trip.
 
-| run | provider busiest 1 s window, SMS / email (cap 100) | sender busiest window of request starts, SMS / email | sliding windows over 100 (provider + sender, both channels) | sender bound at the p99 re-read rtt / at the worst one | windows over the p99 bound |
+| run | provider busiest 1 s window, SMS / email (cap 100) | sender busiest window of request starts, SMS / email | sliding windows over 100 (provider + sender, both channels) | sender bound | sender windows over the bound |
 |---|---|---|---|---|---|
 | first runs, R2 run 1 (before the fix) | 102 / 101 | 102 / 101 | 6 | - | - |
 | first runs, R2 run 2 (before the fix) | 98 / 98 | 98 / 98 | 0 | - | - |
 | first runs, R2 run 3 (before the fix) | 101 / 99 | 101 / 100 | 2 | - | - |
-| R2 run 1 | 93 / 93 | 93 / 93 | 0 | 95 / 100 | 0 |
-| R2 run 2 | 94 / 94 | 93 / 93 | 0 | 95 / 98 | 0 |
-| R2 run 3 | 94 / 94 | 93 / 93 | 0 | 95 / 97 | 0 |
-| R3 run 1 (faults) | 92 / 97 | 93 / 98 | 0 | 95 / 96 | 41 |
-| R3 run 2 (faults) | 92 / 97 | 93 / 93 | 0 | 95 / 102 | 0 |
-| R5 kill sms-service | 93 / 94 | 93 / 93 | 0 | 95 / 99 | 0 |
-| R5 kill worker | 94 / 93 | 93 / 93 | 0 | 95 / 98 | 0 |
-| R5 kill api | 97 / 97 | 97 / 97 | 0 | 95 / 99 | 59 |
-| R6 (990 viewers) | 93 / 94 | 93 / 93 | 0 | 95 / 100 | 0 |
+| T18, before F1: R2 run 1 | 93 / 93 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 100 at the worst | 0 (at the p99 bound) |
+| T18, before F1: R2 run 2 | 94 / 94 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 98 at the worst | 0 (at the p99 bound) |
+| T18, before F1: R2 run 3 | 94 / 94 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 97 at the worst | 0 (at the p99 bound) |
+| T18, before F1: R3 run 1 (faults) | 92 / 97 | 93 / 98 | 0 | 95 at the p99 re-read rtt, 96 at the worst | 41 (at the p99 bound) |
+| T18, before F1: R3 run 2 (faults) | 92 / 97 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 102 at the worst | 0 (at the p99 bound) |
+| T18, before F1: R5 kill sms-service | 93 / 94 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 99 at the worst | 0 (at the p99 bound) |
+| T18, before F1: R5 kill worker | 94 / 93 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 98 at the worst | 0 (at the p99 bound) |
+| T18, before F1: R5 kill api | 97 / 97 | 97 / 97 | 0 | 95 at the p99 re-read rtt, 99 at the worst | 59 (at the p99 bound) |
+| T18, before F1: R6 (990 viewers) | 93 / 94 | 93 / 93 | 0 | 95 at the p99 re-read rtt, 100 at the worst | 0 (at the p99 bound) |
+| **after F1**: R3 run 1 (faults) | 92 / 92 | 93 / 93 | 0 | 94 | 0 |
+| **after F1**: R3 run 2 (faults) | 92 / 93 | 93 / 93 | 0 | 94 | 0 |
+| **after F1**: R5 kill sms-service | 93 / 93 | 93 / 93 | 0 | 94 | 0 |
+| **after F1**: R5 kill api | 95 / 94 | 93 / 93 | 0 | 94 | 0 |
+| **after F1**: R2 run 1 | 94 / 93 | 93 / 93 | 0 | 94 | 0 |
 
 ### 5.6 What the attempt record costs (D-020), re-measured
 
@@ -333,37 +342,199 @@ The first design's grace G was 700 ms: the 20 ms consent batch window, one pacer
 | T18 | three small R2 runs (SMS / email) | 479 / 578;  **1,192 / 783** (run 2: 1 SMS and 4 emails beyond 700 ms); 497 / 551 |
 | **before T18** (an app image built from the commit before it, same harness) | three small R2 runs (a fourth to sixth had too few customers left to mean anything) | 427, **757** (1 SMS beyond 700 ms), 465 |
 
-So it is not a regression of the send-time guard: the same harness against the code before T18 also stamped a message 757 ms after a withdrawal. A message re-checks its consent, then waits for a slot at most one horizon ahead (500 ms); if its worker wakes late it takes another slot (the pacer's own late-slot loop, up to three times, and now the guard's second `Wait`), and nothing re-checks consent between the first check and the call. In the small probes a burst of workers starts at the same moment and the bound is the sum of two or three such waits, about 1.2 s (this mechanism is read from the code and fits the numbers; no experiment isolated it). At full size the longest lag was 534 ms over 9,010 withdrawals, and 0 messages were stamped later than 700 ms after.
+So it is not a regression of the send-time guard: the same harness against the code before T18 also stamped a message 757 ms after a withdrawal. A message re-checks its consent, then waits for a slot at most one horizon ahead (500 ms); if its worker wakes late it takes another slot (the pacer's own late-slot loop, up to three times, and now the guard's second `Wait`), and nothing re-checks consent between the first check and the call. In the small probes a burst of workers starts at the same moment and the bound is the sum of two or three such waits, about 1.2 s (this mechanism is read from the code and fits the numbers; no experiment isolated it). At full size the longest lag was 534 ms over 9,010 withdrawals in the T12a-2 runs, with 0 messages stamped later than 700 ms after; in the T12a-3 runs the longest was 906 ms (one SMS of R2 run 2 beyond 700 ms, 1 message in all) over 5,787 withdrawals.
 
 The assertion's G is therefore **1,500 ms** (two horizons, the 20 ms batch, two tolerances and 400 ms of slack), stated as the bound of the late path, and the report counts the messages beyond 700 ms. The README says the consent is re-checked "right before every send"; the true statement is "within about 1.5 s at the worst, usually within 0.6 s" (finding F2). Data: `probes-a2/`.
 
+### 5.8 After F1 (T12a-3): R3 x2, R5 SMS-service and api kills, R2 x2
+
+The same harness and stacks on the fixed pacer (`pacer.go`: `rereadAt` is taken before the re-read; `slot.go`: `MaxStartsPerWindow` without the round-trip term) and the new metric `sender_breaker_pauses_total`. Data: `docs/load-testing/after-f1/`; console output in `logs-after-f1/`. The probe's p99 re-read round trip was 4.3-5.3 ms and its worst sample 135 ms (the earlier worst was 81 ms).
+
+**R3, faults (2 runs).**
+
+| measure | ch | run 1 | run 2 | min / median / max |
+|---|---|---|---|---|
+| audience (messages) | sms | 37,685 | 37,286 | 37,286 / 37,485.5 / 37,685 |
+| audience (messages) | email | 32,994 | 32,610 | 32,610 / 32,802 / 32,994 |
+| provider: busiest 1 s window, whole channel (cap 100) | sms | 92 | 92 | 92 / 92 / 92 |
+| provider: busiest 1 s window, whole channel (cap 100) | email | 92 | 93 | 92 / 92.5 / 93 |
+| provider: windows over 100 / examined | sms | 0/37,390 | 0/36,977 |  |
+| provider: windows over 100 / examined | email | 0/32,753 | 0/32,322 |  |
+| sender: busiest 1 s window of request starts | sms | 93 | 93 | 93 / 93 / 93 |
+| sender: busiest 1 s window of request starts | email | 93 | 93 | 93 / 93 / 93 |
+| sender: derived bound (pacer.MaxStartsPerWindow) | sms | 94 | 94 | 94 / 94 / 94 |
+| sender: derived bound (pacer.MaxStartsPerWindow) | email | 94 | 94 | 94 / 94 / 94 |
+| sender: windows over the bound | sms | 0 | 0 | 0 / 0 / 0 |
+| sender: windows over the bound | email | 0 | 0 | 0 / 0 / 0 |
+| duplicate recipients / max per recipient | sms | 0/1 | 0/1 |  |
+| duplicate recipients / max per recipient | email | 0/1 | 0/1 |  |
+| accepted at the provider | sms | 37,390 | 36,977 | 36,977 / 37,183.5 / 37,390 |
+| accepted at the provider | email | 32,753 | 32,322 | 32,322 / 32,537.5 / 32,753 |
+| drain: approve to last accepted (s) | sms | 750 | 728 | 728 / 739 / 750 |
+| drain: approve to last accepted (s) | email | 448 | 445 | 445 / 446.5 / 448 |
+| drain: approve to completed (s) | sms | 754 | 731 | 731 / 742.5 / 754 |
+| drain: approve to completed (s) | email | 754 | 731 | 731 / 742.5 / 754 |
+| throughput mean (/s) | sms | 50 | 50.9 | 50 / 50.5 / 50.9 |
+| throughput mean (/s) | email | 73.5 | 73.3 | 73.3 / 73.4 / 73.5 |
+| guard: pacer_late_slots_total | sms | 545 | 569 | 545 / 557 / 569 |
+| guard: pacer_late_slots_total | email | 561 | 496 | 496 / 528.5 / 561 |
+| guard: sender_post_commit_late_total | sms | 288 | 415 | 288 / 351.5 / 415 |
+| guard: sender_post_commit_late_total | email | 373 | 469 | 373 / 421 / 469 |
+| longest silence between request starts (ms) | sms | 1,791 | 1,414 | 1,414 / 1,602.5 / 1,791 |
+| longest silence between request starts (ms) | email | 1,026 | 1,047 | 1,026 / 1,036.5 / 1,047 |
+| pacer re-read round trip p99 / worst sample (ms) | all | 4.3 / 49 | 5.1 / 84 |  |
+| Postgres log: "checkpoints too frequently" lines | all | 0 | 0 | 0 / 0 / 0 |
+| Postgres log: checkpoints started by WAL size / by time | all | 1/0 | 0/1 |  |
+| Postgres CPU mean (% of one core) | all | 55 | 71 | 55 / 63 / 71 |
+| Postgres connections max | all | 187 | 195 | 187 / 191 / 195 |
+| worker CPU mean (% of one core) | all | 21 | 22 | 21 / 21.5 / 22 |
+| host load average (1 min) max | all | 16.1 | 9.2 | 9.2 / 12.7 / 16.1 |
+| other project CPU mean (% of one core) | all | 16 | 14 | 14 / 15 / 16 |
+| consent: customers withdrawn on the channel / skipped with no provider row / sent before / within G after | sms | 399 / 295 / 104 / 0 | 409 / 309 / 100 / 0 |  |
+| consent: max lag after the withdrawal (ms; G = 1,500) | sms | 0 | 0 | 0 / 0 / 0 |
+| consent: stamped more than 700 ms after (the first grace) | sms | 0 | 0 | 0 / 0 / 0 |
+| consent: customers withdrawn on the channel / skipped with no provider row / sent before / within G after | email | 384 / 241 / 138 / 5 | 384 / 288 / 93 / 3 |  |
+| consent: max lag after the withdrawal (ms; G = 1,500) | email | 180 | 400 | 180 / 290 / 400 |
+| consent: stamped more than 700 ms after (the first grace) | email | 0 | 0 | 0 / 0 / 0 |
+
+| measure | ch | run 1 | run 2 | min / median / max |
+|---|---|---|---|---|
+| real 429s answered by the provider (limiter / random) | sms | 243 / 73 | 471 / 137 |  |
+| `sender_channel_paused_total` (429 pauses) / merged pause events / paused seconds | sms | 309 / 305 / 305 | 292 / 288 / 288 |  |
+| throughput while not paused (/s) | sms | 84.1 | 84.2 | 84.1 / 84.2 / 84.2 |
+| injected 5xx / lost acknowledgements seen at the provider (stack lifetime) | sms | 1229 / 416 | 2343 / 786 |  |
+| replays after a lost acknowledgement | sms | 3 | 5 | 3 / 4 / 5 |
+| attempt rows by outcome | sms | accepted 36,990, rate_limited 309, replayed 2, unavailable 1,586 | accepted 36,607, rate_limited 292, replayed 2, unavailable 1,484 |  |
+| messages by number of attempts | sms | 1: 35,895, 2: 1,438, 3: 56, 4: 4 | 1: 35,549, 2: 1,381, 3: 52, 4: 2 |  |
+| provider call p50 / p95 / p99 (ms) | sms | 51 / 55 / 67 | 51 / 56 / 70 |  |
+| real 429s answered by the provider (limiter / random) | email | 0 / 63 | 0 / 124 |  |
+| `sender_channel_paused_total` (429 pauses) / merged pause events / paused seconds | email | 60 / 59 / 59 | 61 / 61 / 61 |  |
+| throughput while not paused (/s) | email | 84.4 | 84.4 | 84.4 / 84.4 / 84.4 |
+| injected 5xx / lost acknowledgements seen at the provider (stack lifetime) | email | 1083 / 348 | 2075 / 700 |  |
+| replays after a lost acknowledgement | email | 9 | 13 | 9 / 11 / 13 |
+| attempt rows by outcome | email | accepted 32,420, rate_limited 60, replayed 6, unavailable 1,377 | accepted 31,970, rate_limited 61, replayed 4, unavailable 1,344 |  |
+| messages by number of attempts | email | 1: 31,649, 2: 1,065, 3: 41, 4: 1, 5: 2 | 1: 31,206, 2: 1,092, 3: 30 |  |
+| provider call p50 / p95 / p99 (ms) | email | 51 / 56 / 71 | 51 / 57 / 75 |  |
+
+**R5, the SMS service and the api killed (one run each, a fresh stack each).**
+
+| measure | kill sms-service | kill api |
+|---|---|---|
+| all assertions held | yes | yes |
+| killed at (share of the messages accepted) | 30% | 30% |
+| messages `sending` / River jobs running at the kill | 1 / 176 | 8 / 130 |
+| service down (kill to start command returned, s) | 11.2 | 12.8 |
+| sms: provider busiest 1 s window (cap 100) | 93 | 95 |
+| sms: sender busiest window / bound | 93 / 94 | 93 / 94 |
+| email: provider busiest 1 s window (cap 100) | 93 | 94 |
+| email: sender busiest window / bound | 93 / 94 | 93 / 94 |
+| duplicates at the provider (both channels) | 0 | 0 |
+| messages `failed` / `status_unknown` | 0 / 0 | 0 / 0 |
+| recovery: kill to throughput back at 80% of the pre-kill median, sustained 5 s (s), SMS / email | 16.1 / n/a | n/a / n/a |
+| recovery counted from the service coming back (s) | 4.9 | - |
+| River send jobs rescued after the kill | 0 | 0 |
+| `reconcile:*` delivery events | 0 | 0 |
+| breaker: `sender_not_sent_total` (SMS) | 4 | - |
+| breaker: `sender_breaker_pauses_total` (SMS) | 4 | - |
+| breaker: samples with the SMS channel paused (every 1.5 s) | 10 | - |
+| highest River attempt on the SMS queue | 1 | - |
+| email rate during the outage window / its pre-kill median (/s) | 86.6 / 90 | - |
+| guard: late slots given up / post-commit late (SMS) | 1,195 / 845 | 1,229 / 855 |
+| drain: approve to completed (s) | 695 | 679 |
+| consent: withdrawn / skipped clean / max lag after the withdrawal (ms), SMS | 502 / 438 / 0 | 513 / 445 / 0 |
+| Postgres log: checkpoints too frequent | 0 | 0 |
+| host load average (1 min) max | 22.4 | 9.7 |
+
+**R2, clean (2 runs: run 1 is the one the mock's limiter refused one request in, F6).**
+
+| measure | ch | run 1 | run 2 | min / median / max |
+|---|---|---|---|---|
+| audience (messages) | sms | 59,119 | 59,119 | 59,119 / 59,119 / 59,119 |
+| audience (messages) | email | 51,762 | 51,762 | 51,762 / 51,762 / 51,762 |
+| provider: busiest 1 s window, whole channel (cap 100) | sms | 94 | 94 | 94 / 94 / 94 |
+| provider: busiest 1 s window, whole channel (cap 100) | email | 93 | 93 | 93 / 93 / 93 |
+| provider: windows over 100 / examined | sms | 0/58,649 | 0/58,653 |  |
+| provider: windows over 100 / examined | email | 0/51,379 | 0/51,375 |  |
+| sender: busiest 1 s window of request starts | sms | 93 | 93 | 93 / 93 / 93 |
+| sender: busiest 1 s window of request starts | email | 93 | 93 | 93 / 93 / 93 |
+| sender: derived bound (pacer.MaxStartsPerWindow) | sms | 94 | 94 | 94 / 94 / 94 |
+| sender: derived bound (pacer.MaxStartsPerWindow) | email | 94 | 94 | 94 / 94 / 94 |
+| sender: windows over the bound | sms | 0 | 0 | 0 / 0 / 0 |
+| sender: windows over the bound | email | 0 | 0 | 0 / 0 / 0 |
+| calendar-second peak at the provider | sms | 92 | 91 | 91 / 91.5 / 92 |
+| calendar-second peak at the provider | email | 91 | 92 | 91 / 91.5 / 92 |
+| duplicate recipients / max per recipient | sms | 0/1 | 0/1 |  |
+| duplicate recipients / max per recipient | email | 0/1 | 0/1 |  |
+| accepted at the provider | sms | 58,649 | 58,653 | 58,649 / 58,651 / 58,653 |
+| accepted at the provider | email | 51,379 | 51,375 | 51,375 / 51,377 / 51,379 |
+| drain: approve to last accepted (s) | sms | 674 | 675 | 674 / 674.5 / 675 |
+| drain: approve to last accepted (s) | email | 593 | 593 | 593 / 593 / 593 |
+| drain: approve to completed (s) | sms | 678 | 680 | 678 / 679 / 680 |
+| drain: approve to completed (s) | email | 678 | 680 | 678 / 679 / 680 |
+| throughput mean (/s) | sms | 87.1 | 87.1 | 87.1 / 87.1 / 87.1 |
+| throughput mean (/s) | email | 86.8 | 86.8 | 86.8 / 86.8 / 86.8 |
+| throughput p5 (/s) | sms | 75 | 74 | 74 / 74.5 / 75 |
+| throughput p5 (/s) | email | 73 | 74 | 73 / 73.5 / 74 |
+| guard: pacer_late_slots_total | sms | 1,145 | 1,178 | 1,145 / 1,161.5 / 1,178 |
+| guard: pacer_late_slots_total | email | 1,116 | 1,135 | 1,116 / 1,125.5 / 1,135 |
+| guard: sender_post_commit_late_total | sms | 781 | 823 | 781 / 802 / 823 |
+| guard: sender_post_commit_late_total | email | 733 | 797 | 733 / 765 / 797 |
+| longest silence between request starts (ms) | sms | 865 | 240 | 240 / 552.5 / 865 |
+| longest silence between request starts (ms) | email | 864 | 205 | 205 / 534.5 / 864 |
+| queue: most send jobs waiting | sms | 58,145 | 58,167 | 58,145 / 58,156 / 58,167 |
+| queue: most send jobs waiting | email | 50,887 | 50,796 | 50,796 / 50,841.5 / 50,887 |
+| pacer re-read round trip p99 / worst sample (ms) | all | 4.6 / 40 | 5.2 / 59 |  |
+| Postgres log: "checkpoints too frequently" lines | all | 0 | 0 | 0 / 0 / 0 |
+| Postgres log: checkpoints started by WAL size / by time | all | 1/0 | 1/0 |  |
+| Postgres CPU mean (% of one core) | all | 83 | 88 | 83 / 85.5 / 88 |
+| Postgres connections max | all | 179 | 154 | 154 / 166.5 / 179 |
+| worker CPU mean (% of one core) | all | 25 | 25 | 25 / 25 / 25 |
+| host load average (1 min) max | all | 11.4 | 12.7 | 11.4 / 12.1 / 12.7 |
+| other project CPU mean (% of one core) | all | 17 | 16 | 16 / 16.5 / 17 |
+| consent: customers withdrawn on the channel / skipped with no provider row / sent before / within G after | sms | 581 / 470 / 111 / 0 | 580 / 466 / 111 / 3 |  |
+| consent: max lag after the withdrawal (ms; G = 1,500) | sms | 0 | 906 | 0 / 453 / 906 |
+| consent: stamped more than 700 ms after (the first grace) | sms | 0 | 1 | 0 / 0.5 / 1 |
+| consent: customers withdrawn on the channel / skipped with no provider row / sent before / within G after | email | 542 / 383 / 159 / 0 | 539 / 387 / 150 / 2 |  |
+| consent: max lag after the withdrawal (ms; G = 1,500) | email | 0 | 108 | 0 / 54 / 108 |
+| consent: stamped more than 700 ms after (the first grace) | email | 0 | 0 | 0 / 0 / 0 |
+
+What the runs say:
+
+- **The bound held in every run: the sender's busiest window was 93, the bound 94, 0 windows over it** (584,704 windows examined). The provider's busiest window was 95; 0 windows over 100 at either side. Before F1 the same two scenarios gave 98 (R3 run 1, email) and 97 (R5 api, both channels).
+- **It held with the round trip at its worst**: the probe saw re-read round trips of 135 ms (R5 api) and 84 ms (R3 run 2); the T12a-2 formula would have allowed 102-106 for them. That is what the fix is for: the time the question took is now counted as lateness instead of assumed away.
+- **The guard still did the work** (4,574 late slots given up and 3,134 stale sends re-taken in the R2 run), at the same cost (R2 mean throughput 86.8 / 86.9 / 87.1/s).
+- **S2, F4 and A2 held** (5,787 withdrawals judged, 0 violations of the 1,500 ms grace, the longest lag 906 ms; 1 message stamped later than 700 ms after the withdrawal: one SMS of R2 run 2, 906 ms, against none in the nine T12a-2 runs, where the longest was 534 ms; one case cannot say whether F1's stricter guard, which re-takes slots more often, widens the tail, so it is reported here as it is); 0 duplicates; 0 failed; the R5 outage assertions held (the breaker saw the outage: `sender_breaker_pauses_total` is in the R5 table).
+- **One run was not "clean": r2 run 1: R2.clean.sms, R2.clean.email.** In R2 run 1 each mock answered exactly one `429` of its own limiter (limit 10,000/s) at the same instant (`03:14:46.336` SMS, `.339` email), which paused both channels for the 1 s `Retry-After`: that is the 865 ms silence between request starts. Everything else in the run held, including the sender bound (93 against 94). F6 says what the limiter does; R2 run 2 is the clean one.
+- **The provider-side windows are lower too** (R3 email 92-93 against 97 before): fewer late sends means fewer bunches.
+
 ## 6. Findings
 
-The harness found no violation of S1 at the provider, S2 or A2 at full size. It found one claim that does not hold and four things the documents should say.
+The T12a-2 runs found no violation of S1 at the provider, S2 or A2 at full size. They found one claim that did not hold (F1, now fixed and re-proven) and four things the documents should say; the T12a-3 re-run found a fifth, small one in the mock (F6).
 
-- **F1. The derived sender-side bound (95; "about 94 by construction", D-022) does not hold under host CPU starvation.** Evidence: R3 run 1 email, busiest window **98** (41 windows over 95; the provider's busiest 97); R5 api-kill run, **97** on both channels (28 and 31 windows over 95; the provider's 97); both with the probe's p99 at 4.6-5.0 ms. In the R5 run the window began at 01:06:45.0825 (SMS) and .0805 (email): both channels at once. The probe's worst sample (24 ms and 53 ms) puts the bound at 96 and 99: the R5 window is within that, the R3 one is not (98 against 96), because the probe is a separate process and cannot see the worker's own scheduling delay. **Why:** `Slot.Late` adds `now - rereadAt` to the lateness measured by the *database's* clock, and `rereadAt` is taken when the answer has arrived, so everything between the database reading its clock and the worker timestamping the answer (the network, the worker's scheduler under load average 11-21, GC) is not counted: the formula's `rtt` is an unbounded term. A request that is `tol + rtt` late is allowed to start, and the starts of the next slots pile up behind it. **Proposed fix (product, orchestrator's call; not made here):** take `rereadAt` *before* the re-read query is issued instead of after the answer. The database's reading then lies between `rereadAt` and the answer, so `lateness + (now - rereadAt)` can only overestimate; the `rtt` term disappears from `MaxStartsPerWindow` and the bound is 94 whatever the round trip, at the price of giving up slightly more slots. The cap itself held in every run (provider at most 97).
-- **F2. The consent grace** (section 5.7): consent is re-checked once, before the wait for a slot. Observed up to 1.19 s in small probes, 0.53 s at full size; the same before T18. Either state the bound (1.5 s) in the README, or re-check consent after a stale slot is taken again (a product change).
+- **F1. The derived sender-side bound (95; "about 94 by construction", D-022) did not hold under host CPU starvation. FIXED (T12a-3), and re-proven.** Evidence before the fix (T12a-2): R3 run 1 email, busiest window **98** (41 windows over 95; the provider's busiest 97); R5 api-kill run, **97** on both channels (28 and 31 windows over 95; the provider's 97); both with the probe's p99 at 4.6-5.0 ms. In the R5 run the window began at 01:06:45.0825 (SMS) and .0805 (email): both channels at once. **Why:** `Slot.Late` adds `now - rereadAt` to the lateness measured by the *database's* clock, and `rereadAt` was taken when the answer had arrived, so everything between the database reading its clock and the worker timestamping the answer (the network, the worker's scheduler under load average 11-21, GC) was not counted: the formula's `rtt` was an unbounded term. **The fix** (`pacer.go`, `slot.go`): `rereadAt` is taken from the pacer's clock *before* the re-read query is issued. The database's reading lies between that moment and the answer, so `lateness + (now - rereadAt)` can only overestimate, never underestimate; the time the query took counts as lateness. `MaxStartsPerWindow` lost its `rtt` parameter and `DefaultRereadRTT` was removed: the bound is `ceil((1 s + tolerance) / step) + 1` = 94 at the defaults. The one residual is the code between the guard's check and the first byte of the request, which does no I/O. **Test first:** `TestWait_TheTimeTheRereadTookCountsAsLateness` (a re-read seam that advances the fake clock by 50 ms: three of six cases failed on their assertions before the change; the red and green output is in `red-green-t12a3.log`) and the pinned numbers and the perturbation property test of `MaxStartsPerWindow` rewritten without the round trip. **Evidence after the fix** (section 5.8): 6 full-size runs, the sender's busiest window **93**, 0 of 584,704 windows over 94, with the probe's worst re-read round trip up to 135 ms. The cap itself held in every run (provider at most 97).
+- **F2. The consent grace** (section 5.7): **consent is re-checked before the wait for a slot: within about 1.5 s of the request at worst (1.19 s seen in small probes; at full size 0.53 s in the T12a-2 runs and 906 ms in the T12a-3 runs, where one SMS of R2 run 2 was stamped that long after the withdrawal); İYS allows 3 business days.** No product change (the same before T18); the README should say 'within about 1.5 s' and not 'right before'.
 - **F3. Whole-system silences of 0.3-0.5 s** on both channels at once happen in every full-size run at load average 11-21; the guard absorbs them (hundreds of late slots per run) at a cost of 2-3% throughput. Their source was not isolated; it is not the Postgres checkpointer (0 "too frequently" lines, 0-1 checkpoints per run).
-- **F4. `sender_channel_paused_total` counts 429 pauses only.** The outage breaker's pause (`pacer.Pause`) does not move it, so an operator watching it would see nothing during an outage; `sender_not_sent_total` is the signal, and the pause is visible in `channel_throttle.paused_until`. The harness reads the database flag for this reason. A metric for breaker pauses would close the gap.
+- **F4. `sender_channel_paused_total` counts 429 pauses only. FIXED (T12a-3):** `sender_breaker_pauses_total{channel}` counts the pauses the outage breaker records (not the ones the pacer could not record), exists at zero, and was tested first (`TestWork_TheBreakerCountsEveryPauseItRecords`, `TestWork_AnUnrecordedBreakerPauseIsNotCounted`, the exists-at-zero test). In the R5 SMS-service kill it read 4 (with `sender_not_sent_total` 4, and `sender_channel_paused_total` still 0); the harness asserts it and keeps the `paused_until` samples as a second signal.
 - **F5. A message hit by an outage is retried behind the whole backlog** (+400 s in the SMS kill run), because a snoozed River job is rescheduled after the jobs already waiting. Fine for a campaign; it would matter for latency-sensitive traffic.
+- **F6. The mock's rate limiter refuses one request after the clock steps back by more than its burst window (T12a-3, R2 run 1).** Both mocks answered one limiter `429` at the same instant (limit 10,000/s, 90 requests/s offered), which cannot happen with a steady clock: `RateLimiter.Allow` caps `emptyAt` at `now + window` after a backward step and then charges the request one more interval, so the first request after a step back of 100 ms or more is refused (`internal/provider/limiter.go`; reproduced with the fake clock in a throwaway test: a 50 ms step is harmless, 150 ms and 300 ms refuse exactly one request, the next one passes). A step of the VM's clock at that instant would explain the simultaneous refusal in two processes; the harness did not record the clock, so the step itself is not proven. Effects: `R2.clean` fails (the run is not clean by its own definition) and the app pauses the channel for the 1 s `Retry-After` (an 865 ms silence); nothing else. It is the mock, not the product; no change was made. The run is kept (`after-f1/r2/run1`) and R2 run 2 on the same code is the clean one.
 
 ## 7. The honest S1 claim
 
-*Measured, on this host:* across 9 full-size runs (906,383 messages at the provider, 906,383 sliding one-second windows examined at the provider and 911,464 of request starts at the sender), **0 windows held more than 100 messages per channel at the provider; the busiest held 97 (margin 3)**, clean, with 3% 503s and real 429 pauses, and after killing the worker, the SMS service and the api mid-send. The first runs' fault (101-102 in a clean run) did not recur in 3 clean runs, with the guard giving up hundreds of late slots in each.
+*Measured, on this host:* across the 9 full-size runs of T12a-2 (906,383 messages at the provider) and the 6 of T12a-3 (579,626), **0 sliding one-second windows held more than 100 messages per channel at the provider; the busiest held 97 (margin 3)**: clean, with 3% 503s and real 429 pauses, and after killing the worker, the SMS service and the api mid-send. The first runs' fault (101-102 in a clean run) did not recur in 5 clean runs, with the guard giving up hundreds of late slots in each.
 
-*By construction:* the sender starts at most `ceil((1 s + 30 ms + rtt) / 11.1 ms) + 1` requests per channel in any second: **94 or 95 when the worker learns the time within about 3-6 ms of the database's reading, and not more than 100 for a delay of up to about 60 ms**. Arrival at the provider matches the sender's series unless the network or the provider's own delay varies by more than the headroom's 11 slots (about 110 ms) within a second; the largest difference seen between the sender's and the provider's busiest window was 4 (R3, email).
+*By construction:* the sender starts at most **94** requests per channel in any sliding second, `ceil((1 s + 30 ms) / 11.1 ms) + 1`, with no assumption about the database's or the network's speed: the pacer counts the time its own clock check took as lateness (F1). **Measured on the fixed pacer: the busiest window of request starts was 93 in all 6 runs, 0 of 584,704 windows over 94**, with the host at a peak load average of 9-22 and the probe's worst re-read round trip up to 135 ms. (Before the fix the same two scenarios gave 98 and 97 against a bound of 95.) Arrival at the provider matches the sender's series unless the network or the provider's own delay varies by more than the headroom's 11 slots (about 110 ms) within a second; the largest difference between the provider's and the sender's busiest window was 2 in the T12a-3 runs.
 
-*What is not guaranteed:* the "about 94" is not a guarantee under host CPU starvation (F1: 98 observed against 95). The spec's 100 per second held in every run, with a margin of at least 3 at the provider and 2 at the sender. With F1's one-line fix the by-construction bound becomes unconditional.
+*What is not guaranteed:* the code between the guard's check and the first byte of the request (no I/O, but a garbage collection or a starved scheduler can still stretch it) is the one delay the bound does not cover; the margin to the bound was 1 in every run. Everything after the first byte (the network, the provider's queue) is the headroom's job. The spec's 100 per second held in every run with a margin of at least 3.
 
 ## 8. The honest limits
 
 Part B, B7 applies in full (a shared laptop VM, everything at the cap and not above it, durable but not a real disk, one Postgres and a mock beside it, n = 3, one worker and one api, the harness is part of the load, clocks). Additionally:
 
 - **The load average was 11-21**, higher than in the first runs; whole-system silences of up to half a second are a property of that host (F3), not a measured property of the product.
-- **The round-trip probe is an approximation** of the worker's: a separate process, the same statement, the same network path, no shared Go scheduler or pool (F1).
-- **n = 3 for R2, 2 for R3, 1 for each R5 target and R6.** "0 of N windows" is the statement, not "never"; the R5 and R6 numbers are single runs.
+- **The round-trip probe is information only** since F1's fix: a separate process, the same statement, the same network path, no shared Go scheduler or pool. It no longer enters any assertion.
+- **n = 3 for R2 (2 after F1, one of them not clean), 2 for R3, 1 for each R5 target and R6.** The after-F1 evidence is 6 runs: R3 x2, R5 SMS-service and api, R2 x2; the worker kill, R6 and a third R2 run were not repeated on the fixed pacer. "0 of N windows" is the statement, not "never"; the R5 and R6 numbers are single runs.
 - **R6's `at` to receipt latency** is only valid because the viewers share the VM's clock with the api.
-- **The harness was not committed with the runs**: they were taken on commit `b226ec9` plus this task's uncommitted harness changes (the later check `S1.sender-bound-worst` exists only in the R6 and later runs, and is computed from the summaries for the others).
+- **The runs were taken on uncommitted changes:** T12a-2 on commit `b226ec9` plus this task's harness changes (the check `S1.sender-bound-worst` exists only in its R6 run and the raw control); T12a-3 on commit `6ff68d5` plus the pacer change, the breaker metric and the harness change, all uncommitted.
 - **Unsupportable here, and not claimed:** throughput above 100/s, replica scaling, the durability cost, the real provider's behaviour.
 
 ## 9. How to reproduce
@@ -378,6 +549,11 @@ make load-r5           # kill the worker, then the api, mid-send
 make load-r5-provider  # kill the SMS service
 go run -tags load ./test/load r5 -targets sms-service,worker,api   # the three in one go
 make load-r6           # 990 viewers and 20 compose runs
+# T12a-3 (after F1), written to docs/load-testing/after-f1:
+go run -tags load ./test/load r3 -continue -out docs/load-testing/after-f1
+go run -tags load ./test/load r5 -targets sms-service,api -out docs/load-testing/after-f1
+go run -tags load ./test/load r2 -runs 1 -out docs/load-testing/after-f1
+go run -tags load ./test/load r2 -runs 1 -first-run 2 -out docs/load-testing/after-f1   # run 1 had F6
 go run -tags load ./test/load aggregate                    # rebuild the min/median/max files
 ```
 
@@ -387,8 +563,8 @@ Flags: `-small` (a 15-second audience, for trying the harness), `-runs N`, `-fir
 
 ## 10. What is left
 
-1. **Decide F1** (product: `rereadAt` before the query) and, if taken, re-run R3 and R5-api (about 55 minutes): the assertion that failed is the one the fix is for.
-2. **Decide F2** (state the 1.5 s consent bound, or re-check after a stale slot).
+1. **Take the README wording** for S1 (section 7) and F2 ("within about 1.5 s", not "right before"); F1 and F4 are done.
+2. **Not repeated on the fixed pacer:** the worker kill, R6 and a third R2 run. Their T18 results stand (S1 held at the provider in all), but their sender-bound rows are "before F1".
 3. Not attempted and not claimed: throughput above 100/s, replica scaling, the cost of durability on real disks (T12b).
 
 ---

@@ -72,21 +72,21 @@ func TestMaxStartsPerWindow(t *testing.T) {
 		rate      int
 		headroom  float64
 		tolerance time.Duration
-		rtt       time.Duration
 		want      int
 	}{
-		// 1 s / 90 = 11.112 ms: (1000 + 30 + 3) / 11.112 = 92.96, so 93, plus 1.
-		{name: "the defaults", rate: 100, headroom: pacer.DefaultHeadroom, tolerance: pacer.DefaultLateTolerance, rtt: pacer.DefaultRereadRTT, want: 94},
+		// 1 s / 90 = 11.112 ms: (1000 + 30) / 11.112 = 92.69, so 93, plus 1.
+		{name: "the defaults", rate: 100, headroom: pacer.DefaultHeadroom, tolerance: pacer.DefaultLateTolerance, want: 94},
 		{name: "no delay at all", rate: 100, headroom: pacer.DefaultHeadroom, want: 91},
-		// 12.5 ms lattice: (1033) / 12.5 = 82.64, so 83, plus 1.
-		{name: "twenty percent headroom", rate: 100, headroom: 0.2, tolerance: pacer.DefaultLateTolerance, rtt: pacer.DefaultRereadRTT, want: 84},
-		// 1 s / 9 = 111.112 ms: 1033 / 111.112 = 9.30, so 10, plus 1.
-		{name: "a slow channel", rate: 10, headroom: pacer.DefaultHeadroom, tolerance: pacer.DefaultLateTolerance, rtt: pacer.DefaultRereadRTT, want: 11},
-		{name: "a slower re-read costs a start", rate: 100, headroom: pacer.DefaultHeadroom, tolerance: pacer.DefaultLateTolerance, rtt: 5 * time.Millisecond, want: 95},
+		// 12.5 ms lattice: 1030 / 12.5 = 82.4, so 83, plus 1.
+		{name: "twenty percent headroom", rate: 100, headroom: 0.2, tolerance: pacer.DefaultLateTolerance, want: 84},
+		// 1 s / 9 = 111.112 ms: 1030 / 111.112 = 9.27, so 10, plus 1.
+		{name: "a slow channel", rate: 10, headroom: pacer.DefaultHeadroom, tolerance: pacer.DefaultLateTolerance, want: 11},
+		// 5 ms more tolerance is 0.45 of a slot: 1035 / 11.112 = 93.1, so 94, plus 1.
+		{name: "a larger tolerance costs a start", rate: 100, headroom: pacer.DefaultHeadroom, tolerance: 35 * time.Millisecond, want: 95},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := pacer.MaxStartsPerWindow(tc.rate, tc.headroom, tc.tolerance, tc.rtt); got != tc.want {
+			if got := pacer.MaxStartsPerWindow(tc.rate, tc.headroom, tc.tolerance); got != tc.want {
 				t.Errorf("MaxStartsPerWindow = %d, want %d", got, tc.want)
 			}
 		})
@@ -94,7 +94,7 @@ func TestMaxStartsPerWindow(t *testing.T) {
 }
 
 func TestMaxStartsPerWindow_AtTheDefaultsStaysUnderTheCap(t *testing.T) {
-	got := pacer.MaxStartsPerWindow(100, pacer.DefaultHeadroom, pacer.DefaultLateTolerance, pacer.DefaultRereadRTT)
+	got := pacer.MaxStartsPerWindow(100, pacer.DefaultHeadroom, pacer.DefaultLateTolerance)
 	if got > 100 {
 		t.Errorf("the bound at the defaults is %d: S1 would not hold by construction", got)
 	}
@@ -133,8 +133,8 @@ func checkBound(t *testing.T, seed uint64, rate int, headroom float64) {
 	t.Helper()
 	rng := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
 	step := pacer.SlotInterval(rate, headroom)
-	maxDelay := pacer.DefaultLateTolerance + pacer.DefaultRereadRTT
-	bound := pacer.MaxStartsPerWindow(rate, headroom, pacer.DefaultLateTolerance, pacer.DefaultRereadRTT)
+	maxDelay := pacer.DefaultLateTolerance
+	bound := pacer.MaxStartsPerWindow(rate, headroom, pacer.DefaultLateTolerance)
 
 	delays := map[string]func() time.Duration{
 		"uniform":     func() time.Duration { return time.Duration(rng.Int64N(int64(maxDelay) + 1)) },
@@ -152,13 +152,13 @@ func checkBound(t *testing.T, seed uint64, rate int, headroom float64) {
 
 // The adversary that makes the bound tight: the first k slots go out as late as
 // allowed and the rest on time, so a window can begin with a late start of an
-// early slot and end with an on-time start of a slot 1 s + tolerance + rtt
+// early slot and end with an on-time start of a slot 1 s + tolerance
 // later. Every k is tried; the worst is within one of the bound, which shows
 // the formula is not slack by a whole interval or more.
 func TestMaxStartsPerWindow_TheWorstPatternReachesTheBoundWithinOneAndNeverExceedsIt(t *testing.T) {
 	step := pacer.SlotInterval(100, pacer.DefaultHeadroom)
-	maxDelay := pacer.DefaultLateTolerance + pacer.DefaultRereadRTT
-	bound := pacer.MaxStartsPerWindow(100, pacer.DefaultHeadroom, pacer.DefaultLateTolerance, pacer.DefaultRereadRTT)
+	maxDelay := pacer.DefaultLateTolerance
+	bound := pacer.MaxStartsPerWindow(100, pacer.DefaultHeadroom, pacer.DefaultLateTolerance)
 
 	worst := 0
 	for k := 0; k <= 200; k++ {
@@ -207,4 +207,42 @@ func FuzzMaxStartsPerWindow(f *testing.F) {
 		}
 		checkBound(t, seed, rate, headroom)
 	})
+}
+
+// F1 of the load proof (T12a-2): the time the re-read took is lateness the
+// database's clock cannot see. The database reads its clock somewhere between
+// the moment the pacer asks and the moment the answer is in, so the local
+// reference must be the moment it asked: then the estimate can only err late.
+func TestWait_TheTimeTheRereadTookCountsAsLateness(t *testing.T) {
+	tests := []struct {
+		name     string
+		lateBy   time.Duration // what the database's clock says
+		took     time.Duration // how long the re-read took on the local clock
+		advance  time.Duration // local time since the answer
+		wantLate bool
+	}{
+		{name: "a re-read of 50 ms makes an on-time slot late", lateBy: 0, took: 50 * time.Millisecond, wantLate: true},
+		{name: "a re-read of exactly the tolerance is still on time", lateBy: 0, took: lateTolerance, wantLate: false},
+		{name: "the re-read adds to the lateness the database saw", lateBy: 10 * time.Millisecond, took: 21 * time.Millisecond, wantLate: true},
+		{name: "the re-read, the lateness and the time since all add up", lateBy: 10 * time.Millisecond, took: 10 * time.Millisecond, advance: 10 * time.Millisecond, wantLate: false},
+		{name: "one more millisecond since and it is late", lateBy: 10 * time.Millisecond, took: 10 * time.Millisecond, advance: 11 * time.Millisecond, wantLate: true},
+		{name: "a fast re-read costs nothing", lateBy: 0, took: 0, advance: 0, wantLate: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clk := clock.NewFake(slotEpoch)
+			e := lateEnv(t, always(tc.lateBy), func(o *pacer.Options) { o.Clock = clk })
+			e.p.AdvanceDuringReread(clk, tc.took)
+
+			slot, snooze, err := e.p.Wait(t.Context(), sms)
+			if err != nil || snooze != 0 {
+				t.Fatalf("Wait = %s, %v; want 0, nil", snooze, err)
+			}
+			clk.Advance(tc.advance)
+
+			if got := slot.Late(clk.Now()); got != tc.wantLate {
+				t.Errorf("Late with %s measured, a re-read of %s and %s since = %v, want %v", tc.lateBy, tc.took, tc.advance, got, tc.wantLate)
+			}
+		})
+	}
 }

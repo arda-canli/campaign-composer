@@ -1,0 +1,62 @@
+{
+ "captured_at": "2026-11-28T03:00:20Z",
+ "crm_seed_counts": "customers, events, sms consents granted, email consents granted: 100000, 2203515, 80633, 70449",
+ "docker": {
+  "compose": "2.15.1",
+  "engine": "20.10.23",
+  "vm_cpus": "4",
+  "vm_memory_bytes": "4124512256",
+  "vm_os": "Docker Desktop 5.15.49-linuxkit aarch64"
+ },
+ "git": {
+  "branch": "task/T12a2",
+  "commit": "6ff68d5dd9e2e59b18e87447ace9837c77ac5c9c",
+  "dirty": "M internal/campaign/pacer/export_test.go\n M internal/campaign/pacer/pacer.go\n M internal/campaign/pacer/slot.go\n M internal/campaign/pacer/slot_test.go\n M internal/campaign/sender/breaker_test.go\n M internal/campaign/sender/guard_test.go\n M internal/campaign/sender/metrics.go\n M internal/campaign/sender/run.go"
+ },
+ "host": {
+  "cpu": "Apple M1 Pro",
+  "cpus": "8",
+  "go": "go version go1.27.4 darwin/arm64",
+  "load_average": "{ 5.65 6.60 7.60 }",
+  "memory_bytes": "17179869184",
+  "os": "26.6.2"
+ },
+ "images": {
+  "campaign-composer/app:dev": "sha256:3d81bd579570444a00c7923bba6d0e64fbdf16d980663b6c126d3209dca08c02 created 2026-11-28T02:16:52.614545461Z",
+  "campaign-composer/crm:dev": "sha256:dbdfed6ca84f91fc60bc67d07ac0b72aaf10c8dc7d04cccf184b875e09e493aa created 2026-11-27T19:38:19.875644003Z",
+  "campaign-composer/provider:dev": "sha256:b4bc55100f54ab375190a21cc0ecca3b14b16116cc9d75b3e4f08f9424066d0c created 2026-11-27T12:41:11.381056637Z",
+  "campaign-composer/web:dev": "sha256:28970c20f1269cdc0eded47afdc9cee6bd514e32c40bf324baa03fd23b71faa4 created 2026-11-27T20:36:27.254476089Z",
+  "gcr.io/distroless/static-debian12:nonroot": "sha256:db12ac1b63817ff99bd3b562ca05df5ae5a54fddb9afec1e087a35447ef2a52c digests [gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab]",
+  "golang:1.27-bookworm": "sha256:20e2994444d9e30fb7c78637f5b692788831b7a210db89b51cdd06dc96d7083a digests [golang@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34]",
+  "nginx:1.27-alpine": "sha256:96868d9fa38f469a86d2f25787e43ee9ad330339d30be260aa9f5a338bb03751 digests [nginx@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10]",
+  "postgres:18-alpine": "sha256:d4e55489302f9c75af116f3b3147f613e712f07e5eb8dabec82d9147dd0a00e5 digests []"
+ },
+ "postgres": {
+  "checkpoint_timeout": "15min",
+  "effective_cache_size": "4GB",
+  "fsync": "on",
+  "full_page_writes": "on",
+  "max_connections": "300",
+  "max_parallel_workers_per_gather": "2",
+  "max_wal_size": "4GB",
+  "random_page_cost": "4",
+  "server_version": "18.7",
+  "shared_buffers": "128MB",
+  "synchronous_commit": "on",
+  "wal_level": "replica",
+  "work_mem": "4MB"
+ },
+ "postgres_note": "durable: fsync and synchronous_commit are on (unlike compose.test.yml); the Postgres runs inside the Docker VM on its virtual disk",
+ "seeds": {
+  "consent_subset": "ordered by md5(customer_id || 'k42')",
+  "crm_customers": 100000,
+  "crm_seed": 42,
+  "harness": "no random draws: the withdrawn subset and every order are deterministic given the data",
+  "mock_fault_seed": 1
+ },
+ "stack_env_overrides": [
+  "MOCK_FAULTS=off",
+  "MOCK_RATE_LIMIT=10000",
+  "MOCK_FAULT_SEED=1"
+ ]
+}

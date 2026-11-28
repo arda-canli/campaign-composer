@@ -325,3 +325,49 @@ func TestWork_ACancelledSendDoesNotOpenTheBreaker(t *testing.T) {
 		t.Errorf("pauses = %d, want 0", got)
 	}
 }
+
+func (f *fixture) breakerPauses(ch domain.Channel) float64 {
+	f.t.Helper()
+	return metric(f.t, f.reg, "sender_breaker_pauses_total", map[string]string{"channel": string(ch)})
+}
+
+// F4 of the load proof: the breaker's pause is not a 429 pause, so
+// sender_channel_paused_total never moved during an outage. Its own counter
+// moves once per pause the breaker records, on the channel it paused only.
+func TestWork_TheBreakerCountsEveryPauseItRecords(t *testing.T) {
+	fp := &fakePacer{}
+	f := breakerFixture(t, fp)
+	f.sms.plan = newFakeProvider("x", notSents(3)...).plan
+	m := f.queued(1, sms)
+
+	for i := range 3 {
+		_ = asSnooze(t, f.work(m, 6))
+		if got := f.breakerPauses(sms); got != float64(i+1) {
+			t.Errorf("after %d not-sent calls sender_breaker_pauses_total{sms} = %v, want %d", i+1, got, i+1)
+		}
+	}
+	if got := f.breakerPauses(email); got != 0 {
+		t.Errorf("sender_breaker_pauses_total{email} = %v, want 0", got)
+	}
+	if got := metric(t, f.reg, "sender_channel_paused_total", map[string]string{"channel": "sms"}); got != 0 {
+		t.Errorf("sender_channel_paused_total{sms} = %v, want 0: it counts 429 pauses only", got)
+	}
+}
+
+// A pause the pacer could not record is not counted, as for the 429 counter:
+// the number is what was actually in force.
+func TestWork_AnUnrecordedBreakerPauseIsNotCounted(t *testing.T) {
+	fp := &fakePacer{pauseErr: errors.New("throttle table unreachable")}
+	f := breakerFixture(t, fp)
+	f.sms.plan = newFakeProvider("x", notSents(1)...).plan
+	m := f.queued(1, sms)
+
+	_ = asSnooze(t, f.work(m, 6))
+
+	if got := f.notSentCount(sms); got != 1 {
+		t.Fatalf("sender_not_sent_total{sms} = %v, want 1", got)
+	}
+	if got := f.breakerPauses(sms); got != 0 {
+		t.Errorf("sender_breaker_pauses_total{sms} = %v, want 0: the pause was not recorded", got)
+	}
+}
