@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b (merged; full suite + lint green 2026-11-28) |
-| **Running** | FE3a sign-in. Next: README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b, FE3a (merged; full suite + lint green 2026-11-28) |
+| **Running** | Nothing. Next: README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | Nothing from the user right now |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,21 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — FE3a merged (sign-in); a real campaign through the stack with Claude Haiku 5.5.**
+  - **FE3a:**
+    - `safeNext` (no open redirect; 28 cases plus browser checks)
+    - the 401, 429-countdown (deadline-based), unreachable-server and `reason=expired` states
+    - already signed in → redirect; one POST per submit; empty fields don't count as attempts
+    - 25 hand mutants, the survivors killed or justified
+    - real-browser run incl. a real 429
+  - **Verified on main (exit codes):** web-test 0 (2,623 tests), web-lint 0, web-build 0.
+  - **Open, noted:** the DEMO tag can't show on `/signin`, because `/v1/app` needs a session. The help line names `.env` keys (kept as approved; the user will restyle).
+  - **Real stack with `.env` (`LLM_MODE=anthropic`, Haiku):**
+    - the example brief composed in 9.0 s (4 steps, 92 streamed draft events), with the right 3-condition rule and Turkish copy with `{{first_name}}`
+    - audience 1,148 (980 SMS / 878 email / 811 both)
+    - approved → completed; 0 duplicates; provider busiest second 93/93
+  - The stack is left up for the user to try.
 
 - **2026-11-28 — The live Claude eval ran: the first run found a real defect, fixed; 5/5 on Haiku 5.5. FE3a started.**
   - **The user:**

@@ -5,10 +5,9 @@ A marketer writes one sentence. Claude proposes the audience and the SMS and ema
 > **Status (2026-11-28): the core flow works end to end, and the send path is load-tested at the cap.**
 > - **Built:**
 >   - **The backend, brief to delivered:** CRM, composer (Claude's tool loop with validation and repair), campaign API, approval, the paced idempotent send worker with a per-attempt record, the mock providers, delivery callbacks, the reconciler and live status.
->   - **The Vue app:** landing, campaigns, compose, review and edit, sign-off, live send, message inspector, campaign report and system.
+>   - **The Vue app:** landing, sign-in, campaigns, compose, review and edit, sign-off, live send, message inspector, campaign report and system.
 >   - `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
 > - **Load proof:** 15 full-size runs (about 1.5 million messages) through the real compose stack, with crashes and faults injected; see [Under load](#under-load).
-> - **Waiting on a design review:** the sign-in screen. Until it lands, the app's screens are reachable only with a session cookie from `POST /v1/session`; see [Run it](#run-it).
 > - **The real Claude client** runs when `ANTHROPIC_API_KEY` is set, and is verified against the live API (`make eval`: 5 of 5 briefs on Haiku 5.5, every hygiene check green). Without a key, the composer uses a scripted demo LLM, and the UI says so.
 >
 > See [Not done yet](#not-done-yet). This file is updated as each part lands.
@@ -34,11 +33,8 @@ Nothing else is needed. `cp .env.example .env` is optional, since every value ha
 
 - **Nothing reaches a real person.** Every service runs in mock mode, the recipients are generated fake customers, and emails use the reserved `example.com` domain (F6).
 - **No API key is needed.** Without `ANTHROPIC_API_KEY`, the composer uses a scripted demo LLM, and the UI says so with a banner (D-010).
-- **Signing in.** The sign-in screen is still waiting on a design review. Until then, sign in from the browser's console on http://localhost:3000:
-  ```js
-  await fetch('/v1/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'elif', password: 'demo-password' }) })
-  ```
-  Then open http://localhost:3000/app.
+- **With a key,** set `ANTHROPIC_API_KEY` in `.env` and the composer calls Claude. `LLM_MODEL` picks the model: the default is `claude-opus-5-5`, and `claude-haiku-5-5` is a cheap choice for trying it out.
+- **Signing in:** open http://localhost:3000/app and use the demo account below.
 
 ```sh
 make smoke        # starts the stack and runs one campaign from brief to delivered through nginx; leaves the stack running
@@ -158,7 +154,6 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 
 ## Not done yet
 
-- **The sign-in screen** is designed and waiting on a design review. Meanwhile, sign in as shown in [Run it](#run-it).
 - **Scaling past ~135 messages/s per channel** needs group slot reservation in the pacer (prototyped and measured, not merged) and fewer commits per message. See [Under load](#under-load).
 - **The live eval ran on Haiku 5.5 only**, to keep test spend low (`docs/evals/2026-11-28-haiku-5-5.txt`: 5 of 5 briefs, $0.007). The product default is `claude-opus-5-5` (`LLM_MODEL`), and it was not evaluated at length.
 - **UAT mode, deferred by decision (D-021):** real email through Resend to an allowlisted inbox, with SMS still mocked. The plan:
