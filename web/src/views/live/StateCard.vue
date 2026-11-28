@@ -5,15 +5,18 @@
 // the messages in that state.
 import type { Channel, Counts, MessageState, StateCounts } from '@/api'
 import DpFlap from '@/components/ds/DpFlap.vue'
+import { common, stateLabel } from '@/i18n'
 import { format } from '@/motion'
 import { totalOf } from '../shared/counts'
+import { m } from './messages'
 
 const props = defineProps<{ channels: readonly Channel[]; counts: Counts | null }>()
 const emit = defineEmits<{ open: [channel: Channel, state: MessageState] }>()
 
 const FLOW: readonly MessageState[] = ['queued', 'sending', 'accepted']
 const ENDS: readonly MessageState[] = ['delivered', 'undelivered', 'failed', 'skipped']
-const NAME: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
+const NAME = (c: Channel): string => common().channel[c]
+const STATE = (s: MessageState): string => stateLabel('message', s)
 const NONE: StateCounts = { queued: 0, sending: 0, accepted: 0, delivered: 0, undelivered: 0, failed: 0, skipped: 0 }
 
 const of = (channel: Channel): StateCounts => props.counts?.[channel] ?? NONE
@@ -33,30 +36,30 @@ function segments(channel: Channel): Array<{ cls: string; n: number }> {
 
 function words(channel: Channel): string {
   const c = of(channel)
-  return `${NAME[channel]}: ${format(c.delivered)} delivered, ${format(c.accepted + c.sending)} in flight, ${format(c.undelivered)} undelivered, ${format(c.failed)} failed, ${format(c.skipped)} skipped, ${format(c.queued)} queued`
+  return m().barWords(NAME(channel), format(c.delivered), format(c.accepted + c.sending), format(c.undelivered), format(c.failed), format(c.skipped), format(c.queued))
 }
 </script>
 
 <template>
   <section class="dp-card" aria-labelledby="lv-states-h" data-lv="states">
     <div class="dp-card__head">
-      <h2 id="lv-states-h" class="dp-card__title" data-lv="states-head">Every message, by state</h2>
-      <span class="dp-card__aside" data-lv="states-flow">queued → sending → accepted → one final state</span>
+      <h2 id="lv-states-h" class="dp-card__title" data-lv="states-head">{{ m().statesTitle }}</h2>
+      <span class="dp-card__aside" data-lv="states-flow">{{ m().statesFlow(STATE('queued'), STATE('sending'), STATE('accepted')) }}</span>
     </div>
     <div v-for="channel in channels" :key="channel" class="lv-rib" :data-lane="channel" :data-lv="`states-${channel}`">
-      <p class="lv-rib__ch"><b>{{ NAME[channel] }}</b><span>{{ format(totalOf(of(channel))) }} messages</span></p>
-      <ol class="lv-rib__flow" :aria-label="`${NAME[channel]} in flight`">
+      <p class="lv-rib__ch"><b>{{ NAME(channel) }}</b><span>{{ m().messages(format(totalOf(of(channel)))) }}</span></p>
+      <ol class="lv-rib__flow" :aria-label="m().inFlight(NAME(channel))">
         <li v-for="state in FLOW" :key="state" class="lv-cell">
-          <button type="button" class="lv-cellbtn" :class="{ 'is-zero': of(channel)[state] === 0 }" :data-lv="`cell-${channel}-${state}`" :aria-label="`Show the ${NAME[channel]} messages that are ${state}`" @click="emit('open', channel, state)">
-            <span class="dp-state" :class="`dp-state--${state}`">{{ state }}</span>
+          <button type="button" class="lv-cellbtn" :class="{ 'is-zero': of(channel)[state] === 0 }" :data-lv="`cell-${channel}-${state}`" :aria-label="m().showState(NAME(channel), STATE(state))" @click="emit('open', channel, state)">
+            <span class="dp-state" :class="`dp-state--${state}`">{{ STATE(state) }}</span>
             <DpFlap :value="of(channel)[state]" plain :duration="0.5" />
           </button>
         </li>
       </ol>
-      <ul class="lv-rib__ends" :aria-label="`${NAME[channel]} final states`">
+      <ul class="lv-rib__ends" :aria-label="m().finalStates(NAME(channel))">
         <li v-for="state in ENDS" :key="state" class="lv-cell">
-          <button type="button" class="lv-cellbtn" :class="{ 'is-zero': of(channel)[state] === 0 }" :data-lv="`cell-${channel}-${state}`" :aria-label="`Show the ${NAME[channel]} messages that are ${state}`" @click="emit('open', channel, state)">
-            <span class="dp-state" :class="`dp-state--${state}`">{{ state }}</span>
+          <button type="button" class="lv-cellbtn" :class="{ 'is-zero': of(channel)[state] === 0 }" :data-lv="`cell-${channel}-${state}`" :aria-label="m().showState(NAME(channel), STATE(state))" @click="emit('open', channel, state)">
+            <span class="dp-state" :class="`dp-state--${state}`">{{ STATE(state) }}</span>
             <DpFlap :value="of(channel)[state]" plain :tone="state === 'delivered' ? 'leaf' : state === 'failed' ? 'alarm' : undefined" :duration="0.5" />
           </button>
         </li>

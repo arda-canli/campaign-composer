@@ -7,12 +7,14 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Channel, ProviderStats, RunChannelStats, RunStats } from '@/api'
 import DpButton from '@/components/ds/DpButton.vue'
 import DpTable from '@/components/ds/DpTable.vue'
+import { common } from '@/i18n'
 import { format } from '@/motion'
 import { clockTime } from '@/utils/time'
 import { plotOf, tableOf } from './chart'
+import { decimalText, m } from './messages'
 import { bucketNote, busiestOf, plotLabel, verdictOf, type Caps } from './throughput'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   channels: readonly Channel[]
   /** null until the statistics have been read. */
   stats: RunStats | null
@@ -25,9 +27,11 @@ const props = withDefaults(defineProps<{
   aside?: string
   /** Requirement tags beside the title: "S1". */
   tags?: readonly string[]
-}>(), { title: 'Throughput · messages per second' })
+}>()
 
-const NAME: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
+const NAME = (c: Channel): string => common().channel[c]
+// The default title is read at use time: a default in the props would be fixed in the language of the first render.
+const heading = computed(() => props.title ?? m().throughputTitle)
 
 // The plot is as wide as its box, so its text stays the size it is drawn at; without a box (a test, a
 // browser without ResizeObserver) it is a sensible width.
@@ -70,21 +74,21 @@ const columns = computed(() =>
     .filter((c) => (runs.value[c]?.rate.series.length ?? 0) > 0)
     .map((c) => {
       const seconds = runs.value[c]?.rate.bucket_seconds ?? 1
-      return { channel: c, head: seconds > 1 ? `${NAME[c]}/s (average over ${format(seconds)} s)` : `${NAME[c]}/s` }
+      return { channel: c, head: seconds > 1 ? m().perSecondAverage(NAME(c), format(seconds)) : m().perSecond(NAME(c)) }
     }),
 )
 const cell = (value: number | null): string => (value === null ? '—' : format(value))
 
-const empty = computed(() => (props.stats === null ? 'Reading the run\'s statistics…' : 'The rate appears when the first message is accepted.'))
-const provided = (n: number | null): string => (n === null ? 'not reported' : `${format(n)}/s`)
+const empty = computed(() => (props.stats === null ? m().readingStats : m().plotEmpty))
+const provided = (n: number | null): string => (n === null ? m().notReported : `${format(n)}/s`)
 </script>
 
 <template>
   <section class="dp-card" aria-labelledby="lv-chart-h" data-lv="throughput">
     <div class="dp-card__head">
-      <h2 id="lv-chart-h" class="dp-card__title">{{ title }}</h2>
+      <h2 id="lv-chart-h" class="dp-card__title">{{ heading }}</h2>
       <span v-if="tags?.length" class="lv-tags"><span v-for="tag in tags" :key="tag" class="dp-tag">{{ tag }}</span></span>
-      <span v-if="aside || gates" class="dp-card__aside">{{ aside ?? "limit and target per channel, from the app's own pacing" }}</span>
+      <span v-if="aside || gates" class="dp-card__aside">{{ aside ?? m().throughputAside }}</span>
     </div>
 
     <div ref="box" class="lv-plot">
@@ -92,7 +96,7 @@ const provided = (n: number | null): string => (n === null ? 'not reported' : `$
       <div v-else :aria-label="label" role="img" data-lv="plot">
         <svg :viewBox="`0 0 ${plot.width} ${plot.height}`" :width="plot.width" :height="plot.height" aria-hidden="true" focusable="false">
           <g v-for="row in plot.rows" :key="row.channel">
-            <text class="rt" :x="plot.left" :y="row.top - 6">{{ NAME[row.channel] }}</text>
+            <text class="rt" :x="plot.left" :y="row.top - 6">{{ NAME(row.channel) }}</text>
             <line class="g" :x1="plot.left" :x2="plot.width - plot.right" :y1="row.baseline" :y2="row.baseline" />
             <line v-if="row.cap" class="lim" :x1="plot.left" :x2="plot.width - plot.right" :y1="row.cap.y" :y2="row.cap.y" />
             <line v-if="row.target" class="tgt" :x1="plot.left" :x2="plot.width - plot.right" :y1="row.target.y" :y2="row.target.y" />
@@ -109,11 +113,11 @@ const provided = (n: number | null): string => (n === null ? 'not reported' : `$
               :data-rate="+bar.rate.toFixed(1)"
               :data-t="bar.t"
             >
-              <title>{{ clockTime(bar.t) }} · {{ NAME[row.channel] }} {{ +bar.rate.toFixed(1) }}/s</title>
+              <title>{{ clockTime(bar.t) }} · {{ NAME(row.channel) }} {{ decimalText(+bar.rate.toFixed(1)) }}/s</title>
             </rect>
             <!-- The labels come after the bars so a tall bar does not cover them; a pale outline keeps them readable over one. -->
-            <text v-if="row.cap" class="ann" :x="plot.width - plot.right" :y="row.cap.y - 5" text-anchor="end" :data-lv="`cap-${row.channel}`">limit {{ format(row.cap.value) }}/s</text>
-            <text v-if="row.target" class="ann" :x="plot.width - plot.right" :y="row.target.y + 12" text-anchor="end" :data-lv="`target-${row.channel}`">target {{ format(row.target.value) }}/s</text>
+            <text v-if="row.cap" class="ann" :x="plot.width - plot.right" :y="row.cap.y - 5" text-anchor="end" :data-lv="`cap-${row.channel}`">{{ m().limitLabel(format(row.cap.value)) }}</text>
+            <text v-if="row.target" class="ann" :x="plot.width - plot.right" :y="row.target.y + 12" text-anchor="end" :data-lv="`target-${row.channel}`">{{ m().targetLabel(format(row.target.value)) }}</text>
           </g>
           <text v-for="(tick, i) in plot.ticks" :key="i" class="ax" :x="tick.x" :y="plot.height - 8" :text-anchor="i === 0 ? 'start' : i === plot.ticks.length - 1 ? 'end' : 'middle'">{{ clockTime(tick.t) }}</text>
         </svg>
@@ -123,15 +127,15 @@ const provided = (n: number | null): string => (n === null ? 'not reported' : `$
     <p v-if="note" class="lv-plot__note" data-lv="bucket-note">{{ note }}</p>
 
     <div v-if="busiest.length > 0" class="lv-busiest">
-      <p v-for="b in busiest" :key="b.channel" :data-lv="`busiest-${b.channel}`"><b>{{ NAME[b.channel] }}</b> Busiest second at the provider: {{ provided(b.provider) }} · in our records {{ format(b.ours) }}/s</p>
+      <p v-for="b in busiest" :key="b.channel" :data-lv="`busiest-${b.channel}`"><b>{{ NAME(b.channel) }}</b> {{ m().busiest(provided(b.provider), format(b.ours)) }}</p>
       <p v-if="verdict" class="lv-verdict" :class="{ 'is-over': !verdict.ok }" data-lv="s1">{{ verdict.text }}</p>
     </div>
 
     <div v-if="plot.rows.length > 0" class="lv-table">
-      <DpButton size="sm" variant="ghost" :aria-expanded="showTable ? 'true' : 'false'" data-lv="table-toggle" @click="showTable = !showTable">{{ showTable ? 'Hide the table' : 'Show as table' }}</DpButton>
-      <DpTable v-if="showTable" compact caption="Messages accepted a second, per channel" data-lv="table" class="lv-tbl">
+      <DpButton size="sm" variant="ghost" :aria-expanded="showTable ? 'true' : 'false'" data-lv="table-toggle" @click="showTable = !showTable">{{ showTable ? m().hideTable : m().showTable }}</DpButton>
+      <DpTable v-if="showTable" compact :caption="m().tableCaption" data-lv="table" class="lv-tbl">
         <template #head>
-          <tr><th scope="col">Second</th><th v-for="c in columns" :key="c.channel" scope="col" class="is-num">{{ c.head }}</th></tr>
+          <tr><th scope="col">{{ m().second }}</th><th v-for="c in columns" :key="c.channel" scope="col" class="is-num">{{ c.head }}</th></tr>
         </template>
         <tr v-for="row in table" :key="row.t">
           <th scope="row" class="is-mono">{{ clockTime(row.t) }}</th>

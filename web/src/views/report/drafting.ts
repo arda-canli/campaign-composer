@@ -1,6 +1,7 @@
 import type { ComposeEnd, ComposeRun } from '@/api'
 import { format } from '@/motion'
 import { durationText } from './figures'
+import { m } from './messages'
 
 // How the campaign was drafted (D-018, "how we verify AI output" made visible): the record of each compose run, which
 // holds numbers and codes and nothing that was said. Every proposal is validated by the backend before it is saved,
@@ -28,14 +29,12 @@ export interface Drafting {
   totals: string
 }
 
-const KIND: Record<ComposeRun['kind'], string> = { brief: 'Brief', message: 'Refine', answer: 'Answer' }
-const END: Record<Exclude<ComposeEnd, 'failed'>, string> = { proposed: 'drafted a proposal', question: 'asked a question', canceled: 'stopped by the marketer' }
-
-const plural = (n: number, one: string, many = `${one}s`): string => `${format(n)} ${n === 1 ? one : many}`
+const KIND = (k: ComposeRun['kind']): string => m().kind[k]
+const END = (e: Exclude<ComposeEnd, 'failed'>): string => m().end[e]
 
 function endOf(run: ComposeRun): string {
-  if (run.end !== 'failed') return END[run.end]
-  return run.failure_code ? `failed · ${run.failure_code}` : 'failed'
+  if (run.end !== 'failed') return END(run.end)
+  return run.failure_code ? m().failedCode(run.failure_code) : m().failed
 }
 
 /** The runs oldest first, so it reads as the story of the draft; null for a campaign nobody asked Claude about. */
@@ -45,7 +44,7 @@ export function draftingOf(runs: readonly ComposeRun[]): Drafting | null {
   const rows = [...runs].reverse().map(
     (r, i): DraftRow => ({
       key: `${i}-${r.started_at}`,
-      kind: KIND[r.kind],
+      kind: KIND(r.kind),
       end: endOf(r),
       turns: r.turns,
       repairs: r.repairs,
@@ -60,10 +59,10 @@ export function draftingOf(runs: readonly ComposeRun[]): Drafting | null {
   )
   const sum = (pick: (r: DraftRow) => number): number => rows.reduce((n, r) => n + pick(r), 0)
   const repairs = sum((r) => r.repairs)
-  const needed = repairs === 0 ? 'no repairs were needed' : `${plural(repairs, 'repair')} ${repairs === 1 ? 'was' : 'were'} needed`
+  const needed = repairs === 0 ? m().noRepairs : m().repairsNeeded(repairs)
   return {
     rows,
-    sentence: `Every proposal was validated by the backend before it was saved; ${needed}.`,
-    totals: `${plural(rows.length, 'run')} · ${plural(sum((r) => r.turns), 'turn')} · ${format(sum((r) => r.input))} tokens in · ${format(sum((r) => r.output))} out · ${format(sum((r) => r.cacheRead))} read from the cache`,
+    sentence: m().validated(needed),
+    totals: m().draftTotals(m().n.run(rows.length), m().n.turn(sum((r) => r.turns)), format(sum((r) => r.input)), format(sum((r) => r.output)), format(sum((r) => r.cacheRead))),
   }
 }

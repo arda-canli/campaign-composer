@@ -6,6 +6,7 @@ import type { Channel, RunChannelStats } from '@/api'
 import { format } from '@/motion'
 import { CHANNEL_NAME } from './figures'
 import { funnelOf } from './funnel'
+import { m } from './messages'
 
 defineProps<{ runs: ReadonlyArray<{ channel: Channel; run: RunChannelStats }> }>()
 
@@ -15,9 +16,9 @@ const width = (n: number): string => `${+n.toFixed(2)}%`
 <template>
   <section class="dp-card" aria-labelledby="rp-funnel-h" data-rp="funnel">
     <div class="dp-card__head">
-      <h2 id="rp-funnel-h" class="dp-card__title">Funnel</h2>
+      <h2 id="rp-funnel-h" class="dp-card__title">{{ m().funnelTitle }}</h2>
       <span class="rp-ids"><span class="dp-tag">F5</span><span class="dp-tag">A2</span></span>
-      <span class="dp-card__aside">bars to scale; losses in words</span>
+      <span class="dp-card__aside">{{ m().funnelAside }}</span>
     </div>
     <div class="rp-funnel">
       <div v-for="r in runs" :key="r.channel" class="rp-fch" :data-ch="r.channel" :data-rp="`funnel-${r.channel}`">

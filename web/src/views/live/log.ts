@@ -3,6 +3,7 @@ import { format } from '@/motion'
 import { clockTimeMs } from '@/utils/time'
 import { totalOf } from '@/views/shared/counts'
 import { CAUSES } from '@/views/shared/causes'
+import { m } from './messages'
 
 // The event log of the live screen is built only from changes this page watched happen: the campaign's
 // status, a channel's throttle turning paused or free, consent skips, and the rise of retries between two
@@ -31,16 +32,16 @@ export function statusEntries(prev: CampaignStatus, next: Snapshot): NewEntry[] 
   switch (next.status) {
     case 'approving':
       // The schedule's time came (D-023): the audience was counted again and the messages are being queued.
-      return prev === 'scheduled' ? [{ at: next.at, channel: 'campaign', kind: '', text: 'its time came: the audience was counted again and the messages are being queued' }] : []
+      return prev === 'scheduled' ? [{ at: next.at, channel: 'campaign', kind: '', text: m().entry.timeCame }] : []
     case 'sending':
-      return [{ at: next.materialized_at ?? next.at, channel: 'campaign', kind: '', text: `sending started · ${format(total)} messages queued` }]
+      return [{ at: next.materialized_at ?? next.at, channel: 'campaign', kind: '', text: m().entry.started(format(total)) }]
     case 'completed': {
       const sent = next.totals.accepted + next.totals.delivered + next.totals.undelivered
-      const text = total === 0 ? 'there was nobody to send to' : `${format(next.totals.delivered)} delivered of ${format(sent)} sent`
-      return [{ at: next.completed_at ?? next.at, channel: 'campaign', kind: 'ok', text: `campaign completed · ${text}` }]
+      const text = total === 0 ? m().entry.nobody : m().entry.delivered(format(next.totals.delivered), format(sent))
+      return [{ at: next.completed_at ?? next.at, channel: 'campaign', kind: 'ok', text: m().entry.completed(text) }]
     }
     case 'failed':
-      return [{ at: next.at, channel: 'campaign', kind: 'err', text: `campaign failed · ${next.failure_reason ?? 'the server did not say why'}` }]
+      return [{ at: next.at, channel: 'campaign', kind: 'err', text: m().entry.failed(next.failure_reason ?? m().entry.noWhy) }]
     default:
       return []
   }
@@ -59,10 +60,9 @@ export function pauseEntries(prev: Record<Channel, boolean>, next: Snapshot): Ne
     if (now[channel] === prev[channel]) continue
     if (now[channel]) {
       const until = next.pacing?.[channel]?.paused_until
-      const tail = until ? ` · until ${clockTimeMs(until)}` : ''
-      out.push({ at: next.at, channel, kind: 'err', text: `${channel} · paused · the provider asked us to slow down (429)${tail}` })
+      out.push({ at: next.at, channel, kind: 'err', text: m().entry.paused(m().ch[channel], until ? clockTimeMs(until) : null) })
     } else {
-      out.push({ at: next.at, channel, kind: 'ok', text: `${channel} · resumed` })
+      out.push({ at: next.at, channel, kind: 'ok', text: m().entry.resumed(m().ch[channel]) })
     }
   }
   return out
@@ -73,7 +73,7 @@ export function skipEntries(prev: Record<Channel, number>, next: Snapshot): NewE
   const out: NewEntry[] = []
   for (const channel of CHANNELS) {
     const rose = next.counts[channel].skipped - prev[channel]
-    if (rose > 0) out.push({ at: next.at, channel, kind: 'warn', text: `${channel} · +${format(rose)} skipped · consent withdrawn after approval` })
+    if (rose > 0) out.push({ at: next.at, channel, kind: 'warn', text: m().entry.skipped(m().ch[channel], format(rose)) })
   }
   return out
 }
@@ -94,11 +94,11 @@ export function retryEntries(prev: RunStats, next: RunStats): NewEntry[] {
     const retries = rose.reduce((sum, c) => sum + c.n, 0)
     if (retries > 0) {
       const causes = rose.length === 1 ? rose[0]!.label : rose.map((c) => `${format(c.n)} × ${c.label}`).join(' · ')
-      out.push({ at: next.generated_at, channel, kind: 'err', text: `${channel} · +${format(retries)} ${retries === 1 ? 'retry' : 'retries'} · ${causes}` })
+      out.push({ at: next.generated_at, channel, kind: 'err', text: m().entry.retries(m().ch[channel], retries, format(retries), causes) })
     }
     const replays = now.replays - (was?.replays ?? 0)
     if (replays > 0) {
-      out.push({ at: next.generated_at, channel, kind: 'ok', text: `${channel} · +${format(replays)} ${replays === 1 ? 'replay' : 'replays'} · the service had already accepted the key, nothing was sent twice` })
+      out.push({ at: next.generated_at, channel, kind: 'ok', text: m().entry.replays(m().ch[channel], replays, format(replays)) })
     }
   }
   return out

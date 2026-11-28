@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import type { Channel, RunChannelStats } from '@/api'
 import { format } from '@/motion'
 import { CHANNEL_NAME } from './figures'
+import { m } from './messages'
 import { retryBars, retryLegend, retryNotes } from './retries'
 
 const props = defineProps<{ runs: ReadonlyArray<{ channel: Channel; run: RunChannelStats }>; duplicates: number | null }>()
@@ -16,13 +17,13 @@ const notes = computed(() => retryNotes([...props.runs]))
 const retries = computed(() => props.runs.reduce((n, { run }) => n + run.retries, 0))
 // The longest bar is the whole width; the rest of a shorter one is left empty.
 const scale = computed(() => Math.max(1, ...bars.value.map((b) => b.total)))
-const aside = computed(() => `${format(retries.value)} ${retries.value === 1 ? 'retry' : 'retries'} · ${props.duplicates === null ? 'duplicates not measured' : `${format(props.duplicates)} ${props.duplicates === 1 ? 'duplicate' : 'duplicates'} at the provider`}`)
+const aside = computed(() => m().retriesAside(m().n.retry(retries.value), props.duplicates === null ? null : m().n.duplicate(props.duplicates)))
 </script>
 
 <template>
   <section class="dp-card" aria-labelledby="rp-retry-h" data-rp="retries">
     <div class="dp-card__head">
-      <h2 id="rp-retry-h" class="dp-card__title">Retries by cause</h2>
+      <h2 id="rp-retry-h" class="dp-card__title">{{ m().retriesTitle }}</h2>
       <span class="rp-ids"><span class="dp-tag">S2</span></span>
       <span class="dp-card__aside">{{ aside }}</span>
     </div>

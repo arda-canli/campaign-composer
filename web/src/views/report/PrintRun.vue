@@ -6,7 +6,9 @@
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { Channel } from '@/api'
 import DpButton from '@/components/ds/DpButton.vue'
+import { locale } from '@/i18n'
 import { circle, reduced, tape } from '@/motion'
+import { m } from './messages'
 import type { ReceiptRow } from './receipt'
 
 defineProps<{ receipts: ReadonlyArray<{ channel: Channel; rows: ReceiptRow[] }> }>()
@@ -34,29 +36,29 @@ onBeforeUnmount(() => (alive = false))
 <template>
   <section ref="root" class="dp-stage rp-press" aria-labelledby="rp-press-h" data-rp="press">
     <div class="rp-press__head">
-      <h2 id="rp-press-h">Print run</h2>
-      <p>One receipt per channel. Every count adds up to the messages queued at approval.</p>
-      <DpButton size="sm" data-rp="reprint" @click="print(true)"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reprint</DpButton>
+      <h2 id="rp-press-h">{{ m().printTitle }}</h2>
+      <p>{{ m().printNote }}</p>
+      <DpButton size="sm" data-rp="reprint" @click="print(true)"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>{{ m().reprint }}</DpButton>
     </div>
     <div class="rp-tapes">
       <div v-for="r in receipts" :key="r.channel" class="dp-receipt-unit" :data-rp="`receipt-${r.channel}`">
         <div class="dp-receipt">
           <div class="dp-receipt__paper">
             <template v-for="(row, i) in r.rows" :key="i">
-              <span v-if="row.kind === 'head'" class="dp-receipt__row dp-receipt__head" lang="en">{{ row.text }}</span>
-              <span v-else-if="row.kind === 'sec'" class="dp-receipt__row rp-sec" lang="en"><span>{{ row.label }}</span> <span>{{ row.tag }}</span></span>
-              <span v-else-if="row.kind === 'note'" class="dp-receipt__row rp-note" lang="en">{{ row.text }}</span>
+              <span v-if="row.kind === 'head'" class="dp-receipt__row dp-receipt__head" :lang="locale()">{{ row.text }}</span>
+              <span v-else-if="row.kind === 'sec'" class="dp-receipt__row rp-sec" :lang="locale()"><span>{{ row.label }}</span> <span>{{ row.tag }}</span></span>
+              <span v-else-if="row.kind === 'note'" class="dp-receipt__row rp-note" :lang="locale()">{{ row.text }}</span>
               <span
                 v-else
                 class="dp-receipt__row dp-receipt__kv"
                 :class="{ 'rp-drop': row.style === 'drop', 'dp-receipt__total': row.style === 'total', 'rp-big': row.style === 'big', 'rp-ok': row.ok }"
-                lang="en"
+                :lang="locale()"
               ><span>{{ row.label }}</span> <span><span v-if="row.zero" class="rp-zero" data-rp="receipt-zero">{{ row.value }}</span><template v-else>{{ row.value }}</template></span></span>
             </template>
-            <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true" lang="en">cut</span>
+            <span class="dp-receipt__row dp-receipt__cut" aria-hidden="true" :lang="locale()">{{ m().cut }}</span>
           </div>
         </div>
-        <div class="dp-slot" aria-hidden="true"><span>{{ r.channel }}</span><i class="dp-slot__led"></i></div>
+        <div class="dp-slot" aria-hidden="true"><span>{{ m().ch[r.channel] }}</span><i class="dp-slot__led"></i></div>
       </div>
     </div>
   </section>

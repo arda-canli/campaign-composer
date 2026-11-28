@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import DpCircledZero from '@/components/ds/DpCircledZero.vue'
 import DpFlap from '@/components/ds/DpFlap.vue'
 import type { Tile } from './headline'
+import { m } from './messages'
 
 const props = defineProps<{ tiles: readonly Tile[]; finished: boolean }>()
 
@@ -16,7 +17,7 @@ const dupCount = computed(() => (typeof dup.value?.value === 'number' ? dup.valu
 </script>
 
 <template>
-  <dl class="rp-hero" aria-label="The run in numbers" data-rp="tiles">
+  <dl class="rp-hero" :aria-label="m().tilesLabel" data-rp="tiles">
     <div v-for="t in plain" :key="t.key" class="rp-n" :data-rp="`tile-${t.key}`">
       <dt>{{ t.label }}<span v-if="t.tag" class="rp-ids"> <span class="dp-tag">{{ t.tag }}</span></span></dt>
       <dd>

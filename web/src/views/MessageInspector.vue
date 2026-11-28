@@ -8,8 +8,10 @@ import * as api from '@/api'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import DpStatusPill from '@/components/ds/DpStatusPill.vue'
+import { common } from '@/i18n'
 import { problemText } from '@/utils/errors'
 import { shortId } from '@/utils/ids'
+import { m } from './message/messages'
 import MessageView from './message/MessageView.vue'
 import { useMessageDetail } from './message/useMessageDetail'
 
@@ -50,39 +52,39 @@ const notFound = computed(() => one.status.value === 'error' && one.error.value?
 <template>
   <div class="dp-pagehead">
     <div>
-      <p class="dp-eyebrow">Message inspector</p>
+      <p class="dp-eyebrow">{{ m().inspector }}</p>
       <h1 class="dp-pagehead__title">
-        <span data-lv="title">Message {{ shortId(mid) }}</span>
+        <span data-lv="title">{{ m().title(shortId(mid)) }}</span>
         <DpStatusPill v-if="detail" :status="detail.state" kind="message" data-lv="pill" />
       </h1>
       <p v-if="detail" class="dp-pagehead__sub">
-        <span data-lv="who">{{ detail.channel === 'sms' ? 'SMS' : 'Email' }} · {{ detail.first_name }} · {{ detail.to }}</span>
+        <span data-lv="who">{{ common().channel[detail.channel] }} · {{ detail.first_name }} · {{ detail.to }}</span>
         <template v-if="campaignName"> · <span lang="tr" data-lv="campaign-name">{{ campaignName }}</span></template>
       </p>
-      <p v-else class="dp-pagehead__sub">Each message keeps its own receipt: every attempt with the same key, how the delivery report was checked, and what consent said.</p>
+      <p v-else class="dp-pagehead__sub">{{ m().intro }}</p>
     </div>
     <div class="dp-pagehead__actions">
-      <DpButton size="sm" :to="{ name: 'live', params: { id } }" data-lv="back"><i class="dp-ico dp-ico--arrow dp-ico--sm msg-flip" aria-hidden="true"></i>Live send</DpButton>
+      <DpButton size="sm" :to="{ name: 'live', params: { id } }" data-lv="back"><i class="dp-ico dp-ico--arrow dp-ico--sm msg-flip" aria-hidden="true"></i>{{ m().liveSend }}</DpButton>
     </div>
   </div>
 
-  <p v-if="one.status.value === 'loading' || one.status.value === 'idle'" class="msg-quiet" role="status" data-lv="loading">Opening the receipt…</p>
+  <p v-if="one.status.value === 'loading' || one.status.value === 'idle'" class="msg-quiet" role="status" data-lv="loading">{{ m().opening }}</p>
 
-  <DpBanner v-else-if="notFound" tone="warning" title="This message isn't in this campaign" data-lv="not-found">
-    Check the link, or go back to the live send and pick it from the list.
-    <template #actions><DpButton size="sm" :to="{ name: 'live', params: { id } }" data-lv="not-found-back">Back to the live send</DpButton></template>
+  <DpBanner v-else-if="notFound" tone="warning" :title="m().notFound" data-lv="not-found">
+    {{ m().notFoundBody }}
+    <template #actions><DpButton size="sm" :to="{ name: 'live', params: { id } }" data-lv="not-found-back">{{ m().backToLive }}</DpButton></template>
   </DpBanner>
 
-  <DpBanner v-else-if="one.status.value === 'error'" tone="error" title="This receipt could not be opened" role="alert" data-lv="load-error">
+  <DpBanner v-else-if="one.status.value === 'error'" tone="error" :title="m().cannotOpen" role="alert" data-lv="load-error">
     {{ problemText(one.error.value) }}
-    <template #actions><DpButton size="sm" data-lv="load-retry" @click="load()">Try again</DpButton></template>
+    <template #actions><DpButton size="sm" data-lv="load-retry" @click="load()">{{ m().tryAgain }}</DpButton></template>
   </DpBanner>
 
   <template v-else-if="detail">
     <MessageView :detail="detail" :campaign-name="campaignName" />
     <div class="msg-actions">
-      <DpButton :to="{ name: 'live', params: { id } }">Back to the live send</DpButton>
-      <DpButton variant="ghost" :to="{ name: 'report', params: { id } }" data-lv="to-report">Campaign report<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></DpButton>
+      <DpButton :to="{ name: 'live', params: { id } }">{{ m().backToLive }}</DpButton>
+      <DpButton variant="ghost" :to="{ name: 'report', params: { id } }" data-lv="to-report">{{ m().campaignReport }}<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></DpButton>
     </div>
   </template>
 </template>
