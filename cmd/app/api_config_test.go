@@ -243,3 +243,40 @@ func TestAppConfig_EffectiveHeadroomIsThePacersDefaultWhenUnset(t *testing.T) {
 		t.Errorf("the pacer's default headroom is %v: the README and .env.example say 10%%", pacer.DefaultHeadroom)
 	}
 }
+
+func TestLoadConfig_DemoSignInPrefillDefaultsOffAndIsRead(t *testing.T) {
+	cfg, err := loadConfig(envOf(apiEnv(nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DemoSignInPrefill {
+		t.Error("DemoSignInPrefill is on by default; it must be opt-in")
+	}
+
+	cfg, err = loadConfig(envOf(apiEnv(map[string]string{"DEMO_SIGNIN_PREFILL": "true"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.DemoSignInPrefill {
+		t.Error("DEMO_SIGNIN_PREFILL=true was not read")
+	}
+
+	cfg, err = loadConfig(envOf(apiEnv(map[string]string{"DEMO_SIGNIN_PREFILL": ""})))
+	if err != nil || cfg.DemoSignInPrefill {
+		t.Errorf("a blank value (compose passes one when .env is silent) = %v, %v; want off, no error", cfg.DemoSignInPrefill, err)
+	}
+}
+
+func TestLoadConfig_UATRefusesToHandOutItsPassword(t *testing.T) {
+	_, err := loadConfig(envOf(apiEnv(map[string]string{"APP_ENV": "uat", "DEMO_SIGNIN_PREFILL": "true"})))
+
+	if err == nil || !strings.Contains(err.Error(), "DEMO_SIGNIN_PREFILL") || !strings.Contains(err.Error(), "uat") {
+		t.Fatalf("err = %v, want one naming DEMO_SIGNIN_PREFILL and uat", err)
+	}
+	if strings.Contains(err.Error(), "demo-password-1") {
+		t.Errorf("the error leaks the password:\n%v", err)
+	}
+	if _, err := loadConfig(envOf(apiEnv(map[string]string{"APP_ENV": "uat", "DEMO_SIGNIN_PREFILL": "false"}))); err != nil {
+		t.Errorf("uat with the flag off: %v", err)
+	}
+}

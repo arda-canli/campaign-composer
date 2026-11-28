@@ -186,9 +186,12 @@ services:
       EMAIL_CALLBACK_SECRET_NEXT: ${EMAIL_CALLBACK_SECRET_NEXT:-}
       # The demo sign-in (D-017): one user, and a cookie signed with
       # SESSION_SECRET (at least 32 bytes). DEMO ONLY defaults.
-      DEMO_USERNAME: ${DEMO_USERNAME:-elif}
+      DEMO_USERNAME: ${DEMO_USERNAME:-zeynep}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-password}
-      DEMO_DISPLAY_NAME: ${DEMO_DISPLAY_NAME:-Elif K.}
+      DEMO_DISPLAY_NAME: ${DEMO_DISPLAY_NAME:-Zeynep K.}
+      # Demo only: lets the sign-in page fill in the demo account. The api
+      # refuses it with APP_ENV=uat.
+      DEMO_SIGNIN_PREFILL: ${DEMO_SIGNIN_PREFILL:-true}
       SESSION_SECRET: ${SESSION_SECRET:-demo_session_secret_0123456789_abcdef}
       SESSION_SECRET_NEXT: ${SESSION_SECRET_NEXT:-}
       SESSION_TTL: ${SESSION_TTL:-}

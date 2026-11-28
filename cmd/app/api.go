@@ -62,8 +62,11 @@ type apiConfig struct {
 	// DemoUsername, DemoPassword and DemoDisplayName are the one demo user
 	// (D-017). SessionSecret signs the cookie, SessionSecretNext is the secret
 	// being rotated in or out.
-	DemoUsername, DemoDisplayName    string
-	DemoPassword                     config.Secret
+	DemoUsername, DemoDisplayName string
+	DemoPassword                  config.Secret
+	// DemoSignInPrefill serves the demo credentials to the sign-in page
+	// (GET /v1/session/demo). Demo only: refused with APP_ENV=uat.
+	DemoSignInPrefill                bool
 	SessionSecret, SessionSecretNext config.Secret
 	SessionTTL                       time.Duration
 	CookieSecure                     bool
@@ -97,6 +100,7 @@ func (c *appConfig) loadAPI(l *config.Loader) error {
 	c.DemoUsername = l.Required("DEMO_USERNAME")
 	c.DemoPassword = l.Secret("DEMO_PASSWORD", true)
 	c.DemoDisplayName = l.String("DEMO_DISPLAY_NAME", "")
+	c.DemoSignInPrefill = l.Bool("DEMO_SIGNIN_PREFILL", false)
 	c.SessionSecret = l.Secret("SESSION_SECRET", true)
 	c.SessionSecretNext = l.Secret("SESSION_SECRET_NEXT", false)
 	c.SessionTTL = l.Duration("SESSION_TTL", defaultSessionTTL)
@@ -128,6 +132,9 @@ func (c *appConfig) loadAPI(l *config.Loader) error {
 	secret("EMAIL_CALLBACK_SECRET", c.EmailCallbackSecret)
 	secret("EMAIL_CALLBACK_SECRET_NEXT", c.EmailCallbackSecretNext)
 
+	if c.DemoSignInPrefill && c.AppEnv == "uat" {
+		errs = append(errs, errors.New("DEMO_SIGNIN_PREFILL: must be false with APP_ENV=uat (UAT must not hand out its password)"))
+	}
 	if c.SessionTTL < time.Second {
 		errs = append(errs, fmt.Errorf("SESSION_TTL: must be at least 1s (got %s)", c.SessionTTL))
 	}
@@ -222,7 +229,7 @@ func (c appConfig) buildAPI(ctx context.Context, rt *service.Runtime, insert app
 	role.auth, err = auth.New(auth.Options{
 		Username: c.DemoUsername, Password: c.DemoPassword, DisplayName: c.DemoDisplayName,
 		Secret: c.SessionSecret, SecretNext: c.SessionSecretNext, TTL: c.SessionTTL, Secure: c.CookieSecure,
-		TrustedProxies: c.TrustedProxies, Log: rt.Log, Registerer: rt.Registry,
+		TrustedProxies: c.TrustedProxies, PrefillSignIn: c.DemoSignInPrefill, Log: rt.Log, Registerer: rt.Registry,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("auth: %w", err)

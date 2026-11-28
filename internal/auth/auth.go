@@ -101,6 +101,10 @@ type Options struct {
 	Log *slog.Logger
 	// Registerer receives the metrics; nil leaves them unexposed.
 	Registerer prometheus.Registerer
+	// PrefillSignIn registers GET /v1/session/demo, which hands the demo
+	// credentials to anyone who asks, so the sign-in page can fill itself in.
+	// Demo only: the caller must keep it off wherever the password matters.
+	PrefillSignIn bool
 }
 
 // Auth is the sign-in. It is safe for concurrent use.
@@ -118,6 +122,8 @@ type Auth struct {
 	metrics    *metrics
 	throttle   *throttle
 	origin     *http.CrossOriginProtection
+	// prefill holds the credentials to hand out; zero unless PrefillSignIn.
+	prefill *prefillView
 }
 
 // New validates o, reporting every problem at once, and returns an Auth.
@@ -182,7 +188,7 @@ func New(o Options) (*Auth, error) {
 	if next := o.SecretNext.Value(); next != "" {
 		keys = append(keys, []byte(next))
 	}
-	return &Auth{
+	a := &Auth{
 		user:       User{Username: o.Username, DisplayName: display},
 		userDigest: sha256.Sum256([]byte(o.Username)),
 		passDigest: sha256.Sum256([]byte(o.Password.Value())),
@@ -196,7 +202,11 @@ func New(o Options) (*Auth, error) {
 		metrics:    m,
 		throttle:   newThrottle(failLimit, failWindow, maxTrackedClients),
 		origin:     http.NewCrossOriginProtection(),
-	}, nil
+	}
+	if o.PrefillSignIn {
+		a.prefill = &prefillView{Username: o.Username, Password: o.Password.Value()}
+	}
+	return a, nil
 }
 
 // Routes registers the session routes on mux.
@@ -204,6 +214,22 @@ func (a *Auth) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/session", a.login)
 	mux.HandleFunc("GET /v1/session", a.whoami)
 	mux.HandleFunc("DELETE /v1/session", a.logout)
+	if a.prefill != nil {
+		mux.HandleFunc("GET /v1/session/demo", a.demoCredentials)
+	}
+}
+
+// prefillView is the body of GET /v1/session/demo.
+type prefillView struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// demoCredentials answers the demo user's credentials so the sign-in page can
+// fill itself in. It writes no log record: the password must not reach one.
+func (a *Auth) demoCredentials(w http.ResponseWriter, _ *http.Request) {
+	noStore(w)
+	httpx.WriteJSON(w, http.StatusOK, a.prefill)
 }
 
 // Require answers 401 unless the request carries a valid session cookie, and
