@@ -1,7 +1,8 @@
-import type { AppInfo, Campaign, Channel, Check, Pacing } from '@/api'
+import type { AppInfo, Audience, Campaign, Channel, Check, Pacing } from '@/api'
 import { segments } from '@/components/ds/template'
 import { format } from '@/motion'
 import { durationText, sendSeconds } from '@/utils/estimate'
+import { languageName, splitLine, uncoveredLine } from '@/utils/language'
 import { scheduledAtText, untilText } from '@/utils/schedule'
 import { SMS_LIMIT, SUBJECT_LIMIT } from '../review/checks'
 
@@ -92,6 +93,28 @@ function whenRow(schedule: Schedule | null): SheetRow {
   }
 }
 
+/**
+ * The languages row (D-024): which languages the copy is in, how many people speak each (the server's count
+ * of the audience), and who gets the main copy for want of one of their own (the check's own warning). It has
+ * nothing to say, and is left out, when there is no alternate and no split to speak of.
+ */
+function languagesRow(c: Campaign, audience: Audience | null, check: Check | null, estimate: boolean): SheetRow | null {
+  const split = splitLine(audience?.languages)
+  if (c.alt_copy === null && split === null) return null
+  const main = c.language ? languageName(c.language) : null
+  const alt = c.alt_copy ? languageName(c.alt_copy.language) : null
+  const copy = main && alt ? `Copy in ${main} and ${alt}` : alt ? `Copy in the main language and ${alt}` : main ? `Copy in ${main} only` : 'Main copy only'
+  const uncovered = uncoveredLine(check?.warnings.find((w) => w.code === 'missing_language_copy')?.languages)
+  return {
+    key: 'languages',
+    label: 'Languages',
+    main: [copy, split, split !== null && estimate ? 'estimate' : null].filter(Boolean).join(' · '),
+    small: uncovered ? `${uncovered} get the ${main ?? 'main'} copy.` : 'Each person is sent the copy in their own language.',
+    vars: null,
+    ok: uncovered ? null : true,
+  }
+}
+
 export function sheetRows(input: { campaign: Campaign; check: Check | null; app: AppInfo | null; schedule?: Schedule | null }): SheetRow[] {
   const { campaign: c, check, app, schedule = null } = input
   const audience = check?.audience ?? c.audience
@@ -115,6 +138,7 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
   const pacingKnown = app !== null && lines.length > 0 && lines.every((l) => l.seconds !== null)
 
   const mode = app?.environment
+  const languages = languagesRow(c, audience, check, estimate)
   return [
     {
       key: 'audience',
@@ -140,12 +164,13 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
       vars: null,
       ok: !emailOn || emailWorst === undefined ? null : emailWorst <= SUBJECT_LIMIT && !touches('email_subject') && !touches('email_body'),
     },
+    ...(languages ? [languages] : []),
     {
       key: 'variables',
       label: 'Variables',
       main: '',
       small: 'Allow-listed. Limits were checked after personalisation, for the longest first name.',
-      vars: variablesUsed([c.sms_body, c.email_subject, c.email_body]),
+      vars: variablesUsed([c.sms_body, c.email_subject, c.email_body, ...(c.alt_copy ? [c.alt_copy.sms_body, c.alt_copy.email_subject, c.alt_copy.email_body] : [])]),
       ok: check === null ? null : !issues.some((i) => i.code === 'unknown_variable' || i.code === 'malformed_template'),
     },
     { key: 'consent', label: 'Consent', main: 'Re-checked right before each send', small: 'Anyone who withdraws after you sign is skipped, never sent.', vars: null, ok: true },

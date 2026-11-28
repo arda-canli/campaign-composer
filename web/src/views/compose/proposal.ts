@@ -1,4 +1,4 @@
-import type { Campaign, Channel, Check, Issue, ProposalEvent, Rule, Warning } from '@/api'
+import type { Campaign, Channel, Check, Issue, LanguageCount, ProposalEvent, Rule, Warning } from '@/api'
 import { segments } from '@/components/ds/template'
 import { describeCondition } from '@/utils/rule'
 
@@ -20,10 +20,14 @@ export interface ProposalView {
   /** Claude's own words about the audience. Not stored: a saved draft has none. */
   summary: string | null
   channels: Channel[]
-  /** The language of the copy, `tr` or `en`, as Claude declared it. A saved draft does not say. */
+  /** The language of the main copy, `tr` or `en`; null when unknown. */
   language: string | null
   copy: { sms_body: string; email_subject: string; email_body: string }
-  count: { total: number; sms: number; email: number; longestName: { sms: number; email: number } }
+  /** The language of the copy for the other part of the audience (D-024), null when there is none. */
+  altLanguage: string | null
+  altCopy: { sms_body: string; email_subject: string; email_body: string } | null
+  /** `languages` is the audience split by language as the CRM counted it; null is unknown, which is not "nobody". */
+  count: { total: number; sms: number; email: number; longestName: { sms: number; email: number }; languages: LanguageCount[] | null }
   worstCase: { sms_body?: number; email_subject?: number }
   sms: { encoding: 'GSM-7' | 'UCS-2'; parts: number; nonGsm: string[] } | null
   warnings: Warning[]
@@ -42,7 +46,9 @@ export function fromProposal(p: ProposalEvent): ProposalView {
     channels: p.channels,
     language: p.language,
     copy: { sms_body: p.sms_body, email_subject: p.email_subject, email_body: p.email_body },
-    count: { total: p.count.total, sms: p.count.sms, email: p.count.email, longestName: p.count.max_first_name_len },
+    altLanguage: p.alt_language === '' ? null : p.alt_language,
+    altCopy: p.alt_language === '' ? null : { sms_body: p.alt_sms_body, email_subject: p.alt_email_subject, email_body: p.alt_email_body },
+    count: { total: p.count.total, sms: p.count.sms, email: p.count.email, longestName: p.count.max_first_name_len, languages: p.count.languages },
     worstCase: p.worst_case,
     sms: p.sms ? { encoding: p.sms.encoding, parts: p.sms.parts, nonGsm: p.sms.non_gsm } : null,
     warnings: p.warnings,
@@ -66,13 +72,16 @@ export function fromSaved(c: Campaign, check: Check | null): ProposalView | null
     description: check?.rule_description || c.rule_description,
     summary: null,
     channels: c.channels,
-    language: null,
+    language: c.language,
     copy: { sms_body: c.sms_body, email_subject: c.email_subject, email_body: c.email_body },
+    altLanguage: c.alt_copy?.language ?? null,
+    altCopy: c.alt_copy ? { sms_body: c.alt_copy.sms_body, email_subject: c.alt_copy.email_subject, email_body: c.alt_copy.email_body } : null,
     count: {
       total: audience?.total ?? 0,
       sms: audience?.sms ?? 0,
       email: audience?.email ?? 0,
       longestName: audience?.max_first_name_len ?? { sms: 0, email: 0 },
+      languages: audience?.languages ?? null,
     },
     worstCase: check?.worst_case ?? {},
     sms: check?.sms ? { encoding: check.sms.encoding, parts: check.sms.parts, nonGsm: [] } : null,
@@ -127,6 +136,7 @@ const WARNING_TITLES: Readonly<Record<string, string>> = {
   sms_multipart: 'The SMS takes several parts',
   no_sms_audience: 'Nobody can get the SMS',
   no_email_audience: 'Nobody can get the email',
+  missing_language_copy: 'Some people get the main copy',
   // The review screen shows the check of a draft that may have no audience or no message yet.
   no_rule: 'No audience yet',
   no_copy: 'No message yet',

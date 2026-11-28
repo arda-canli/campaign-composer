@@ -12,6 +12,9 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   sms_body: 'SMS',
   email_subject: 'Email subject',
   email_body: 'Email body',
+  alt_sms_body: 'Alternate SMS',
+  alt_email_subject: 'Alternate email subject',
+  alt_email_body: 'Alternate email body',
   name: 'Campaign name',
   audience_summary: 'Summary',
   channels: 'Channels',
@@ -48,8 +51,17 @@ export function parseLength(issue: Issue): LengthIssue | null {
   return { field: issue.field, chars: Number(m[1]), limit: Number(m[3]), longestName: m[2] === undefined ? null : Number(m[2]) }
 }
 
+// The two repairs about languages (proposal.CodeMissingLanguageCopy, CodePrimaryLanguage). Their sentences are
+// written to Claude ("Set alt_language to ..."), so the page says what they mean for the people instead.
+const LANGUAGE_REPAIRS: Readonly<Record<string, string>> = {
+  missing_language_copy: 'Copy: some of the audience speak a language the copy did not cover',
+  primary_language: 'Copy: the main copy was not in the language most of the audience speaks',
+}
+
 /** One issue as the quiet note and the failure state say it. */
 export function issueText(issue: Issue): string {
+  const repair = LANGUAGE_REPAIRS[issue.code]
+  if (repair) return repair
   const label = fieldLabel(issue.field)
   const length = parseLength(issue)
   if (length) {

@@ -93,6 +93,13 @@ describe('invalid after repairs (frame 04): which field, by how much, for whom',
     expect(n.actions).toEqual([{ id: 'ask_again', label: 'Try again', primary: true }])
   })
 
+  it('a run that ran out of repairs on the alternate copy offers to edit that copy, and says which field it was', () => {
+    const alt = { field: 'alt_sms_body', code: 'too_long_worst_case', message: 'alt_sms_body is 171 characters for the longest first name in this audience (9 characters); the limit is 160' }
+    const n = outcomeNotice(failed('invalid_after_repairs', 'x', ev.validation(false, 3, [alt])), ctx({ hasSaved: true, hasConversation: true }))!
+    expect(n.actions[0]).toMatchObject({ id: 'edit_field', label: 'Edit the alternate SMS', field: 'alt_sms_body' })
+    expect(n.text).toBe('The alternate SMS is 171 characters for the longest first name (9 letters); the limit is 160.')
+  })
+
   it('the edit button is named for the field: the subject, the email', () => {
     const subject = { field: 'email_subject', code: 'too_long', message: 'email_subject is 90 characters; the limit is 80' }
     const n = outcomeNotice(failed('invalid_after_repairs', 'x', ev.validation(false, 3, [subject])), ctx({ hasSaved: true, hasConversation: true }))!

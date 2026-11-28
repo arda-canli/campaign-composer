@@ -62,7 +62,11 @@ function kept(run: RunView, ctx: NoticeContext): string {
 
 const tryAgain = (primary = true): Action => ({ id: 'try_again', label: 'Try again', ...(primary && { primary }) })
 
-const EDIT_LABEL: Readonly<Record<string, string>> = { sms_body: 'Edit the SMS', email_subject: 'Edit the subject', email_body: 'Edit the email' }
+const EDIT_LABEL: Readonly<Record<string, string>> = { sms_body: 'Edit the SMS', email_subject: 'Edit the subject', email_body: 'Edit the email',
+  alt_sms_body: 'Edit the alternate SMS',
+  alt_email_subject: 'Edit the alternate subject',
+  alt_email_body: 'Edit the alternate email',
+}
 
 function declined(run: RunView, ctx: NoticeContext, message: string): Notice {
   const what = run.kind === 'brief' ? 'brief' : run.kind === 'message' ? 'change' : 'answer'
@@ -80,7 +84,7 @@ function invalidText(run: RunView): string {
   const length = parseLength(issue)
   if (!length) return sentence(issueText(issue))
   const label = fieldLabel(issue.field)
-  const noun = label === 'SMS' ? label : label.toLowerCase()
+  const noun = label.toLowerCase().replace(/\bsms\b/, 'SMS')
   const whom = length.longestName === null ? '' : ` for the longest first name (${length.longestName} letters)`
   return `The ${noun} is ${length.chars} characters${whom}; the limit is ${length.limit}.`
 }

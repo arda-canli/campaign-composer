@@ -61,6 +61,7 @@ export const audience = (total: number, over: Partial<Audience> = {}): Audience 
   both: Math.round(total * 0.6),
   max_first_name_len: { sms: 9, email: 9 },
   non_gsm_names: { sms: 0, email: 0 },
+  languages: null,
   ...over,
 })
 

@@ -204,7 +204,7 @@ describe('row 4: the rule chips', () => {
   const twoOrThree: Parameters<typeof draftBackend>[0] = {
     [CHECK]: (_u, init) => {
       const rule = (JSON.parse(String(init?.body)) as { rule?: { conditions: unknown[] } }).rule
-      return rule?.conditions.length === 2 ? checkOf({ audience: { total: 1420, sms: 1200, email: 1050, both: 960, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 } } }) : checkOf()
+      return rule?.conditions.length === 2 ? checkOf({ audience: { total: 1420, sms: 1200, email: 1050, both: 960, max_first_name_len: { sms: 9, email: 9 }, non_gsm_names: { sms: 0, email: 0 }, languages: null } }) : checkOf()
     },
   }
 

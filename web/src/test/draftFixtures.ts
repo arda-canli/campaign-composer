@@ -18,6 +18,11 @@ export const proposalOf = (over: Partial<Proposal> = {}): Proposal => ({
   sms_body: SMS,
   email_subject: SUBJECT,
   email_body: BODY,
+  language: null,
+  alt_language: null,
+  alt_sms_body: null,
+  alt_email_subject: null,
+  alt_email_body: null,
   ...over,
 })
 export const proposalAnswer = (over: Partial<Proposal> = {}): ProposalAnswer => ({ proposal: proposalOf(over) })
