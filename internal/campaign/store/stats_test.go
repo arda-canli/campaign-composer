@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,6 +26,7 @@ type row struct {
 	state    domain.MessageState
 	attempts int
 	code     string
+	language string
 	queued   time.Time
 	accepted *time.Time
 	finished *time.Time
@@ -51,10 +53,10 @@ func (e env) insertRows(t *testing.T, c domain.Campaign, rows ...row) []uuid.UUI
 		ids[i] = domain.MessageID(c.ID, customer, r.channel)
 		_, err := e.pool.Exec(t.Context(), `
 			INSERT INTO messages (id, campaign_id, customer_id, channel, address, vars, state, attempts, error_code,
-				queued_at, accepted_at, finished_at, updated_at)
-			VALUES ($1, $2, $3, $4, '+905550000000', '{}', $5, $6, NULLIF($7, ''), $8, $9, $10, $8)`,
+				queued_at, accepted_at, finished_at, updated_at, language)
+			VALUES ($1, $2, $3, $4, '+905550000000', '{}', $5, $6, NULLIF($7, ''), $8, $9, $10, $8, NULLIF($11, ''))`,
 			ids[i], c.ID, customer, string(r.channel), string(r.state), r.attempts, r.code,
-			queued, r.accepted, r.finished)
+			queued, r.accepted, r.finished, r.language)
 		if err != nil {
 			t.Fatalf("insert row %d: %v", i, err)
 		}
@@ -173,7 +175,9 @@ func TestCampaignStats_ACraftedCampaignGivesExactNumbers(t *testing.T) {
 			Timing:            store.Timing{FirstQueued: ms(0), FirstAccepted: ms(200), LastAccepted: ms(600), LastFinished: ms(1000)},
 		},
 	}}
-	if diff := cmp.Diff(want, got); diff != "" {
+	// The language split has a test of its own (stats_language_test.go); every
+	// row here has no language.
+	if diff := cmp.Diff(want, got, cmpopts.IgnoreFields(store.ChannelStats{}, "Languages")); diff != "" {
 		t.Errorf("CampaignStats (-want +got):\n%s", diff)
 	}
 }

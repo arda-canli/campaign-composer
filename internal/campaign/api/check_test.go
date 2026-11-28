@@ -25,8 +25,9 @@ type checkJSON struct {
 	OK       bool        `json:"ok"`
 	Issues   []issueJSON `json:"issues"`
 	Warnings []struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code      string                 `json:"code"`
+		Message   string                 `json:"message"`
+		Languages []domain.LanguageCount `json:"languages"`
 	} `json:"warnings"`
 	Audience        *domain.Audience `json:"audience"`
 	RuleDescription string           `json:"rule_description"`

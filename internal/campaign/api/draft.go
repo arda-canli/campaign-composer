@@ -1,11 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -31,6 +34,45 @@ type draftRequest struct {
 	SMSBody      *string       `json:"sms_body"`
 	EmailSubject *string       `json:"email_subject"`
 	EmailBody    *string       `json:"email_body"`
+	// Language and AltCopy (D-024) are tri-state: absent keeps the stored
+	// value, null clears it, a value replaces it. Clients that predate the
+	// alternate copy never send them, and must not wipe what is stored.
+	Language optional[string]       `json:"language"`
+	AltCopy  optional[altCopyInput] `json:"alt_copy"`
+}
+
+// altCopyInput is the alternate-language copy as the client sends it.
+type altCopyInput struct {
+	Language     string `json:"language"`
+	SMSBody      string `json:"sms_body"`
+	EmailSubject string `json:"email_subject"`
+	EmailBody    string `json:"email_body"`
+}
+
+// optional tells an absent JSON member (Set false), a null (Set, Val nil) and
+// a value (Set, Val non-nil) apart, which a plain pointer cannot.
+type optional[T any] struct {
+	Set bool
+	Val *T
+}
+
+// UnmarshalJSON implements json.Unmarshaler. It is only called for a member
+// that is present, which is what makes Set true. Unknown fields inside the
+// value are refused like everywhere else in the body.
+func (o *optional[T]) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(b) == "null" {
+		o.Val = nil
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	var v T
+	if err := dec.Decode(&v); err != nil {
+		return err
+	}
+	o.Val = &v
+	return nil
 }
 
 // issueView is one problem with a draft. Rule problems are named
@@ -45,6 +87,9 @@ type issueView struct {
 type warningView struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Languages is set by missing_language_copy: the uncovered languages with
+	// their counts.
+	Languages []domain.LanguageCount `json:"languages,omitempty"`
 }
 
 // Warning codes.
@@ -55,6 +100,9 @@ const (
 	warnNoEmailAudience = "no_email_audience"
 	warnSMSUCS2         = "sms_ucs2"
 	warnSMSMultipart    = "sms_multipart"
+	// warnMissingLanguageCopy is a language the audience speaks that has no
+	// copy of its own (D-024); those customers get the main copy.
+	warnMissingLanguageCopy = "missing_language_copy"
 )
 
 // draftFields is the draft as it would be after the edit.
@@ -64,13 +112,17 @@ type draftFields struct {
 	brief               *string
 	rule                *segment.Rule
 	sms, subject, email string
+	// language is the primary copy's language, "" when unknown; alt is the
+	// alternate copy, nil when there is none.
+	language string
+	alt      *domain.AltCopy
 }
 
 // merge applies the edit to the stored campaign. Copy that is only whitespace
 // counts as cleared, and is stored as "": it has no channel, and a blank
 // string in the database would mean nothing to anyone.
 func merge(c domain.Campaign, req draftRequest) draftFields {
-	d := draftFields{name: c.Name, rule: c.Rule, sms: c.SMSBody, subject: c.EmailSubject, email: c.EmailBody}
+	d := draftFields{name: c.Name, rule: c.Rule, sms: c.SMSBody, subject: c.EmailSubject, email: c.EmailBody, language: c.Language, alt: c.AltCopy}
 	if req.Brief != nil {
 		d.brief = req.Brief
 		// The name the brief gave follows the brief; a name the marketer chose
@@ -94,7 +146,28 @@ func merge(c domain.Campaign, req draftRequest) draftFields {
 			*f.dst = ""
 		}
 	}
+	if req.Language.Set {
+		d.language = ""
+		if req.Language.Val != nil {
+			d.language = *req.Language.Val
+		}
+	}
+	if req.AltCopy.Set {
+		d.alt = nil
+		// An alternate with every field blank is none: it has no copy to send.
+		if a := req.AltCopy.Val; a != nil && strings.TrimSpace(a.Language+a.SMSBody+a.EmailSubject+a.EmailBody) != "" {
+			d.alt = &domain.AltCopy{Language: a.Language, SMSBody: blankToEmpty(a.SMSBody), EmailSubject: blankToEmpty(a.EmailSubject), EmailBody: blankToEmpty(a.EmailBody)}
+		}
+	}
 	return d
+}
+
+// blankToEmpty stores copy that is only whitespace as "", like the primary's.
+func blankToEmpty(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return ""
+	}
+	return s
 }
 
 // evaluation is everything a save or a check learns about an edit.
@@ -165,6 +238,7 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 					Total: got.Total, SMS: got.SMS, Email: got.Email, Both: &got.Both,
 					MaxFirstNameLen: domain.ChannelInts{SMS: got.MaxFirstNameLen.SMS, Email: got.MaxFirstNameLen.Email},
 					NonGSMNames:     nonGSMNames(got.NonGSMNames),
+					Languages:       languageCounts(got.Languages),
 				}
 			}
 		}
@@ -192,6 +266,23 @@ func (a *API) evaluate(ctx context.Context, c domain.Campaign, req draftRequest)
 	draft := content.Draft{SMSBody: d.sms, EmailSubject: d.subject, EmailBody: d.email}
 	for _, i := range content.ValidateChannels(draft, a.vars, a.limits, smsOn, emailOn, smsNames.MaxLen, emailNames.MaxLen) {
 		ev.issues = append(ev.issues, issueView{Field: i.Field, Code: i.Code, Message: i.Message})
+	}
+
+	if req.Language.Set && req.Language.Val != nil && *req.Language.Val != "tr" && *req.Language.Val != "en" {
+		ev.issues = append(ev.issues, issueView{Field: "language", Code: content.CodeInvalid, Message: `language must be "tr" or "en"`})
+	}
+	if d.alt != nil {
+		alt := content.Alt{Language: d.alt.Language, SMSBody: d.alt.SMSBody, EmailSubject: d.alt.EmailSubject, EmailBody: d.alt.EmailBody}
+		for _, f := range []struct{ field, text string }{
+			{content.FieldAltSMSBody, alt.SMSBody}, {content.FieldAltEmailSubject, alt.EmailSubject}, {content.FieldAltEmailBody, alt.EmailBody},
+		} {
+			if hasNUL(f.text) {
+				ev.issues = append(ev.issues, issueView{Field: f.field, Code: fieldInvalid, Message: strings.ReplaceAll(f.field, "_", " ") + " must not contain NUL characters"})
+			}
+		}
+		for _, i := range content.ValidateAlt(alt, d.language, a.vars, a.limits, smsOn, emailOn, smsNames.MaxLen, emailNames.MaxLen) {
+			ev.issues = append(ev.issues, issueView{Field: i.Field, Code: i.Code, Message: i.Message})
+		}
 	}
 
 	a.size(&ev, smsOn, emailOn, smsNames, emailNames)
@@ -250,6 +341,19 @@ func nonGSMNames(c *crmclient.ChannelInts) *domain.ChannelInts {
 	return &domain.ChannelInts{SMS: c.SMS, Email: c.Email}
 }
 
+// languageCounts is the count's language split as the draft stores it: nil
+// stays nil, because unknown is not "nobody".
+func languageCounts(in []crmclient.LanguageCount) []domain.LanguageCount {
+	if in == nil {
+		return nil
+	}
+	out := make([]domain.LanguageCount, len(in))
+	for i, l := range in {
+		out[i] = domain.LanguageCount{Language: l.Language, Total: l.Total, SMS: l.SMS, Email: l.Email}
+	}
+	return out
+}
+
 // smsNonGSM is the SMS number of the count's non_gsm_names, nil where the CRM
 // did not report it. Only an SMS has an encoding for a name to change.
 func smsNonGSM(c *crmclient.ChannelInts) *int {
@@ -277,6 +381,9 @@ func warnings(ev evaluation, smsOn, emailOn bool, count *crmclient.Count) []warn
 	if count != nil && emailOn && count.Email == 0 {
 		add(warnNoEmailAudience, "Nobody in this audience has consented to email, so the email would reach no one.")
 	}
+	if w, ok := missingLanguageCopy(ev, smsOn, emailOn); ok {
+		out = append(out, w)
+	}
 	if ev.sms != nil && ev.sms.Encoding == content.EncodingUCS2 {
 		switch ev.smsNames {
 		case content.NamesNonGSM:
@@ -291,6 +398,33 @@ func warnings(ev evaluation, smsOn, emailOn bool, count *crmclient.Count) []warn
 		add(warnSMSMultipart, fmt.Sprintf("This SMS needs %d parts for the recipients with the longest names, and each part is billed.", ev.sms.Parts))
 	}
 	return out
+}
+
+// missingLanguageCopy warns about languages the audience speaks that neither
+// the main copy nor a complete alternate covers. They still get the main copy,
+// so this never stops a save or an approval (D-024). Nothing is said while the
+// audience's languages are unknown, or when there is no way to tell which
+// language the main copy is in.
+func missingLanguageCopy(ev evaluation, smsOn, emailOn bool) (warningView, bool) {
+	d := ev.fields
+	if ev.audience == nil || ev.audience.Languages == nil || (d.language == "" && d.alt == nil) {
+		return warningView{}, false
+	}
+	missing := domain.UncoveredLanguages(ev.audience.Languages, d.language, d.alt, smsOn, emailOn)
+	if len(missing) == 0 {
+		return warningView{}, false
+	}
+	var counts []domain.LanguageCount
+	for _, l := range ev.audience.Languages {
+		if slices.Contains(missing, l.Language) {
+			counts = append(counts, l)
+		}
+	}
+	return warningView{
+		Code:      warnMissingLanguageCopy,
+		Message:   fmt.Sprintf("Customers who speak %s have no copy in their language and will get the main copy.", strings.Join(missing, ", ")),
+		Languages: counts,
+	}, true
 }
 
 // editable refuses a campaign that is not a draft at version (version 0 means
@@ -361,7 +495,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	d := ev.fields
 	saved, err := a.store.UpdateDraft(ctx, id, *req.Version, domain.Draft{
 		Name: d.name, Rule: ev.rule, RuleDescription: ev.description,
-		SMSBody: d.sms, EmailSubject: d.subject, EmailBody: d.email, Audience: ev.audience, Brief: d.brief,
+		SMSBody: d.sms, EmailSubject: d.subject, EmailBody: d.email, Language: d.language, AltCopy: d.alt, Audience: ev.audience, Brief: d.brief,
 	})
 	if err != nil {
 		// A concurrent edit between the read above and this write is a
