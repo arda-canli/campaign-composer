@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -711,9 +712,12 @@ func TestRun_WorkerRoleMaterialisesAndSendsThroughItsServices(t *testing.T) {
 		t.Errorf("campaign = %v (err %v), want sending", got.Status, err)
 	}
 	// The send went through the pacer: it reserved a slot of the SMS channel
-	// before the call, and the email channel's is untouched.
+	// before the call, and the email channel's is untouched. At least one, not
+	// exactly one: under CPU starvation the send-time guard (D-022) gives up a
+	// slot that is more than 30 ms late and reserves another.
 	_, metrics := servicetest.Get(t, inst.URL("worker")+"/metrics")
-	if !strings.Contains(metrics, `pacer_slots_total{channel="sms"} 1`) || !strings.Contains(metrics, `pacer_slots_total{channel="email"} 0`) {
+	if !regexp.MustCompile(`(?m)^pacer_slots_total\{channel="sms"\} [1-9][0-9]*$`).MatchString(metrics) ||
+		!strings.Contains(metrics, `pacer_slots_total{channel="email"} 0`) {
 		t.Errorf("the send did not take a pacer slot; pacer_slots_total in /metrics:\n%s", grepLines(metrics, "pacer_slots_total"))
 	}
 }
