@@ -1,0 +1,19 @@
+/* Sign in: the page-local layout of the approved mock (app-signin.html), under its si- prefix.
+   Everything else is system.css. Light only (U10). */
+.si-wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.si-story { position: relative; padding: clamp(28px, 5vw, 64px); display: grid; align-content: space-between; gap: 32px; overflow: hidden; }
+.si-story .dp-display { max-width: 11ch; margin-top: 14px; }
+.si-quote { max-width: 34rem; font-size: clamp(1.2rem, 2vw, 1.6rem); color: var(--dp-ink); }
+.si-quote small { display: block; margin-top: 10px; font-family: var(--dp-font-mono); font-size: 11.5px; color: var(--dp-ink-3); font-style: normal; }
+.si-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.si-side { display: grid; place-items: center; padding: clamp(20px, 4vw, 48px); background: var(--dp-mist); }
+.si-card { width: 100%; max-width: 400px; }
+.si-card h1 { font-size: 26px; margin: 6px 0 18px; }
+.si-card form { display: grid; gap: 14px; }
+.si-banners { display: grid; gap: 10px; margin-bottom: 16px; }
+.si-note { margin-top: 16px; font-size: 13px; color: var(--dp-ink-2); }
+.si-note code { font-size: 12px; }
+@media (max-width: 860px) {
+  .si-wrap { grid-template-columns: 1fr; }
+  .si-story { min-height: 40vh; }
+}

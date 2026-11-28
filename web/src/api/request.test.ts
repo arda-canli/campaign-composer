@@ -134,7 +134,7 @@ describe('request (row 4)', () => {
       expect(session.user).toBeNull()
       expect(session.status).toBe('out')
       expect(router.currentRoute.value.query.next).toBe('/app/c/123/live')
-      expect(router.currentRoute.value.fullPath).toBe('/signin?next=/app/c/123/live')
+      expect(router.currentRoute.value.fullPath).toBe('/signin?next=/app/c/123/live&reason=expired')
     })
 
     it('does not treat a 401 as a lost session on the calls where it is an answer (onUnauthorized: ignore)', async () => {
