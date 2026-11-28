@@ -3,7 +3,8 @@ import { format } from '@/motion'
 import { outcomeOf, type RunView } from '@/stores/composeRun'
 import { problemText } from '@/utils/errors'
 import { fieldLabel, issueText, ladderOf, MAX_REPAIRS, parseLength } from './issues'
-import { inVoice, type Who } from './voice'
+import { m, serverProblemText, serverRunMessage } from './messages'
+import { inVoice, whoName, type Who } from './voice'
 
 // Every way a compose can end badly, in words: what happened, what was kept, and what to do next
 // (the frames 01 to 05 of app-states.html). The wording of the cause is the server's (`message`,
@@ -56,75 +57,55 @@ const capital = (text: string): string => (text === '' ? text : text[0]!.toUpper
 
 /** What a failed run left as it was: the brief on a first try, the draft after that. */
 function kept(run: RunView, ctx: NoticeContext): string {
-  if (run.kind === 'brief' && !ctx.hasConversation) return 'Your brief is kept. Nothing was saved.'
-  return ctx.hasSaved ? 'Your draft is unchanged.' : 'Nothing was saved.'
+  const n = m().notice
+  if (run.kind === 'brief' && !ctx.hasConversation) return n.keptBrief
+  return ctx.hasSaved ? n.draftUnchanged : n.nothingSaved
 }
 
-const tryAgain = (primary = true): Action => ({ id: 'try_again', label: 'Try again', ...(primary && { primary }) })
-
-const EDIT_LABEL: Readonly<Record<string, string>> = { sms_body: 'Edit the SMS', email_subject: 'Edit the subject', email_body: 'Edit the email',
-  alt_sms_body: 'Edit the alternate SMS',
-  alt_email_subject: 'Edit the alternate subject',
-  alt_email_body: 'Edit the alternate email',
-}
+const tryAgain = (primary = true): Action => ({ id: 'try_again', label: m().notice.actions.retry, ...(primary && { primary }) })
 
 function declined(run: RunView, ctx: NoticeContext, message: string): Notice {
   const what = run.kind === 'brief' ? 'brief' : run.kind === 'message' ? 'change' : 'answer'
-  return notice('info', `${ctx.who} declined this ${what}`, message, {
-    kept: run.kind === 'brief' ? 'Nothing was drafted, nothing was saved, nothing was sent.' : ctx.hasSaved ? 'Your draft is unchanged.' : 'Nothing was saved.',
+  const n = m().notice
+  return notice('info', n.declinedTitle(whoName(ctx.who), what), message, {
+    kept: run.kind === 'brief' ? n.nothingDrafted : ctx.hasSaved ? n.draftUnchanged : n.nothingSaved,
     // A refusal is an answer, not a fault: retrying the same words would only be refused again.
-    actions: run.kind === 'brief' ? [{ id: 'edit_brief', label: 'Edit the brief' }] : [],
+    actions: run.kind === 'brief' ? [{ id: 'edit_brief', label: n.actions.editBrief }] : [],
   })
 }
 
 /** The cause of an invalid proposal that ran out of repairs, from the last draft's issues. */
 function invalidText(run: RunView): string {
   const issue = run.failed.at(-1)?.issues[0]
-  if (!issue) return 'The proposal could not be made valid.'
+  if (!issue) return m().issue.cannotFix
   const length = parseLength(issue)
   if (!length) return sentence(issueText(issue))
-  const label = fieldLabel(issue.field)
-  const noun = label.toLowerCase().replace(/\bsms\b/, 'SMS')
-  const whom = length.longestName === null ? '' : ` for the longest first name (${length.longestName} letters)`
-  return `The ${noun} is ${length.chars} characters${whom}; the limit is ${length.limit}.`
+  return m().issue.cause(fieldLabel(issue.field), length.chars, length.limit, length.longestName)
 }
 
 function invalid(run: RunView, ctx: NoticeContext): Notice {
   const counted = run.audiences.at(-1)?.total
-  const keptText =
-    `Nothing was approved or sent${ctx.hasSaved ? ', and your saved draft is unchanged' : ''}. Your brief is kept` +
-    (counted === undefined ? '.' : `, and so is the audience that was counted: ${format(counted)} people.`)
+  const n = m().notice
+  const keptText = n.keptInvalid(ctx.hasSaved, counted === undefined ? null : format(counted))
   const field = ladderOf(run.failed)?.field
   const actions: Action[] = []
   // Review opens on a saved draft. A run that failed saved nothing, so with no draft there is nothing there to edit.
-  if (ctx.hasSaved && field !== undefined && EDIT_LABEL[field]) actions.push({ id: 'edit_field', label: EDIT_LABEL[field], field, primary: true })
-  const again: Action = { id: 'ask_again', label: ctx.hasConversation ? 'Ask again' : 'Try again' }
+  const editLabel = field === undefined ? undefined : n.actions.edit[field]
+  if (ctx.hasSaved && field !== undefined && editLabel) actions.push({ id: 'edit_field', label: editLabel, field, primary: true })
+  const again: Action = { id: 'ask_again', label: ctx.hasConversation ? n.actions.askAgain : n.actions.retry }
   actions.push(actions.length === 0 ? { ...again, primary: true } : again)
-  return notice('error', `Proposal still invalid after ${MAX_REPAIRS} repairs`, invalidText(run), { kept: keptText, actions })
+  return notice('error', n.invalidTitle(MAX_REPAIRS), invalidText(run), { kept: keptText, actions })
 }
 
 function crmDown(run: RunView, ctx: NoticeContext): Notice {
-  const status = ctx.crmUp === null ? 'Checking crm…' : ctx.crmUp ? "crm is back. Retry when you're ready." : 'Checking crm every 5 s. It is still down.'
-  return notice('error', "crm isn't answering", `${ctx.who} won't write copy for people it can't count.`, {
+  const n = m().notice
+  const status = ctx.crmUp === null ? n.crmChecking : ctx.crmUp ? n.crmBack : n.crmDown
+  return notice('error', n.crmTitle, n.crmText(whoName(ctx.who)), {
     kept: kept(run, ctx),
     status,
     // The page never re-runs by itself: a run spends model tokens. When crm is back the retry is only offered, and highlighted.
-    actions: [{ id: 'retry', label: 'Retry now', ...(ctx.crmUp === true && { primary: true }) }, { id: 'system', label: 'Health' }],
+    actions: [{ id: 'retry', label: n.actions.retryNow, ...(ctx.crmUp === true && { primary: true }) }, { id: 'system', label: n.actions.health }],
   })
-}
-
-const LIMIT_TITLES: Readonly<Record<string, string>> = {
-  timeout: 'That took too long',
-  token_budget: 'That needed more AI capacity than one campaign may use',
-  turn_budget: "It couldn't finish within its step limit",
-  output_limit: 'The answer was cut off',
-}
-
-const UNCLEAR_TITLES: Readonly<Record<string, string>> = {
-  no_proposal: 'No proposal came back',
-  unexpected_stop: 'It stopped unexpectedly',
-  invalid_json: 'The proposal could not be read',
-  internal: 'Something went wrong on our side',
 }
 
 /**
@@ -135,11 +116,14 @@ export function outcomeNotice(run: RunView, ctx: NoticeContext): Notice | null {
   const outcome = outcomeOf(run)
   if (outcome === 'running' || outcome === 'proposed' || outcome === 'asked') return null
   const code = run.error?.code ?? ''
-  const message = inVoice(run.error?.message ?? '', ctx.who)
+  const who = whoName(ctx.who)
+  // In Turkish the code picks the sentence; a code or wording this build does not know shows the server's own.
+  const message = serverRunMessage(code, run.error?.message ?? '', who) ?? inVoice(run.error?.message ?? '', ctx.who)
+  const n = m().notice
 
   switch (outcome) {
     case 'canceled':
-      return notice('info', 'You stopped it', `Stopped. Your brief is kept; nothing was saved.${ctx.hasSaved ? ' The draft stays at its previous version.' : ''}`)
+      return notice('info', n.canceled, n.canceledText(ctx.hasSaved))
     case 'declined':
       return declined(run, ctx, message)
     case 'invalid':
@@ -147,29 +131,29 @@ export function outcomeNotice(run: RunView, ctx: NoticeContext): Notice | null {
     case 'crm_down':
       return crmDown(run, ctx)
     case 'llm_down':
-      return notice('warning', "The AI service isn't answering", message, { kept: kept(run, ctx), actions: [tryAgain()] })
+      return notice('warning', n.llmDown, message, { kept: kept(run, ctx), actions: [tryAgain()] })
     case 'llm_auth':
-      return notice('error', 'The AI service rejected our credentials', `${message} The key is ANTHROPIC_API_KEY in .env: check it, restart the api, then try again.`, {
+      return notice('error', n.llmAuth, n.llmAuthText(message), {
         kept: kept(run, ctx),
         actions: [tryAgain()],
       })
     case 'llm_rejected':
-      return notice('error', 'The AI service rejected the request', message, { kept: kept(run, ctx), actions: [tryAgain()] })
+      return notice('error', n.llmRejected, message, { kept: kept(run, ctx), actions: [tryAgain()] })
     case 'limits':
-      return notice('warning', LIMIT_TITLES[code] ?? 'It hit a limit', message, {
+      return notice('warning', Object.hasOwn(n.limitTitles, code) ? n.limitTitles[code]! : n.limitFallback, message, {
         kept: kept(run, ctx),
-        actions: run.kind === 'brief' && !ctx.hasConversation ? [{ id: 'edit_brief', label: 'Edit the brief' }, tryAgain()] : [tryAgain()],
+        actions: run.kind === 'brief' && !ctx.hasConversation ? [{ id: 'edit_brief', label: n.actions.editBrief }, tryAgain()] : [tryAgain()],
       })
     case 'unclear':
-      return notice('error', UNCLEAR_TITLES[code] ?? 'No usable proposal came back', message, { kept: kept(run, ctx), actions: [tryAgain()] })
+      return notice('error', Object.hasOwn(n.unclearTitles, code) ? n.unclearTitles[code]! : n.unclearFallback, message, { kept: kept(run, ctx), actions: [tryAgain()] })
     case 'not_saved':
-      return notice('error', 'Finished, but not saved', message, { kept: 'Nothing was saved. Your brief is kept.', actions: [tryAgain()] })
+      return notice('error', n.notSaved, message, { kept: n.notSavedBrief, actions: [tryAgain()] })
     case 'replaced':
-      return notice('warning', code === 'lease_lost' ? 'This run was replaced by a newer one' : 'The campaign changed while it was working', message, {
-        actions: [{ id: 'reload', label: 'Reload', primary: true }],
+      return notice('warning', code === 'lease_lost' ? n.replacedLease : n.replacedOther, message, {
+        actions: [{ id: 'reload', label: n.actions.reload, primary: true }],
       })
     case 'failed':
-      return notice('error', "That didn't work", message, { kept: kept(run, ctx), actions: [tryAgain()] })
+      return notice('error', n.failed, message, { kept: kept(run, ctx), actions: [tryAgain()] })
   }
 }
 
@@ -180,36 +164,41 @@ export function outcomeNotice(run: RunView, ctx: NoticeContext): Notice | null {
  */
 export function problemNotice(error: ApiError, ctx: NoticeContext): Notice {
   const detail = error.problem.detail ?? ''
+  const p = m().notice.problem
+  const a = m().notice.actions
+  const who = whoName(ctx.who)
+  // The server writes these details in English; in Turkish the code picks the sentence.
+  const said = () => serverProblemText(error.code) ?? sentence(capital(detail))
   switch (error.code) {
     case 'composing':
-      return notice('info', `${ctx.who} is already drafting this campaign`, 'Another tab or run is working on it. Stop it, or wait: this page checks every few seconds and shows the result when it is done.', {
-        actions: [{ id: 'stop', label: 'Stop it' }, { id: 'reload', label: 'Reload' }],
-      })
+      return notice('info', p.composingTitle(who), p.composingText, { actions: [{ id: 'stop', label: a.stopIt }, { id: 'reload', label: a.reload }] })
     case 'run_limit':
-      return notice('warning', 'This campaign has used all its compose runs', sentence(capital(detail)), { actions: [{ id: 'new_campaign', label: 'New campaign', primary: true }] })
+      return notice('warning', p.runLimitTitle, said(), {
+        actions: [{ id: 'new_campaign', label: a.newCampaign, primary: true }],
+      })
     case 'not_draft':
-      return notice('warning', 'This campaign is no longer a draft', sentence(capital(detail)), { actions: [{ id: 'new_campaign', label: 'New campaign' }] })
+      return notice('warning', p.notDraftTitle, said(), { actions: [{ id: 'new_campaign', label: a.newCampaign }] })
     case 'busy':
     case 'shutting_down': {
-      const wait = error.retryAfter === undefined ? '' : ` Try again in ${error.retryAfter} s.`
-      return notice('warning', 'The server is busy drafting for others', `${sentence(capital(detail))}${wait}`, { actions: [tryAgain()] })
+      const wait = error.retryAfter === undefined ? p.busyRetry : p.busyWait(error.retryAfter)
+      return notice('warning', p.busyTitle, `${said()}${wait}`, { actions: [tryAgain()] })
     }
     // The page and the server disagree about where the conversation is (a reload forgets a question, say). Not a fault: it says where to go on.
     case 'conversation_exists':
-      return notice('info', 'This campaign already has a conversation', `Tell ${ctx.who} what to change in the box below.`)
+      return notice('info', p.conversationExistsTitle, p.conversationExistsText(who))
     case 'question_pending':
-      return notice('info', `${ctx.who} is waiting for your answer`, 'Answer its question below to go on.')
+      return notice('info', p.questionPendingTitle(who), p.questionPendingText)
     case 'no_question':
-      return notice('info', 'There is no question to answer', 'Send a message to change the draft instead.')
+      return notice('info', p.noQuestionTitle, p.noQuestionText)
     case 'no_conversation':
-      return notice('info', 'There is nothing to refine yet', 'Write the brief first, then press Draft it.')
+      return notice('info', p.noConversationTitle, p.noConversationText)
     case ClientCode.Network:
-      return notice('error', "We couldn't reach the server", 'Check your connection and try again.', { actions: [tryAgain()] })
+      return notice('error', p.networkTitle, p.networkText, { actions: [tryAgain()] })
     case ClientCode.StreamEnded:
     case ClientCode.BadStream:
-      return notice('warning', 'The connection dropped', 'The draft may still finish. This page checks every few seconds; you can also reload it.', { actions: [{ id: 'reload', label: 'Reload' }] })
+      return notice('warning', p.droppedTitle, p.droppedText, { actions: [{ id: 'reload', label: a.reload }] })
     case 'not_found':
-      return notice('error', 'This campaign no longer exists', 'It may have been removed. Start a new campaign from your brief.', { actions: [{ id: 'new_campaign', label: 'New campaign', primary: true }] })
+      return notice('error', p.notFoundTitle, p.notFoundText, { actions: [{ id: 'new_campaign', label: a.newCampaign, primary: true }] })
   }
-  return notice('error', "That didn't start", problemText(error), { actions: [tryAgain()] })
+  return notice('error', p.fallbackTitle, problemText(error), { actions: [tryAgain()] })
 }

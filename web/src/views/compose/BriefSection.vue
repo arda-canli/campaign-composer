@@ -6,7 +6,8 @@ import { computed, useId, useTemplateRef } from 'vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import { format } from '@/motion'
 import { MAX_TEXT } from '@/stores/compose'
-import { STARTERS } from './starters'
+import { m } from './messages'
+import { starters } from './starters'
 
 const props = defineProps<{
   modelValue: string
@@ -47,10 +48,10 @@ defineExpose({ focus: () => box.value?.focus() })
 </script>
 
 <template>
-  <section class="cp-brief" aria-label="Your brief">
+  <section class="cp-brief" :aria-label="m().brief.yours">
     <div v-if="locked" class="cp-brief__main">
       <div class="cp-brief__kept" data-cp="brief-kept">
-        <p class="dp-eyebrow">Your brief</p>
+        <p class="dp-eyebrow">{{ m().brief.yours }}</p>
         <p class="dp-voice-text">{{ modelValue }}</p>
       </div>
     </div>
@@ -73,15 +74,15 @@ defineExpose({ focus: () => box.value?.focus() })
         <p v-if="error" id="brief-err" class="dp-error"><span>{{ error }}</span></p>
         <div class="cp-brief__bar">
           <DpButton variant="primary" size="lg" :loading="busy" :disabled="!ready || unchangedAfterRefusal" @click="emit('draft')">
-            <i class="dp-ico dp-ico--spark" aria-hidden="true"></i>{{ busy ? 'Drafting…' : 'Draft it' }}
+            <i class="dp-ico dp-ico--spark" aria-hidden="true"></i>{{ busy ? m().brief.drafting : m().brief.draftIt }}
           </DpButton>
-          <span v-if="unchangedAfterRefusal" class="dp-help">Change the brief to try again.</span>
+          <span v-if="unchangedAfterRefusal" class="dp-help">{{ m().brief.changeToRetry }}</span>
           <span class="cp-count" :class="{ 'is-over': over }" data-cp="brief-count">{{ format(count) }} / {{ format(MAX_TEXT) }}</span>
         </div>
       </div>
       <div class="cp-starters" role="group" :aria-labelledby="startersId">
-        <p :id="startersId" class="dp-eyebrow">Start from an example</p>
-        <button v-for="s in STARTERS" :key="s.kicker" class="cp-starter" type="button" :aria-pressed="modelValue === s.text ? 'true' : 'false'" @click="pick(s.text)">
+        <p :id="startersId" class="dp-eyebrow">{{ m().brief.examples }}</p>
+        <button v-for="s in starters()" :key="s.kicker" class="cp-starter" type="button" :aria-pressed="modelValue === s.text ? 'true' : 'false'" @click="pick(s.text)">
           <span class="cp-starter__k">{{ s.kicker }}</span>
           <span class="cp-starter__t dp-voice-text" lang="tr">{{ s.text }}</span>
         </button>

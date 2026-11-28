@@ -1,6 +1,7 @@
 import type { Campaign, Channel, Check, Issue, LanguageCount, ProposalEvent, Rule, Warning } from '@/api'
 import { segments } from '@/components/ds/template'
 import { describeCondition } from '@/utils/rule'
+import { m, serverWarningText } from './messages'
 
 /** The two limits the spec sets (C1), after personalisation. The server enforces them; these only say what the worst case is measured against. */
 export const SMS_LIMIT = 160
@@ -105,10 +106,10 @@ function unknownVariables(copy: ProposalView['copy']): string[] {
 }
 
 function limitCheck(key: 'sms' | 'subject', on: boolean, worst: number | undefined, limit: number): CheckItem {
-  const label = key === 'sms' ? 'SMS' : 'Subject'
-  if (!on) return { key, ok: null, text: key === 'sms' ? 'No SMS in this campaign' : 'No email in this campaign' }
-  if (worst === undefined) return { key, ok: null, text: `${label} length not re-checked` }
-  return { key, ok: worst <= limit, text: `${label} ≤ ${limit}${key === 'sms' ? ' for every name' : ''} · worst ${worst}` }
+  const c = m().check
+  if (!on) return { key, ok: null, text: key === 'sms' ? c.noSms : c.noEmail }
+  if (worst === undefined) return { key, ok: null, text: c.notRechecked(key) }
+  return { key, ok: worst <= limit, text: c.limit(key, limit, worst) }
 }
 
 /**
@@ -118,32 +119,26 @@ function limitCheck(key: 'sms' | 'subject', on: boolean, worst: number | undefin
  */
 export function checksOf(p: ProposalView): CheckItem[] {
   const unknown = unknownVariables(p.copy)
+  const c = m().check
   return [
-    { key: 'schema', ok: p.issues.length === 0, text: p.issues.length === 0 ? 'Schema valid' : `Draft has ${p.issues.length} ${p.issues.length === 1 ? 'problem' : 'problems'}` },
-    { key: 'rule', ok: p.rule.conditions.length > 0, text: 'Rule allow-listed' },
+    { key: 'schema', ok: p.issues.length === 0, text: p.issues.length === 0 ? c.schemaOk : c.problems(p.issues.length) },
+    { key: 'rule', ok: p.rule.conditions.length > 0, text: c.ruleOk },
     limitCheck('sms', p.channels.includes('sms'), p.worstCase.sms_body, SMS_LIMIT),
     limitCheck('subject', p.channels.includes('email'), p.worstCase.email_subject, SUBJECT_LIMIT),
-    { key: 'vars', ok: unknown.length === 0, text: unknown.length === 0 ? 'Variables known' : `Unknown variable: ${unknown.join(', ')}` },
+    { key: 'vars', ok: unknown.length === 0, text: unknown.length === 0 ? c.varsOk : c.unknownVars(unknown.join(', ')) },
     // The crm adds the consent filter to every count, so a count on screen has it; the check says so.
-    { key: 'consent', ok: true, text: 'Consent filter on' },
+    { key: 'consent', ok: true, text: c.consent },
   ]
 }
 
-const WARNING_TITLES: Readonly<Record<string, string>> = {
-  brief_city_not_in_rule: 'The rule may be wider than you asked',
-  tiny_audience: 'A very small audience',
-  sms_ucs2: 'The SMS goes out as UCS-2',
-  sms_multipart: 'The SMS takes several parts',
-  no_sms_audience: 'Nobody can get the SMS',
-  no_email_audience: 'Nobody can get the email',
-  missing_language_copy: 'Some people get the main copy',
-  // The review screen shows the check of a draft that may have no audience or no message yet.
-  no_rule: 'No audience yet',
-  no_copy: 'No message yet',
+/** A warning's heading. The server's sentence under it is shown as written, or in Turkish by its code (`warningText`). */
+export const warningTitle = (code: string): string => {
+  const w = m().warn
+  return Object.hasOwn(w.titles, code) ? w.titles[code]! : w.fallbackTitle
 }
 
-/** A warning's heading. The server's sentence under it is shown as written. */
-export const warningTitle = (code: string): string => WARNING_TITLES[code] ?? 'Worth a look'
+/** The sentence under a warning: Turkish when the code and the server's wording are known, else exactly what the server wrote. */
+export const warningText = (w: Pick<Warning, 'code' | 'message'>): string => serverWarningText(w.code, w.message) ?? w.message
 
 export interface ChipSpec {
   key: string
@@ -160,5 +155,5 @@ export function chipsOf(rule: Rule): ChipSpec[] {
     const label = describeCondition(c)
     return { key: `${i}:${label}`, label, ...(TURKISH.test(label) && { lang: 'tr' }) }
   })
-  return [...chips, { key: 'consent', label: 'consent: SMS / email', system: true }]
+  return [...chips, { key: 'consent', label: m().check.consentChip, system: true }]
 }

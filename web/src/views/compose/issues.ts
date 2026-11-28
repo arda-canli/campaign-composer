@@ -1,5 +1,6 @@
 import type { Issue } from '@/api'
 import type { FailedValidation } from '@/stores/composeRun'
+import { m } from './messages'
 
 /**
  * How many times the engine lets Claude repair an invalid proposal (composer.Budgets.MaxRepairs). A
@@ -8,23 +9,11 @@ import type { FailedValidation } from '@/stores/composeRun'
  */
 export const MAX_REPAIRS = 2
 
-const FIELD_LABELS: Readonly<Record<string, string>> = {
-  sms_body: 'SMS',
-  email_subject: 'Email subject',
-  email_body: 'Email body',
-  alt_sms_body: 'Alternate SMS',
-  alt_email_subject: 'Alternate email subject',
-  alt_email_body: 'Alternate email body',
-  name: 'Campaign name',
-  audience_summary: 'Summary',
-  channels: 'Channels',
-  language: 'Language',
-}
-
 /** A field of the proposal in words. Rule problems are named `rule.<path>`: the path is the server's, the words are "Audience rule". */
 export function fieldLabel(field: string): string {
-  if (field === 'rule' || field.startsWith('rule.')) return 'Audience rule'
-  return FIELD_LABELS[field] ?? field
+  const labels = m().fields
+  if (field === 'rule' || field.startsWith('rule.')) return labels.rule!
+  return labels[field] ?? field
 }
 
 export interface LengthIssue {
@@ -53,37 +42,28 @@ export function parseLength(issue: Issue): LengthIssue | null {
 
 // The two repairs about languages (proposal.CodeMissingLanguageCopy, CodePrimaryLanguage). Their sentences are
 // written to Claude ("Set alt_language to ..."), so the page says what they mean for the people instead.
-const LANGUAGE_REPAIRS: Readonly<Record<string, string>> = {
-  missing_language_copy: 'Copy: some of the audience speak a language the copy did not cover',
-  primary_language: 'Copy: the main copy was not in the language most of the audience speaks',
-}
 
 /** One issue as the quiet note and the failure state say it. */
 export function issueText(issue: Issue): string {
-  const repair = LANGUAGE_REPAIRS[issue.code]
+  const repair = Object.hasOwn(m().languageRepairs, issue.code) ? m().languageRepairs[issue.code] : undefined
   if (repair) return repair
   const label = fieldLabel(issue.field)
   const length = parseLength(issue)
-  if (length) {
-    const whom = length.longestName === null ? '' : ` for the longest first name (${length.longestName} letters)`
-    return `${label} ${length.chars}/${length.limit}${whom}`
-  }
+  if (length) return m().issue.length(label, length.chars, length.limit, length.longestName)
   // The server prefixes some messages with the field's own name ("sms_body: unknown variable ..."): the label already says it.
   const prefix = `${issue.field}: `
-  return `${label}: ${issue.message.startsWith(prefix) ? issue.message.slice(prefix.length) : issue.message}`
+  return m().issue.other(label, issue.message.startsWith(prefix) ? issue.message.slice(prefix.length) : issue.message)
 }
 
 /** "Draft 1 didn't pass: ..., Claude is repairing it (1 of 2)." The note under the slip while the next draft is written. */
 export function repairNote(failure: FailedValidation, who: string): string {
-  const why = failure.issues.map(issueText).join('; ')
-  const next = failure.repair <= MAX_REPAIRS ? `${who} is repairing it (${failure.repair} of ${MAX_REPAIRS}).` : 'No repairs left.'
-  return `Draft ${failure.repair} didn't pass: ${why}. ${next}`
+  return m().issue.repairNote(failure.repair, failure.issues.map(issueText).join('; '), who, MAX_REPAIRS)
 }
 
 /** What a valid proposal says about the drafts before it: nothing if it passed first time. */
 export function repairedPhrase(repairs: number): string | null {
   if (repairs <= 0) return null
-  return repairs === 1 ? 'Repaired once' : repairs === 2 ? 'Repaired twice' : `Repaired ${repairs} times`
+  return m().issue.repaired(repairs)
 }
 
 export interface Rung {
@@ -103,7 +83,7 @@ export function ladderOf(failed: readonly FailedValidation[]): { field: string; 
   const rungs: Rung[] = []
   failed.forEach((f, i) => {
     const length = f.issues.filter((is) => is.field === field).map(parseLength).find((l) => l !== null)
-    if (length) rungs.push({ label: i === 0 ? 'draft 1' : `repair ${i}`, chars: length.chars, limit: length.limit })
+    if (length) rungs.push({ label: i === 0 ? m().issue.draftRung : m().issue.repairRung(i), chars: length.chars, limit: length.limit })
   })
   return { field, rungs }
 }

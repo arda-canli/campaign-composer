@@ -4,6 +4,7 @@
 // the page while the proposal is long.
 import DpButton from '@/components/ds/DpButton.vue'
 import { format } from '@/motion'
+import { m } from './messages'
 import type { CheckItem } from './proposal'
 
 defineProps<{
@@ -17,16 +18,16 @@ defineProps<{
 </script>
 
 <template>
-  <div class="cp-actionbar" role="region" aria-label="Proposal checks">
-    <div class="dp-checks" aria-label="Checks on the proposal">
+  <div class="cp-actionbar" role="region" :aria-label="m().bar.region">
+    <div class="dp-checks" :aria-label="m().bar.checks">
       <span v-for="c in items" :key="c.key" class="dp-checks__item" :class="{ 'is-bad': c.ok === false }">
         <span class="dp-check" :class="{ 'dp-check--bad': c.ok === false, 'dp-check--pending': c.ok === null }" aria-hidden="true"></span>{{ c.text }}
       </span>
     </div>
     <div class="cp-actionbar__go">
-      <span v-if="messages !== null" class="cp-hint" data-cp="queue-hint">Up to {{ format(messages) }} messages</span>
-      <DpButton variant="primary" :to="{ name: 'review', params: { id: campaignId } }" :disabled="waiting" tip="Wait for the draft to finish">
-        Review proposal<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i>
+      <span v-if="messages !== null" class="cp-hint" data-cp="queue-hint">{{ m().bar.upTo(format(messages)) }}</span>
+      <DpButton variant="primary" :to="{ name: 'review', params: { id: campaignId } }" :disabled="waiting" :tip="m().bar.wait">
+        {{ m().bar.review }}<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i>
       </DpButton>
     </div>
   </div>

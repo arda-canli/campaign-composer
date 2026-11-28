@@ -1,6 +1,8 @@
 import { format, type SlipRow } from '@/motion'
 import type { RunView } from '@/stores/composeRun'
-import type { Who } from './voice'
+import { locale } from '@/i18n'
+import { m } from './messages'
+import { whoName, type Who } from './voice'
 
 /**
  * How many model turns a run may take (composer.Budgets.MaxTurns). The stream numbers the tool calls
@@ -20,11 +22,16 @@ export const MAX_TURNS = 8
  */
 export function slipRows(run: RunView, over: boolean): SlipRow[] {
   const counted = new Map(run.audiences.map((a) => [String(a.seq), a.total]))
-  if (counted.size === 0 && !(over && run.slip.some((r) => r.state === 'running'))) return run.slip
+  // In Turkish every row is named by its tool: the server's summaries are English sentences, and the
+  // rule they describe is shown in words, as chips, beside the slip.
+  const translate = locale() === 'tr'
+  if (!translate && counted.size === 0 && !(over && run.slip.some((r) => r.state === 'running'))) return run.slip
+  const { tools, stamps } = m().slip
   return run.slip.map((row): SlipRow => {
-    if (over && row.state === 'running') return { ...row, state: 'pending' }
+    const named = translate ? { ...row, label: Object.hasOwn(tools, row.tool) ? tools[row.tool]! : row.label, ...(row.stamp !== undefined && { stamp: stamps[row.stamp] ?? row.stamp }) } : row
+    if (over && row.state === 'running') return { ...named, state: 'pending' }
     const total = row.state === 'done' && row.tool === 'count_audience' ? counted.get(row.key) : undefined
-    return total === undefined ? row : { ...row, label: `${row.label} · ${format(total)} people` }
+    return total === undefined ? named : { ...named, label: m().slip.counted(named.label, format(total)) }
   })
 }
 
@@ -32,7 +39,7 @@ export function slipRows(run: RunView, over: boolean): SlipRow[] {
 export function slipAside(run: RunView): string {
   const calls = run.slip.length
   if (calls === 0) return ''
-  return `${calls} ${calls === 1 ? 'call' : 'calls'} · turn ${run.turn} of max ${MAX_TURNS}`
+  return m().slip.aside(calls, run.turn, MAX_TURNS)
 }
 
-export const slipTitle = (who: Who): string => (who === 'The assistant' ? 'Routing slip' : `${who} · routing slip`)
+export const slipTitle = (who: Who): string => m().slip.title(whoName(who))
