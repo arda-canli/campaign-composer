@@ -20,6 +20,8 @@ export function wireUnauthorized(router: Router, pinia?: Pinia): void {
     // On a public page (or on /signin itself) there is nowhere better to go, and
     // redirecting /signin to /signin?next=/signin would loop.
     if (!current.matched.some((r) => r.meta.requiresAuth)) return
-    void router.replace({ name: 'signin', query: { next: current.fullPath } })
+    // reason=expired is what lets /signin say "Your session ended"; the guard's own redirect for a
+    // first visit has no such history and leaves it out.
+    void router.replace({ name: 'signin', query: { next: current.fullPath, reason: 'expired' } })
   })
 }
