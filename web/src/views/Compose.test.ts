@@ -28,7 +28,8 @@ import { appInfo, demoServices, service, system } from '@/test/fixtures'
 import { problemResponse } from '@/test/helpers'
 import { CanvasRecorder } from '@/test/motionDom'
 import { setReduced, useFrameClock } from '@/test/motionEnv'
-import { serve, type Served } from '@/test/serve'
+import { scheduledCampaign } from '@/test/draftFixtures'
+import { bodyOf, serve, type Served } from '@/test/serve'
 import { useVisibility } from '@/test/visibility'
 import Compose from './Compose.vue'
 import { EXAMPLE_BRIEFS } from './campaigns/examples'
@@ -1015,5 +1016,58 @@ describe('Compose: leaving', () => {
     await flushPromises()
     expect(served.asked.length).toBe(before)
     void page
+  })
+})
+
+// ================================================================== FE9
+describe('Compose: a scheduled campaign is read-only (FE9, D-023)', () => {
+  const UNSCHEDULE_PATH = `POST /v1/campaigns/${CID}/unschedule`
+  const sched = () => scheduledCampaign({ send_at: '2026-11-27T14:00:00Z' })
+
+  it('shows the banner with its time and a cancel; there is no way to refine, and nothing is checked', async () => {
+    const { w, served } = await open(`/app/c/${CID}/compose`, { backend: { [`/v1/campaigns/${CID}`]: () => sched() } })
+    expect(squash(w.get('[data-sched="banner"]').text())).toContain('Cancel the schedule to edit.')
+    expect(squash(w.get('[data-sched="banner"]').text())).toMatch(/Scheduled for 27 Nov \d{2}:\d{2} \(in 2 h\)\./)
+    expect(w.find('form[data-cp="refine"]').exists()).toBe(false)
+    expect(served.asked.filter((a) => a.includes('/check'))).toEqual([])
+    // What it was is still on the page.
+    expect(printed(w, 'sms')).toBe(SMS)
+  })
+
+  it('Cancel schedule sends the scheduled version, and the draft can be refined again', async () => {
+    const draftAgain = savedCampaign({ version: 4, status: 'draft', send_at: null })
+    const { w, served } = await open(`/app/c/${CID}/compose`, { backend: { [`/v1/campaigns/${CID}`]: () => sched(), [UNSCHEDULE_PATH]: () => draftAgain } })
+    await w.get('[data-sched="cancel"]').trigger('click')
+    await settle()
+    expect(bodyOf(served, UNSCHEDULE_PATH)).toEqual({ version: 3 })
+    expect(w.find('[data-sched="banner"]').exists()).toBe(false)
+    expect(w.find('form[data-cp="refine"]').exists()).toBe(true)
+  })
+
+  it('a cancel that failed says so in the banner', async () => {
+    const { w } = await open(`/app/c/${CID}/compose`, {
+      backend: { [`/v1/campaigns/${CID}`]: () => sched(), [UNSCHEDULE_PATH]: () => problemResponse(503, { code: 'unavailable', detail: 'try later' }) },
+    })
+    await w.get('[data-sched="cancel"]').trigger('click')
+    await settle()
+    expect(w.get('[data-sched="error"]').text()).toContain('try later')
+    expect(w.find('[data-sched="banner"]').exists()).toBe(true)
+  })
+
+  it('a 409 `scheduled` on a refine (scheduled in another tab) shows the same banner, not a generic notice', async () => {
+    let scheduled = false
+    const { w, store } = await open(`/app/c/${CID}/compose`, {
+      backend: {
+        [`/v1/campaigns/${CID}`]: () => (scheduled ? sched() : savedCampaign()),
+        [COMPOSE]: () => problemResponse(409, { code: 'scheduled', detail: 'the campaign is scheduled; unschedule it to change it' }),
+      },
+    })
+    scheduled = true
+    await w.get('form[data-cp="refine"] textarea').setValue('Make it shorter')
+    await w.get('form[data-cp="refine"]').trigger('submit')
+    await settle()
+    expect(w.find('[data-sched="banner"]').exists()).toBe(true)
+    expect(store.problem).toBeNull()
+    expect(w.find('[data-cp="notice"]').exists()).toBe(false)
   })
 })

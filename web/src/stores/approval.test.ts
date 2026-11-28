@@ -12,7 +12,9 @@ import {
   issue,
   notApprovable,
   PATH,
+  scheduledCampaign,
   TOO_LONG_SMS,
+  UNSCHEDULE,
   warning,
   type DraftBackend,
 } from '@/test/draftFixtures'
@@ -334,5 +336,117 @@ describe('row 9: the live stream that feeds the press', () => {
     const be = await pressed()
     be.store.leave()
     expect(be.source.closed).toBe(true)
+  })
+})
+
+
+describe('FE9: scheduling the send (D-023)', () => {
+  const AT = '2026-11-27T14:00:00.000Z'
+  const gotScheduled = (over = {}) => jsonResponse(scheduledCampaign(over), 202)
+
+  it('approve with a time sends it beside the version, and the campaign that comes back is scheduled, not approving', async () => {
+    const be = await opened({ [APPROVE]: () => gotScheduled() })
+    expect(await be.store.approve(AT)).toBe(true)
+    expect(bodyOf(be.served, APPROVE)).toEqual({ version: 2, send_at: AT })
+    expect(be.store.campaign?.status).toBe('scheduled')
+    expect(be.store.scheduledHere).toBe(true)
+    expect(be.store.approvedHere).toBe(false)
+    expect(be.store.canSign).toBe(false)
+  })
+
+  it('a schedule opens no live stream: nothing is queued yet, so there is no press to feed', async () => {
+    const be = await opened({ [APPROVE]: () => gotScheduled() })
+    await be.store.approve(AT)
+    be.store.follow()
+    expect(sources.instances).toHaveLength(0)
+  })
+
+  it('the log says it was scheduled, with who signed and when', async () => {
+    const be = await opened({ [APPROVE]: () => gotScheduled() })
+    await be.store.approve(AT)
+    expect(be.store.log.map((l) => [l.kind, l.text])).toEqual([['human', 'campaign scheduled, signed by Elif K.']])
+  })
+
+  it('send now is unchanged: no send_at key at all', async () => {
+    const be = await opened()
+    await be.store.approve()
+    expect(bodyOf(be.served, APPROVE)).toEqual({ version: 2 })
+    expect(be.store.scheduledHere).toBe(false)
+  })
+
+  it('422 send_at_out_of_range is the server\'s word on the time, shown as it wrote it; nothing was scheduled and it can be tried again', async () => {
+    const be = await opened({
+      [APPROVE]: () => problemResponse(422, { code: 'send_at_out_of_range', detail: 'the send time must be from 1m0s to 720h0m0s from now', errors: [{ field: 'send_at', code: 'send_at_out_of_range', message: 'x' }] }),
+    })
+    expect(await be.store.approve(AT)).toBe(false)
+    expect(be.store.problem).toEqual({ kind: 'send_at', message: 'the send time must be from 1m0s to 720h0m0s from now' })
+    expect(be.store.canSign).toBe(true)
+  })
+
+  it('a malformed send_at (400) is the same kind of problem', async () => {
+    const be = await opened({ [APPROVE]: () => problemResponse(400, { code: 'invalid_request', detail: 'send_at must be an RFC 3339 time with an offset' }) })
+    await be.store.approve(AT)
+    expect(be.store.problem).toEqual({ kind: 'send_at', message: 'send_at must be an RFC 3339 time with an offset' })
+  })
+
+  it('a send now that gets a 400 is not a time problem', async () => {
+    const be = await opened({ [APPROVE]: () => problemResponse(400, { code: 'invalid_request', detail: 'bad' }) })
+    await be.store.approve()
+    expect(be.store.problem?.kind).toBe('unavailable')
+  })
+
+  it('a campaign opened while scheduled is not redirected and not checked (the server would refuse): it waits, read-only', async () => {
+    const be = await opened({}, scheduledCampaign())
+    expect(be.store.redirect).toBeNull()
+    expect(count(be, CHECK)).toBe(0)
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.sendAt).toBe('2026-11-27T14:00:00Z')
+    expect(be.store.canSign).toBe(false)
+    // Not "signed here": this page did not do it.
+    expect(be.store.scheduledHere).toBe(false)
+  })
+
+  it('a 409 `scheduled` (another tab scheduled it first) reads the campaign and shows it as scheduled, with no error', async () => {
+    const be = await opened({ [APPROVE]: () => problemResponse(409, { code: 'scheduled', detail: 'the campaign is scheduled; unschedule it to change it' }) })
+    be.server.campaign = scheduledCampaign()
+    await be.store.approve()
+    expect(be.store.campaign?.status).toBe('scheduled')
+    expect(be.store.problem).toBeNull()
+    expect(be.store.scheduled).toBe(true)
+  })
+
+  it('a 409 `scheduled` on the check does the same', async () => {
+    const be = await opened({ [`POST ${PATH}/check`]: () => problemResponse(409, { code: 'scheduled' }) })
+    be.server.campaign = scheduledCampaign()
+    await be.store.retryCheck()
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.problem).toBeNull()
+  })
+
+  it('cancelling the schedule sends the version of the scheduled campaign, and the draft is back, checked again, and can be signed', async () => {
+    const be = await opened({ [UNSCHEDULE]: () => savedCampaign({ version: 4, status: 'draft', send_at: null }) }, scheduledCampaign())
+    await be.store.cancelSchedule()
+    expect(bodyOf(be.served, UNSCHEDULE)).toEqual({ version: 3 })
+    expect(be.store.campaign?.status).toBe('draft')
+    expect(be.store.scheduled).toBe(false)
+    expect(count(be, CHECK)).toBe(1)
+    expect(be.store.canSign).toBe(true)
+    expect(be.store.scheduledHere).toBe(false)
+  })
+
+  it('a cancel that lost to the start goes to the live send, with no error', async () => {
+    const be = await opened({ [UNSCHEDULE]: () => problemResponse(409, { code: 'conflict' }) }, scheduledCampaign())
+    be.server.campaign = approvedCampaign()
+    await be.store.cancelSchedule()
+    expect(be.store.redirect).toBe('live')
+    expect(be.store.problem).toBeNull()
+  })
+
+  it('a cancel that failed says so and leaves it scheduled, so it can be pressed again', async () => {
+    const be = await opened({ [UNSCHEDULE]: () => problemResponse(503, { code: 'unavailable', detail: 'try later' }) }, scheduledCampaign())
+    await be.store.cancelSchedule()
+    expect(be.store.problem).toEqual({ kind: 'unavailable', message: 'try later' })
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.cancelling).toBe(false)
   })
 })

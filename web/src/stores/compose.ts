@@ -6,6 +6,7 @@ import { format } from '@/motion'
 import { problemText } from '@/utils/errors'
 import { fromProposal, fromSaved, type ProposalView } from '@/views/compose/proposal'
 import { newRun, outcomeOf, reduceRun, type RequestKind, type RunView } from './composeRun'
+import { cancelSchedule as cancelScheduleOf } from './unschedule'
 
 /** What the server limits a brief, a message and an answer to (the compose route and POST /v1/campaigns), in characters. */
 export const MAX_TEXT = 1000
@@ -76,6 +77,9 @@ export const useComposeStore = defineStore('compose', () => {
 
   const funnel = ref<Insight<Funnel>>(idle())
   const sample = ref<Insight<Sample>>(idle())
+  const cancelling = ref(false)
+  /** Why the last cancel of a schedule did not go through. */
+  const scheduleError = ref<string | null>(null)
 
   // Not state: nothing renders from these.
   let controller: AbortController | null = null
@@ -87,6 +91,9 @@ export const useComposeStore = defineStore('compose', () => {
   const last = computed(() => runs.value.at(-1) ?? null)
   const streaming = computed(() => inFlight.value)
   const recovering = computed(() => cut.value || elsewhere.value)
+  /** The campaign waits for its time (D-023): nothing can be asked of Claude until the schedule is cancelled. */
+  const scheduled = computed(() => campaign.value?.status === 'scheduled')
+  const sendAt = computed(() => (scheduled.value ? (campaign.value?.send_at ?? null) : null))
 
   /** The latest proposal of a run of this session, else the draft a reload found. */
   const proposal = computed<ProposalView | null>(() => {
@@ -169,7 +176,8 @@ export const useComposeStore = defineStore('compose', () => {
       return
     }
     // A check the crm could not answer leaves the draft without the numbers it would have given: it never invents them.
-    const check = await api.checkCampaign(c.id, {}).catch(() => null)
+    // A scheduled campaign is read-only: the server refuses its check, so none is asked for.
+    const check = c.status === 'scheduled' ? null : await api.checkCampaign(c.id, {}).catch(() => null)
     if (campaignId.value !== c.id) return
     saved.value = fromSaved(c, check)
     await loadInsights()
@@ -235,7 +243,7 @@ export const useComposeStore = defineStore('compose', () => {
   async function compose(kind: RequestKind, text: string): Promise<void> {
     const id = campaignId.value
     const body = text.trim()
-    if (!id || inFlight.value || body === '') return
+    if (!id || inFlight.value || body === '' || scheduled.value) return
 
     lastRequest = { kind, text: body }
     problem.value = null
@@ -293,6 +301,12 @@ export const useComposeStore = defineStore('compose', () => {
     }
     // Nothing began, so the turn it would have been is not left in the thread.
     runs.value = runs.value.slice(0, -1)
+    if (error.code === 'scheduled') {
+      // Scheduled while this page was open: the page says so as it says it for any scheduled campaign, by reading it again.
+      problem.value = null
+      void refresh()
+      return
+    }
     problem.value = error
     switch (error.code) {
       case 'composing':
@@ -338,6 +352,32 @@ export const useComposeStore = defineStore('compose', () => {
     }
   }
 
+  /** Takes a scheduled campaign back to a draft, so it can be refined again. */
+  async function cancelSchedule(): Promise<void> {
+    const id = campaignId.value
+    const c = campaign.value
+    if (!id || !c || cancelling.value || c.status !== 'scheduled') return
+    cancelling.value = true
+    scheduleError.value = null
+    try {
+      const result = await cancelScheduleOf(id, c.version)
+      if (campaignId.value !== id) return
+      if (result.kind === 'failed') {
+        scheduleError.value = problemText(result.error)
+        return
+      }
+      // Whatever it is now (a draft again, or already sending) is what the page reads and shows.
+      if (result.campaign) {
+        campaign.value = result.campaign
+        await settle(result.campaign)
+      } else {
+        await refresh()
+      }
+    } finally {
+      cancelling.value = false
+    }
+  }
+
   /** Reads the funnel and the sample of the draft that is on screen. Each fails on its own. */
   async function loadInsights(): Promise<void> {
     const id = campaignId.value
@@ -364,8 +404,8 @@ export const useComposeStore = defineStore('compose', () => {
   return {
     campaignId, campaign, loadStatus, loadError, creating,
     brief, briefError, refineText, answerText,
-    runs, saved, problem, cut, elsewhere, stopping, stopError, funnel, sample,
-    last, streaming, recovering, proposal, hasSaved, hasConversation, questionOpen,
-    openNew, createCampaign, open, refresh, compose, refine, answer, retry, stop, loadInsights, leave,
+    runs, saved, problem, cut, elsewhere, stopping, stopError, funnel, sample, cancelling, scheduleError,
+    last, streaming, recovering, scheduled, sendAt, proposal, hasSaved, hasConversation, questionOpen,
+    openNew, createCampaign, open, refresh, compose, refine, answer, retry, stop, cancelSchedule, loadInsights, leave,
   }
 })

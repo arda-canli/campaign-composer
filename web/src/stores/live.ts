@@ -5,8 +5,10 @@ import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Channel,
 import { isAbort } from '@/api/problem'
 import { useSystemStore } from '@/stores/system'
 import { createPoller } from '@/utils/polling'
+import { problemText } from '@/utils/errors'
 import { isInFlight } from '@/views/campaigns/rows'
 import { totalOf } from '@/views/shared/counts'
+import { cancelSchedule as cancelScheduleOf } from './unschedule'
 import { pauseEntries, pausedOf, retryEntries, skipEntries, skippedOf, statusEntries, type LogEntry, type NewEntry } from '@/views/live/log'
 
 const STATS_EVERY_MS = 3000
@@ -65,6 +67,12 @@ export const useLiveStore = defineStore('live', () => {
   })
   const active = computed(() => status.value !== null && isInFlight(status.value))
   const finished = computed(() => status.value === 'completed' || status.value === 'failed')
+  /** It waits for its time (D-023): followed on its stream, but there is no run to read yet. */
+  const scheduled = computed(() => status.value === 'scheduled')
+  const sendAt = computed(() => (scheduled.value ? (campaign.value?.send_at ?? null) : null))
+  const cancelling = ref(false)
+  /** Why the last cancel of the schedule did not go through. */
+  const cancelError = ref<string | null>(null)
 
   // Not state: nothing renders from these.
   let epoch = 0
@@ -143,8 +151,8 @@ export const useLiveStore = defineStore('live', () => {
       for (const p of pollers) p.start()
       return
     }
-    // A draft has no run to read.
-    if (status.value === null || status.value === 'draft') return
+    // A draft has no run to read, and neither has a campaign still waiting for its time.
+    if (status.value === null || status.value === 'draft' || status.value === 'scheduled') return
     if (phase === 'polling') for (const p of pollers) p.stop()
     if (phase !== 'read') {
       phase = 'read'
@@ -221,14 +229,46 @@ export const useLiveStore = defineStore('live', () => {
     campaign.value = got
     loadStatus.value = 'ready'
     seen = { ...seen, status: got.status, skipped: skippedOf(got.counts) }
-    if (isInFlight(got.status)) follow()
+    if (isInFlight(got.status) || got.status === 'scheduled') follow()
     sync()
+  }
+
+  /** Takes the schedule off: the campaign is a draft again, and there is nothing left to follow. */
+  async function cancelSchedule(): Promise<void> {
+    const id = campaignId.value
+    const c = campaign.value
+    if (!id || !c || cancelling.value || status.value !== 'scheduled') return
+    cancelling.value = true
+    cancelError.value = null
+    const mine = epoch
+    try {
+      const result = await cancelScheduleOf(id, c.version)
+      if (mine !== epoch) return
+      if (result.kind === 'failed') {
+        cancelError.value = problemText(result.error)
+        return
+      }
+      // A cancel that lost to the start comes back as the campaign it now is; the stream keeps following it.
+      const now = result.campaign
+      if (now === null) {
+        cancelError.value = 'We could not tell whether the schedule was cancelled. Reload the page.'
+        return
+      }
+      campaign.value = now
+      snapshot.value = null
+      seen = { ...seen, status: now.status }
+      if (isInFlight(now.status)) follow()
+      else closeStream()
+      sync()
+    } finally {
+      if (mine === epoch) cancelling.value = false
+    }
   }
 
   return {
     campaignId, campaign, loadStatus, loadError,
     snapshot, liveState, stats, statsFailed, provider, providerFailed, log,
-    status, counts, channels, active, finished,
-    reasonLabel, open, leave,
+    status, counts, channels, active, finished, scheduled, sendAt, cancelling, cancelError,
+    reasonLabel, open, cancelSchedule, leave,
   }
 })

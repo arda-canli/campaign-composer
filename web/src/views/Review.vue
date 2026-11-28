@@ -6,6 +6,7 @@
 // is the marketer's own press (a versioned PATCH), and nothing is queued until the signature.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import ScheduledBanner from '@/components/ScheduledBanner.vue'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import DpField from '@/components/ds/DpField.vue'
@@ -136,10 +137,10 @@ const checking = computed(() => !store.fresh || store.checkState !== 'idle')
 
 const items = computed(() => checkItems(store.check, store.working))
 const verdict = computed(() =>
-  verdictOf({ composing: store.composing, saving: store.saving, checkState: store.checkState, fresh: store.fresh, check: store.check, incomplete: store.incomplete, dirty: store.dirty }),
+  verdictOf({ composing: store.composing, scheduled: store.scheduled, saving: store.saving, checkState: store.checkState, fresh: store.fresh, check: store.check, incomplete: store.incomplete, dirty: store.dirty }),
 )
 const failure = computed(() => (store.checkState === 'error' ? problemText(store.checkError) : null))
-const canSave = computed(() => store.dirty && !store.saving && !store.composing)
+const canSave = computed(() => store.dirty && !store.saving && !store.locked)
 
 // --- the notice -------------------------------------------------------------------------------------------
 interface Notice {
@@ -148,7 +149,10 @@ interface Notice {
   text: string
   action?: { label: string; hook: string; run: () => void }
 }
+// A cancel that did not go through is said by the banner that has the button, not by a second notice.
+const cancelError = computed(() => (store.scheduled && store.notice === 'unavailable' ? problemText(store.noticeError) : null))
 const notice = computed<Notice | null>(() => {
+  if (cancelError.value) return null
   switch (store.notice) {
     case 'conflict':
       return {
@@ -202,7 +206,7 @@ const consentOff = (channel: 'sms' | 'email') => {
         label="Campaign name"
         :model-value="store.working.name"
         :error="issuesOf('name').join(' ')"
-        :disabled="store.composing || store.loadStatus !== 'ready'"
+        :disabled="store.locked || store.loadStatus !== 'ready'"
         @update:model-value="store.edit('name', $event)"
       />
     </div>
@@ -225,6 +229,15 @@ const consentOff = (channel: 'sms' | 'email') => {
   </DpBanner>
 
   <template v-else-if="store.loadStatus === 'ready'">
+    <ScheduledBanner
+      v-if="store.scheduled"
+      class="rv-notice"
+      :send-at="store.sendAt"
+      :busy="store.cancelling"
+      :error="cancelError"
+      @cancel="store.cancelSchedule()"
+    />
+
     <DpBanner v-if="notice" class="rv-notice" :tone="notice.tone" :title="notice.title" :role="notice.tone === 'error' ? 'alert' : 'status'" data-rv="notice">
       {{ notice.text }}
       <template v-if="notice.action" #actions><DpButton size="sm" :data-rv="notice.action.hook" @click="notice.action.run()">{{ notice.action.label }}</DpButton></template>
@@ -238,7 +251,7 @@ const consentOff = (channel: 'sms' | 'email') => {
       :words="store.check?.rule_description ?? store.campaign?.rule_description ?? ''"
       :counted="store.fresh"
       :errors="ruleIssues"
-      :removable="!store.composing && !store.saving"
+      :removable="!store.locked && !store.saving"
       @remove="store.removeCondition($event)"
       @restore="store.restoreCondition($event)"
       @undo="store.restoreAll()"
@@ -263,7 +276,7 @@ const consentOff = (channel: 'sms' | 'email') => {
       </p>
       <p v-else-if="worstNote" class="rv-toolbar__note" data-rv="worst-note">{{ worstNote }}</p>
       <p v-if="store.removed.length > 0 && choices.length > 0" class="rv-sample-note" data-rv="sample-note">These people come from the saved rule; save the change to draw them again.</p>
-      <DpButton v-if="store.proposal" size="sm" variant="ghost" :disabled="!store.differsFromProposal || store.composing" tip="Already the same as the draft" data-rv="reset" @click="reset">
+      <DpButton v-if="store.proposal" size="sm" variant="ghost" :disabled="!store.differsFromProposal || store.locked" tip="Already the same as the draft" data-rv="reset" @click="reset">
         <i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Reset to {{ who }}'s draft
       </DpButton>
     </div>
@@ -284,7 +297,7 @@ const consentOff = (channel: 'sms' | 'email') => {
           :errors="issuesOf('sms_body')"
           :edited="editedField('sms_body')"
           :checking="checking"
-          :disabled="store.composing"
+          :disabled="store.locked"
           @update:model-value="store.edit('sms_body', $event)"
         />
         <LimitCount
@@ -334,7 +347,7 @@ const consentOff = (channel: 'sms' | 'email') => {
             :errors="issuesOf('email_subject')"
             :edited="editedField('email_subject')"
             :checking="checking"
-            :disabled="store.composing"
+            :disabled="store.locked"
             @update:model-value="store.edit('email_subject', $event)"
           />
           <LimitCount
@@ -362,7 +375,7 @@ const consentOff = (channel: 'sms' | 'email') => {
             :errors="issuesOf('email_body')"
             :edited="editedField('email_body')"
             :checking="checking"
-            :disabled="store.composing"
+            :disabled="store.locked"
             @update:model-value="store.edit('email_body', $event)"
           />
           <DiffView v-if="store.diffs" field="email_body" :parts="store.diffs.email_body" :who="who" :lang="langOf(store.working.email_body)" />

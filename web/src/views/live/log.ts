@@ -29,6 +29,9 @@ export function statusEntries(prev: CampaignStatus, next: Snapshot): NewEntry[] 
   if (prev === next.status) return []
   const total = totalOf(next.counts.sms) + totalOf(next.counts.email)
   switch (next.status) {
+    case 'approving':
+      // The schedule's time came (D-023): the audience was counted again and the messages are being queued.
+      return prev === 'scheduled' ? [{ at: next.at, channel: 'campaign', kind: '', text: 'its time came: the audience was counted again and the messages are being queued' }] : []
     case 'sending':
       return [{ at: next.materialized_at ?? next.at, channel: 'campaign', kind: '', text: `sending started · ${format(total)} messages queued` }]
     case 'completed': {

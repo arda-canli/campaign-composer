@@ -55,8 +55,17 @@ export const patchCampaign = (id: string, edit: DraftSave) =>
 export const checkCampaign = (id: string, edit: DraftPatch, signal?: AbortSignal) =>
   request<Check>(`${campaignPath(id)}/check`, { method: 'POST', body: edit, signal })
 
-export const approveCampaign = (id: string, version: number) =>
-  request<Campaign>(`${campaignPath(id)}/approve`, { method: 'POST', body: { version } })
+/**
+ * Signs the campaign. Without `sendAt` it is sent now (202, `approving`); with an RFC 3339 `sendAt` it
+ * is scheduled (202, `scheduled`). The key is left out, not null, when there is no time: the backend
+ * reads a present key as a schedule.
+ */
+export const approveCampaign = (id: string, version: number, sendAt?: string) =>
+  request<Campaign>(`${campaignPath(id)}/approve`, { method: 'POST', body: sendAt === undefined ? { version } : { version, send_at: sendAt } })
+
+/** Takes a scheduled campaign back to an unapproved draft; 409 unless it is scheduled at exactly this version. */
+export const unscheduleCampaign = (id: string, version: number) =>
+  request<Campaign>(`${campaignPath(id)}/unschedule`, { method: 'POST', body: { version } })
 
 // The Stop button of the compose screen. The run is started with composeStream (compose.ts); this
 // stops it, and it answers 409 `conflict` when no run of this campaign is live on the server.

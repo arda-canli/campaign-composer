@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { channelCounts } from '@/test/fixtures'
 import { FakeEventSource, installFakeEventSource, jsonResponse, problemResponse } from '@/test/helpers'
 import { channelRun, CID, completedCampaign, failedCampaign, LIVE, liveBackend, liveSnapshot, paused, PATH, PROVIDER, provider, running, runStats, sendingCampaign, STATS } from '@/test/liveFixtures'
-import { campaignOf } from '@/test/composeFixtures'
+import { campaignOf, savedCampaign } from '@/test/composeFixtures'
+import { scheduledCampaign } from '@/test/draftFixtures'
 import { useVisibility } from '@/test/visibility'
 import { useLiveStore } from './live'
 
@@ -358,5 +359,67 @@ describe('FE6 row 6: the event log is only what this page watched change', () =>
     expect(store.log).toHaveLength(1)
     store.leave()
     expect(store.log).toEqual([])
+  })
+})
+
+describe('FE9: a scheduled campaign waits for its time (D-023)', () => {
+  const waiting = () => scheduledCampaign({ send_at: '2026-11-27T14:00:00Z', counts: channelCounts() })
+
+  it('is followed on its own stream, so the start is seen when it comes, and nothing else is read: there is no run yet', async () => {
+    const be = await opened(waiting())
+    expect(sources.instances.map((s) => s.url)).toEqual([LIVE])
+    expect(store.status).toBe('scheduled')
+    expect(store.scheduled).toBe(true)
+    expect(store.sendAt).toBe('2026-11-27T14:00:00Z')
+    expect(store.active).toBe(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(counts(be)).toEqual({ stats: 0, provider: 0, system: 0 })
+  })
+
+  it('when the stream says it is approving, the page becomes the live one by itself: reads begin, and the log says the time came', async () => {
+    const be = await opened(waiting())
+    await say('approving')
+    expect(store.scheduled).toBe(false)
+    expect(store.active).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(counts(be).stats).toBeGreaterThan(0)
+    expect(store.log.map((l) => l.text)).toEqual(['its time came: the audience was counted again and the messages are being queued'])
+  })
+
+  it('and sending, straight after, says the send started', async () => {
+    await opened(waiting())
+    await say('approving')
+    await say('sending')
+    expect(store.log.map((l) => l.text)[0]).toMatch(/^sending started/)
+    expect(store.log).toHaveLength(2)
+  })
+
+  it('cancelling sends the version, closes the stream, and the page is a draft', async () => {
+    const be = await opened(waiting(), { [`POST ${PATH}/unschedule`]: () => savedCampaign({ status: 'draft', version: 4, send_at: null }) })
+    await store.cancelSchedule()
+    expect(JSON.parse(String(be.served.mock.mock.calls.find(([u]) => String(u).endsWith('/unschedule'))![1]!.body))).toEqual({ version: 3 })
+    expect(store.status).toBe('draft')
+    expect(store.scheduled).toBe(false)
+    expect(sources.instances[0]!.closed).toBe(true)
+    expect(store.cancelling).toBe(false)
+  })
+
+  it('a cancel that lost to the start takes the campaign as it is now and follows it', async () => {
+    await opened(waiting(), { [`POST ${PATH}/unschedule`]: () => problemResponse(409, { code: 'conflict' }) })
+    const [first] = sources.instances
+    // The server has moved on by the time the page reads it again.
+    liveBackend({ campaign: sendingCampaign() }, { [`POST ${PATH}/unschedule`]: () => problemResponse(409, { code: 'conflict' }) })
+    await store.cancelSchedule()
+    expect(store.status).toBe('sending')
+    expect(store.active).toBe(true)
+    expect(first!.closed).toBe(false)
+  })
+
+  it('a cancel that failed leaves it scheduled and says why', async () => {
+    await opened(waiting(), { [`POST ${PATH}/unschedule`]: () => problemResponse(503, { code: 'unavailable', detail: 'try later' }) })
+    await store.cancelSchedule()
+    expect(store.scheduled).toBe(true)
+    expect(store.cancelError).toBe('try later')
+    expect(store.cancelling).toBe(false)
   })
 })

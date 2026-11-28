@@ -3,14 +3,15 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { CampaignStatus, CampaignSummary, Counts, StateCounts } from '@/api'
 import { format } from '@/motion'
+import { scheduleFailureLabel, scheduledAtText, untilText } from '@/utils/schedule'
 import { sentOf, totalOf } from '../shared/counts'
 
-export type FilterKey = 'all' | 'sending' | 'needs-you' | 'completed' | 'failed'
+export type FilterKey = 'all' | 'sending' | 'scheduled' | 'needs-you' | 'completed' | 'failed'
 
-// No "Scheduled" filter: scheduled sending (B1) is not built.
 export const FILTERS: ReadonlyArray<{ key: FilterKey; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'sending', label: 'Sending' },
+  { key: 'scheduled', label: 'Scheduled' },
   { key: 'needs-you', label: 'Needs you' },
   { key: 'completed', label: 'Completed' },
   { key: 'failed', label: 'Failed' },
@@ -20,7 +21,7 @@ export const FILTERS: ReadonlyArray<{ key: FilterKey; label: string }> = [
 export interface Row extends CampaignSummary {
   /** Per channel, from a live snapshot; the list itself only has the sum. */
   counts: Counts | null
-  /** Carried by a live snapshot of a campaign that just failed; the list has no reason. */
+  /** The list's own reason, or the one a live snapshot of a campaign that just failed carried. */
   failure_reason: string | null
   /** When the live snapshot behind this row was read. */
   live_at: string | null
@@ -32,9 +33,12 @@ export const isInFlight = (status: CampaignStatus): boolean => status === 'appro
 /**
  * A draft with a proposal that no compose run is holding: the marketer's move. The list carries
  * no rule, but a draft gets its audience count when a rule is saved, so an audience means a rule.
- * `approving` is not here: the campaign is already signed off and the system is queuing it.
+ * A draft that carries a schedule failure is the marketer's move too: the schedule did not start and
+ * the work was kept. `approving` and `scheduled` are not here: the campaign is signed off, and the
+ * system is queuing it or waiting for its time.
  */
-export const needsYou = (row: CampaignSummary): boolean => row.status === 'draft' && row.audience !== null && !row.composing
+export const needsYou = (row: CampaignSummary): boolean =>
+  row.status === 'draft' && !row.composing && (row.audience !== null || scheduleFailureLabel(row.failure_reason) !== null)
 
 export function inFilter(row: CampaignSummary, key: FilterKey): boolean {
   switch (key) {
@@ -42,6 +46,8 @@ export function inFilter(row: CampaignSummary, key: FilterKey): boolean {
       return true
     case 'sending':
       return isInFlight(row.status)
+    case 'scheduled':
+      return row.status === 'scheduled'
     case 'needs-you':
       return needsYou(row)
     case 'completed':
@@ -52,7 +58,7 @@ export function inFilter(row: CampaignSummary, key: FilterKey): boolean {
 }
 
 export function filterCounts(rows: readonly CampaignSummary[]): Record<FilterKey, number> {
-  const counts: Record<FilterKey, number> = { all: 0, sending: 0, 'needs-you': 0, completed: 0, failed: 0 }
+  const counts: Record<FilterKey, number> = { all: 0, sending: 0, scheduled: 0, 'needs-you': 0, completed: 0, failed: 0 }
   for (const row of rows) for (const { key } of FILTERS) if (inFilter(row, key)) counts[key]++
   return counts
 }
@@ -76,6 +82,7 @@ export function destination(row: CampaignSummary): RouteLocationRaw {
   switch (row.status) {
     case 'draft':
       return { name: row.audience === null ? 'compose' : 'review', params }
+    case 'scheduled':
     case 'approving':
     case 'sending':
       return { name: 'live', params }
@@ -89,12 +96,17 @@ const people = (row: CampaignSummary) => (row.audience ? `${format(row.audience.
 const joined = (...parts: Array<string | null>) => parts.filter((p) => p !== null).join(' · ')
 
 /** The line under the name, in the press voice: what the campaign is doing and what is next. */
-export function statusPhrase(row: Row): { text: string; bad: boolean } {
+export function statusPhrase(row: Row, now: Date = new Date()): { text: string; bad: boolean } {
   switch (row.status) {
-    case 'draft':
+    case 'draft': {
       if (row.composing) return { text: 'composing…', bad: false }
+      const didNotStart = scheduleFailureLabel(row.failure_reason)
+      if (didNotStart) return { text: `${didNotStart} · your draft is kept, open it to schedule again`, bad: true }
       if (row.audience === null) return { text: 'no audience yet · open it to write the brief', bad: false }
       return { text: joined(people(row), "Claude's proposal is ready to review"), bad: false }
+    }
+    case 'scheduled':
+      return { text: row.send_at ? `Scheduled · ${scheduledAtText(row.send_at, now)} · ${untilText(row.send_at, now)}` : 'Scheduled', bad: false }
     case 'approving':
       return { text: joined(people(row), 'signed off, queuing the messages'), bad: false }
     case 'sending':
@@ -137,6 +149,8 @@ export function progressNote(row: Row): string {
   switch (row.status) {
     case 'draft':
       return row.composing ? 'composing…' : row.audience ? 'proposal ready' : 'no proposal yet'
+    case 'scheduled':
+      return 'waiting for its time'
     case 'approving':
     case 'sending':
       return 'queuing…'

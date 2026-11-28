@@ -25,7 +25,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
 const nav = [
   { name: 'campaigns', label: 'Campaigns', icon: 'list', section: 'campaigns', extra: '' },
   { name: 'new', label: 'New campaign', icon: 'plus', section: 'new', extra: 'dp-nav__item--new' },
-  { name: 'system', label: 'System', icon: 'system', section: 'system', extra: '' },
+  { name: 'system', label: 'Health', icon: 'system', section: 'system', extra: '' },
 ] as const
 
 const crumbs = computed(() => crumbsFor(String(route.name ?? ''), route.params))

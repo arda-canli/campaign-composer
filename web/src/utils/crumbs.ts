@@ -27,7 +27,7 @@ export function crumbsFor(name: string, params: Record<string, unknown>): Crumb[
     case 'campaigns':
       return [{ label: 'Campaigns', current: true }]
     case 'system':
-      return [{ label: 'System', current: true }]
+      return [{ label: 'Health', current: true }]
     case 'new':
       return [list, { label: LABEL.new as string, current: true }]
     case 'compose':

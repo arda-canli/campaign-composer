@@ -105,7 +105,7 @@ function crmDown(run: RunView, ctx: NoticeContext): Notice {
     kept: kept(run, ctx),
     status,
     // The page never re-runs by itself: a run spends model tokens. When crm is back the retry is only offered, and highlighted.
-    actions: [{ id: 'retry', label: 'Retry now', ...(ctx.crmUp === true && { primary: true }) }, { id: 'system', label: 'System' }],
+    actions: [{ id: 'retry', label: 'Retry now', ...(ctx.crmUp === true && { primary: true }) }, { id: 'system', label: 'Health' }],
   })
 }
 

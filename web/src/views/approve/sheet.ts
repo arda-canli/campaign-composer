@@ -2,6 +2,7 @@ import type { AppInfo, Campaign, Channel, Check, Pacing } from '@/api'
 import { segments } from '@/components/ds/template'
 import { format } from '@/motion'
 import { durationText, sendSeconds } from '@/utils/estimate'
+import { scheduledAtText, untilText } from '@/utils/schedule'
 import { SMS_LIMIT, SUBJECT_LIMIT } from '../review/checks'
 
 // The rows of the sign-off sheet (the approved app-approve.html), made of what the API says: the
@@ -71,8 +72,28 @@ export function variablesUsed(copy: readonly string[]): string[] {
   return names
 }
 
-export function sheetRows(input: { campaign: Campaign; check: Check | null; app: AppInfo | null }): SheetRow[] {
-  const { campaign: c, check, app } = input
+/** A schedule the marketer has chosen: the instant (ISO) and the clock the sheet reads it against. */
+export interface Schedule {
+  /** The chosen instant (ISO); null while Schedule is chosen but the time is not usable yet. */
+  at: string | null
+  now: Date
+}
+
+function whenRow(schedule: Schedule | null): SheetRow {
+  if (schedule === null) return { key: 'when', label: 'When', main: 'Right after you sign', small: 'Sending starts as soon as the audience is queued.', vars: null, ok: true }
+  if (schedule.at === null) return { key: 'when', label: 'When', main: 'Choose a time', small: 'Pick a date and time from 1 minute to 30 days ahead.', vars: null, ok: null }
+  return {
+    key: 'when',
+    label: 'When',
+    main: `Scheduled for ${scheduledAtText(schedule.at, schedule.now)} (${untilText(schedule.at, schedule.now)})`,
+    small: "Signing now does not queue anything. When the time comes the audience is counted again and each person's consent is checked at that moment.",
+    vars: null,
+    ok: true,
+  }
+}
+
+export function sheetRows(input: { campaign: Campaign; check: Check | null; app: AppInfo | null; schedule?: Schedule | null }): SheetRow[] {
+  const { campaign: c, check, app, schedule = null } = input
   const audience = check?.audience ?? c.audience
   const issues = check?.issues ?? []
   const touches = (prefix: string) => issues.some((i) => i.field === prefix || i.field.startsWith(`${prefix}.`) || i.field.startsWith(`${prefix}_`))
@@ -82,6 +103,8 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
   const emailOn = c.channels.includes('email')
 
   const total = audience ? `${format(audience.total)} people${app?.customers ? ` of ${format(app.customers)}` : ''}` : 'No audience counted yet'
+  // What is counted now is what a scheduled send is judged against today; the send counts again when it starts.
+  const estimate = schedule !== null
 
   const smsWorst = check?.worst_case.sms_body
   const sms = check?.sms
@@ -96,15 +119,15 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
     {
       key: 'audience',
       label: 'Audience',
-      main: total,
-      small: [words, 'Rule checked, compiled to parameterised SQL.'].filter(Boolean).join(' · '),
+      main: estimate && audience ? `${total} · estimate` : total,
+      small: [estimate ? 'An estimate, counted again when it starts.' : '', [words, 'Rule checked, compiled to parameterised SQL.'].filter(Boolean).join(' · ')].filter(Boolean).join(' '),
       vars: null,
       ok: audience === null ? null : audience.total > 0 && !touches('rule'),
     },
     {
       key: 'sms',
       label: 'SMS',
-      main: !smsOn ? 'Not in this campaign' : `${format(audience?.sms ?? 0)} recipients${smsWorst === undefined ? '' : ` · worst case ${smsWorst} / ${SMS_LIMIT}`}`,
+      main: !smsOn ? 'Not in this campaign' : `${format(audience?.sms ?? 0)} recipients${estimate ? ' (estimate)' : ''}${smsWorst === undefined ? '' : ` · worst case ${smsWorst} / ${SMS_LIMIT}`}`,
       small: smsOn ? smsSmall : '',
       vars: null,
       ok: !smsOn || smsWorst === undefined ? null : smsWorst <= SMS_LIMIT && !touches('sms_body'),
@@ -112,7 +135,7 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
     {
       key: 'email',
       label: 'Email',
-      main: !emailOn ? 'Not in this campaign' : `${format(audience?.email ?? 0)} recipients${emailWorst === undefined ? '' : ` · subject worst case ${emailWorst} / ${SUBJECT_LIMIT}`}`,
+      main: !emailOn ? 'Not in this campaign' : `${format(audience?.email ?? 0)} recipients${estimate ? ' (estimate)' : ''}${emailWorst === undefined ? '' : ` · subject worst case ${emailWorst} / ${SUBJECT_LIMIT}`}`,
       small: emailOn ? letters('email') : '',
       vars: null,
       ok: !emailOn || emailWorst === undefined ? null : emailWorst <= SUBJECT_LIMIT && !touches('email_subject') && !touches('email_body'),
@@ -126,7 +149,14 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
       ok: check === null ? null : !issues.some((i) => i.code === 'unknown_variable' || i.code === 'malformed_template'),
     },
     { key: 'consent', label: 'Consent', main: 'Re-checked right before each send', small: 'Anyone who withdraws after you sign is skipped, never sent.', vars: null, ok: true },
-    { key: 'pacing', label: 'Pacing', main: pacingMain(lines), small: pacingSmall(lines), vars: null, ok: pacingKnown ? true : null },
+    {
+      key: 'pacing',
+      label: 'Pacing',
+      main: pacingMain(lines),
+      small: estimate ? `${pacingSmall(lines)} Worked out from the estimate of the audience.` : pacingSmall(lines),
+      vars: null,
+      ok: pacingKnown ? true : null,
+    },
     {
       key: 'delivery',
       label: 'Delivery',
@@ -135,7 +165,7 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
       vars: null,
       ok: true,
     },
-    { key: 'when', label: 'When', main: 'Right after you sign', small: 'Sending starts as soon as the audience is queued.', vars: null, ok: true },
+    whenRow(schedule),
     {
       key: 'mode',
       label: 'Mode',

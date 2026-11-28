@@ -4,9 +4,9 @@ import { crumbsFor } from './crumbs'
 const ID = '0d3d2f1c-0000-4000-8000-000000000001'
 
 describe('crumbsFor', () => {
-  it('shows only the current page on the campaigns list and on System', () => {
+  it('shows only the current page on the campaigns list and on Health', () => {
     expect(crumbsFor('campaigns', {})).toEqual([{ label: 'Campaigns', current: true }])
-    expect(crumbsFor('system', {})).toEqual([{ label: 'System', current: true }])
+    expect(crumbsFor('system', {})).toEqual([{ label: 'Health', current: true }])
   })
 
   it('links back to the list from the create flow', () => {

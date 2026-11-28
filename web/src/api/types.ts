@@ -16,7 +16,7 @@
 
 export type Channel = 'sms' | 'email'
 
-export type CampaignStatus = 'draft' | 'approving' | 'sending' | 'completed' | 'failed'
+export type CampaignStatus = 'draft' | 'scheduled' | 'approving' | 'sending' | 'completed' | 'failed'
 
 export type MessageState =
   | 'queued'
@@ -112,8 +112,11 @@ export interface Campaign {
   pending_question: string | null
   approved_by: string | null
   approved_at: string | null
+  /** When a scheduled campaign starts (RFC 3339); null for any other status. */
+  send_at: string | null
   materialized_at: string | null
   completed_at: string | null
+  /** On a draft it can be a schedule that could not start: `schedule_audience_empty`, `schedule_crm_unavailable` or `schedule_rule_rejected`. */
   failure_reason: string | null
   created_at: string
   updated_at: string
@@ -130,8 +133,10 @@ export interface CampaignSummary {
   updated_at: string
   /** Message counts per state, summed over both channels. */
   totals: StateCounts
-  /** Why a failed campaign failed; null for any other. */
+  /** Why a failed campaign failed, or why a schedule could not start (a draft); null for any other. */
   failure_reason: string | null
+  /** When a scheduled campaign starts (RFC 3339); null for any other status. */
+  send_at: string | null
   /** The channels whose copy is non-empty, as on the full campaign; never null. */
   channels: Channel[]
   /** Whether an audience rule is saved: `audience` is its count, which can be null for a rule never counted. */
@@ -506,6 +511,10 @@ export interface Problem {
   detail?: string
   /** The request id, to match a report with a log line. */
   instance?: string
+  /**
+   * Besides the usual ones: `scheduled` (409: the campaign is scheduled, unschedule it to change it) and
+   * `send_at_out_of_range` (422: the send time is not from 1 minute to 30 days ahead; `errors` names `send_at`).
+   */
   code?: string
   /** 400 and 422 `invalid_request`: one entry per bad field. */
   errors?: FieldError[]

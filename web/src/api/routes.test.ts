@@ -33,6 +33,14 @@ const cases: Array<{ name: string; call: () => Promise<unknown>; method: string;
   },
   { name: 'approveCampaign', call: () => api.approveCampaign(CAMPAIGN, 4), method: 'POST', url: `/v1/campaigns/${CAMPAIGN}/approve`, body: { version: 4 } },
   {
+    name: 'approveCampaign scheduled',
+    call: () => api.approveCampaign(CAMPAIGN, 4, '2026-12-01T09:00:00.000Z'),
+    method: 'POST',
+    url: `/v1/campaigns/${CAMPAIGN}/approve`,
+    body: { version: 4, send_at: '2026-12-01T09:00:00.000Z' },
+  },
+  { name: 'unscheduleCampaign', call: () => api.unscheduleCampaign(CAMPAIGN, 5), method: 'POST', url: `/v1/campaigns/${CAMPAIGN}/unschedule`, body: { version: 5 } },
+  {
     name: 'listMessages',
     call: () => api.listMessages(CAMPAIGN, { channel: 'sms', state: 'failed', limit: 50 }),
     method: 'GET',

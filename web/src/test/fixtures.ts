@@ -80,6 +80,7 @@ export function summary(over: Partial<CampaignSummary> & { status?: CampaignStat
     updated_at: '2026-11-27T09:00:00Z',
     totals: stateCounts(),
     failure_reason: null,
+    send_at: null,
     channels: counted ? ['sms', 'email'] : [],
     has_rule: counted,
     ...over,

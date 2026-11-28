@@ -7,6 +7,7 @@
 // tokens, so nothing here starts one by itself: a run starts only when a person presses a button.
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ScheduledBanner from '@/components/ScheduledBanner.vue'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import { format } from '@/motion'
 import { useAppStore } from '@/stores/app'
@@ -81,7 +82,7 @@ onBeforeUnmount(() => {
 })
 
 // --- what to show ----------------------------------------------------------------------------------
-const locked = computed(() => store.hasConversation || store.streaming || store.recovering)
+const locked = computed(() => store.hasConversation || store.streaming || store.recovering || store.scheduled)
 const showWork = computed(() => store.runs.length > 0 || store.proposal !== null || store.recovering)
 const title = computed(() => (route.name === 'new' ? 'What do you want to send?' : (store.proposal?.name ?? store.campaign?.name ?? 'What do you want to send?')))
 const unchangedAfterRefusal = computed(() => {
@@ -227,6 +228,15 @@ async function drop(index: number) {
       @draft="draft"
     />
 
+    <ScheduledBanner
+      v-if="store.scheduled"
+      class="cp-notice"
+      :send-at="store.sendAt"
+      :busy="store.cancelling"
+      :error="store.scheduleError"
+      @cancel="store.cancelSchedule()"
+    />
+
     <NoticeBanner v-if="notice" :notice="notice" :ladder="ladder" @action="onAction" />
 
     <div v-if="showWork" class="cp-work">
@@ -244,7 +254,7 @@ async function drop(index: number) {
         :streaming="store.streaming"
         :stopping="store.stopping"
         :stop-error="store.stopError"
-        :can-refine="store.proposal !== null && !store.questionOpen"
+        :can-refine="store.proposal !== null && !store.questionOpen && !store.scheduled"
         :question-open="store.questionOpen"
         @refine="store.refine()"
         @answer="store.answer()"

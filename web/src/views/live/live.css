@@ -75,3 +75,4 @@
 .lv-logcard__head { margin-bottom: 12px; }
 .lv-logcard__note { font-size: 12.5px; }
 .lv-logcard__filter { margin-left: auto; }
+.lv-cancel-error { display: block; margin-top: 4px; color: var(--dp-alarm-ink); }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { audience, channelCounts, stateCounts, summary, sumCounts } from '@/test/fixtures'
-import { destination, filterCounts, foldTr, inFilter, isInFlight, matchesSearch, needsYou, progressNote, progressOf, statusPhrase, type Row } from './rows'
+import { destination, FILTERS, filterCounts, foldTr, inFilter, isInFlight, matchesSearch, needsYou, progressNote, progressOf, statusPhrase, type Row } from './rows'
 
 const row = (over: Parameters<typeof summary>[0] = {}, extra: Partial<Row> = {}): Row => ({ ...summary(over), counts: null, failure_reason: null, live_at: null, ...extra })
 
@@ -11,6 +11,7 @@ describe('where a row leads (FE3b row 1)', () => {
     ['draft with an audience goes to review', { status: 'draft' as const, audience: audience(300) }, 'review'],
     ['approving goes to live', { status: 'approving' as const }, 'live'],
     ['sending goes to live', { status: 'sending' as const }, 'live'],
+    ['scheduled goes to live, where it waits for its time', { status: 'scheduled' as const }, 'live'],
     ['completed goes to the report', { status: 'completed' as const }, 'report'],
     ['failed goes to the report', { status: 'failed' as const }, 'report'],
   ])('%s', (_name, over, name) => {
@@ -36,6 +37,18 @@ describe('the sentence under a campaign name (FE3b row 1)', () => {
   it('says a sending campaign is on the press, a finished one is finished; groups thousands; says person for one', () => {
     expect(statusPhrase(row({ status: 'sending', audience: audience(1284) })).text).toBe('1,284 people · on the press now')
     expect(statusPhrase(row({ status: 'completed', audience: audience(1) })).text).toBe('1 person · finished')
+  })
+  it('a scheduled campaign says when it starts, in the viewer\'s clock, and how far off that is', () => {
+    const now = new Date(2026, 10, 28, 12, 0, 0)
+    const sendAt = new Date(2026, 11, 1, 9, 5, 0).toISOString()
+    expect(statusPhrase(row({ status: 'scheduled', send_at: sendAt }), now)).toEqual({ text: 'Scheduled · 1 Dec 09:05 · in 3 days', bad: false })
+  })
+  it('a scheduled campaign without a time in the answer still says it is scheduled, and invents no time', () => {
+    expect(statusPhrase(row({ status: 'scheduled', send_at: null }), new Date()).text).toBe('Scheduled')
+  })
+  it('a draft whose schedule could not start says why, in the alarm tone, and that the work is kept', () => {
+    const p = statusPhrase(row({ status: 'draft', audience: audience(10), failure_reason: 'schedule_audience_empty' }, { failure_reason: 'schedule_audience_empty' }))
+    expect(p).toEqual({ text: "Didn't start: nobody could be reached when it was time · your draft is kept, open it to schedule again", bad: true })
   })
   it('a failed campaign says stopped, with the reason when the live feed carried it, in the alarm tone', () => {
     expect(statusPhrase(row({ status: 'failed' }, { failure_reason: 'the audience could not be loaded after 8 attempts' }))).toEqual({
@@ -71,6 +84,11 @@ describe('progress (FE3b rows 1 and 2)', () => {
     expect(progressOf(r)).toEqual([])
     expect(progressNote(r)).toBe('queuing…')
   })
+  it('a scheduled campaign has no bar and says it waits', () => {
+    const r = row({ status: 'scheduled' })
+    expect(progressOf(r)).toEqual([])
+    expect(progressNote(r)).toBe('waiting for its time')
+  })
   it('notes for the other statuses', () => {
     expect(progressNote(row({ status: 'draft', composing: true }))).toBe('composing…')
     expect(progressNote(row({ status: 'draft', audience: audience(5) }))).toBe('proposal ready')
@@ -92,6 +110,8 @@ describe('filters and counts over the loaded rows (FE3b row 3)', () => {
     row({ status: 'completed' }),
     row({ status: 'completed' }),
     row({ status: 'failed' }),
+    row({ status: 'scheduled', send_at: '2026-12-01T09:00:00Z' }),
+    row({ status: 'draft', failure_reason: 'schedule_crm_unavailable' }, { failure_reason: 'schedule_crm_unavailable' }),
   ]
   it('in flight means approving or sending', () => {
     expect(isInFlight('approving')).toBe(true)
@@ -100,15 +120,33 @@ describe('filters and counts over the loaded rows (FE3b row 3)', () => {
     expect(isInFlight('completed')).toBe(false)
   })
   it('needs you is a draft with a proposal that no compose run is holding', () => {
-    expect(rows.map(needsYou)).toEqual([false, false, true, false, false, false, false, false])
+    expect(rows.map(needsYou)).toEqual([false, false, true, false, false, false, false, false, false, true])
+  })
+  it('a draft whose schedule could not start needs you even with no audience on the list, and not while Claude holds it', () => {
+    for (const reason of ['schedule_audience_empty', 'schedule_crm_unavailable', 'schedule_rule_rejected']) {
+      expect(needsYou(summary({ status: 'draft', failure_reason: reason }))).toBe(true)
+      expect(needsYou(summary({ status: 'draft', failure_reason: reason, composing: true }))).toBe(false)
+    }
+    // Any other reason on a draft is not a schedule that failed.
+    expect(needsYou(summary({ status: 'draft', failure_reason: 'something else' }))).toBe(false)
+  })
+  it('a scheduled campaign is waiting for its time, not for you', () => {
+    expect(needsYou(summary({ status: 'scheduled', audience: audience(10) }))).toBe(false)
+  })
+  it('scheduled is a filter, and is not "sending"', () => {
+    const scheduled = rows[8]!
+    expect(inFilter(scheduled, 'scheduled')).toBe(true)
+    expect(inFilter(scheduled, 'sending')).toBe(false)
+    expect(isInFlight('scheduled')).toBe(false)
+    expect(FILTERS.map((f) => f.label)).toEqual(['All', 'Sending', 'Scheduled', 'Needs you', 'Completed', 'Failed'])
   })
   it('counts every filter over the rows given; all is all of them', () => {
-    expect(filterCounts(rows)).toEqual({ all: 8, sending: 2, 'needs-you': 1, completed: 2, failed: 1 })
-    expect(filterCounts([])).toEqual({ all: 0, sending: 0, 'needs-you': 0, completed: 0, failed: 0 })
+    expect(filterCounts(rows)).toEqual({ all: 10, sending: 2, scheduled: 1, 'needs-you': 2, completed: 2, failed: 1 })
+    expect(filterCounts([])).toEqual({ all: 0, sending: 0, scheduled: 0, 'needs-you': 0, completed: 0, failed: 0 })
   })
   it('inFilter agrees with the counts', () => {
     expect(rows.filter((r) => inFilter(r, 'sending'))).toHaveLength(2)
-    expect(rows.filter((r) => inFilter(r, 'all'))).toHaveLength(8)
+    expect(rows.filter((r) => inFilter(r, 'all'))).toHaveLength(10)
   })
 })
 

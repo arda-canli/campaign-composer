@@ -122,7 +122,7 @@ describe('router and auth guard (row 5)', () => {
     stubFetch(jsonResponse(ELIF))
     const { router } = setup()
     await router.push('/app/system')
-    expect(document.title).toBe('System · Composer')
+    expect(document.title).toBe('Health · Composer')
   })
 
   // FE2b row 6: the component gallery is a reviewer's tool, so it exists in development only.

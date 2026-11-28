@@ -5,6 +5,7 @@ import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Check, t
 import { isAbort } from '@/api/problem'
 import { diffWords, type DiffPart } from '@/utils/diff'
 import type { Insight } from './compose'
+import { cancelSchedule as cancelScheduleOf } from './unschedule'
 
 /** How long the editor waits after the last keystroke before it asks the server to check the text. */
 export const CHECK_DEBOUNCE_MS = 300
@@ -72,6 +73,8 @@ export const useDraftStore = defineStore('draft', () => {
   /** A compose run holds the draft: it is not editable until the lease ends. */
   const held = ref(false)
   const redirect = ref<'live' | 'report' | null>(null)
+  /** The schedule is being cancelled. */
+  const cancelling = ref(false)
 
   // Not state: nothing renders from these.
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -81,6 +84,11 @@ export const useDraftStore = defineStore('draft', () => {
   let epoch = 0
 
   const composing = computed(() => held.value)
+  /** The campaign waits for its time (D-023): read-only, and the way back is to cancel the schedule. */
+  const scheduled = computed(() => campaign.value?.status === 'scheduled')
+  const sendAt = computed(() => (scheduled.value ? (campaign.value?.send_at ?? null) : null))
+  /** Nothing may be edited: Claude holds the draft, or it is scheduled. */
+  const locked = computed(() => held.value || scheduled.value)
   const conditions = computed<ConditionView[]>(() => (campaign.value?.rule?.conditions ?? []).map((condition, i) => ({ condition, removed: removed.value.includes(i) })))
   /** The rule as it would be saved: the saved one without what was taken off. Null while the campaign has no rule. */
   const workingRule = computed<Rule | null>(() => {
@@ -105,7 +113,7 @@ export const useDraftStore = defineStore('draft', () => {
   // in what is there) and is still refused by the approval, so the way on stays shut for it.
   const incomplete = computed(() => check.value?.warnings.some((w) => w.code === 'no_rule' || w.code === 'no_copy') ?? false)
   const canContinue = computed(
-    () => check.value?.ok === true && fresh.value && !incomplete.value && !dirty.value && !saving.value && !composing.value && notice.value !== 'conflict',
+    () => check.value?.ok === true && fresh.value && !incomplete.value && !dirty.value && !saving.value && !composing.value && !scheduled.value && notice.value !== 'conflict',
   )
 
   const diffs = computed<Record<CopyField, DiffPart[]> | null>(() => {
@@ -138,6 +146,7 @@ export const useDraftStore = defineStore('draft', () => {
     noticeError.value = null
     held.value = false
     redirect.value = null
+    cancelling.value = false
     loadError.value = null
   }
 
@@ -180,7 +189,7 @@ export const useDraftStore = defineStore('draft', () => {
 
   /** Reads what the screen shows around a draft: the server's check, the sample and Claude's draft. Each fails on its own. */
   async function settle(): Promise<void> {
-    if (held.value) return
+    if (locked.value) return
     await Promise.all([runCheck(), loadSample(), loadProposal()])
   }
 
@@ -206,6 +215,8 @@ export const useDraftStore = defineStore('draft', () => {
       redirect.value = where
       return
     }
+    // A scheduled campaign is read-only: the server refuses its check, and there is nothing to sample.
+    if (got.status === 'scheduled') return
     const drop = opts.drop
     // The conditions of the saved rule are numbered from zero; anything else is not one of them.
     if (drop !== undefined && drop !== null && Number.isInteger(drop) && drop >= 0 && drop < (got.rule?.conditions.length ?? 0)) removed.value = [drop]
@@ -228,7 +239,7 @@ export const useDraftStore = defineStore('draft', () => {
       install(got)
       notice.value = null
       noticeError.value = null
-      await settle()
+      if (got.status !== 'scheduled') await settle()
     } catch (e) {
       if (mine !== epoch) return
       notice.value = 'unavailable'
@@ -259,6 +270,11 @@ export const useDraftStore = defineStore('draft', () => {
     }
     if (got.composing) {
       held.value = true
+      return
+    }
+    if (got.status === 'scheduled') {
+      held.value = false
+      install(got)
       return
     }
     const wasHeld = held.value
@@ -292,7 +308,7 @@ export const useDraftStore = defineStore('draft', () => {
 
   async function runCheck(): Promise<void> {
     const id = campaignId.value
-    if (!id || held.value) return
+    if (!id || locked.value) return
     clearTimeout(timer)
     timer = undefined
     controller?.abort()
@@ -332,7 +348,7 @@ export const useDraftStore = defineStore('draft', () => {
   // --- editing
 
   function edit(field: EditableField, value: string): void {
-    if (held.value || working[field] === value) return
+    if (locked.value || working[field] === value) return
     working[field] = value
     // Fixing what was refused or could not be saved is the answer to the notice about it.
     if (notice.value === 'invalid' || notice.value === 'unavailable') {
@@ -343,20 +359,20 @@ export const useDraftStore = defineStore('draft', () => {
   }
 
   function removeCondition(index: number): void {
-    if (held.value || saving.value || removed.value.includes(index) || index < 0 || index >= (campaign.value?.rule?.conditions.length ?? 0)) return
+    if (locked.value || saving.value || removed.value.includes(index) || index < 0 || index >= (campaign.value?.rule?.conditions.length ?? 0)) return
     removed.value = [...removed.value, index].sort((a, b) => a - b)
     scheduleCheck()
   }
 
   function restoreCondition(index: number): void {
-    if (held.value || saving.value || !removed.value.includes(index)) return
+    if (locked.value || saving.value || !removed.value.includes(index)) return
     removed.value = removed.value.filter((i) => i !== index)
     scheduleCheck()
   }
 
   /** Puts every removed rule back: the marketer's Undo. One check, not one for each. */
   function restoreAll(): void {
-    if (held.value || saving.value || removed.value.length === 0) return
+    if (locked.value || saving.value || removed.value.length === 0) return
     removed.value = []
     scheduleCheck()
   }
@@ -369,7 +385,7 @@ export const useDraftStore = defineStore('draft', () => {
   /** Puts Claude's text back in the editor. Nothing is saved: that is a press of Save, as for any edit. */
   function resetToProposal(): void {
     const p = proposal.value
-    if (!p || held.value || !differsFromProposal.value) return
+    if (!p || locked.value || !differsFromProposal.value) return
     for (const f of COPY_FIELDS) working[f] = p[f]
     scheduleCheck()
   }
@@ -412,6 +428,11 @@ export const useDraftStore = defineStore('draft', () => {
     const where = whereTo(got.status)
     if (where) {
       redirect.value = where
+    } else if (got.status === 'scheduled') {
+      // Scheduled under us (another tab): not a conflict to reload, but where the campaign is now.
+      held.value = false
+      install(got)
+      notice.value = null
     } else if (got.composing) {
       held.value = true
       notice.value = 'composing'
@@ -427,7 +448,7 @@ export const useDraftStore = defineStore('draft', () => {
   async function save(): Promise<boolean> {
     const id = campaignId.value
     const c = campaign.value
-    if (!id || !c || saving.value || held.value || !dirty.value) return false
+    if (!id || !c || saving.value || locked.value || !dirty.value) return false
     const edit = changes()
     const sent = { ...working }
     const ruleChanged = edit.rule !== undefined
@@ -467,6 +488,40 @@ export const useDraftStore = defineStore('draft', () => {
     }
   }
 
+  /** Takes a scheduled campaign back to a draft, editable again and checked afresh. */
+  async function cancelSchedule(): Promise<void> {
+    const id = campaignId.value
+    const c = campaign.value
+    if (!id || !c || cancelling.value || c.status !== 'scheduled') return
+    cancelling.value = true
+    notice.value = null
+    noticeError.value = null
+    const mine = epoch
+    try {
+      const result = await cancelScheduleOf(id, c.version)
+      if (mine !== epoch) return
+      if (result.kind === 'failed') {
+        notice.value = 'unavailable'
+        noticeError.value = result.error
+        return
+      }
+      if (result.campaign === null) {
+        // We cannot tell where it is now: read it again, which says.
+        await reload()
+        return
+      }
+      const where = whereTo(result.campaign.status)
+      if (where) {
+        redirect.value = where
+        return
+      }
+      install(result.campaign)
+      if (result.campaign.status !== 'scheduled') await settle()
+    } finally {
+      if (mine === epoch) cancelling.value = false
+    }
+  }
+
   /** The screen is going: nothing scheduled or in flight may touch it after this. */
   function leave(): void {
     clearTimeout(timer)
@@ -482,7 +537,7 @@ export const useDraftStore = defineStore('draft', () => {
     campaignId, campaign, loadStatus, loadError, working, removed,
     check, checkState, checkError, sample, proposal,
     saving, notice, noticeError, redirect,
-    composing, conditions, workingRule, dirty, fresh, issues, incomplete, canContinue, diffs, differsFromProposal,
-    open, reload, refresh, edit, removeCondition, restoreCondition, restoreAll, resetToProposal, save, retryCheck, retrySample, leave,
+    composing, scheduled, sendAt, locked, cancelling, conditions, workingRule, dirty, fresh, issues, incomplete, canContinue, diffs, differsFromProposal,
+    open, reload, refresh, edit, removeCondition, restoreCondition, restoreAll, resetToProposal, save, retryCheck, retrySample, cancelSchedule, leave,
   }
 })

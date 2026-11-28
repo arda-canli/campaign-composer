@@ -13,7 +13,9 @@ import {
   NO_PROPOSAL,
   PATH,
   proposalAnswer,
+  scheduledCampaign,
   TOO_LONG_SMS,
+  UNSCHEDULE,
   type DraftBackend,
 } from '@/test/draftFixtures'
 import { jsonResponse, problemResponse } from '@/test/helpers'
@@ -612,5 +614,84 @@ describe('row 7: the way on', () => {
     be.server.campaign = campaignOf({ ...be.server.campaign, composing: true })
     await be.store.refresh()
     expect(be.store.canContinue).toBe(false)
+  })
+})
+
+
+describe('FE9: a scheduled campaign is read-only (D-023)', () => {
+  it('opens as scheduled with no redirect and no check, sample or proposal (the server would refuse them), and nothing can be saved or continued', async () => {
+    const be = await opened({}, { campaign: scheduledCampaign() })
+    expect(be.store.redirect).toBeNull()
+    expect(be.store.loadStatus).toBe('ready')
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.sendAt).toBe('2026-11-27T14:00:00Z')
+    expect(be.store.locked).toBe(true)
+    expect(checks(be)).toBe(0)
+    expect(count(be, `GET ${PATH}/sample`)).toBe(0)
+    expect(count(be, `GET ${PATH}/proposal`)).toBe(0)
+    expect(be.store.canContinue).toBe(false)
+  })
+
+  it('a link that asks to take a rule off (?drop) changes nothing on a scheduled campaign: it is not dirty, and cannot be saved', async () => {
+    const be = await opened({}, { campaign: scheduledCampaign(), drop: 0 })
+    expect(be.store.removed).toEqual([])
+    expect(be.store.dirty).toBe(false)
+  })
+
+  it('a draft is not locked by it, and Claude holding the draft still locks', async () => {
+    const be = await opened()
+    expect(be.store.scheduled).toBe(false)
+    expect(be.store.locked).toBe(false)
+    const held = await opened({}, { campaign: savedCampaign({ composing: true }) })
+    expect(held.store.locked).toBe(true)
+    expect(held.store.scheduled).toBe(false)
+  })
+
+  it('a save that meets a 409 `scheduled` reads the campaign and shows it as scheduled, with no conflict notice', async () => {
+    const be = await opened({ [PATCH]: () => problemResponse(409, { code: 'scheduled', detail: 'the campaign is scheduled; unschedule it to change it' }) })
+    be.store.working.sms_body = 'Yeni metin {{first_name}}'
+    be.server.campaign = scheduledCampaign()
+    await be.store.save()
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.notice).toBeNull()
+    expect(be.store.locked).toBe(true)
+  })
+
+  it('a check that meets a 409 `scheduled` does the same', async () => {
+    const be = await opened({ [CHECK]: () => problemResponse(409, { code: 'scheduled' }) })
+    be.server.campaign = scheduledCampaign()
+    be.store.edit('sms_body', 'Yeni metin {{first_name}}')
+    await vi.advanceTimersByTimeAsync(CHECK_DEBOUNCE_MS)
+    await flushPromises()
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.notice).toBeNull()
+  })
+
+  it('cancelling the schedule sends the scheduled version, and the draft comes back editable and is checked again', async () => {
+    const be = await opened({ [UNSCHEDULE]: () => savedCampaign({ version: 4, status: 'draft', send_at: null }) }, { campaign: scheduledCampaign() })
+    await be.store.cancelSchedule()
+    await flushPromises()
+    expect(bodyOf(be.served, `POST ${PATH}/unschedule`)).toEqual({ version: 3 })
+    expect(be.store.scheduled).toBe(false)
+    expect(be.store.locked).toBe(false)
+    expect(be.store.campaign?.version).toBe(4)
+    expect(checks(be)).toBe(1)
+    expect(be.store.cancelling).toBe(false)
+  })
+
+  it('a cancel that lost to the start goes to the live send', async () => {
+    const be = await opened({ [UNSCHEDULE]: () => problemResponse(409, { code: 'conflict' }) }, { campaign: scheduledCampaign() })
+    be.server.campaign = savedCampaign({ status: 'approving', send_at: null })
+    await be.store.cancelSchedule()
+    expect(be.store.redirect).toBe('live')
+  })
+
+  it('a cancel that failed leaves it scheduled and says why, so the button can be pressed again', async () => {
+    const be = await opened({ [UNSCHEDULE]: () => problemResponse(503, { code: 'unavailable', detail: 'try later' }) }, { campaign: scheduledCampaign() })
+    await be.store.cancelSchedule()
+    expect(be.store.scheduled).toBe(true)
+    expect(be.store.notice).toBe('unavailable')
+    expect(be.store.noticeError?.problem.detail).toBe('try later')
+    expect(be.store.cancelling).toBe(false)
   })
 })

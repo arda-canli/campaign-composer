@@ -53,3 +53,20 @@
 .ap-quiet .dp-btn { margin-left: 8px; }
 .ap-pad:focus-visible { outline: 2px solid var(--dp-signal); outline-offset: 4px; }
 .ap-conveyor-rate { margin: 0; }
+
+/* --- scheduled sending (D-023) --------------------------------------------------------------------- */
+.ap-when { display: grid; gap: 10px; margin: 0; padding: 14px 18px; border: 0; border-top: 1px solid var(--dp-line); }
+.ap-when > legend { padding: 0; margin-bottom: 8px; }
+.ap-when__opts { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.ap-when__opt { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .8); box-shadow: inset 0 0 0 1px var(--dp-line); cursor: pointer; }
+.ap-when__opt:has(input:checked) { background: #FFFFFF; box-shadow: inset 0 0 0 1.5px var(--dp-signal-line); }
+.ap-when__opt:has(input:focus-visible) { outline: 2px solid var(--dp-signal); outline-offset: 2px; }
+.ap-when__opt b { font-weight: 560; }
+.ap-when__opt small { grid-column: 2; font-size: 12.5px; color: var(--dp-ink-2); }
+.ap-when__pick { display: grid; gap: 10px; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); align-items: start; }
+.ap-when__note { display: grid; gap: 4px; min-width: 0; padding-top: 22px; }
+.ap-when__preview { margin: 0; font-size: 14px; font-weight: 560; color: var(--dp-leaf-ink); }
+.ap-scheduled { display: grid; gap: 12px; }
+.ap-scheduled__until { font-weight: 400; color: var(--dp-ink-2); }
+.ap-scheduled__actions { flex-wrap: wrap; --dp-gap: 8px; }
+@container dp-main (max-width: 620px) { .ap-when__pick { grid-template-columns: minmax(0, 1fr); } .ap-when__note { padding-top: 0; } }

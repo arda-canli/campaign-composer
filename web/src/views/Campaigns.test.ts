@@ -305,17 +305,17 @@ describe('filters and search (FE3b row 3)', () => {
     camp(1, { name: 'Fiyat alarmı', status: 'failed' }),
   ]
 
-  it('offers All, Sending, Needs you, Completed and Failed with counts over the loaded rows, and no Scheduled', async () => {
+  it('offers All, Sending, Scheduled, Needs you, Completed and Failed with counts over the loaded rows', async () => {
     backend(mixed())
     const { w } = await open()
     expect(filterButtons(w).map((b) => [b.text().replace(/\d+$/, ''), b.get('b').text()])).toEqual([
       ['All', '8'],
       ['Sending', '2'],
+      ['Scheduled', '0'],
       ['Needs you', '2'],
       ['Completed', '2'],
       ['Failed', '1'],
     ])
-    expect(w.text()).not.toMatch(/scheduled/i)
     expect(filterButton(w, 'All').attributes('aria-pressed')).toBe('true')
   })
 
@@ -353,7 +353,7 @@ describe('filters and search (FE3b row 3)', () => {
 
   it('an unknown filter in the URL is All, not an empty page', async () => {
     backend(mixed())
-    const { w } = await open('/app?filter=scheduled')
+    const { w } = await open('/app?filter=archived')
     expect(filterButton(w, 'All').attributes('aria-pressed')).toBe('true')
     expect(names(w)).toHaveLength(8)
   })
@@ -524,7 +524,7 @@ describe('the first-run empty state (FE3b row 5)', () => {
 describe('the services strip (FE3b "Services strip")', () => {
   const pill = (w: VueWrapper, name: string) => w.findAll('.pg-services .dp-health').find((p) => p.text().startsWith(name))
 
-  it('shows crm up, the two services in their mode, and the queue depth, with a link to System', async () => {
+  it('shows crm up, the two services in their mode, and the queue depth, with a link to Health', async () => {
     backend([camp(1)], {
       '/v1/system': () => system({ queues: [queue('send_sms', { available: 5, running: 2 }), queue('send_email', { available: 1 }), queue('default')] }),
     })
@@ -619,5 +619,104 @@ describe('errors (FE3b row 9)', () => {
     })
     const { w } = await open()
     expect(w.get('.dp-banner--error').text()).toContain('We could not reach the server')
+  })
+})
+
+describe('scheduled campaigns on the list (FE9)', () => {
+  const IN_2H = new Date(NOW.getTime() + 2 * 3_600_000).toISOString()
+  const scheduledRow = (n: number, over: Partial<CampaignSummary> = {}) =>
+    camp(n, { name: `Planlı ${n}`, status: 'scheduled', audience: audience(1148), send_at: IN_2H, ...over })
+  const CANCEL = (n: number) => `POST /v1/campaigns/${id(n)}/unschedule`
+  const cancelButton = (w: VueWrapper, n: number) => rowOf(w, n).find('[data-pg="cancel-schedule"]')
+
+  /** The campaign the cancel reads for its version, then cancels. */
+  const cancelBackend = (rows: CampaignSummary[], n: number, extra: Parameters<typeof serve>[0] = {}) =>
+    backend(rows, {
+      [`/v1/campaigns/${id(n)}`]: () => ({ id: id(n), status: 'scheduled', version: 9, send_at: IN_2H }),
+      [CANCEL(n)]: () => ({ id: id(n), status: 'draft', version: 10, send_at: null, failure_reason: null, updated_at: NOW.toISOString() }),
+      ...extra,
+    })
+
+  it('says when it starts in the viewer\'s clock and how far off that is, and the pill says scheduled', async () => {
+    backend([scheduledRow(1)])
+    const { w } = await open()
+    const sub = rowOf(w, 1).get('.pg-sub').text()
+    expect(sub).toMatch(/^Scheduled · \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} · in 2 h$/)
+    expect(cell(w, 1, 'Status').get('.dp-status').classes()).toContain('dp-status--scheduled')
+    expect(cell(w, 1, 'Progress').get('.pg-note').text()).toBe('waiting for its time')
+    expect(cell(w, 1, 'Sent').text()).toBe('–')
+  })
+
+  it('has a Cancel schedule action on a scheduled row and on no other', async () => {
+    backend([scheduledRow(3), camp(2, { status: 'draft', audience: audience(5) }), sendingRow(1)])
+    const { w } = await open()
+    expect(cancelButton(w, 3).text()).toBe('Cancel schedule')
+    expect(cancelButton(w, 2).exists()).toBe(false)
+    expect(cancelButton(w, 1).exists()).toBe(false)
+  })
+
+  it('cancelling asks the campaign\'s version, sends it, and the row becomes a draft that needs you, without leaving the list', async () => {
+    const s = cancelBackend([scheduledRow(1)], 1)
+    const { w, router } = await open()
+    expect(filterButton(w, 'Scheduled').get('b').text()).toBe('1')
+    await cancelButton(w, 1).trigger('click')
+    await flushPromises()
+    expect(JSON.parse(String(s.mock.mock.calls.find(([u, i]) => String(u).endsWith('/unschedule') && i?.method === 'POST')![1]!.body))).toEqual({ version: 9 })
+    expect(cell(w, 1, 'Status').text()).toBe('draft')
+    expect(cancelButton(w, 1).exists()).toBe(false)
+    expect(filterButton(w, 'Scheduled').get('b').text()).toBe('0')
+    expect(filterButton(w, 'Needs you').get('b').text()).toBe('1')
+    // The click on the button is the button's own, not the row's: the page did not navigate away.
+    expect(router.currentRoute.value.name).not.toBe('live')
+  })
+
+  it('a cancel that lost to the start says the row changed instead of claiming success', async () => {
+    let listed = 0
+    backend([], {
+      '/v1/campaigns': () => ({ campaigns: [++listed === 1 ? scheduledRow(1) : sendingRow(1, { send_at: null })], next: null }),
+      [`/v1/campaigns/${id(1)}`]: () => ({ id: id(1), status: 'scheduled', version: 9, send_at: IN_2H }),
+      [CANCEL(1)]: () => problemResponse(409, { code: 'conflict' }),
+    })
+    const { w } = await open()
+    await cancelButton(w, 1).trigger('click')
+    await flushPromises()
+    expect(rowOf(w, 1).get('[data-pg="note"]').text()).toBe('It changed while you were looking: the list is up to date now.')
+    expect(cell(w, 1, 'Status').text()).toBe('sending')
+  })
+
+  it('a cancel that failed leaves the row scheduled and says why', async () => {
+    cancelBackend([scheduledRow(1)], 1, { [CANCEL(1)]: () => problemResponse(503, { code: 'unavailable', detail: 'The database is busy.' }) })
+    const { w } = await open()
+    await cancelButton(w, 1).trigger('click')
+    await flushPromises()
+    expect(cell(w, 1, 'Status').text()).toBe('scheduled')
+    expect(rowOf(w, 1).get('[data-pg="note"]').text()).toBe('The schedule was not cancelled. The database is busy.')
+    expect(cancelButton(w, 1).exists()).toBe(true)
+  })
+
+  it('a draft whose schedule could not start shows the reason in the alarm tone and is under Needs you', async () => {
+    backend([camp(2, { name: 'Başlamadı', status: 'draft', failure_reason: 'schedule_crm_unavailable' }), camp(1, { name: 'Taslak', status: 'draft' })])
+    const { w } = await open()
+    const sub = rowOf(w, 2).get('.pg-sub')
+    expect(sub.text()).toContain("Didn't start: the customer database didn't answer")
+    expect(sub.classes()).toContain('pg-sub--bad')
+    await pick(w, 'Needs you')
+    expect(names(w)).toEqual(['Başlamadı'])
+  })
+
+  it('a click on the row of a scheduled campaign goes to its page, where it waits for its time', async () => {
+    backend([scheduledRow(1)])
+    const { w, router } = await open()
+    await rowOf(w, 1).trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('live')
+  })
+})
+
+describe('the first-run line points to Health (FE9, D-026)', () => {
+  it('with a service down and nothing sent, it says to check Health', async () => {
+    backend([], { '/v1/system': () => system({ services: [service('crm', { status: 'down' })] }) })
+    const { w } = await open()
+    expect(w.get('.dp-pagehead__sub').text()).toBe('Nothing sent yet. A service is down: check Health before your first send.')
   })
 })
