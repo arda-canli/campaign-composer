@@ -240,7 +240,8 @@ func TestResponsesDecodeIntoTheirTypes(t *testing.T) {
 	t.Run("count", func(t *testing.T) {
 		f := newFake(t, respond(http.StatusOK, nil, `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]},
 			"description":"city is İstanbul","total":9,"sms":7,"email":5,"both":4,"max_first_name_len":{"sms":11,"email":13},
-			"non_gsm_names":{"sms":3,"email":0}}`))
+			"non_gsm_names":{"sms":3,"email":0},
+			"languages":[{"language":"tr","total":6,"sms":5,"email":3},{"language":"en","total":3,"sms":2,"email":2}]}`))
 
 		got, err := newClient(t, f.URL).Count(t.Context(), rule)
 
@@ -248,6 +249,10 @@ func TestResponsesDecodeIntoTheirTypes(t *testing.T) {
 			Rule: rule, Description: "city is İstanbul", Total: 9, SMS: 7, Email: 5, Both: 4,
 			MaxFirstNameLen: crmclient.ChannelInts{SMS: 11, Email: 13},
 			NonGSMNames:     &crmclient.ChannelInts{SMS: 3, Email: 0},
+			Languages: []crmclient.LanguageCount{
+				{Language: "tr", Total: 6, SMS: 5, Email: 3},
+				{Language: "en", Total: 3, SMS: 2, Email: 2},
+			},
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -269,6 +274,21 @@ func TestResponsesDecodeIntoTheirTypes(t *testing.T) {
 		}
 		if got.NonGSMNames != nil {
 			t.Errorf("NonGSMNames = %+v, want nil (unknown) for an answer without the field", got.NonGSMNames)
+		}
+	})
+	// A CRM that predates the field leaves it out: unknown (nil), which is not
+	// the empty list that "nobody speaks anything" would be.
+	t.Run("count without languages is unknown, not empty", func(t *testing.T) {
+		f := newFake(t, respond(http.StatusOK, nil, `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["İstanbul"]}]},
+			"description":"city is İstanbul","total":9,"sms":7,"email":5,"both":4,"max_first_name_len":{"sms":11,"email":13}}`))
+
+		got, err := newClient(t, f.URL).Count(t.Context(), rule)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Languages != nil {
+			t.Errorf("Languages = %+v, want nil (unknown) for an answer without the field", got.Languages)
 		}
 	})
 	t.Run("export", func(t *testing.T) {

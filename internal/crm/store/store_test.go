@@ -80,7 +80,7 @@ func TestCount(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Count: %v", err)
 			}
-			if diff := cmp.Diff(tc.want, got); diff != "" {
+			if diff := cmp.Diff(tc.want, got, cmpopts.IgnoreFields(store.AudienceCount{}, "Languages")); diff != "" {
 				t.Errorf("(-want +got):\n%s", diff)
 			}
 		})
@@ -694,5 +694,117 @@ func TestCities_EmptyDatabase(t *testing.T) {
 	got, err := store.New(crmtest.NewPool(t)).Cities(t.Context())
 	if err != nil || len(got) != 0 {
 		t.Errorf("Cities = %v, %v; want none", got, err)
+	}
+}
+
+func languageRule(lang string) segment.Rule {
+	return rule(segment.Condition{Type: segment.TypeAttribute, Field: "language", Op: segment.OpIn, Values: []string{lang}})
+}
+
+func everyone() segment.Rule {
+	return rule(segment.Condition{Type: segment.TypeSpend, Op: segment.OpGTE, Amount: ptr(0.0), Days: ptr(30)})
+}
+
+// Languages splits the audience by language and by consent in the same query as
+// the totals, so the numbers agree.
+func TestCount_LanguagesSplitTheAudience(t *testing.T) {
+	s, _ := standard(t)
+
+	got, err := s.Count(t.Context(), everyone(), crmtest.Now())
+	if err != nil {
+		t.Fatalf("Count: %v", err)
+	}
+
+	var total, sms, email int
+	for _, l := range got.Languages {
+		total, sms, email = total+l.Total, sms+l.SMS, email+l.Email
+	}
+	if total != got.Total || sms != got.SMS || email != got.Email {
+		t.Errorf("language sums = %d, %d, %d; want the totals %d, %d, %d", total, sms, email, got.Total, got.SMS, got.Email)
+	}
+	if len(got.Languages) != 2 {
+		t.Fatalf("languages = %+v, want tr and en", got.Languages)
+	}
+	// Ordered by total descending, then language.
+	if got.Languages[0].Total < got.Languages[1].Total {
+		t.Errorf("languages = %+v, want the larger first", got.Languages)
+	}
+	// en: deniz (neither), ilker (both), jale (sms) and others; spelled out below.
+	want := map[string]store.LanguageCount{}
+	for _, l := range got.Languages {
+		want[l.Language] = l
+	}
+	if en := want["en"]; en.Total < 3 || en.SMS < 2 || en.Email < 1 {
+		t.Errorf("en = %+v, want at least deniz, ilker and jale", en)
+	}
+}
+
+func TestCount_LanguagesExactMixedAudience(t *testing.T) {
+	pool := crmtest.NewPool(t)
+	both, sms, email := map[string]bool{"sms": true, "email": true}, map[string]bool{"sms": true}, map[string]bool{"email": true}
+	crmtest.AddMany(t, pool,
+		crmtest.Customer{Key: "a", Language: "tr", Consents: both},
+		crmtest.Customer{Key: "b", Language: "tr", Consents: sms},
+		crmtest.Customer{Key: "c", Language: "tr"},
+		crmtest.Customer{Key: "d", Language: "en", Consents: email},
+		crmtest.Customer{Key: "e", Language: "en", Consents: both},
+		crmtest.Customer{Key: "f", Language: "tr", Consents: map[string]bool{"sms": false, "email": true}},
+	)
+	s := store.New(pool)
+
+	got, err := s.Count(t.Context(), rule(city("İstanbul")), crmtest.Now())
+	if err != nil {
+		t.Fatalf("Count: %v", err)
+	}
+
+	want := []store.LanguageCount{{Language: "tr", Total: 4, SMS: 2, Email: 2}, {Language: "en", Total: 2, SMS: 1, Email: 2}}
+	if diff := cmp.Diff(want, got.Languages); diff != "" {
+		t.Errorf("languages (-want +got):\n%s", diff)
+	}
+	if got.Total != 6 || got.SMS != 3 || got.Email != 4 {
+		t.Errorf("totals = %d, %d, %d; want 6, 3, 4", got.Total, got.SMS, got.Email)
+	}
+}
+
+func TestCount_LanguagesTieBreaksByLanguage(t *testing.T) {
+	pool := crmtest.NewPool(t)
+	crmtest.AddMany(t, pool, crmtest.Customer{Key: "a", Language: "tr"}, crmtest.Customer{Key: "b", Language: "en"})
+
+	got, err := store.New(pool).Count(t.Context(), rule(city("İstanbul")), crmtest.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Languages) != 2 || got.Languages[0].Language != "en" || got.Languages[1].Language != "tr" {
+		t.Errorf("languages = %+v, want en before tr on a tie", got.Languages)
+	}
+}
+
+func TestCount_LanguagesOnlyOnePresent(t *testing.T) {
+	s, _ := standard(t)
+
+	got, err := s.Count(t.Context(), languageRule("en"), crmtest.Now())
+	if err != nil {
+		t.Fatalf("Count: %v", err)
+	}
+
+	if len(got.Languages) != 1 || got.Languages[0].Language != "en" || got.Languages[0].Total != got.Total ||
+		got.Languages[0].SMS != got.SMS || got.Languages[0].Email != got.Email {
+		t.Errorf("languages = %+v, want one en row equal to the totals %d, %d, %d", got.Languages, got.Total, got.SMS, got.Email)
+	}
+}
+
+func TestCount_LanguagesEmptyAudienceIsNotNil(t *testing.T) {
+	s, _ := standard(t)
+
+	got, err := s.Count(t.Context(), rule(city("Mars")), crmtest.Now())
+	if err != nil {
+		t.Fatalf("Count: %v", err)
+	}
+
+	if got.Languages == nil || len(got.Languages) != 0 {
+		t.Errorf("languages = %#v, want an empty, non-nil slice", got.Languages)
+	}
+	if got.Total != 0 {
+		t.Errorf("total = %d, want 0", got.Total)
 	}
 }
