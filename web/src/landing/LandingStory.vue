@@ -11,7 +11,9 @@
 // scene 2's box shows the same numbers.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { formatNumber } from '@/i18n'
 import { EXAMPLE } from './example'
+import { m } from './messages'
 import AudienceField, { type FieldStatus } from './AudienceField.vue'
 import { createScrollStory, type ScrollStory } from './scrollStory'
 import { stopwatch, type Stopwatch } from './stopwatch'
@@ -25,7 +27,7 @@ import type { SceneInput } from './scene'
 const props = defineProps<{ cine: boolean; settled: boolean }>()
 
 const a = EXAMPLE.audience
-const n = (v: number) => v.toLocaleString('en-US')
+const n = formatNumber
 
 // ---------------------------------------------------------------- what has fired
 
@@ -221,11 +223,12 @@ onMounted(configure)
 watch(() => [props.cine, props.settled] as const, configure, { flush: 'post' })
 onBeforeUnmount(teardown)
 
-const sceneNames = ['Brief', 'Audience', 'Copy', 'Approve', 'Send']
+// Read in the template, so the rail follows a language switch.
+const sceneNames = () => Object.values(m().story.scenes)
 </script>
 
 <template>
-  <section id="story" ref="story" class="lp-story" :class="{ 'lp--3d': cine && fieldStatus !== 'fallback', 'lp--field': cine && fieldStatus === 'ready', 'lp--settled': settled }" aria-label="How Composer runs one campaign, in five scenes">
+  <section id="story" ref="story" class="lp-story" :class="{ 'lp--3d': cine && fieldStatus !== 'fallback', 'lp--field': cine && fieldStatus === 'ready', 'lp--settled': settled }" :aria-label="m().story.label">
     <div class="lp-stage">
       <div ref="hazeB" class="lp-haze lp-haze--b" aria-hidden="true"></div>
       <div ref="hazeA" class="lp-haze lp-haze--a" aria-hidden="true"></div>
@@ -235,21 +238,21 @@ const sceneNames = ['Brief', 'Audience', 'Copy', 'Approve', 'Send']
       <article id="s1" ref="s1" class="lp-scene lp-s1" data-scene="1" aria-labelledby="h-s1">
         <div class="lp-plane" aria-hidden="true"></div>
         <div class="lp-cap lp-s1__copy">
-          <p class="dp-eyebrow">Composer · SMS and email campaigns</p>
-          <h1 id="h-s1" class="dp-display lp-hero">You write one sentence. Composer drafts the campaign.</h1>
-          <p class="lp-lede">Brief it the way you'd brief a colleague. Claude proposes the audience and writes the SMS and the email inside their limits. You sign the proof. Then every message leaves at a steady pace, exactly once.</p>
+          <p class="dp-eyebrow">{{ m().story.eyebrow }}</p>
+          <h1 id="h-s1" class="dp-display lp-hero">{{ m().story.title }}</h1>
+          <p class="lp-lede">{{ m().story.lede }}</p>
           <div class="lp-ctas">
-            <RouterLink class="dp-btn dp-btn--primary dp-btn--lg" :to="{ name: 'campaigns' }">Open the app<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></RouterLink>
-            <a class="dp-btn dp-btn--secondary dp-btn--lg" href="#s2" @click="watchIt">Watch it run</a>
+            <RouterLink class="dp-btn dp-btn--primary dp-btn--lg" :to="{ name: 'campaigns' }">{{ m().openApp }}<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></RouterLink>
+            <a class="dp-btn dp-btn--secondary dp-btn--lg" href="#s2" @click="watchIt">{{ m().story.watch }}</a>
           </div>
         </div>
         <figure ref="brief" class="lp-brief dp-panel">
-          <figcaption class="lp-brief__cap"><span><b>Brief</b> · {{ EXAMPLE.marketer.name }}, {{ EXAMPLE.marketer.role }}</span><span class="dp-mono">{{ EXAMPLE.brief.at }}</span></figcaption>
+          <figcaption class="lp-brief__cap"><span><b>{{ m().story.briefWord }}</b> · {{ EXAMPLE.marketer.name }}, {{ m().marketerRole }}</span><span class="dp-mono">{{ EXAMPLE.brief.at }}</span></figcaption>
           <blockquote class="lp-brief__text dp-voice-text" lang="tr">{{ EXAMPLE.brief.text }}<span class="lp-caret" aria-hidden="true"></span></blockquote>
-          <p class="lp-brief__gloss">Remind İstanbul shoppers who added to cart in the last 30 days but didn't buy: 30% off. Friendly but short.</p>
-          <p class="lp-brief__foot"><span>{{ EXAMPLE.brief.chars }} characters · one sentence</span><span class="lp-brief__to">to Claude<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></span></p>
+          <p class="lp-brief__gloss">{{ m().story.gloss }}</p>
+          <p class="lp-brief__foot"><span>{{ m().story.oneSentence(EXAMPLE.brief.chars) }}</span><span class="lp-brief__to">{{ m().story.toClaude }}<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></span></p>
         </figure>
-        <p ref="cue" class="lp-cue" aria-hidden="true">Scroll to run it</p>
+        <p ref="cue" class="lp-cue" aria-hidden="true">{{ m().story.cue }}</p>
       </article>
 
       <StoryAudience ref="s2" :state="state" :show2d="show2d" :settled="settled" />
@@ -257,21 +260,21 @@ const sceneNames = ['Brief', 'Audience', 'Copy', 'Approve', 'Send']
       <StorySign ref="s4" :armed="state.sign" :settled="settled" @progress="onSign" />
       <StorySend ref="s5" :armed="state.send" :settled="settled" @progress="onSend" />
 
-      <nav class="lp-rail" aria-label="Story scenes">
+      <nav class="lp-rail" :aria-label="m().story.railLabel">
         <div class="lp-rail__track" aria-hidden="true"><span ref="railFill" class="lp-rail__fill"></span></div>
         <ol>
-          <li v-for="(name, i) in sceneNames" :key="name"><button type="button" :aria-current="railIndex === i ? 'step' : undefined" @click="goTo(GO[i]!)"><span>0{{ i + 1 }}</span>{{ name }}</button></li>
+          <li v-for="(name, i) in sceneNames()" :key="i"><button type="button" :aria-current="railIndex === i ? 'step' : undefined" @click="goTo(GO[i]!)"><span>0{{ i + 1 }}</span>{{ name }}</button></li>
         </ol>
       </nav>
     </div>
 
     <!-- Pinned, only the scene on stage is visible to a screen reader; this is the whole story as text. -->
-    <ol v-if="cine" class="dp-sr" aria-label="The story, in text">
-      <li>Brief: a marketer writes one sentence, {{ EXAMPLE.brief.chars }} characters.</li>
-      <li>Audience: Claude turns it into a rule that Go checks. It reaches {{ n(a.people) }} of {{ n(EXAMPLE.population) }} customers: {{ n(a.both) }} by SMS and email, {{ n(a.smsOnly) }} by SMS only, {{ n(a.emailOnly) }} by email only.</li>
-      <li>Copy: an SMS of {{ EXAMPLE.copy.smsChars }} characters (at most {{ EXAMPLE.copy.smsWorst }} for the longest name) and an email subject of {{ EXAMPLE.copy.subjectChars }}, counted after personalisation.</li>
-      <li>Approve: a person signs the proof; nothing is queued before that. {{ n(EXAMPLE.messages) }} messages are queued.</li>
-      <li>Send: at most {{ EXAMPLE.rate }} messages a second per channel. The SMS provider answers 429 once and the channel waits it out. {{ EXAMPLE.tally.duplicates }} duplicates.</li>
+    <ol v-if="cine" class="dp-sr" :aria-label="m().story.textLabel">
+      <li>{{ m().story.textBrief(EXAMPLE.brief.chars) }}</li>
+      <li>{{ m().story.textAudience(n(a.people), n(EXAMPLE.population), n(a.both), n(a.smsOnly), n(a.emailOnly)) }}</li>
+      <li>{{ m().story.textCopy(EXAMPLE.copy.smsChars, EXAMPLE.copy.smsWorst, EXAMPLE.copy.subjectChars) }}</li>
+      <li>{{ m().story.textApprove(n(EXAMPLE.messages)) }}</li>
+      <li>{{ m().story.textSend(EXAMPLE.rate, EXAMPLE.tally.duplicates) }}</li>
     </ol>
   </section>
 </template>

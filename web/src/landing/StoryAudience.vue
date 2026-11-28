@@ -10,6 +10,7 @@ import { DpConstellation, DpDieSet, DpFlap, DpRoutingSlip } from '@/components/d
 import { format, type SlipRow } from '@/motion'
 import { EXAMPLE } from './example'
 import { FOCUS } from './focus'
+import { m } from './messages'
 import type { StoryState } from './story'
 
 const props = defineProps<{
@@ -25,21 +26,21 @@ const n = (v: number) => format(v)
 
 // The system's consent chip is locked: it cannot be taken out, so it cannot be shown out either. It is added when the
 // scroll reaches it, and punches in as it is mounted; the user's chips are in the set from the start and punch in by turns.
-const chips = computed(() =>
-  EXAMPLE.rule
-    .map((r, i) => ({ key: r.label, label: r.label, ...(r.lang && { lang: r.lang }), ...(r.system && { system: true }), removed: i >= props.state.chipsLit }))
-    .filter((c) => !c.system || props.state.chipsLit >= EXAMPLE.rule.length),
-)
+const chips = computed(() => {
+  const words = Object.values(m().audience.chips)
+  return EXAMPLE.rule
+    .map((r, i) => ({ key: r.label, label: words[i] ?? r.label, ...(r.lang && { lang: r.lang }), ...(r.system && { system: true }), removed: i >= props.state.chipsLit }))
+    .filter((c) => !c.system || props.state.chipsLit >= EXAMPLE.rule.length)
+})
 
 const steps = computed<SlipRow[]>(() => [
-  { key: 'schema', tool: 'get_schema', label: 'Read the audience schema', state: props.state.slip.schema, ms: 300 },
-  { key: 'count', tool: 'count_audience', label: `Count audience: ${n(a.people)}`, state: props.state.slip.count, ms: 200 },
-  { key: 'sample', tool: 'sample_customers', label: 'Sample 5 customers', state: props.state.slip.sample, ms: 200 },
+  { key: 'schema', tool: 'get_schema', label: m().audience.readSchema, state: props.state.slip.schema, ms: 300 },
+  { key: 'count', tool: 'count_audience', label: m().audience.countAudience(n(a.people)), state: props.state.slip.count, ms: 200 },
+  { key: 'sample', tool: 'sample_customers', label: m().audience.sample, state: props.state.slip.sample, ms: 200 },
 ])
 
 // What the count says for the chips in so far.
-const OF = ['customers in the CRM', 'match so far, of 5,000', 'match so far, of 5,000', 'match so far, of 5,000', 'people match, of 5,000 customers']
-const of = computed(() => OF[props.state.chipsLit])
+const of = computed(() => m().audience.of(props.state.chipsLit, n(EXAMPLE.population)))
 
 interface Key {
   cls: string
@@ -50,16 +51,16 @@ const legend = computed<Key[]>(() => {
   const k = props.state.chipsLit
   if (k === 4) {
     return [
-      { cls: 'both', label: 'Both', n: a.both },
-      { cls: 'sms', label: 'SMS only', n: a.smsOnly },
-      { cls: 'email', label: 'Email only', n: a.emailOnly },
-      { cls: 'ground', label: 'Not in audience', n: a.outside },
+      { cls: 'both', label: m().audience.both, n: a.both },
+      { cls: 'sms', label: m().audience.smsOnly, n: a.smsOnly },
+      { cls: 'email', label: m().audience.emailOnly, n: a.emailOnly },
+      { cls: 'ground', label: m().audience.outside, n: a.outside },
     ]
   }
-  if (k === 0) return [{ cls: 'ground', label: 'All customers', n: EXAMPLE.population }]
+  if (k === 0) return [{ cls: 'ground', label: m().audience.all, n: EXAMPLE.population }]
   return [
-    { cls: '', label: 'Match so far', n: props.state.audience },
-    { cls: 'ground', label: 'Not in audience', n: EXAMPLE.population - props.state.audience },
+    { cls: '', label: m().audience.soFar, n: props.state.audience },
+    { cls: 'ground', label: m().audience.outside, n: EXAMPLE.population - props.state.audience },
   ]
 })
 
@@ -75,9 +76,9 @@ const mark = (k: number) => props.state.chipsLit >= k
 <template>
   <article id="s2" class="lp-scene lp-s2" data-scene="2" aria-labelledby="h-s2">
     <div class="lp-cap">
-      <p class="dp-eyebrow"><span class="lp-no">02</span>Audience</p>
-      <h2 id="h-s2" class="lp-h2">Every phrase becomes a rule you can check.</h2>
-      <p class="lp-lede lp-lede--opt">Claude reads the schema and writes a segment rule. Go checks it against an allow-list and compiles it to parameterised SQL. Claude's output never runs as SQL.</p>
+      <p class="dp-eyebrow"><span class="lp-no">02</span>{{ m().audience.eyebrow }}</p>
+      <h2 id="h-s2" class="lp-h2">{{ m().audience.title }}</h2>
+      <p class="lp-lede lp-lede--opt">{{ m().audience.lede }}</p>
       <!-- The numbers are the order the rule's chips are punched in (city is 1, cart_add 2, no purchase 3), as in the brief's own wording. -->
       <p class="lp-strip dp-voice-text" lang="tr">
         <mark :class="{ 'is-lit': mark(2) }" data-n="2">Son 30 günde sepetine ürün ekleyip<span class="lp-mk" aria-hidden="true">2</span></mark>
@@ -85,8 +86,8 @@ const mark = (k: number) => props.state.chipsLit >= k
         <mark :class="{ 'is-lit': mark(1) }" data-n="1">İstanbul'daki<span class="lp-mk" aria-hidden="true">1</span></mark>
         kullanıcılara %30 indirim hatırlatması gönder.
       </p>
-      <DpDieSet class="lp-dies" :chips="chips" :removable="false" :enter="settled ? 'none' : 'punch'" label="Segment rule" />
-      <DpRoutingSlip class="lp-slip dp-cq" :steps="steps" title="Claude · routing slip" aside="tool calls 1–3" />
+      <DpDieSet class="lp-dies" :chips="chips" :removable="false" :enter="settled ? 'none' : 'punch'" :label="m().audience.ruleLabel" />
+      <DpRoutingSlip class="lp-slip dp-cq" :steps="steps" :title="m().audience.slipTitle" :aside="m().audience.slipAside" />
     </div>
     <div class="lp-s2__viz dp-cq">
       <div class="lp-viz">
@@ -96,8 +97,8 @@ const mark = (k: number) => props.state.chipsLit >= k
           <DpFlap aria-hidden="true" :value="state.audience" size="xl" :pad="4" :duration="0.5" /><span class="dp-sr">{{ n(state.audience) }}</span>
           <p class="lp-hud__of">{{ of }}</p>
           <p class="lp-hud__split">
-            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>SMS consent <b>{{ n(a.sms) }}</b></span>
-            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>Email consent <b>{{ n(a.email) }}</b></span>
+            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>{{ m().audience.smsConsent }} <b>{{ n(a.sms) }}</b></span>
+            <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>{{ m().audience.emailConsent }} <b>{{ n(a.email) }}</b></span>
           </p>
         </div>
         <div class="dp-constellation__legend lp-legendwrap">
@@ -107,8 +108,7 @@ const mark = (k: number) => props.state.chipsLit >= k
         </div>
         <!-- The canvas and the count are pictures; this is the audience as text. -->
         <p class="dp-sr" data-testid="audience-summary">
-          Example audience: {{ n(a.people) }} of {{ n(EXAMPLE.population) }} customers match the rule. {{ n(a.both) }} can be reached by SMS and email, {{ n(a.smsOnly) }} by SMS only and {{ n(a.emailOnly) }} by email only.
-          {{ n(a.outside) }} are not in the audience.
+          {{ m().audience.summary(n(a.people), n(EXAMPLE.population), n(a.both), n(a.smsOnly), n(a.emailOnly), n(a.outside)) }}
         </p>
       </div>
     </div>

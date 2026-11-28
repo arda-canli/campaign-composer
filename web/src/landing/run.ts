@@ -7,6 +7,7 @@
 import { renderTemplate, wrapWords } from '@/components/ds/template'
 import { conveyorTimeline } from '@/motion'
 import { EXAMPLE, type LogLine } from './example'
+import { m } from './messages'
 
 // ---------------------------------------------------------------- receipt tapes
 
@@ -51,13 +52,17 @@ function rows(text: string, counted: boolean): TapeLine[] {
 /** The text of the email paper: the subject, a blank row, then the body (its paragraphs on consecutive rows, as the mock sets it). */
 export const EMAIL_PAPER = EXAMPLE.copy.subject + '\n\n' + EXAMPLE.copy.body.replace(/\n\n/g, '\n')
 
+// The English captions; the page asks for the language's own through these three.
 export const SMS_HEAD = 'SMS · tape 01 · TR'
 export const EMAIL_HEAD = 'Email · tape 02 · TR'
 export const EMAIL_LABEL = 'Subject'
+export const smsHead = (): string => m().copy.smsHead
+export const emailHead = (): string => m().copy.emailHead
+export const emailLabel = (): string => m().copy.emailLabel
 
 /** The SMS paper as DpTape prints it: the head, the SMS wrapped at 30, and the cut. Every row counts. */
 export function smsTape(): TapePlan {
-  return plan([{ kind: 'head', text: SMS_HEAD, chars: 0 }, ...rows(EXAMPLE.copy.sms, true), { kind: 'cut', text: 'cut', chars: 0 }])
+  return plan([{ kind: 'head', text: smsHead(), chars: 0 }, ...rows(EXAMPLE.copy.sms, true), { kind: 'cut', text: 'cut', chars: 0 }])
 }
 
 /** The email paper: only the subject's rows count (the body has no limit). */
@@ -65,7 +70,7 @@ export function emailTape(): TapePlan {
   const subjectRows = wrapWords(EXAMPLE.copy.subject, COLS).length
   const all = rows(EMAIL_PAPER, true)
   const lines = all.map((l, i) => (i < subjectRows ? l : { ...l, chars: 0 }))
-  return plan([{ kind: 'head', text: EMAIL_HEAD, chars: 0 }, { kind: 'label', text: EMAIL_LABEL, chars: 0 }, ...lines, { kind: 'cut', text: 'cut', chars: 0 }])
+  return plan([{ kind: 'head', text: emailHead(), chars: 0 }, { kind: 'label', text: emailLabel(), chars: 0 }, ...lines, { kind: 'cut', text: 'cut', chars: 0 }])
 }
 
 /** Lines printed and characters counted `t` seconds after the print began: line one at once, each next one `perLine` later. */
@@ -133,6 +138,9 @@ function retriedAt(t: number): number {
   return Math.min(final.retried, n)
 }
 
+/** The example's log lines that `pick` chooses, worded in the language of the moment. */
+const logAt = (pick: (i: number) => boolean): LogLine[] => EXAMPLE.run.log.flatMap((l, i) => (pick(i) ? [{ ...l, text: m().log(i) }] : []))
+
 /** The run before its first second: everything queued, nothing said yet. */
 export function idleSend(): SendState {
   return {
@@ -143,8 +151,8 @@ export function idleSend(): SendState {
     clock: run.startedAt,
     tally: { delivered: 0, undelivered: 0, failed: 0, retried: 0, duplicates: 0 },
     tags: { tooMany: false, unavailable: false },
-    rate: { sms: { text: 'queued', kind: 'queued' }, email: { text: 'queued', kind: 'queued' } },
-    log: EXAMPLE.run.log.filter((_, i) => LOG_AT[i] === Number.NEGATIVE_INFINITY),
+    rate: { sms: { text: m().belt.queued, kind: 'queued' }, email: { text: m().belt.queued, kind: 'queued' } },
+    log: logAt((i) => LOG_AT[i] === Number.NEGATIVE_INFINITY),
     done: false,
   }
 }
@@ -168,8 +176,8 @@ export function sendAt(seconds: number): SendState {
         retried: retriedAt(t),
         duplicates: 0,
       }
-  const sms: BeltRate = smsDone ? { text: 'done', kind: 'delivered' } : paused ? { text: '0/s · 429', kind: 'failed' } : { text: `${EXAMPLE.rate}/s`, kind: 'sending' }
-  const email: BeltRate = emailDone ? { text: 'done', kind: 'delivered' } : { text: `${EXAMPLE.rate}/s`, kind: 'sending' }
+  const sms: BeltRate = smsDone ? { text: m().belt.done, kind: 'delivered' } : paused ? { text: m().belt.paused, kind: 'failed' } : { text: `${EXAMPLE.rate}/s`, kind: 'sending' }
+  const email: BeltRate = emailDone ? { text: m().belt.done, kind: 'delivered' } : { text: `${EXAMPLE.rate}/s`, kind: 'sending' }
   return {
     t,
     sms: { sent: smsSent, paused, done: smsDone },
@@ -179,7 +187,7 @@ export function sendAt(seconds: number): SendState {
     tally,
     tags: { tooMany: t >= run.pauseAt, unavailable: t >= EMAIL_RETRY_AT },
     rate: { sms, email },
-    log: EXAMPLE.run.log.filter((_, i) => t >= LOG_AT[i]!),
+    log: logAt((i) => t >= LOG_AT[i]!),
     done,
   }
 }
