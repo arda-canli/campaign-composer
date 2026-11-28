@@ -456,7 +456,7 @@ export const m = defineMessages(
 
     slip: {
       title: (who: string) =>
-        who === 'Asistan' ? 'Çağrı fişi' : `${who} · çağrı fişi`,
+        who === 'Asistan' ? 'Yönlendirme fişi' : `${who} · yönlendirme fişi`,
       aside: (calls: number, turn: number, max: number) =>
         `${calls} çağrı · tur ${turn} / en fazla ${max}`,
       counted: (label: string, people: string) => `${label} · ${people} kişi`,

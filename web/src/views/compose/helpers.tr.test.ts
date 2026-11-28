@@ -223,8 +223,8 @@ describe('the run in Turkish', () => {
   it('head, title and the status line', () => {
     const r = run([ev.step(1, 'count_audience', 'start'), ev.step(2, 'sample_audience', 'start')])
     expect(slipAside(r)).toBe('2 çağrı · tur 1 / en fazla 8')
-    expect(slipTitle('Claude')).toBe('Claude · çağrı fişi')
-    expect(slipTitle('The assistant')).toBe('Çağrı fişi')
+    expect(slipTitle('Claude')).toBe('Claude · yönlendirme fişi')
+    expect(slipTitle('The assistant')).toBe('Yönlendirme fişi')
     expect(whoName('The assistant')).toBe('Asistan')
     expect(whoName('Mock LLM')).toBe('Mock LLM')
     expect(runStatus(run([]), 'Claude', true)).toBe('Durduruluyor…')

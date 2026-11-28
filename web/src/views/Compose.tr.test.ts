@@ -204,7 +204,7 @@ describe('Compose in Turkish: a run in flight and the ways it ends', () => {
     expect(hook(w, 'status').text()).toBe('Kitle sayılıyor.')
     expect(w.text()).toContain('Durdur')
     expect(hook(w, 'mock-note').text()).toBe('Taslağı senaryolu bir yedek yazıyor; araçlar, kitle sayımı ve doğrulama gerçektir.')
-    expect(w.text()).toContain('Mock LLM · çağrı fişi')
+    expect(w.text()).toContain('Mock LLM · yönlendirme fişi')
     expect(w.text()).toContain('her çağrı doğrulanır ve kaydedilir · araçları sunucu çalıştırır')
     expect(hook(w, 'audience-wait').exists() || w.text().includes('tek kelime')).toBe(true)
     clean(w, ['Mock LLM', BRIEF])
