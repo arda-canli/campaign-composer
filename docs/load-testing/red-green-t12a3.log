@@ -1,0 +1,38 @@
+# T12a-3: red and green of the two product changes (run against the test Postgres: REQUIRE_DB=1)
+
+## F1: rereadAt before the re-read (pacer). RED: the new test against the unchanged pacer, assertion level
+--- FAIL: TestWait_TheTimeTheRereadTookCountsAsLateness (0.97s)
+    --- FAIL: TestWait_TheTimeTheRereadTookCountsAsLateness/a_re-read_of_50_ms_makes_an_on-time_slot_late (0.22s)
+        slot_test.go:244: Late with 0s measured, a re-read of 50ms and 0s since = false, want true
+    --- FAIL: TestWait_TheTimeTheRereadTookCountsAsLateness/the_re-read_adds_to_the_lateness_the_database_saw (0.15s)
+        slot_test.go:244: Late with 10ms measured, a re-read of 21ms and 0s since = false, want true
+    --- FAIL: TestWait_TheTimeTheRereadTookCountsAsLateness/one_more_millisecond_since_and_it_is_late (0.14s)
+        slot_test.go:244: Late with 10ms measured, a re-read of 10ms and 11ms since = false, want true
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/internal/campaign/pacer	1.320s
+FAIL
+
+## F1 (second part): MaxStartsPerWindow loses its rtt parameter. Red by compile: a removed parameter cannot fail an assertion; the pinned numbers below it (94, 91, 84, 11, and 95 for 35 ms of tolerance) and the property tests are the assertions
+
+## F1 GREEN (pacer and sender packages, -race)
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/pacer	16.456s
+ok  	github.com/arda-canli/campaign-composer/internal/campaign/sender	40.972s
+
+## F4: sender_breaker_pauses_total. RED (the counter does not exist yet)
+--- FAIL: TestWork_TheBreakerCountsEveryPauseItRecords (0.18s)
+    breaker_test.go:346: after 1 not-sent calls sender_breaker_pauses_total{sms} = 0, want 1
+    breaker_test.go:346: after 2 not-sent calls sender_breaker_pauses_total{sms} = 0, want 2
+    breaker_test.go:346: after 3 not-sent calls sender_breaker_pauses_total{sms} = 0, want 3
+--- FAIL: TestMetrics_TheGuardAndBreakerCountersExistAtZero (0.13s)
+    guard_test.go:175: sender_breaker_pauses_total{sms}: found=false value=0, want a series at 0
+    guard_test.go:175: sender_breaker_pauses_total{email}: found=false value=0, want a series at 0
+FAIL
+FAIL	github.com/arda-canli/campaign-composer/internal/campaign/sender	0.775s
+FAIL
+
+## F4 GREEN (the breaker tests and the exists-at-zero test, -race): ok  campaign/sender 2.221s
+
+## Full gates after both changes (exit codes)
+go test -race -count=1 ./... : exit 0 (logs-after-f1/go-test-race.log)
+make lint : exit 0 ; golangci-lint run --build-tags load,smoke,live : exit 0 ; go vet -tags live ./... : exit 0
+make smoke : exit 0 (then make down: exit 0)

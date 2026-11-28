@@ -32,6 +32,19 @@ import (
 // by SMS and 51,700 by email: a little over 50,000 per channel.
 var bigCities = []string{"İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Konya"}
 
+// consentG is the grace the consent assertion allows between a withdrawal and
+// the provider stamping a message: the longest a message can legitimately sit
+// between its consent check and the call. It is two pacer horizons (a send that
+// waits for its slot, goes stale and waits for a second one: 2 x 500 ms) plus
+// the 20 ms consent batch window, two late tolerances (2 x 30 ms) and about 400 ms
+// for a slow commit or a busy VM. The first design had one horizon (700 ms);
+// section 5.7 of docs/load-testing.md says why that was too tight.
+const consentG = 1500 * time.Millisecond
+
+// consentSingleWaitG is that first, tighter grace. It is no longer an assertion;
+// the report counts the messages that went beyond it.
+const consentSingleWaitG = 700 * time.Millisecond
+
 // A small audience for the warm-up and the controls (about 1,500 customers).
 var smallCities = []string{"Muğla"}
 
@@ -219,7 +232,7 @@ func (c *cli) r2(ctx context.Context) error {
 		return err
 	}
 	sc := &scenario{
-		Name: name, Label: label, Cities: c.audience(bigCities), Cap: c.cap, G: 700 * time.Millisecond, Env: env, Clean: true, Exact: true,
+		Name: name, Label: label, Cities: c.audience(bigCities), Cap: c.cap, G: consentG, Env: env, Clean: true, Exact: true,
 		Revoke:   &revokeSpec{At: 0.30, Pct: 0.01, HeadPer: 150},
 		Deadline: func(d time.Duration) time.Duration { return d + 8*time.Minute },
 	}

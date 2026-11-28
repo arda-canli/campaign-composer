@@ -1,12 +1,16 @@
-01:31:43 clock: VM minus host = 70ms (best round trip 158ms)
-01:31:47 warmup-ctl-breach run 1: campaign 01a21f22-da3d-7075-809a-226a34ffa837, audience 1473 customers, 1185 by SMS, 1041 by email
-01:31:48 warmup-ctl-breach run 1: approved
-01:32:08 warm-up campaign 01a21f22-da3d-7075-809a-226a34ffa837 done
-01:32:08 ctl-breach run 1: campaign 01a21f23-2cb0-780c-bf55-8b54448c8ae5, audience 1473 customers, 1185 by SMS, 1041 by email
-01:32:09 ctl-breach run 1: approved
+04:58:57 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=130])
+05:00:14 reset: up in 1m15s
+05:00:15 clock: VM minus host = 72ms (best round trip 160ms)
+05:00:20 warmup-ctl-breach run 1: campaign 01a21fe1-c6dc-7a71-8192-02c7cca514de, audience 1473 customers, 1185 by SMS, 1041 by email
+05:00:20 warmup-ctl-breach run 1: approved
+05:00:46 warm-up campaign 01a21fe1-c6dc-7a71-8192-02c7cca514de done
+05:00:46 ctl-breach run 1: campaign 01a21fe2-2d6e-7ec0-9487-e219215392ff, audience 1473 customers, 1185 by SMS, 1041 by email
+05:00:47 ctl-breach run 1: approved
 load: ASSERTIONS FAILED:
-  S1.provider.channel.sms: max_in_any_second 122 (cap 100, margin -22), over 4740 stored messages
-  S1.provider.recomputed.sms: 1083 of 1185 sliding windows over 100; busiest 120 (margin -20)
+  S1.provider.channel.sms: max_in_any_second 120 (cap 100, margin -20), over 2370 stored messages
+  S1.provider.recomputed.sms: 1050 of 1185 sliding windows over 100; busiest 120 (margin -20)
   S1.provider.campaign.sms: provider 120 (cap 100), recomputed 120, on 1185 rows
-  S1.attempts.sms: 1083 of 1185 sliding windows over 100; busiest 120 (margin -20)
-exit 1
+  S1.attempts.sms: 1050 of 1185 sliding windows over 100; busiest 120 (margin -20)
+  S1.sender-bound.sms: busiest 120, bound 95 (margin -25); 1057 of 1185 windows over the bound; rate 100 at 10% headroom, tolerance 30ms, rtt p99 11.72 ms over 491 probe samples (with the worst sample, 19.33 ms, the bound would be 96)
+  S1.sender-bound-worst.sms: busiest 120, bound at the worst sample (19.33 ms) 96 (margin -24)
+exit status 1

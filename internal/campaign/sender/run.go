@@ -182,9 +182,9 @@ func (r *run) execute(ctx context.Context) error {
 // whichever slot is current.
 //
 // The fresh slot comes from the same Wait, so it is bounded by the pacer's own
-// re-acquire limit and is itself checked for lateness at its second look. The
-// time between that look and the call is the round trip the bound allows for
-// (pacer.MaxStartsPerWindow).
+// re-acquire limit and is itself checked for lateness at its second look,
+// counted from the moment that look began. What is left between the check here
+// and the first byte of the request does no I/O (pacer.MaxStartsPerWindow).
 func (r *run) guardSlot(ctx context.Context, slot pacer.Slot) (stop bool, err error) {
 	if !slot.Late(r.w.clock.Now()) {
 		return false, nil
@@ -441,6 +441,8 @@ func (r *run) notSent(ctx context.Context, att *domain.Attempt) error {
 	pause := r.w.breakers[r.msg.Channel].failed(r.ticket)
 	if err := r.w.pacer.Pause(ctx, r.msg.Channel, pause); err != nil {
 		r.log.WarnContext(ctx, "could not pause the channel after a failed connect", slog.String("error", err.Error()))
+	} else {
+		r.w.m.breakerPauses.WithLabelValues(ch).Inc()
 	}
 	r.requeue(ctx, att)
 	snooze := r.snoozeFor(pause)

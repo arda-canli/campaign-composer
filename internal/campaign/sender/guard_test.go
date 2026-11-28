@@ -168,7 +168,7 @@ func TestWork_TheLatenessMeasuredByThePacerIsAddedToTheCommitTime(t *testing.T) 
 // alerts work.
 func TestMetrics_TheGuardAndBreakerCountersExistAtZero(t *testing.T) {
 	f := newFixture(t)
-	for _, name := range []string{"sender_post_commit_late_total", "sender_not_sent_total"} {
+	for _, name := range []string{"sender_post_commit_late_total", "sender_not_sent_total", "sender_breaker_pauses_total"} {
 		for _, ch := range []domain.Channel{domain.ChannelSMS, domain.ChannelEmail} {
 			s := find(t, f.reg, name, map[string]string{"channel": string(ch)})
 			if !s.found || s.value != 0 {

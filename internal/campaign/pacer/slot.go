@@ -8,9 +8,10 @@ import "time"
 //
 // It carries what the pacer knew when it last looked: how late the worker
 // already was against the database's clock, and what the pacer's own clock said
-// at that moment. The caller adds the time that has passed since on the same
-// local clock, so no query is needed and a skewed host clock cannot matter: only
-// a difference of two readings of one clock is used.
+// when it started that look (before the question was asked, so that the time
+// the question took counts as lateness). The caller adds the time that has
+// passed since on the same local clock, so no query is needed and a skewed host
+// clock cannot matter: only a difference of two readings of one clock is used.
 //
 // The zero Slot is the handle of a caller that is not paced; it is never late.
 type Slot struct {
@@ -40,32 +41,31 @@ func (s Slot) Late(now time.Time) bool {
 	return s.lateness+now.Sub(s.rereadAt) > s.tolerance
 }
 
-// DefaultRereadRTT is the round trip of the pacer's second look at the clock
-// that MaxStartsPerWindow allows for: the database's reading is taken in the
-// middle of the query, so the local reading that follows it is a little later
-// than what it describes, and Late undercounts by that much. A local Postgres
-// answers in about a millisecond; a loaded one in a few.
-const DefaultRereadRTT = 3 * time.Millisecond
-
 // MaxStartsPerWindow is the most sends of one channel that can start in any
 // sliding second, whatever happens to the workers (the derived form of S1 on
 // the sender's side):
 //
-//	ceil((1 s + tolerance + rtt) / step) + 1
+//	ceil((1 s + tolerance) / step) + 1
 //
 // The slots are at least one step apart (step is SlotInterval). With the
 // guard, a send starts no earlier than its slot and no later than the slot plus
-// the tolerance plus the round trip of the second look, so the starts of the
-// sends in a window come from slots that fit in 1 s + tolerance + rtt, and a
-// span of that length holds at most that many slots, plus one for the slot at
-// its start. At the defaults (a cap of 100, 10% headroom, 30 ms, 3 ms) it is 94.
+// the tolerance, so the starts of the sends in a window come from slots that
+// fit in 1 s + tolerance, and a span of that length holds at most that many
+// slots, plus one for the slot at its start. At the defaults (a cap of 100, 10%
+// headroom, 30 ms) it is 94.
 //
-// What it does not cover: delay between the start of the request and its
-// arrival at the provider (the network and the provider's own queue), and the
-// time the request itself waits to connect. That is the part the headroom
-// absorbs, and the outage breaker bounds.
-func MaxStartsPerWindow(rate int, headroom float64, tolerance, rtt time.Duration) int {
+// There is no round-trip term: Wait takes the local reference of the lateness
+// before it asks the database for the time, so the time the question took (the
+// network, a starved scheduler) is counted as lateness and the estimate can
+// only err late. The load proof found the bound broken while the term was
+// there (98 starts in a second against 95, F1 in docs/load-testing.md).
+//
+// What it does not cover: the code between the guard's check and the first
+// byte of the request (no I/O), and the delay between the start of the request
+// and its arrival at the provider (the network and the provider's own queue).
+// The latter is what the headroom absorbs, and the outage breaker bounds.
+func MaxStartsPerWindow(rate int, headroom float64, tolerance time.Duration) int {
 	step := SlotInterval(rate, headroom)
-	span := time.Second + tolerance + rtt
+	span := time.Second + tolerance
 	return int((span+step-1)/step) + 1
 }

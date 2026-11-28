@@ -229,6 +229,11 @@ func headline(res *runResult) map[string]float64 {
 		n[ch+".throughput_median"] = cr.Through.Median
 		n[ch+".drain_approve_to_last_accepted_s"] = cr.Drain.LastAcceptedS
 		n[ch+".drain_approve_to_completed_s"] = cr.Drain.CompletedS
+		n[ch+".sender_bound"] = float64(cr.SenderBound)
+		n[ch+".sender_windows_over_bound"] = float64(cr.WinBound.Over)
+		n[ch+".guard_pacer_late_slots"] = cr.Guard.LateSlots
+		n[ch+".guard_post_commit_late"] = cr.Guard.PostCommitLate
+		n[ch+".longest_silence_between_starts_ms"] = cr.Guard.MaxStartGapMS
 		n[ch+".attempt_rows"] = float64(cr.Attempts.Total)
 		n[ch+".call_ms_p95"] = cr.Attempts.CallMSP95
 		n[ch+".queue_available_max"] = float64(cr.QueueMax["available"])
@@ -246,9 +251,15 @@ func headline(res *runResult) map[string]float64 {
 		for ch, lag := range c.MaxLagMS {
 			n["consent."+ch+".max_lag_ms"] = lag
 			n["consent."+ch+".skipped_clean"] = float64(c.PerChannel[ch].Counts[measure.SkippedClean])
+			n["consent."+ch+".beyond_700ms"] = float64(c.BeyondSingleWait[ch])
 			n["consent."+ch+".violations"] = float64(c.PerChannel[ch].Counts[measure.Violation])
 		}
 	}
+	n["rtt.p99_ms"] = res.RTT.P99MS
+	n["rtt.max_ms"] = res.RTT.MaxMS
+	n["postgres_log.checkpoints_too_frequent"] = float64(res.PostgresLog.CheckpointsTooFrequent)
+	n["postgres_log.checkpoint_starting_wal"] = float64(res.PostgresLog.CheckpointsWAL)
+	n["postgres_log.checkpoint_starting_time"] = float64(res.PostgresLog.CheckpointsTime)
 	n["host.load1_max"] = res.Host.Load1Max
 	n["host.other_projects_cpu_mean"] = res.Host.OtherProjectsCPUMean
 	n["postgres.cpu_mean"] = res.Postgres["cpu_percent_mean"]

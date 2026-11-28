@@ -62,6 +62,10 @@ type senderMetrics struct {
 	// notSent counts calls that failed before anything was written to the
 	// connection (the outage breaker's input).
 	notSent *prometheus.CounterVec
+	// breakerPauses counts the pauses the outage breaker recorded. They go
+	// through the pacer's pause but are not 429 pauses, so paused does not see
+	// them.
+	breakerPauses *prometheus.CounterVec
 }
 
 func newSenderMetrics(reg prometheus.Registerer) (*senderMetrics, error) {
@@ -89,9 +93,13 @@ func newSenderMetrics(reg prometheus.Registerer) (*senderMetrics, error) {
 			Name: "sender_not_sent_total",
 			Help: "Calls that failed before any byte reached the service (it was not listening), by channel. Each pauses the channel and puts the message back in the queue without using up a River attempt.",
 		}, []string{"channel"}),
+		breakerPauses: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "sender_breaker_pauses_total",
+			Help: "Times the outage breaker paused a channel because the service could not be reached, by channel. sender_channel_paused_total counts 429 pauses only. Pauses the pacer could not record are not counted.",
+		}, []string{"channel"}),
 	}
 	err := errors.Join(reg.Register(m.jobs), reg.Register(m.provider), reg.Register(m.paused),
-		reg.Register(m.postCommitLate), reg.Register(m.notSent))
+		reg.Register(m.postCommitLate), reg.Register(m.notSent), reg.Register(m.breakerPauses))
 	if err != nil {
 		return nil, fmt.Errorf("register sender metrics: %w", err)
 	}
@@ -100,6 +108,7 @@ func newSenderMetrics(reg prometheus.Registerer) (*senderMetrics, error) {
 	for _, ch := range []domain.Channel{domain.ChannelSMS, domain.ChannelEmail} {
 		m.postCommitLate.WithLabelValues(string(ch))
 		m.notSent.WithLabelValues(string(ch))
+		m.breakerPauses.WithLabelValues(string(ch))
 	}
 	return m, nil
 }

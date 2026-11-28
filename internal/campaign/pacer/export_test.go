@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
+	"github.com/arda-canli/campaign-composer/internal/platform/clock"
 )
 
 // Acquisition is the result of the acquire step, whose fields tests read.
@@ -60,4 +61,16 @@ func (p *Pacer) FabricateNowAfterSleep(now func(n int, slot time.Time) time.Time
 func (p *Pacer) HoldBackReason(a Acquisition) string {
 	_, reason := p.holdBack(a)
 	return reason
+}
+
+// AdvanceDuringReread makes every state read after a sleep take d on clk, as a
+// slow query or a starved worker would: the clock moves between the moment the
+// pacer asks and the moment the answer is in.
+func (p *Pacer) AdvanceDuringReread(clk *clock.Fake, d time.Duration) {
+	inner := p.reread
+	p.reread = func(ctx context.Context, ch domain.Channel, slot time.Time) (time.Time, time.Time, error) {
+		pausedUntil, now, err := inner(ctx, ch, slot)
+		clk.Advance(d)
+		return pausedUntil, now, err
+	}
 }

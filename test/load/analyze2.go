@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,7 +43,7 @@ func (h *harness) checkConsent(ctx context.Context, r *campaignRun, d *campaignD
 		g := r.sc.G
 		out = &consentOutcome{
 			Customers: rev.Customers, Head: rev.Head, Random: rev.Random, GraceMS: g.Milliseconds(),
-			PerChannel: map[string]measure.ConsentReport{}, MaxLagMS: map[string]float64{},
+			PerChannel: map[string]measure.ConsentReport{}, MaxLagMS: map[string]float64{}, BeyondSingleWait: map[string]int{},
 			WindowS: rev.EndedVM.Sub(rev.StartedVM).Seconds(), Approval: map[string]int{},
 		}
 		isK := map[string]bool{}
@@ -68,11 +69,12 @@ func (h *harness) checkConsent(ctx context.Context, r *campaignRun, d *campaignD
 			}
 			rep := measure.CheckConsent(subjects, g)
 			rep.Offenders = cap20(rep.Offenders)
+			out.BeyondSingleWait[ch] = measure.CheckConsent(subjects, consentSingleWaitG).Counts[measure.Violation]
 			out.PerChannel[ch] = rep
 			out.MaxLagMS[ch] = float64(rep.MaxLag) / float64(time.Millisecond)
 			cs.add("A2.withdrawn."+ch, ch+": every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
 				rep.OK() && rep.Counts[measure.SkippedClean] > 0,
-				"%d withdrawn on this channel: %v; max lag after the withdrawal %.0f ms (G = %d ms)", rep.Total, rep.Counts, out.MaxLagMS[ch], g.Milliseconds())
+				"%d withdrawn on this channel: %v; max lag after the withdrawal %.0f ms (G = %d ms); %d went beyond the single-wait grace of %d ms", rep.Total, rep.Counts, out.MaxLagMS[ch], g.Milliseconds(), out.BeyondSingleWait[ch], consentSingleWaitG.Milliseconds())
 		}
 		cs.add("A2.withdrawn.all", "all withdrawals were accepted by the CRM and read back as withdrawn", rev.Failed == 0 && rev.AllWithdrawn, "%d patched, %d failed, read back withdrawn: %v", rev.Patched, rev.Failed, rev.AllWithdrawn)
 
@@ -110,7 +112,7 @@ func (h *harness) checkConsent(ctx context.Context, r *campaignRun, d *campaignD
 }
 
 // checkKill judges the chaos runs.
-func (h *harness) checkKill(ctx context.Context, r *campaignRun, d *campaignData, res *runResult, cs *checks) error {
+func (h *harness) checkKill(ctx context.Context, r *campaignRun, d *campaignData, res *runResult, cs *checks, samples []sample) error {
 	k := r.killed
 	if k == nil {
 		return nil
@@ -203,8 +205,83 @@ func (h *harness) checkKill(ctx context.Context, r *campaignRun, d *campaignData
 		failedUnavail == 0, "%d failed for an unavailable dependency, %d failed in all", failedUnavail, failedAny)
 	cs.add("R5.no-failures", "no message ended failed at all", failedAny == 0, "%d failed", failedAny)
 	cs.add("R5.status-unknown", "the reconciler gave up on no message (status_unknown = 0)", unknown == 0, "%d status_unknown", unknown)
+	if k.Service == "sms-service" || k.Service == "email-service" {
+		h.checkProviderOutage(ctx, r, d, cs, out, samples, affected)
+	}
 	res.Kill = out
 	return nil
+}
+
+// checkProviderOutage judges what D-022's outage breaker has to do when a
+// provider service is killed for 10 s: the sender notices (not-sent calls), the
+// channel pauses, no River attempt is burnt (a job never goes past its second
+// attempt), the other channel keeps its rate, and the killed one is back soon
+// after the service is.
+func (h *harness) checkProviderOutage(ctx context.Context, r *campaignRun, d *campaignData, cs *checks, out *killOutcome, samples []sample, affected []string) {
+	k := r.killed
+	delta, _ := diffMetrics(r.before["worker"], r.after["worker"])
+	out.RecoveryFromReturnS = map[string]float64{}
+	for _, ch := range affected {
+		out.NotSent = delta[`sender_not_sent_total{channel="`+ch+`"}`]
+		out.ChannelPaused = delta[`sender_channel_paused_total{channel="`+ch+`"}`]
+		// The breaker's pause goes through pacer.Pause and is not counted in
+		// sender_channel_paused_total (that one counts 429 pauses only), so the
+		// pause is read from the database's own flag, sampled every 1.5 s.
+		pausedSamples := 0
+		for _, s := range samples {
+			at := time.Unix(0, int64(s.VM*1e9)).UTC()
+			if s.Paused[ch] && !at.Before(k.KillIssuedVM) && at.Before(k.RestartedVM.Add(15*time.Second)) {
+				pausedSamples++
+			}
+		}
+		out.PausedSamples = pausedSamples
+		out.BreakerPauses = delta[`sender_breaker_pauses_total{channel="`+ch+`"}`]
+		cs.add("R5.breaker."+ch, ch+": the sender saw the outage as not-sent calls (sender_not_sent_total), the breaker paused the channel (sender_breaker_pauses_total) and the database's flag showed it (channel_throttle.paused_until in the future in the samples taken from the kill to 15 s after the restart)",
+			out.NotSent > 0 && out.BreakerPauses > 0 && pausedSamples > 0,
+			"sender_not_sent_total %.0f; sender_breaker_pauses_total %.0f; %d samples with the channel paused; sender_channel_paused_total %.0f (429 pauses only)", out.NotSent, out.BreakerPauses, pausedSamples, out.ChannelPaused)
+
+		queue := "send_" + ch
+		seen := 0
+		for _, s := range samples {
+			seen = max(seen, s.AttemptMax[queue])
+		}
+		if rows, err := h.stack.query(ctx, "campaign", fmt.Sprintf(`SELECT coalesce(max(attempt), 0) FROM river_job WHERE kind = 'message.send' AND queue = '%s'`, queue)); err == nil && len(rows) == 1 {
+			if n, perr := strconv.Atoi(rows[0]); perr == nil {
+				seen = max(seen, n)
+			}
+		}
+		out.RiverAttemptMax = seen
+		cs.add("R5.river-attempts."+ch, ch+": no send job went above its second River attempt during the outage (a not-sent call snoozes, and a snooze does not use an attempt)",
+			seen > 0 && seen <= 2, "highest attempt seen on queue %s: %d (sampled every 1.5 s, plus a final read)", queue, seen)
+
+		// Back at 80% of the pre-kill median, counted from the service's return.
+		var times []time.Time
+		for _, p := range d.Prov[ch] {
+			times = append(times, p.AcceptedAt)
+		}
+		sort.Slice(times, func(i, j int) bool { return times[i].Before(times[j]) })
+		first, counts := measure.PerSecond(times)
+		after, found := measure.RecoveryAfter(counts, first, k.RestartedVM, out.Recovery[ch].Baseline, 0.8, 5)
+		out.RecoveryFromReturnS[ch] = after.Seconds()
+		cs.add("R5.recovered-from-return."+ch, ch+": throughput was back at 80% of the pre-kill median, sustained for 5 s, counted from the moment the service was started again",
+			found, "%.1f s after the service was started again (baseline %.1f/s)", after.Seconds(), out.Recovery[ch].Baseline)
+	}
+
+	// The other channel must not feel it.
+	for _, ch := range channels {
+		if slices.Contains(affected, ch) {
+			continue
+		}
+		var times []time.Time
+		for _, p := range d.Prov[ch] {
+			times = append(times, p.AcceptedAt)
+		}
+		rate := measure.RatePerSecond(times, k.KillIssuedVM, k.RestartedVM)
+		base := out.Recovery[ch].Baseline
+		out.OtherRateInOutage, out.OtherBaseline = rate, base
+		cs.add("R5.fairness."+ch, ch+": the other channel kept at least 80% of its pre-kill median rate while the service was down",
+			base > 0 && rate >= 0.8*base, "%.1f/s during the outage window (%.1f s), against a pre-kill median of %.1f/s", rate, k.RestartedVM.Sub(k.KillIssuedVM).Seconds(), base)
+	}
 }
 
 func checkViewers(r *campaignRun, res *runResult, cs *checks) {

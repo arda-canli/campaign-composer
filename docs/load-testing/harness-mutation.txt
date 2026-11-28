@@ -1,2 +1,21 @@
-22 hand-made faults against the harness's arithmetic (python3 mutate script, go test per mutant):
-first pass 17 of 22 killed; after adding 4 tests for four of the survivors: 21 of 22; the last one (skipping SSE comment lines) is an equivalent mutant.
+# Hand-made faults against the T12a-2 harness arithmetic (test/load/measure/rerun.go), one `go test` per mutant.
+# First pass: 11 of 18 killed. After adding tests for the 7 survivors (NaN check, short-line and negative-time errors, a count of exactly 1, a return before the series, the partial second, a window ending with the series): all below.
+KILLED d > gap -> d >= gap
+KILLED d > gap -> d < gap
+KILLED gap, at = d, sorted[i-1] -> gap, at = d, sorted[i]
+KILLED !t.Before(from) && t.Before(to) -> t.After(from) && t.Before(to)
+KILLED !t.Before(from) && t.Before(to) -> !t.Before(from) && !t.After(to)
+KILLED if span <= 0 -> if span < 0
+KILLED us/1000 -> us/100
+KILLED len(f) < 6 -> len(f) < 3
+KILLED us < 0 || -> false ||
+KILLED if needle == "" -> if false
+KILLED case counter > 0: -> case counter > 1:
+KILLED case maxGap >= stall: -> case maxGap > stall:
+KILLED baseline <= 0 || hold < 1 -> hold < 1
+KILLED threshold := frac * baseline -> threshold := baseline
+KILLED start = max(start, 0) -> start = start
+KILLED time.Duration(first+int64(i))*time.Second - time.Duration(from.UnixNano()) -> time.Duration(first+int64(i))*time.Second
+KILLED math.Ceil(float64(from.UnixNano()-first*int64(time.Second)) -> math.Floor(float64(from.UnixNano()-first*int64(time.Second))
+KILLED i+hold <= len(counts) -> i+hold < len(counts)
+18 of 18 killed

@@ -1,0 +1,10 @@
+02:55:25 reset: down -v, up -d --wait (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=10000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=130])
+02:56:40 reset: up in 1m13s
+02:56:41 clock: VM minus host = 69ms (best round trip 155ms)
+02:56:45 warmup-ctl-breach run 1: campaign 01a21f70-a50b-7b2b-b226-0ad7fc9fb2e5, audience 1473 customers, 1185 by SMS, 1041 by email
+02:56:46 warmup-ctl-breach run 1: approved
+02:57:11 warm-up campaign 01a21f70-a50b-7b2b-b226-0ad7fc9fb2e5 done
+02:57:12 ctl-breach run 1: campaign 01a21f71-0ba0-74d2-a2f7-a7a881b4e802, audience 1473 customers, 1185 by SMS, 1041 by email
+02:57:12 ctl-breach run 1: approved
+02:57:41 control breach: SMS busiest second at the provider 120, recomputed 120, at the sender 120 (cap 100)
+02:57:41 control breach             detector tripped: true (failed: [S1.provider.channel.sms S1.provider.recomputed.sms S1.provider.campaign.sms S1.attempts.sms S1.sender-bound.sms])

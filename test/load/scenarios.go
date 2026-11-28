@@ -37,7 +37,7 @@ func (c *cli) r3(ctx context.Context) error {
 		return err
 	}
 	sc := &scenario{
-		Name: "r3", Label: "R3 faults", Cities: c.audience([]string{"İstanbul", "Ankara"}), Cap: c.cap, G: 800 * time.Millisecond, Env: env,
+		Name: "r3", Label: "R3 faults", Cities: c.audience([]string{"İstanbul", "Ankara"}), Cap: c.cap, G: consentG + 50*time.Millisecond, Env: env,
 		Revoke:   &revokeSpec{At: 0.30, Pct: 0.01, HeadPer: 150},
 		Deadline: func(d time.Duration) time.Duration { return 2*d + 12*time.Minute },
 	}
@@ -59,7 +59,7 @@ func (c *cli) r5(ctx context.Context) error {
 			return err
 		}
 		sc := &scenario{
-			Name: "r5-" + target, Label: "R5 chaos: kill " + target, Cities: c.audience(bigCities), Cap: c.cap, G: 700 * time.Millisecond, Env: env,
+			Name: "r5-" + target, Label: "R5 chaos: kill " + target, Cities: c.audience(bigCities), Cap: c.cap, G: consentG, Env: env,
 			Clean: false, Exact: false, NoFailures: true,
 			Revoke: &revokeSpec{At: 0.15, Pct: 0.01, HeadPer: 100},
 			Kill:   &killSpec{Service: target, At: 0.30, Outage: 10 * time.Second},
@@ -355,7 +355,7 @@ func (c *cli) r6(ctx context.Context) error {
 
 	// 990 container viewers plus the harness's own = 991, under the hub's 1,000.
 	sc := &scenario{
-		Name: "r6", Label: "R6 viewers", Cities: c.audience(bigCities), Cap: c.cap, G: 700 * time.Millisecond, Env: env, Clean: true, Exact: true,
+		Name: "r6", Label: "R6 viewers", Cities: c.audience(bigCities), Cap: c.cap, G: consentG, Env: env, Clean: true, Exact: true,
 		Revoke: &revokeSpec{At: 0.30, Pct: 0.01, HeadPer: 150}, Viewers: 1, ContainerViewers: c.viewers,
 		Deadline: func(d time.Duration) time.Duration { return d + 10*time.Minute },
 	}
@@ -436,10 +436,10 @@ func (c *cli) ctlBreach(ctx context.Context) error {
 		return err
 	}
 	cr := judgeControl("breach", "SMS_RATE_PER_SEC=130 on the worker while the harness asserts a cap of 100",
-		cs, []string{"S1.provider.channel.sms", "S1.provider.recomputed.sms", "S1.attempts.sms"},
+		cs, []string{"S1.provider.channel.sms", "S1.provider.recomputed.sms", "S1.attempts.sms", "S1.sender-bound.sms"},
 		// The email channel is untouched: its S1 checks must still pass, or the
 		// detector is just failing everything.
-		[]string{"S1.provider.channel.email", "S1.provider.recomputed.email", "S1.attempts.email", "S2.duplicates.sms", "F4.terminal.sms"})
+		[]string{"S1.provider.channel.email", "S1.provider.recomputed.email", "S1.attempts.email", "S1.sender-bound.email", "S2.duplicates.sms", "F4.terminal.sms"})
 	if c.raw {
 		// What an operator sees when the cap is breached: the plain failure.
 		var fs []string
@@ -463,7 +463,7 @@ func (c *cli) ctlDup(ctx context.Context) error {
 		return err
 	}
 	sc := &scenario{
-		Name: "ctl-dup", Label: "Control: injected duplicates", Cities: smallCities, Cap: c.cap, G: time.Second, Env: env, Clean: true, Exact: true,
+		Name: "ctl-dup", Label: "Control: injected duplicates", Cities: smallCities, Cap: c.cap, G: consentG, Env: env, Clean: true, Exact: true,
 		Revoke:   &revokeSpec{At: 0.30, Pct: 0.02, HeadPer: 30},
 		Deadline: func(d time.Duration) time.Duration { return d + 5*time.Minute },
 	}

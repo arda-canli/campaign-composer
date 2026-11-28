@@ -16,15 +16,18 @@ import (
 // sample is one reading of the system under test. Everything in it comes from
 // one SQL statement, so the numbers belong together.
 type sample struct {
-	VM      float64            `json:"vm"` // the VM's clock, epoch seconds
-	States  map[string]int     `json:"states"`
-	River   map[string]int     `json:"river"`
-	Paused  map[string]bool    `json:"paused"`
-	Conns   int                `json:"conns"`
-	Active  int                `json:"active"`
-	Elapsed time.Duration      `json:"-"` // how long the reading took
-	Host    time.Time          `json:"-"`
-	Extra   map[string]float64 `json:"-"`
+	VM     float64         `json:"vm"` // the VM's clock, epoch seconds
+	States map[string]int  `json:"states"`
+	River  map[string]int  `json:"river"`
+	Paused map[string]bool `json:"paused"`
+	Conns  int             `json:"conns"`
+	Active int             `json:"active"`
+	// AttemptMax is the highest River attempt of any send job per queue (only
+	// read when the run asks for it: it scans the job table).
+	AttemptMax map[string]int     `json:"attempt_max"`
+	Elapsed    time.Duration      `json:"-"` // how long the reading took
+	Host       time.Time          `json:"-"`
+	Extra      map[string]float64 `json:"-"`
 }
 
 // accepted is how many messages of a channel have been taken by the provider,
@@ -48,19 +51,24 @@ type monitor struct {
 	done    chan struct{}
 }
 
-func samplerSQL(campaignID string) string {
+func samplerSQL(campaignID string, attempts bool) string {
+	attemptMax := `'{}'::json`
+	if attempts {
+		attemptMax = `(SELECT coalesce(json_object_agg(queue, m), '{}'::json) FROM (SELECT queue, max(attempt) AS m FROM river_job WHERE kind = 'message.send' GROUP BY queue) a)`
+	}
 	return fmt.Sprintf(`SELECT json_build_object(
   'vm', extract(epoch from clock_timestamp()),
   'states', (SELECT coalesce(json_object_agg(k, n), '{}'::json) FROM (SELECT channel||'/'||state AS k, count(*) AS n FROM messages WHERE campaign_id = '%s' GROUP BY 1) s),
   'river', (SELECT coalesce(json_object_agg(k, n), '{}'::json) FROM (SELECT queue||'/'||state AS k, count(*) AS n FROM river_job WHERE kind = 'message.send' AND state IN ('available','running','scheduled','retryable') GROUP BY 1) r),
   'paused', (SELECT coalesce(json_object_agg(channel, paused_until > clock_timestamp()), '{}'::json) FROM channel_throttle),
   'conns', (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'),
-  'active', (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND state = 'active')
-)`, campaignID)
+  'active', (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND state = 'active'),
+  'attempt_max', %s
+)`, campaignID, attemptMax)
 }
 
 // startMonitor samples every interval until stop is called.
-func startMonitor(ctx context.Context, st *stack, campaignID string, interval time.Duration) (*monitor, error) {
+func startMonitor(ctx context.Context, st *stack, campaignID string, interval time.Duration, attempts bool) (*monitor, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	sess, err := st.openSession(ctx, "campaign")
 	if err != nil {
@@ -68,7 +76,7 @@ func startMonitor(ctx context.Context, st *stack, campaignID string, interval ti
 		return nil, err
 	}
 	m := &monitor{stop: cancel, done: make(chan struct{})}
-	sql := samplerSQL(campaignID)
+	sql := samplerSQL(campaignID, attempts)
 	go func() {
 		defer close(m.done)
 		defer sess.close()

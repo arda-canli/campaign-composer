@@ -1,0 +1,377 @@
+docker compose up -d --build --wait
+#1 [campaign-composer/app:dev internal] load build definition from Dockerfile
+#1 transferring dockerfile: 30B
+#1 transferring dockerfile: 32B done
+#1 DONE 0.0s
+
+#2 [campaign-composer/web:dev internal] load build definition from Dockerfile
+#2 transferring dockerfile: 32B done
+#2 DONE 0.0s
+
+#3 [campaign-composer/crm:dev internal] load build definition from Dockerfile
+#3 transferring dockerfile: 32B done
+#3 DONE 0.0s
+
+#4 [campaign-composer/provider:dev internal] load build definition from Dockerfile
+#4 transferring dockerfile: 32B done
+#4 DONE 0.0s
+
+#5 [campaign-composer/app:dev internal] load .dockerignore
+#5 transferring context: 35B done
+#5 DONE 0.0s
+
+#6 [campaign-composer/provider:dev internal] load .dockerignore
+#6 transferring context: 35B done
+#6 DONE 0.0s
+
+#7 [campaign-composer/crm:dev internal] load .dockerignore
+#7 transferring context: 35B done
+#7 DONE 0.0s
+
+#8 [campaign-composer/web:dev internal] load .dockerignore
+#8 transferring context: 34B done
+#8 DONE 0.0s
+
+#9 [campaign-composer/app:dev internal] load metadata for gcr.io/distroless/static-debian12:nonroot
+#9 DONE 0.0s
+
+#10 [campaign-composer/app:dev internal] load metadata for docker.io/library/golang:1.27-bookworm
+#10 DONE 0.0s
+
+#11 [campaign-composer/app:dev src 1/6] FROM docker.io/library/golang:1.27-bookworm
+#11 DONE 0.0s
+
+#12 [campaign-composer/app:dev app 1/2] FROM gcr.io/distroless/static-debian12:nonroot
+#12 DONE 0.0s
+
+#13 [campaign-composer/app:dev internal] load build context
+#13 transferring context: 122.31kB 0.0s done
+#13 DONE 0.0s
+
+#14 [campaign-composer/web:dev internal] load metadata for docker.io/library/nginx:1.27-alpine
+#14 DONE 0.0s
+
+#15 [campaign-composer/web:dev internal] load metadata for docker.io/library/node:22-alpine
+#15 DONE 0.0s
+
+#16 [campaign-composer/web:dev build 1/6] FROM docker.io/library/node:22-alpine
+#16 DONE 0.0s
+
+#17 [campaign-composer/web:dev stage-1 1/4] FROM docker.io/library/nginx:1.27-alpine
+#17 DONE 0.0s
+
+#18 [campaign-composer/web:dev internal] load build context
+#18 transferring context: 17.33kB 0.0s done
+#18 DONE 0.0s
+
+#9 [campaign-composer/crm:dev internal] load metadata for gcr.io/distroless/static-debian12:nonroot
+#9 DONE 0.0s
+
+#10 [campaign-composer/crm:dev internal] load metadata for docker.io/library/golang:1.27-bookworm
+#10 DONE 0.0s
+
+#11 [campaign-composer/provider:dev src 1/6] FROM docker.io/library/golang:1.27-bookworm
+#11 DONE 0.0s
+
+#12 [campaign-composer/provider:dev app 1/2] FROM gcr.io/distroless/static-debian12:nonroot
+#12 DONE 0.0s
+
+#19 [campaign-composer/web:dev build 4/6] RUN npm ci --no-audit --no-fund
+#19 CACHED
+
+#20 [campaign-composer/web:dev stage-1 3/4] COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+#20 CACHED
+
+#21 [campaign-composer/web:dev build 2/6] WORKDIR /app
+#21 CACHED
+
+#22 [campaign-composer/web:dev build 3/6] COPY package.json package-lock.json ./
+#22 CACHED
+
+#23 [campaign-composer/web:dev build 6/6] RUN npm run build
+#23 CACHED
+
+#24 [campaign-composer/web:dev build 5/6] COPY . .
+#24 CACHED
+
+#25 [campaign-composer/web:dev stage-1 2/4] COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
+#25 CACHED
+
+#26 [campaign-composer/web:dev stage-1 4/4] COPY --from=build /app/dist /usr/share/nginx/html
+#26 CACHED
+
+#27 [campaign-composer/app:dev src 4/6] RUN go mod download
+#27 CACHED
+
+#28 [campaign-composer/app:dev src 2/6] WORKDIR /src
+#28 CACHED
+
+#29 [campaign-composer/app:dev src 3/6] COPY go.mod go.sum ./
+#29 CACHED
+
+#30 [campaign-composer/app:dev src 5/6] COPY cmd ./cmd
+#30 CACHED
+
+#31 [campaign-composer/web:dev] exporting to image
+#31 exporting layers done
+#31 writing image sha256:28970c20f1269cdc0eded47afdc9cee6bd514e32c40bf324baa03fd23b71faa4
+#31 writing image sha256:28970c20f1269cdc0eded47afdc9cee6bd514e32c40bf324baa03fd23b71faa4 done
+#31 naming to docker.io/campaign-composer/web:dev done
+#31 DONE 0.0s
+
+#11 [campaign-composer/crm:dev src 1/6] FROM docker.io/library/golang:1.27-bookworm
+#11 DONE 0.0s
+
+#12 [campaign-composer/crm:dev app 1/2] FROM gcr.io/distroless/static-debian12:nonroot
+#12 DONE 0.0s
+
+#32 [campaign-composer/provider:dev internal] load build context
+#32 transferring context: 122.31kB 0.0s done
+#32 DONE 0.0s
+
+#33 [campaign-composer/crm:dev internal] load build context
+#33 transferring context: 3.78MB 0.1s done
+#33 DONE 0.1s
+
+#34 [campaign-composer/app:dev src 6/6] COPY internal ./internal
+#34 DONE 0.2s
+
+#35 [campaign-composer/app:dev build-app 1/1] RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked     CGO_ENABLED=0 GOMEMLIMIT=1200MiB go build -trimpath -ldflags="-s -w"       -gcflags=github.com/anthropics/anthropic-sdk-go=-c=1 -o /out/app ./cmd/app
+#35 ...
+
+#36 [campaign-composer/crm:dev src 6/6] COPY internal ./internal
+#36 CACHED
+
+#37 [campaign-composer/crm:dev src 3/6] COPY go.mod go.sum ./
+#37 CACHED
+
+#38 [campaign-composer/crm:dev src 4/6] RUN go mod download
+#38 CACHED
+
+#39 [campaign-composer/crm:dev src 5/6] COPY cmd ./cmd
+#39 CACHED
+
+#40 [campaign-composer/provider:dev src 6/6] COPY internal ./internal
+#40 CACHED
+
+#41 [campaign-composer/provider:dev src 3/6] COPY go.mod go.sum ./
+#41 CACHED
+
+#42 [campaign-composer/provider:dev src 4/6] RUN go mod download
+#42 CACHED
+
+#43 [campaign-composer/provider:dev src 5/6] COPY cmd ./cmd
+#43 CACHED
+
+#28 [campaign-composer/crm:dev src 2/6] WORKDIR /src
+#28 CACHED
+
+#44 [campaign-composer/crm:dev build-crm 1/1] RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/crm ./cmd/crm
+#44 ...
+
+#35 [campaign-composer/app:dev build-app 1/1] RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked     CGO_ENABLED=0 GOMEMLIMIT=1200MiB go build -trimpath -ldflags="-s -w"       -gcflags=github.com/anthropics/anthropic-sdk-go=-c=1 -o /out/app ./cmd/app
+#35 DONE 3.5s
+
+#12 [campaign-composer/crm:dev app 1/2] FROM gcr.io/distroless/static-debian12:nonroot
+#12 CACHED
+
+#45 [campaign-composer/app:dev app 2/2] COPY --from=build-app /out/app /app
+#45 DONE 0.1s
+
+#31 [campaign-composer/app:dev] exporting to image
+#31 exporting layers 0.0s done
+#31 writing image sha256:3d81bd579570444a00c7923bba6d0e64fbdf16d980663b6c126d3209dca08c02 done
+#31 naming to docker.io/campaign-composer/app:dev done
+#31 DONE 0.1s
+
+#46 [campaign-composer/provider:dev build-provider 1/1] RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/provider ./cmd/provider
+#46 ...
+
+#44 [campaign-composer/crm:dev build-crm 1/1] RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/crm ./cmd/crm
+#44 DONE 4.2s
+
+#47 [campaign-composer/crm:dev crm 2/2] COPY --from=build-crm /out/crm /crm
+#47 CACHED
+
+#31 [campaign-composer/crm:dev] exporting to image
+#31 exporting layers done
+#31 writing image sha256:dbdfed6ca84f91fc60bc67d07ac0b72aaf10c8dc7d04cccf184b875e09e493aa done
+#31 naming to docker.io/campaign-composer/crm:dev done
+#31 DONE 0.1s
+
+#46 [campaign-composer/provider:dev build-provider 1/1] RUN --mount=type=cache,target=/root/.cache/go-build,sharing=locked     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/provider ./cmd/provider
+#46 DONE 4.8s
+
+#48 [campaign-composer/provider:dev provider 2/2] COPY --from=build-provider /out/provider /provider
+#48 CACHED
+
+#31 [campaign-composer/provider:dev] exporting to image
+#31 exporting layers done
+#31 writing image sha256:b4bc55100f54ab375190a21cc0ecca3b14b16116cc9d75b3e4f08f9424066d0c done
+#31 naming to docker.io/campaign-composer/provider:dev done
+#31 DONE 0.1s
+Network campaign-composer_backend  Creating
+Network campaign-composer_backend  Created
+Network campaign-composer_public  Creating
+Network campaign-composer_public  Created
+Volume "campaign-composer_pgdata"  Creating
+Volume "campaign-composer_pgdata"  Created
+Container campaign-composer-postgres-1  Creating
+Container campaign-composer-postgres-1  Created
+Container campaign-composer-email-service-1  Creating
+Container campaign-composer-crm-seed-1  Creating
+Container campaign-composer-sms-service-1  Creating
+Container campaign-composer-crm-seed-1  Created
+Container campaign-composer-crm-1  Creating
+Container campaign-composer-email-service-1  Created
+Container campaign-composer-sms-service-1  Created
+Container campaign-composer-crm-1  Created
+Container campaign-composer-worker-1  Creating
+Container campaign-composer-api-1  Creating
+Container campaign-composer-worker-1  Created
+Container campaign-composer-api-1  Created
+Container campaign-composer-web-1  Creating
+Container campaign-composer-web-1  Created
+Container campaign-composer-postgres-1  Starting
+Container campaign-composer-postgres-1  Started
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-crm-seed-1  Starting
+Container campaign-composer-email-service-1  Starting
+Container campaign-composer-sms-service-1  Starting
+Container campaign-composer-crm-seed-1  Started
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-crm-seed-1  Waiting
+Container campaign-composer-sms-service-1  Started
+Container campaign-composer-email-service-1  Started
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-crm-seed-1  Exited
+Container campaign-composer-crm-1  Starting
+Container campaign-composer-crm-1  Started
+Container campaign-composer-sms-service-1  Waiting
+Container campaign-composer-email-service-1  Waiting
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-email-service-1  Waiting
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-crm-1  Waiting
+Container campaign-composer-crm-1  Waiting
+Container campaign-composer-sms-service-1  Waiting
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-sms-service-1  Healthy
+Container campaign-composer-email-service-1  Healthy
+Container campaign-composer-email-service-1  Healthy
+Container campaign-composer-sms-service-1  Healthy
+Container campaign-composer-crm-1  Healthy
+Container campaign-composer-crm-1  Healthy
+Container campaign-composer-worker-1  Starting
+Container campaign-composer-api-1  Starting
+Container campaign-composer-worker-1  Started
+Container campaign-composer-api-1  Started
+Container campaign-composer-api-1  Waiting
+Container campaign-composer-api-1  Healthy
+Container campaign-composer-web-1  Starting
+Container campaign-composer-web-1  Started
+Container campaign-composer-api-1  Waiting
+Container campaign-composer-worker-1  Waiting
+Container campaign-composer-web-1  Waiting
+Container campaign-composer-postgres-1  Waiting
+Container campaign-composer-crm-1  Waiting
+Container campaign-composer-sms-service-1  Waiting
+Container campaign-composer-email-service-1  Waiting
+Container campaign-composer-worker-1  Healthy
+Container campaign-composer-api-1  Healthy
+Container campaign-composer-postgres-1  Healthy
+Container campaign-composer-crm-1  Healthy
+Container campaign-composer-sms-service-1  Healthy
+Container campaign-composer-email-service-1  Healthy
+Container campaign-composer-web-1  Healthy
+go test -tags smoke -count=1 -v ./test/smoke/
+=== RUN   TestSmoke_BriefToDelivered
+    smoke_test.go:441: -> wait for the stack to be ready
+    smoke_test.go:441: ok wait for the stack to be ready (15ms)
+    smoke_test.go:444: -> GET / serves the single-page app
+    smoke_test.go:444: ok GET / serves the single-page app (11ms)
+    smoke_test.go:451: -> the API and the callbacks are not open to strangers
+    smoke_test.go:451: ok the API and the callbacks are not open to strangers (4ms)
+    smoke_test.go:462: -> POST /v1/session signs in
+    smoke_test.go:462: ok POST /v1/session signs in (1ms)
+    smoke_test.go:473: -> GET /v1/app reports the demo with the mock LLM
+    smoke_test.go:473: ok GET /v1/app reports the demo with the mock LLM (2ms)
+    smoke_test.go:486: -> POST /v1/campaigns creates a draft
+    smoke_test.go:486: ok POST /v1/campaigns creates a draft (15ms)
+    smoke_test.go:499: -> compose: the brief becomes an audience and streamed copy
+    smoke_test.go:509:    77 events [run step step audience step step draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft draft step step validation proposal done]; first after 5ms, last after 3.74s
+    smoke_test.go:499: ok compose: the brief becomes an audience and streamed copy (3.74s)
+    smoke_test.go:553: -> GET the campaign: a saved draft with an audience
+    smoke_test.go:567:    rule: city is İstanbul and added to cart in the last 30 days and no purchase in the last 30 days
+    smoke_test.go:568:    audience: 1148 customers, 980 by SMS, 879 by email
+    smoke_test.go:553: ok GET the campaign: a saved draft with an audience (9ms)
+    smoke_test.go:575: -> GET .../live: the first snapshot is not held back by nginx
+    smoke_test.go:582:    first snapshot after 3ms
+    smoke_test.go:575: ok GET .../live: the first snapshot is not held back by nginx (3ms)
+    smoke_test.go:586: -> POST .../approve starts the send
+    smoke_test.go:586: ok POST .../approve starts the send (26ms)
+    smoke_test.go:598: -> follow .../live until the campaign completes
+    smoke_test.go:611:       0s  approving sms map[accepted:0 delivered:0 failed:0 queued:0 sending:0 skipped:0 undelivered:0] email map[accepted:0 delivered:0 failed:0 queued:878 sending:1 skipped:0 undelivered:0]
+    smoke_test.go:611:       3s  sending   sms map[accepted:83 delivered:80 failed:0 queued:810 sending:6 skipped:0 undelivered:1] email map[accepted:73 delivered:67 failed:0 queued:732 sending:6 skipped:0 undelivered:1]
+    smoke_test.go:611:       6s  sending   sms map[accepted:113 delivered:286 failed:0 queued:576 sending:0 skipped:0 undelivered:5] email map[accepted:132 delivered:268 failed:0 queued:474 sending:1 skipped:0 undelivered:4]
+    smoke_test.go:611:      10s  sending   sms map[accepted:94 delivered:457 failed:0 queued:416 sending:7 skipped:0 undelivered:6] email map[accepted:51 delivered:439 failed:0 queued:384 sending:0 skipped:0 undelivered:5]
+    smoke_test.go:611:      13s  sending   sms map[accepted:145 delivered:667 failed:0 queued:153 sending:7 skipped:0 undelivered:8] email map[accepted:153 delivered:591 failed:0 queued:123 sending:7 skipped:0 undelivered:5]
+    smoke_test.go:611:      16s  sending   sms map[accepted:76 delivered:893 failed:0 queued:0 sending:0 skipped:0 undelivered:11] email map[accepted:39 delivered:830 failed:0 queued:0 sending:0 skipped:0 undelivered:10]
+    smoke_test.go:619:    completed 17.743s after approval; statuses seen [approving sending completed]
+    smoke_test.go:598: ok follow .../live until the campaign completes (17.743s)
+    smoke_test.go:623: -> every message is accounted for
+    smoke_test.go:643:    sms   map[accepted:0 delivered:969 failed:0 queued:0 sending:0 skipped:0 undelivered:11]
+    smoke_test.go:643:    email map[accepted:0 delivered:869 failed:0 queued:0 sending:0 skipped:0 undelivered:10]
+    smoke_test.go:623: ok every message is accounted for (8ms)
+    smoke_test.go:647: -> the providers report no duplicate recipient
+    smoke_test.go:663:    sms   accepted 980, duplicates 0, replays (idempotent 0, after a lost ack 0), 429s (limiter 0, random 3)
+    smoke_test.go:663:    email accepted 879, duplicates 0, replays (idempotent 0, after a lost ack 2), 429s (limiter 0, random 3)
+    smoke_test.go:647: ok the providers report no duplicate recipient (12ms)
+    smoke_test.go:668: -> messages carry masked addresses only
+    smoke_test.go:687:    sms   e.g. "+90555*****24" to Ayten
+    smoke_test.go:687:    email e.g. "s***@example.com" to Şule
+    smoke_test.go:668: ok messages carry masked addresses only (8ms)
+    smoke_test.go:691: -> GET /v1/system: every service is up
+    smoke_test.go:707:    api demo up; postgres  up; worker  up; crm mock up; sms-service mock up; email-service mock up
+    smoke_test.go:691: ok GET /v1/system: every service is up (15ms)
+    smoke_test.go:102: steps (21.615s in all):
+          wait for the stack to be ready                           15ms
+          GET / serves the single-page app                         11ms
+          the API and the callbacks are not open to strangers       4ms
+          POST /v1/session signs in                                 1ms
+          GET /v1/app reports the demo with the mock LLM            2ms
+          POST /v1/campaigns creates a draft                       15ms
+          compose: the brief becomes an audience and streamed copy    3.74s
+          GET the campaign: a saved draft with an audience          9ms
+          GET .../live: the first snapshot is not held back by nginx      3ms
+          POST .../approve starts the send                         26ms
+          follow .../live until the campaign completes          17.743s
+          every message is accounted for                            8ms
+          the providers report no duplicate recipient              12ms
+          messages carry masked addresses only                      8ms
+          GET /v1/system: every service is up                      15ms
+--- PASS: TestSmoke_BriefToDelivered (21.62s)
+=== RUN   TestSmoke_LoginThrottleCountsEachClient
+    smoke_test.go:724: -> wait for the stack to be ready
+    smoke_test.go:724: ok wait for the stack to be ready (3ms)
+    smoke_test.go:732: -> one client guesses until it is refused
+    smoke_test.go:749:    answers [401 401 401 401 401 429]
+    smoke_test.go:732: ok one client guesses until it is refused (592ms)
+    smoke_test.go:752: -> it stays locked out even with the right password
+    smoke_test.go:752: ok it stays locked out even with the right password (96ms)
+    smoke_test.go:758: -> another client is not affected
+    smoke_test.go:758: ok another client is not affected (3ms)
+    smoke_test.go:102: steps (754ms in all):
+          wait for the stack to be ready                            3ms
+          one client guesses until it is refused                  592ms
+          it stays locked out even with the right password         96ms
+          another client is not affected                            3ms
+--- PASS: TestSmoke_LoginThrottleCountsEachClient (0.75s)
+PASS
+ok  	github.com/arda-canli/campaign-composer/test/smoke	22.861s

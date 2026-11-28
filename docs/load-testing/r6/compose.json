@@ -1,0 +1,10 @@
+{
+ "concurrent_compose_runs": 20,
+ "completed": 20,
+ "answered_503_then_retried": 16,
+ "run_ms_p50": 4506,
+ "run_ms_p95": 4711,
+ "run_ms_max": 4727,
+ "first_request_to_done_ms_p95_including_retries": 14313,
+ "retry_after_seconds_seen": 5
+}

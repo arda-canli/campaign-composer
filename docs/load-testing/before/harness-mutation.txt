@@ -1,0 +1,2 @@
+22 hand-made faults against the harness's arithmetic (python3 mutate script, go test per mutant):
+first pass 17 of 22 killed; after adding 4 tests for four of the survivors: 21 of 22; the last one (skipping SSE comment lines) is an equivalent mutant.

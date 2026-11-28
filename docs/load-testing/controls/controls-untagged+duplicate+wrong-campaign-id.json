@@ -14,7 +14,7 @@
     "id": "S2.sum.sms",
     "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
     "pass": false,
-    "detail": "channel-wide 2340, sum over 2 campaigns 2339"
+    "detail": "channel-wide 2336, sum over 2 campaigns 2335"
    }
   ]
  },
@@ -37,25 +37,25 @@
     "id": "S2.duplicates.sms",
     "claim": "sms: the provider reports no recipient messaged twice (and has rows to report on)",
     "pass": false,
-    "detail": "accepted 1155, duplicate_recipients 1, max_per_recipient 2"
+    "detail": "accepted 1151, duplicate_recipients 1, max_per_recipient 2"
    },
    {
     "id": "S2.reconcile.sms",
     "claim": "sms: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
     "pass": false,
-    "detail": "provider rows 1155 (stats say 1155); matched 1153; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 1"
+    "detail": "provider rows 1151 (stats say 1151); matched 1149; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 0, duplicates 1"
    },
    {
     "id": "S2.exact.sms",
     "claim": "sms: the provider's accepted count equals the app's accepted-or-beyond count exactly",
     "pass": false,
-    "detail": "app 1154, provider 1155"
+    "detail": "app 1150, provider 1151"
    },
    {
     "id": "S2.sum.sms",
     "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
     "pass": false,
-    "detail": "channel-wide 2341, sum over 2 campaigns 2340"
+    "detail": "channel-wide 2337, sum over 2 campaigns 2336"
    }
   ]
  },
@@ -101,13 +101,13 @@
     "id": "S2.reconcile.sms",
     "claim": "sms: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
     "pass": false,
-    "detail": "provider rows 0 (stats say 0); matched 0; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 1154, duplicates 0"
+    "detail": "provider rows 0 (stats say 0); matched 0; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 1150, duplicates 0"
    },
    {
     "id": "S2.exact.sms",
     "claim": "sms: the provider's accepted count equals the app's accepted-or-beyond count exactly",
     "pass": false,
-    "detail": "app 1154, provider 0"
+    "detail": "app 1150, provider 0"
    },
    {
     "id": "S1.provider.campaign.email",
@@ -125,31 +125,31 @@
     "id": "S2.reconcile.email",
     "claim": "email: every provider row is a message of this campaign, every message the app calls sent has a provider row, nobody has two",
     "pass": false,
-    "detail": "provider rows 0 (stats say 0); matched 0; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 1011, duplicates 0"
+    "detail": "provider rows 0 (stats say 0); matched 0; provider-has-it-but-app-says-not-sent 0 map[]; orphans 0, phantoms 1009, duplicates 0"
    },
    {
     "id": "S2.exact.email",
     "claim": "email: the provider's accepted count equals the app's accepted-or-beyond count exactly",
     "pass": false,
-    "detail": "app 1011, provider 0"
+    "detail": "app 1009, provider 0"
    },
    {
     "id": "S2.sum.sms",
     "claim": "sms: the channel-wide stored count equals the sum over every campaign of the stack (a row without its campaign tag would be invisible to the duplicate count)",
     "pass": false,
-    "detail": "channel-wide 2341, sum over 2 campaigns 2340"
+    "detail": "channel-wide 2337, sum over 2 campaigns 2336"
    },
    {
     "id": "A2.withdrawn.sms",
     "claim": "sms: every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
     "pass": false,
-    "detail": "59 withdrawn on this channel: map[app_sent_no_row:28 skipped_clean:31]; max lag after the withdrawal 0 ms (G = 1000 ms)"
+    "detail": "58 withdrawn on this channel: map[app_sent_no_row:23 skipped_clean:35]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms"
    },
    {
     "id": "A2.withdrawn.email",
     "claim": "email: every customer whose consent was withdrawn mid-send was either skipped with no provider row, or stamped by the provider no later than the withdrawal plus G",
     "pass": false,
-    "detail": "58 withdrawn on this channel: map[app_sent_no_row:28 skipped_clean:30]; max lag after the withdrawal 0 ms (G = 1000 ms)"
+    "detail": "57 withdrawn on this channel: map[app_sent_no_row:25 skipped_clean:32]; max lag after the withdrawal 0 ms (G = 1500 ms); 0 went beyond the single-wait grace of 700 ms"
    },
    {
     "id": "A2.approval.sms",

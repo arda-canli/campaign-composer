@@ -6,9 +6,11 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/arda-canli/campaign-composer/internal/campaign/pacer"
 	"github.com/arda-canli/campaign-composer/test/load/measure"
 )
 
@@ -65,21 +67,26 @@ type attemptsSummary struct {
 }
 
 type channelResult struct {
-	Channel   string                  `json:"channel"`
-	Audience  int                     `json:"audience"`
-	States    map[string]int          `json:"states"`
-	Reasons   map[string]int          `json:"reasons_failed_skipped_undelivered"`
-	ProvCamp  provStats               `json:"provider_campaign"`
-	ProvChan  provStats               `json:"provider_channel_wide"`
-	WinChan   measure.WindowReport    `json:"window_provider_channel_recomputed"`
-	WinCamp   measure.WindowReport    `json:"window_provider_campaign_recomputed"`
-	WinAtt    measure.WindowReport    `json:"window_attempts_started_at"`
-	Calendar  int                     `json:"calendar_second_peak_provider"`
-	Through   throughput              `json:"throughput_provider"`
-	Drain     drain                   `json:"drain"`
-	Attempts  attemptsSummary         `json:"attempts"`
-	Reconcile measure.ReconcileReport `json:"reconcile_app_vs_provider"`
-	Paused    float64                 `json:"paused_seconds_sampled"`
+	Channel  string               `json:"channel"`
+	Audience int                  `json:"audience"`
+	States   map[string]int       `json:"states"`
+	Reasons  map[string]int       `json:"reasons_failed_skipped_undelivered"`
+	ProvCamp provStats            `json:"provider_campaign"`
+	ProvChan provStats            `json:"provider_channel_wide"`
+	WinChan  measure.WindowReport `json:"window_provider_channel_recomputed"`
+	WinCamp  measure.WindowReport `json:"window_provider_campaign_recomputed"`
+	WinAtt   measure.WindowReport `json:"window_attempts_started_at"`
+	// The sender-side bound derived from the pacer's arithmetic (D-022), and the
+	// same series counted against it.
+	SenderBound int                     `json:"sender_bound_per_window"`
+	WinBound    measure.WindowReport    `json:"window_attempts_against_the_bound"`
+	Guard       guardResult             `json:"send_time_guard"`
+	Calendar    int                     `json:"calendar_second_peak_provider"`
+	Through     throughput              `json:"throughput_provider"`
+	Drain       drain                   `json:"drain"`
+	Attempts    attemptsSummary         `json:"attempts"`
+	Reconcile   measure.ReconcileReport `json:"reconcile_app_vs_provider"`
+	Paused      float64                 `json:"paused_seconds_sampled"`
 	// Pauses, rebuilt from the 429 attempts: each one paused the channel for
 	// the provider's Retry-After (1 s from this mock; the worker's floor is 250 ms),
 	// counted from the moment the answer came back. Overlapping pauses are merged.
@@ -90,6 +97,29 @@ type channelResult struct {
 	QueueMax               map[string]int `json:"queue_max"`
 }
 
+// guardResult is what the send-time guard (D-022) did in a run, and what the
+// run shows about whether it was needed.
+type guardResult struct {
+	LateSlots      float64 `json:"pacer_late_slots_total"`
+	PostCommitLate float64 `json:"sender_post_commit_late_total"`
+	// CountersReset is true when the worker restarted during the run, so the
+	// counters hold only what happened after it.
+	CountersReset bool `json:"counters_reset_by_a_restart"`
+	// MaxStartGapMS is the longest silence between two request starts of the
+	// channel (the first and last 3 s of the send left out), the sender-side
+	// sign of a stall; StallMS is the silence that counts as one.
+	MaxStartGapMS float64 `json:"longest_silence_between_request_starts_ms"`
+	StallMS       float64 `json:"stall_threshold_ms"`
+	Verdict       string  `json:"verdict"`
+}
+
+// pgLog is what the Postgres server log said during the run.
+type pgLog struct {
+	CheckpointsTooFrequent int `json:"checkpoints_occurring_too_frequently_lines"`
+	CheckpointsWAL         int `json:"checkpoint_starting_wal_lines"`
+	CheckpointsTime        int `json:"checkpoint_starting_time_lines"`
+}
+
 type consentOutcome struct {
 	Customers  int                              `json:"customers_withdrawn"`
 	Head       int                              `json:"from_the_head_of_the_queue"`
@@ -97,9 +127,12 @@ type consentOutcome struct {
 	GraceMS    int64                            `json:"grace_g_ms"`
 	PerChannel map[string]measure.ConsentReport `json:"per_channel"`
 	MaxLagMS   map[string]float64               `json:"max_lag_after_withdrawal_ms"`
-	WindowS    float64                          `json:"withdrawal_took_s"`
-	Approval   map[string]int                   `json:"provider_rows_without_consent_at_approval"`
-	Untouched  string                           `json:"other_consents_untouched"`
+	// BeyondSingleWait counts the messages stamped later than 700 ms after the
+	// withdrawal (the first design's grace), which the assertion's grace allows.
+	BeyondSingleWait map[string]int `json:"stamped_more_than_700ms_after_the_withdrawal"`
+	WindowS          float64        `json:"withdrawal_took_s"`
+	Approval         map[string]int `json:"provider_rows_without_consent_at_approval"`
+	Untouched        string         `json:"other_consents_untouched"`
 }
 
 type killOutcome struct {
@@ -116,6 +149,15 @@ type killOutcome struct {
 	RescuedJobs     int                               `json:"river_jobs_rescued"`
 	ReconcileEvents int                               `json:"reconcile_events"`
 	FailedUnavail   int                               `json:"failed_provider_unavailable_or_network"`
+	// A provider outage (the SMS or email service killed): what the breaker did.
+	NotSent             float64            `json:"sender_not_sent_total,omitempty"`
+	ChannelPaused       float64            `json:"sender_channel_paused_total,omitempty"`
+	PausedSamples       int                `json:"samples_with_the_channel_paused,omitempty"`
+	BreakerPauses       float64            `json:"sender_breaker_pauses_total,omitempty"`
+	RiverAttemptMax     int                `json:"river_send_job_attempt_max_on_the_channel,omitempty"`
+	OtherRateInOutage   float64            `json:"other_channel_rate_during_the_outage_per_s,omitempty"`
+	OtherBaseline       float64            `json:"other_channel_pre_kill_median_per_s,omitempty"`
+	RecoveryFromReturnS map[string]float64 `json:"recovery_s_from_the_service_return,omitempty"`
 }
 
 type viewerOutcome struct {
@@ -155,6 +197,8 @@ type runResult struct {
 	MetricsReset map[string][]string           `json:"metric_series_reset_by_restart,omitempty"`
 	Host         hostSummary                   `json:"host"`
 	Postgres     map[string]float64            `json:"postgres"`
+	PostgresLog  pgLog                         `json:"postgres_server_log"`
+	RTT          rttReport                     `json:"pacer_reread_round_trip"`
 	Notes        []string                      `json:"notes,omitempty"`
 }
 
@@ -209,6 +253,13 @@ func (h *harness) analyze(ctx context.Context, r *campaignRun, samples []sample,
 	// ---- the campaign finished ------------------------------------------------
 	cs.add("F4.completed", "the campaign reached `completed` (not failed, not stuck)", d.Status == "completed", "status %q", d.Status)
 
+	// The round trip of the pacer's second look is information only since the
+	// pacer counts from the moment it asks (F1): the bound has no rtt term.
+	res.RTT = r.rttReport
+	headroom := headroomOf(sc.Env)
+	bound := pacer.MaxStartsPerWindow(sc.Cap, headroom, pacer.DefaultLateTolerance)
+	wdelta, wreset := diffMetrics(r.before["worker"], r.after["worker"])
+
 	var totalAccepted int64
 	for _, ch := range channels {
 		cr := &channelResult{Channel: ch, Audience: r.audience[ch], States: map[string]int{}, Reasons: map[string]int{}, QueueMax: map[string]int{}}
@@ -260,6 +311,47 @@ func (h *harness) analyze(ctx context.Context, r *campaignRun, samples []sample,
 		cs.add("S1.attempts."+ch, ch+": at the sending side too (message_attempts.started_at, which counts requests including 429s, 5xx and replays), no sliding second holds more than the cap",
 			cr.WinAtt.Over == 0 && cr.WinAtt.Max > 0,
 			"%d of %d sliding windows over %d; busiest %d (margin %d)", cr.WinAtt.Over, cr.WinAtt.Windows, sc.Cap, cr.WinAtt.Max, sc.Cap-cr.WinAtt.Max)
+
+		cr.SenderBound = bound
+		cr.WinBound = measure.SlidingWindow(d.ChannelAttempts[ch], time.Second, bound)
+		cs.add("S1.sender-bound."+ch, ch+": the busiest sliding second of request starts is within the bound the pacer's arithmetic gives (pacer.MaxStartsPerWindow: ceil((1 s + tolerance) / step) + 1; there is no round-trip term since the reference is taken before the re-read)",
+			cr.WinBound.Over == 0 && cr.WinBound.Max > 0,
+			"busiest %d, bound %d (margin %d); %d of %d windows over the bound; rate %d at %.0f%% headroom, tolerance %s; for information, the re-read round trip seen by the probe: p99 %.2f ms, worst %.2f ms over %d samples",
+			cr.WinBound.Max, bound, bound-cr.WinBound.Max, cr.WinBound.Over, cr.WinBound.Windows, sc.Cap, headroom*100, pacer.DefaultLateTolerance, res.RTT.P99MS, res.RTT.MaxMS, res.RTT.Samples)
+
+		// ---- the guard's counters -------------------------------------------------
+		const stall = 100 * time.Millisecond
+		g := guardResult{
+			LateSlots:      wdelta[`pacer_late_slots_total{channel="`+ch+`"}`],
+			PostCommitLate: wdelta[`sender_post_commit_late_total{channel="`+ch+`"}`],
+			StallMS:        float64(stall.Milliseconds()),
+		}
+		for _, k := range wreset {
+			if strings.HasPrefix(k, "pacer_late_slots_total") || strings.HasPrefix(k, "sender_post_commit_late_total") {
+				g.CountersReset = true
+			}
+		}
+		starts := d.ChannelAttempts[ch]
+		if len(starts) > 0 {
+			lo, hi := slicesMinMax(starts)
+			var inner []time.Time
+			for _, t := range starts {
+				if t.After(lo.Add(3*time.Second)) && t.Before(hi.Add(-3*time.Second)) {
+					inner = append(inner, t)
+				}
+			}
+			gap, _ := measure.MaxGap(inner)
+			g.MaxStartGapMS = float64(gap) / float64(time.Millisecond)
+		}
+		verdict := measure.GuardVerdictOf(time.Duration(g.MaxStartGapMS*float64(time.Millisecond)), stall, g.LateSlots+g.PostCommitLate)
+		g.Verdict = string(verdict)
+		cr.Guard = g
+		if sc.Clean {
+			cs.add("G.guard."+ch, ch+": if the sender stalled (a silence of 100 ms or more between request starts), the guard's counters moved; if nothing stalled, the run says it did not exercise the guard",
+				verdict != measure.GuardUnexplained,
+				"verdict %s: pacer_late_slots_total %.0f, sender_post_commit_late_total %.0f, longest silence between starts %.0f ms (stall = %.0f ms)%s",
+				verdict, g.LateSlots, g.PostCommitLate, g.MaxStartGapMS, g.StallMS, map[bool]string{true: " (worker restarted: counters partial)", false: ""}[g.CountersReset])
+		}
 
 		// ---- S2 --------------------------------------------------------------
 		cs.add("S2.duplicates."+ch, ch+": the provider reports no recipient messaged twice (and has rows to report on)",
@@ -380,7 +472,8 @@ func (h *harness) analyze(ctx context.Context, r *campaignRun, samples []sample,
 	if err := h.checkConsent(ctx, r, d, res, cs); err != nil {
 		return nil, nil, nil, err
 	}
-	if err := h.checkKill(ctx, r, d, res, cs); err != nil {
+	res.PostgresLog = h.postgresLog(ctx, r.approveHost.Add(-5*time.Second))
+	if err := h.checkKill(ctx, r, d, res, cs, samples); err != nil {
 		return nil, nil, nil, err
 	}
 	checkViewers(r, res, cs)
@@ -433,4 +526,46 @@ func pausesFrom(attempts []attemptRow) (rateLimited, events int, seconds float64
 		seconds += cur.to.Sub(cur.from).Seconds()
 	}
 	return rateLimited, events, seconds
+}
+
+// headroomOf is the pacer's headroom of a run: the override in its environment,
+// else the product's default.
+func headroomOf(env []string) float64 {
+	for _, e := range env {
+		if v, ok := strings.CutPrefix(e, "PACER_HEADROOM="); ok {
+			if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
+				return f
+			}
+		}
+	}
+	return 0.10
+}
+
+func slicesMinMax(ts []time.Time) (lo, hi time.Time) {
+	lo, hi = ts[0], ts[0]
+	for _, t := range ts {
+		if t.Before(lo) {
+			lo = t
+		}
+		if t.After(hi) {
+			hi = t
+		}
+	}
+	return lo, hi
+}
+
+// postgresLog counts what the server's log said since the given time: whether
+// checkpoints ran back to back is what stalled every commit in the first runs.
+func (h *harness) postgresLog(ctx context.Context, since time.Time) pgLog {
+	out, err := h.stack.compose(ctx, nil, "logs", "--no-color", "--since", since.UTC().Format(time.RFC3339), "postgres")
+	if err != nil {
+		h.log.Printf("postgres log: %v", err)
+		return pgLog{}
+	}
+	text := string(out)
+	return pgLog{
+		CheckpointsTooFrequent: measure.CountLines(text, "checkpoints are occurring too frequently"),
+		CheckpointsWAL:         measure.CountLines(text, "checkpoint starting: wal"),
+		CheckpointsTime:        measure.CountLines(text, "checkpoint starting: time"),
+	}
 }
