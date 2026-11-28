@@ -555,3 +555,11 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 ## D-025: Extra B2 (A/B variants) not built (2026-11-28)
 
 **Decision (user).** Skip. The mock provider has no opens or clicks, so a variant split could report delivery only. It is listed in the README under "Not done".
+- **Amended 2026-11-28 after the first live eval of T22.**
+  - **What the eval showed:** for English briefs, Claude (Haiku 5.5) wrote the Turkish copy as the primary and the English as the alternate, because the audience is about 90% Turkish. That matches the user's stated fallback ("falling back to tr") better than the draft's rule (primary = the brief's language).
+  - **The rule now:** the copy languages follow the audience.
+    - Turkish speakers on a chosen channel → `language` is `tr`, and the English speakers get `alt_*` in `en`.
+    - Only English speakers → `en`, with no alternate.
+    - Unknown split → the brief's language.
+  - The campaign name and summary stay in the brief's language.
+  - It is enforced by a new proposal issue `primary_language` (repair loop), so the outcome doesn't depend on the model.
