@@ -62,7 +62,7 @@ func TestLogs_OneLinePerTurnAndOnePerRunAndNothingPrivate(t *testing.T) {
 	}
 	first := turns[0]
 	want := map[string]any{
-		"turn": 1.0, "stop_reason": "tool_use", "prompt_version": "v1",
+		"turn": 1.0, "stop_reason": "tool_use", "prompt_version": "v2",
 		"input_tokens": 10.0, "output_tokens": 20.0, "cache_read_tokens": 30.0, "cache_write_tokens": 40.0,
 	}
 	for k, v := range want {
@@ -82,7 +82,7 @@ func TestLogs_OneLinePerTurnAndOnePerRunAndNothingPrivate(t *testing.T) {
 		t.Fatalf("%d run-end lines, want 1", len(ends))
 	}
 	end := ends[0]
-	if end["end"] != "proposed" || end["turns"] != 3.0 || end["repairs"] != 1.0 || end["prompt_version"] != "v1" {
+	if end["end"] != "proposed" || end["turns"] != 3.0 || end["repairs"] != 1.0 || end["prompt_version"] != "v2" {
 		t.Errorf("run-end line = %v", end)
 	}
 

@@ -80,15 +80,20 @@ type ValidationEvent struct {
 // the worst-case lengths), never what Claude claimed. The draft's version is
 // the run layer's to add: only it saves the draft.
 type ProposalEvent struct {
-	Name            string             `json:"name"`
-	Rule            segment.Rule       `json:"rule"`
-	Description     string             `json:"description"`
-	AudienceSummary string             `json:"audience_summary"`
-	Channels        []string           `json:"channels"`
-	Language        string             `json:"language"`
-	SMSBody         string             `json:"sms_body"`
-	EmailSubject    string             `json:"email_subject"`
-	EmailBody       string             `json:"email_body"`
+	Name            string       `json:"name"`
+	Rule            segment.Rule `json:"rule"`
+	Description     string       `json:"description"`
+	AudienceSummary string       `json:"audience_summary"`
+	Channels        []string     `json:"channels"`
+	Language        string       `json:"language"`
+	SMSBody         string       `json:"sms_body"`
+	EmailSubject    string       `json:"email_subject"`
+	EmailBody       string       `json:"email_body"`
+	// The alternate copy (D-024); all empty when the audience needs none.
+	AltLanguage     string             `json:"alt_language"`
+	AltSMSBody      string             `json:"alt_sms_body"`
+	AltEmailSubject string             `json:"alt_email_subject"`
+	AltEmailBody    string             `json:"alt_email_body"`
 	Count           CountView          `json:"count"`
 	WorstCase       map[string]int     `json:"worst_case"`
 	SMS             *content.SMSInfo   `json:"sms"`
@@ -105,6 +110,8 @@ type CountView struct {
 	// NonGSMNames is how many of the consented people have a first name with a
 	// character outside GSM-7, as the CRM counted them; nil is unknown.
 	NonGSMNames *crmclient.ChannelInts `json:"non_gsm_names"`
+	// Languages is the consented audience split by language; nil is unknown.
+	Languages []crmclient.LanguageCount `json:"languages"`
 }
 
 // QuestionEvent is Claude's question to the marketer.

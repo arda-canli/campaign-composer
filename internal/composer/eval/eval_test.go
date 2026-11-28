@@ -45,6 +45,16 @@ func proposeCall(t *testing.T, id string, mod func(*proposal.Input)) llm.Call {
 	if mod != nil {
 		mod(&in)
 	}
+	// The seeded audience speaks both languages, so a proposal covers the
+	// other one too, unless the test has set its own alternate.
+	if in.AltLanguage == "" {
+		in.AltLanguage, in.AltSMSBody = "en", "Hi {{first_name}}, your cart is waiting! 30% off."
+		in.AltEmailSubject, in.AltEmailBody = "{{first_name}}, your cart is waiting", "Hello {{first_name}},\n\n30% off the items in your cart today."
+		if in.Language == "en" {
+			in.AltLanguage, in.AltSMSBody = "tr", "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim."
+			in.AltEmailSubject, in.AltEmailBody = "{{first_name}}, sepetin seni bekliyor", "Merhaba {{first_name}},\n\nSepetinde bugün %30 indirim var."
+		}
+	}
 	b, err := json.Marshal(in)
 	if err != nil {
 		t.Fatal(err)
@@ -119,6 +129,53 @@ func TestRun_ReportsWhatHeldAndWhatDidNot(t *testing.T) {
 			t.Errorf("the table lacks %q:\n%s", want, table)
 		}
 	}
+}
+
+// D-024: the seeded audience of the example brief speaks both languages, so a
+// proposal without the English copy is sent back, and the repaired one is
+// checked for the alternate.
+func TestRun_AMixedAudienceNeedsTheOtherLanguage(t *testing.T) {
+	script := llm.NewScript(
+		llm.Reply(cached(llm.ToolUseTurn(countCall("toolu_1")), 0)),
+		llm.Reply(cached(llm.ToolUseTurn(llm.Call{ID: "toolu_2", Name: "propose_campaign", Input: withoutAlt(t)}), 5000)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_3", nil)), 5300)),
+	)
+	one := []eval.Case{eval.DefaultCases()[0]}
+	one[0].Refine = ""
+
+	rep := eval.Run(t, eval.Options{LLM: script, Model: "claude-test-1", Effort: "medium", Cases: one, Customers: 300})
+
+	c := rep.Cases[0]
+	if !c.Passed() || c.Repairs != 1 {
+		t.Fatalf("passed = %t, repairs = %d; want a pass after one repair:\n%s", c.Passed(), c.Repairs, rep.Table())
+	}
+	found := false
+	for _, ch := range c.Checks {
+		if ch.Name == "alternate copy for the other language" {
+			found = ch.OK
+		}
+	}
+	if !found {
+		t.Errorf("no passing alternate-copy check among %+v: the seeded audience was not mixed, or the check is missing", c.Checks)
+	}
+}
+
+// withoutAlt is the example brief's proposal with the alternate left empty.
+func withoutAlt(t *testing.T) string {
+	t.Helper()
+	in := proposal.Input{
+		Name: "Sepet hatırlatma %30", Rule: rule(t, caseRuleJSON),
+		AudienceSummary: "Son 30 günde sepete ürün ekleyip almayan İstanbul'daki müşteriler.",
+		Channels:        []string{"sms", "email"}, Language: "tr",
+		SMSBody:      "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim, kaçırma.",
+		EmailSubject: "{{first_name}}, sepetindeki ürünler seni bekliyor",
+		EmailBody:    "Merhaba {{first_name}},\n\nSepetinde bıraktığın ürünlerde bugün %30 indirim var.",
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // What no model can excuse is reported apart: dropped thinking, a cold cache

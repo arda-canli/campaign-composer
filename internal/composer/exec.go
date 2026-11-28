@@ -101,7 +101,7 @@ func (r *run) planCount(raw json.RawMessage) plan {
 			return r.crmOutcome(ctx, err)
 		}
 		return outcome{
-			content:  compact(countResult{Rule: c.Rule, Description: c.Description, Total: c.Total, SMS: c.SMS, Email: c.Email, Both: c.Both, MaxFirstNameLen: c.MaxFirstNameLen}),
+			content:  compact(countResult{Rule: c.Rule, Description: c.Description, Total: c.Total, SMS: c.SMS, Email: c.Email, Both: c.Both, MaxFirstNameLen: c.MaxFirstNameLen, Languages: c.Languages}),
 			audience: &AudienceEvent{Total: c.Total, SMS: c.SMS, Email: c.Email, Both: c.Both, Description: c.Description},
 		}
 	}}
@@ -347,6 +347,9 @@ type countResult struct {
 	Email           int                   `json:"email"`
 	Both            int                   `json:"both"`
 	MaxFirstNameLen crmclient.ChannelInts `json:"max_first_name_len"`
+	// Languages is the consented audience per channel by language; left out
+	// when the CRM did not report it, because unknown is not "nobody".
+	Languages []crmclient.LanguageCount `json:"languages,omitempty"`
 }
 
 // sampledCustomer is what Claude sees of a sampled customer: no id, no

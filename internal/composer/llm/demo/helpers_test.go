@@ -168,6 +168,12 @@ func countJSON(total, sms, email int) string {
 	return fmt.Sprintf(`{"rule":{"conditions":[]},"description":"x","total":%d,"sms":%d,"email":%d,"max_first_name_len":{"sms":9,"email":9}}`, total, sms, email)
 }
 
+// countJSONWithLanguages is countJSON for an audience whose language split is
+// known: langs is the raw "languages" array.
+func countJSONWithLanguages(total, sms, email int, langs string) string {
+	return fmt.Sprintf(`{"rule":{"conditions":[]},"description":"x","total":%d,"sms":%d,"email":%d,"max_first_name_len":{"sms":9,"email":9},"languages":%s}`, total, sms, email, langs)
+}
+
 const sampleJSON = `{"customers":[{"first_name":"Ayşe","last_initial":"K","district":"Kadıköy"}]}`
 
 // proposeAfterBrief drives a conversation to its first proposal with a
@@ -187,11 +193,15 @@ func proposeAfterBrief(t *testing.T, d llm.LLM, brief string) (*convo, llm.Turn)
 const issueJSON = `{"issues":[{"field":"sms_body","code":"too_long_worst_case","message":"sms_body is 171 characters for the longest first name in this audience (9 characters); the limit is 160"}]}`
 
 // fakeCounter stands in for the CRM in proposal.Validate.
-type fakeCounter struct{ total, sms, email, names int }
+type fakeCounter struct {
+	total, sms, email, names int
+	languages                []crmclient.LanguageCount
+}
 
 func (f fakeCounter) Count(_ context.Context, r segment.Rule) (crmclient.Count, error) {
 	return crmclient.Count{
 		Rule: r, Total: f.total, SMS: f.sms, Email: f.email,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: f.names, Email: f.names},
+		Languages:       f.languages,
 	}, nil
 }

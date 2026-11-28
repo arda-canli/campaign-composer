@@ -205,10 +205,14 @@ func (r *Runner) finishRecord(j *job, res composer.Result) (store.FinishRun, err
 		f.Draft = &domain.Draft{
 			Name: p.Name, Rule: &p.Rule, RuleDescription: p.Description,
 			SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody,
+			// Without these a compose run would wipe the language and the
+			// alternate copy the approval and the sender read (D-024).
+			Language: p.Language, AltCopy: p.AltCopy,
 			Audience: &domain.Audience{
 				Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email, Both: &p.Count.Both,
 				MaxFirstNameLen: domain.ChannelInts{SMS: p.Count.MaxFirstNameLen.SMS, Email: p.Count.MaxFirstNameLen.Email},
 				NonGSMNames:     nonGSMNames(p.Count.NonGSMNames),
+				Languages:       languages(p.Count.Languages),
 			},
 		}
 	}
@@ -312,4 +316,17 @@ func nonGSMNames(c *crmclient.ChannelInts) *domain.ChannelInts {
 		return nil
 	}
 	return &domain.ChannelInts{SMS: c.SMS, Email: c.Email}
+}
+
+// languages is the count's language split as the audience stores it: a copy,
+// and nil where the CRM did not report it, because unknown is not "nobody".
+func languages(in []crmclient.LanguageCount) []domain.LanguageCount {
+	if in == nil {
+		return nil
+	}
+	out := make([]domain.LanguageCount, len(in))
+	for i, l := range in {
+		out[i] = domain.LanguageCount{Language: l.Language, Total: l.Total, SMS: l.SMS, Email: l.Email}
+	}
+	return out
 }

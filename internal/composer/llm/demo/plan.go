@@ -38,6 +38,18 @@ type plan struct {
 	// and stuck says that the same one came back with nothing left to try.
 	lastIssues string
 	stuck      bool
+
+	// langs is the language split of the last count the conversation holds:
+	// nil when the CRM reported none. forceAlt is set when validation said a
+	// language was uncovered that the split did not show (a newer count).
+	langs    []langReach
+	forceAlt bool
+}
+
+// langReach is the consented reach of one language, per channel.
+type langReach struct {
+	language   language
+	sms, email int
 }
 
 func newPlan(brief string, cities []string) plan {
@@ -117,7 +129,36 @@ func (p plan) proposal() proposal.Input {
 	if p.wants(channelEmail) {
 		in.EmailSubject, in.EmailBody = texts.subject, texts.body
 	}
+	if other, ok := p.otherLanguage(); ok {
+		alt := renderCopy(other, p.theme(), p.variant, p.in.discount)
+		in.AltLanguage = string(other)
+		if p.wants(channelSMS) {
+			in.AltSMSBody = alt.sms
+		}
+		if p.wants(channelEmail) {
+			in.AltEmailSubject, in.AltEmailBody = alt.subject, alt.body
+		}
+	}
 	return in
+}
+
+// otherLanguage is the language the copy must also be written in: the one
+// that is not the brief's, when the audience has consented customers who speak
+// it on a channel the proposal uses, or validation has asked for it.
+func (p plan) otherLanguage() (language, bool) {
+	other := langEN
+	if p.in.lang == langEN {
+		other = langTR
+	}
+	if p.forceAlt {
+		return other, true
+	}
+	for _, l := range p.langs {
+		if l.language == other && ((p.wants(channelSMS) && l.sms > 0) || (p.wants(channelEmail) && l.email > 0)) {
+			return other, true
+		}
+	}
+	return "", false
 }
 
 // name is the campaign title: what it is, where, and the offer.
@@ -319,6 +360,14 @@ func (p plan) refine(text string) plan {
 //     failure path shows in the demo.
 func (p plan) repair(issues []proposal.Issue, raw string) plan {
 	sig := signature(issues, raw)
+	if slices.ContainsFunc(issues, func(i proposal.Issue) bool { return i.Code == proposal.CodeMissingLanguageCopy }) {
+		if p.forceAlt {
+			p.stuck = true
+			return p
+		}
+		p.lastIssues, p.forceAlt = sig, true
+		return p
+	}
 	if slices.ContainsFunc(issues, func(i proposal.Issue) bool { return i.Code == proposal.CodeAudienceEmpty }) {
 		p.lastIssues = sig
 		k, ok := p.narrowest()

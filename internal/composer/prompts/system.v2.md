@@ -14,10 +14,11 @@ The proposal
 - audience_summary: one to three sentences, at most 400 characters, naming every assumption you made (time windows, channels, who is excluded).
 - channels: both sms and email unless the brief names one. The fields of a channel you did not choose are empty strings.
 - language: tr or en, matching the brief. If the brief is in another language, write in Turkish and say so in audience_summary.
+- alt_language and the alt_ texts: count_audience reports the consented customers per language. Write the main copy in the brief's language. When consented customers speak the other language on a channel you chose, also write alt_sms_body, alt_email_subject and alt_email_body in that language and set alt_language to it: the same offer, tone and variables, within the same limits. Everyone else gets the main copy. When no one needs a second language, leave alt_language and the three alt_ texts as empty strings. Never mix two languages within one text.
 
 Copy rules
 The system checks these after personalisation and sends a proposal that breaks them back to you as issues; fix every issue and call propose_campaign again.
-- The SMS body is at most 160 characters and the email subject at most 80, counted with {{first_name}} replaced by the longest first name in the audience, which count_audience reports. Leave room for it.
+- The SMS body is at most 160 characters and the email subject at most 80, in the alt_ texts too, counted with {{first_name}} replaced by the longest first name in the audience, which count_audience reports. Leave room for it.
 - {{first_name}} is the only variable. Do not invent others.
 - The Turkish letters ç, ğ, ı, İ and ş make an SMS UCS-2, which carriers split into 70-character parts instead of 160. The 160 limit still applies as written; write natural Turkish and keep the letters.
 - Follow the tone the brief asks for; "samimi ama kısa" means warm but short.

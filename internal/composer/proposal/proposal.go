@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/segment"
@@ -30,6 +31,13 @@ type Input struct {
 	SMSBody         string       `json:"sms_body"`
 	EmailSubject    string       `json:"email_subject"`
 	EmailBody       string       `json:"email_body"`
+	// The alternate copy (D-024): for the customers whose language is not
+	// Language. AltLanguage is "" when there is none, and then the three texts
+	// are empty too.
+	AltLanguage     string `json:"alt_language"`
+	AltSMSBody      string `json:"alt_sms_body"`
+	AltEmailSubject string `json:"alt_email_subject"`
+	AltEmailBody    string `json:"alt_email_body"`
 }
 
 // Issue is a problem Claude can fix. Message is written for Claude, so it
@@ -67,6 +75,9 @@ const (
 	// CodeCopyMismatch marks copy that does not match the channels: a
 	// selected channel without its text, or text for a channel not selected.
 	CodeCopyMismatch = "copy_mismatch"
+	// CodeMissingLanguageCopy marks an audience with consented customers in a
+	// language that neither the primary nor the alternate copy covers.
+	CodeMissingLanguageCopy = "missing_language_copy"
 	// CodeAudienceEmpty marks a rule that reaches nobody on the selected
 	// channels.
 	CodeAudienceEmpty = "audience_empty"
@@ -79,6 +90,9 @@ const (
 	WarnBriefCityNotInRule = "brief_city_not_in_rule"
 	// WarnTinyAudience marks an audience of fewer than tinyAudience people.
 	WarnTinyAudience = "tiny_audience"
+	// WarnAltLanguageUnused marks an alternate copy for a language nobody in
+	// the audience speaks.
+	WarnAltLanguageUnused = "alt_language_unused"
 	// WarnSMSUCS2 marks an SMS that is sent as UCS-2.
 	WarnSMSUCS2 = "sms_ucs2"
 )
@@ -91,6 +105,8 @@ type Proposal struct {
 	// channels deduplicated in the order sms, email, and the copy of a
 	// channel that is not selected emptied.
 	Input
+	// AltCopy is the validated alternate copy, nil when AltLanguage is "".
+	AltCopy *domain.AltCopy
 	// Description is segment.Describe of the normalised rule.
 	Description string
 	// Count is the fresh audience count from the CRM, never Claude's.
@@ -171,6 +187,7 @@ func Validate(ctx context.Context, raw []byte, cat segment.Catalog, crm Counter,
 	if counted {
 		r.audience(selected, count)
 		worst, sms, names = r.content(in, selected, count)
+		r.languageCoverage(in, selected, count)
 	}
 
 	if len(r.issues) > 0 {
@@ -185,14 +202,22 @@ func Validate(ctx context.Context, raw []byte, cat segment.Catalog, crm Counter,
 	if !selected.email {
 		in.EmailSubject, in.EmailBody = "", ""
 	}
-	return Proposal{
+	p := Proposal{
 		Input:       in,
+		AltCopy:     altCopy(in),
 		Description: segment.Describe(rule, cat),
 		Count:       count,
 		WorstCase:   worst,
 		SMS:         sms,
 		Warnings:    warnings(brief, cat, rule, selected, count, sms, names),
-	}, nil, nil
+	}
+	if altUnused(in, selected, count) {
+		p.Warnings = append(p.Warnings, Warning{
+			Code:    WarnAltLanguageUnused,
+			Message: fmt.Sprintf("The copy in %q is not used: nobody on the selected channels speaks it.", in.AltLanguage),
+		})
+	}
+	return p, nil, nil
 }
 
 // run collects the issues of one Validate call.

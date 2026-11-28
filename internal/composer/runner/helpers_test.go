@@ -108,15 +108,16 @@ func (b *syncBuffer) String() string {
 // --- the CRM and the model ------------------------------------------------
 
 // fakeCRM stands in for the CRM service.
-type fakeCRM struct{}
+type fakeCRM struct{ languages []crmclient.LanguageCount }
 
-func (fakeCRM) Count(_ context.Context, r segment.Rule) (crmclient.Count, error) {
+func (f fakeCRM) Count(_ context.Context, r segment.Rule) (crmclient.Count, error) {
 	return crmclient.Count{
 		// Both is above the bound sms + email - total (1016): the audience
 		// holds people with no consent, so the overlap is counted, not derived.
 		Rule: r, Description: segment.Describe(r, catalog()), Total: 1284, SMS: 1100, Email: 1200, Both: 1050,
 		MaxFirstNameLen: crmclient.ChannelInts{SMS: 9, Email: 9},
 		NonGSMNames:     &crmclient.ChannelInts{SMS: 120, Email: 340},
+		Languages:       f.languages,
 	}, nil
 }
 
@@ -326,6 +327,8 @@ type envOptions struct {
 	wrapStore     func(runner.Store) runner.Store
 	llm           func(llm.LLM) llm.LLM
 	engineBudgets composer.Budgets
+	// languages is the language split the fake CRM reports; nil is unknown.
+	languages []crmclient.LanguageCount
 }
 
 // env is one runner on a real HTTP server, in front of a migrated database,
@@ -369,7 +372,7 @@ func newEnv(t *testing.T, steps []llm.Step, mods ...func(*envOptions)) *env {
 	log := slog.New(slog.NewJSONHandler(e.Logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	eng, err := composer.NewEngine(composer.Options{
-		LLM: model, CRM: fakeCRM{}, Catalog: catalog(), Model: "claude-test-1", Clock: base.Clock,
+		LLM: model, CRM: fakeCRM{languages: eo.languages}, Catalog: catalog(), Model: "claude-test-1", Clock: base.Clock,
 		Budgets: eo.engineBudgets, Log: log, Registerer: e.Reg,
 	})
 	if err != nil {
