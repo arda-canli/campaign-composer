@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
 	"github.com/arda-canli/campaign-composer/internal/content"
 	"github.com/arda-canli/campaign-composer/internal/crm/contract"
 	"github.com/arda-canli/campaign-composer/internal/crmclient"
@@ -197,7 +198,7 @@ func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[stri
 	smsNames := content.FirstNames{MaxLen: c.MaxFirstNameLen.SMS, NonGSM: smsNonGSM(c.NonGSMNames)}
 	emailNames := content.FirstNames{MaxLen: c.MaxFirstNameLen.Email}
 	longest := func(field string) int {
-		if field == content.FieldSMSBody {
+		if field == content.FieldSMSBody || field == content.FieldAltSMSBody {
 			return smsNames.MaxLen
 		}
 		return emailNames.MaxLen
@@ -220,11 +221,21 @@ func (r *run) content(in Input, sel channels, c crmclient.Count) (worst map[stri
 		content.FieldSMSBody:      sizeOf(d.SMSBody, vars, smsNames, true),
 		content.FieldEmailSubject: sizeOf(d.EmailSubject, vars, emailNames, false),
 		content.FieldEmailBody:    sizeOf(d.EmailBody, vars, emailNames, false),
+
+		content.FieldAltSMSBody:      sizeOf(in.AltSMSBody, vars, smsNames, true),
+		content.FieldAltEmailSubject: sizeOf(in.AltEmailSubject, vars, emailNames, false),
+		content.FieldAltEmailBody:    sizeOf(in.AltEmailBody, vars, emailNames, false),
 	}
 	for _, is := range content.ValidateChannels(d, vars, content.DefaultLimits(), sel.sms, sel.email, smsNames.MaxLen, emailNames.MaxLen) {
 		if is.Code == content.CodeEmpty {
 			continue
 		}
+		r.add(is.Field, is.Code, "%s", contentMessage(is, sizes[is.Field].usesName, longest(is.Field)))
+	}
+	// The alternate is held to the same rules with the same audience-wide
+	// longest names, so a name from either language's customers fits.
+	alt := content.Alt{Language: in.AltLanguage, SMSBody: in.AltSMSBody, EmailSubject: in.AltEmailSubject, EmailBody: in.AltEmailBody}
+	for _, is := range content.ValidateAlt(alt, in.Language, vars, content.DefaultLimits(), sel.sms, sel.email, smsNames.MaxLen, emailNames.MaxLen) {
 		r.add(is.Field, is.Code, "%s", contentMessage(is, sizes[is.Field].usesName, longest(is.Field)))
 	}
 
@@ -290,4 +301,116 @@ func contentMessage(is content.Issue, usesName bool, longest int) string {
 			is.Field, is.Actual, longest, is.Limit)
 	}
 	return is.Field + ": " + is.Message
+}
+
+// languageCoverage is the D-024 check: every language the audience has
+// consented customers in, on a selected channel, must get the primary copy or
+// a complete alternate. A count without a language split (nil) is unknown and
+// raises nothing.
+func (r *run) languageCoverage(in Input, sel channels, c crmclient.Count) {
+	if c.Languages == nil {
+		return
+	}
+	// A main copy in the wrong language is reported alone: the coverage of the
+	// alternate is judged again once the main copy is right.
+	if want := requiredPrimary(c.Languages, sel); want != "" && (in.Language == "tr" || in.Language == "en") && in.Language != want {
+		r.primaryLanguage(want, sel, c.Languages)
+		return
+	}
+	langs := make([]domain.LanguageCount, len(c.Languages))
+	for i, l := range c.Languages {
+		langs[i] = domain.LanguageCount{Language: l.Language, Total: l.Total, SMS: l.SMS, Email: l.Email}
+	}
+	missing := domain.UncoveredLanguages(langs, in.Language, altCopy(in), sel.sms, sel.email)
+	if len(missing) == 0 {
+		return
+	}
+	var parts []string
+	for _, m := range missing {
+		var per []string
+		for _, l := range c.Languages {
+			if l.Language != m {
+				continue
+			}
+			if sel.sms {
+				per = append(per, fmt.Sprintf("%d on sms", l.SMS))
+			}
+			if sel.email {
+				per = append(per, fmt.Sprintf("%d on email", l.Email))
+			}
+		}
+		parts = append(parts, fmt.Sprintf("%q (%s consented customers)", m, strings.Join(per, ", ")))
+	}
+	r.add(content.FieldAltLanguage, CodeMissingLanguageCopy,
+		"the audience has consented customers whose language no copy covers: %s. Set alt_language to that language and write alt_sms_body, "+
+			"alt_email_subject and alt_email_body for the selected channels in it, with the same offer, tone and variables and within the same limits",
+		strings.Join(parts, "; "))
+}
+
+// altCopy is the alternate copy of an input, nil when there is no language.
+func altCopy(in Input) *domain.AltCopy {
+	if in.AltLanguage == "" {
+		return nil
+	}
+	return &domain.AltCopy{Language: in.AltLanguage, SMSBody: in.AltSMSBody, EmailSubject: in.AltEmailSubject, EmailBody: in.AltEmailBody}
+}
+
+// altUnused reports an alternate for a language nobody on the selected
+// channels speaks: harmless, but the marketer should know.
+func altUnused(in Input, sel channels, c crmclient.Count) bool {
+	if in.AltLanguage == "" || c.Languages == nil {
+		return false
+	}
+	for _, l := range c.Languages {
+		if l.Language == in.AltLanguage && ((sel.sms && l.SMS > 0) || (sel.email && l.Email > 0)) {
+			return false
+		}
+	}
+	return true
+}
+
+// requiredPrimary is the language of the main copy that the audience calls
+// for (D-024, amended): Turkish when Turkish speakers have consented on a
+// chosen channel, English when only English speakers have. "" when no known
+// language is reached, which leaves the brief's language alone.
+func requiredPrimary(langs []crmclient.LanguageCount, sel channels) string {
+	reached := func(language string) bool {
+		for _, l := range langs {
+			if l.Language == language && ((sel.sms && l.SMS > 0) || (sel.email && l.Email > 0)) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case reached("tr"):
+		return "tr"
+	case reached("en"):
+		return "en"
+	}
+	return ""
+}
+
+// primaryLanguage reports a main copy in a language the audience does not call
+// for, with the split, so one repair can fix it.
+func (r *run) primaryLanguage(want string, sel channels, langs []crmclient.LanguageCount) {
+	var parts []string
+	for _, l := range langs {
+		var per []string
+		if sel.sms {
+			per = append(per, fmt.Sprintf("%d on sms", l.SMS))
+		}
+		if sel.email {
+			per = append(per, fmt.Sprintf("%d on email", l.Email))
+		}
+		parts = append(parts, fmt.Sprintf("%q: %s", l.Language, strings.Join(per, ", ")))
+	}
+	other := "en"
+	if want == "en" {
+		other = "tr"
+	}
+	r.add("language", CodePrimaryLanguage,
+		"the copy languages follow the audience, not the brief: the consented customers speak %s. Write the main copy in %q and set language to %q; "+
+			"if the audience also has consented %q speakers on a chosen channel, write alt_language %q with its alt_ texts. name and audience_summary stay in the brief's language",
+		strings.Join(parts, "; "), want, want, other, other)
 }

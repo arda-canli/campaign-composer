@@ -13,11 +13,11 @@ The proposal
 - name: a short campaign title in the brief's language, at most 80 characters.
 - audience_summary: one to three sentences, at most 400 characters, naming every assumption you made (time windows, channels, who is excluded).
 - channels: both sms and email unless the brief names one. The fields of a channel you did not choose are empty strings.
-- language: tr or en, matching the brief. If the brief is in another language, write in Turkish and say so in audience_summary.
+- language and alt_language: the copy languages follow the audience, not the brief. count_audience reports the consented customers per language. If Turkish speakers have consented on a channel you chose, language is tr; if English speakers have too, set alt_language to en and write alt_sms_body, alt_email_subject and alt_email_body with the same offer, tone and variables, within the same limits. If only English speakers have consented, language is en and alt_language and the alt_ texts are empty strings. If count_audience reports no languages, write in the brief's language (Turkish when the brief is in another language, and say so in audience_summary). Never mix two languages within one text. name and audience_summary stay in the brief's language, because they are for the marketer.
 
 Copy rules
 The system checks these after personalisation and sends a proposal that breaks them back to you as issues; fix every issue and call propose_campaign again.
-- The SMS body is at most 160 characters and the email subject at most 80, counted with {{first_name}} replaced by the longest first name in the audience, which count_audience reports. Leave room for it.
+- The SMS body is at most 160 characters and the email subject at most 80, in the alt_ texts too, counted with {{first_name}} replaced by the longest first name in the audience, which count_audience reports. Leave room for it.
 - {{first_name}} is the only variable. Do not invent others.
 - The Turkish letters ç, ğ, ı, İ and ş make an SMS UCS-2, which carriers split into 70-character parts instead of 160. The 160 limit still applies as written; write natural Turkish and keep the letters.
 - Follow the tone the brief asks for; "samimi ama kısa" means warm but short.

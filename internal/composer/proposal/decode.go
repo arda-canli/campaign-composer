@@ -17,6 +17,7 @@ import (
 // fieldNames are the properties of propose_campaign, in schema order.
 var fieldNames = []string{
 	"name", "rule", "audience_summary", "channels", "language", "sms_body", "email_subject", "email_body",
+	"alt_language", "alt_sms_body", "alt_email_subject", "alt_email_body",
 }
 
 // decode reads raw strictly, in two passes so that every problem is
@@ -83,6 +84,10 @@ func decode(raw []byte) (in Input, bad map[string]bool, issues []Issue, err erro
 	str("sms_body", &in.SMSBody)
 	str("email_subject", &in.EmailSubject)
 	str("email_body", &in.EmailBody)
+	str("alt_language", &in.AltLanguage)
+	str("alt_sms_body", &in.AltSMSBody)
+	str("alt_email_subject", &in.AltEmailSubject)
+	str("alt_email_body", &in.AltEmailBody)
 
 	if raw, ok := top["channels"]; ok {
 		if err := json.Unmarshal(raw, &in.Channels); err != nil || in.Channels == nil {

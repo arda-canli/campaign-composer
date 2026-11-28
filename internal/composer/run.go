@@ -24,7 +24,8 @@ type CRM interface {
 }
 
 // draftFields are the string fields of propose_campaign that stream to the UI.
-var draftFields = []string{"name", "audience_summary", "sms_body", "email_subject", "email_body"}
+var draftFields = []string{"name", "audience_summary", "sms_body", "email_subject", "email_body",
+	"alt_sms_body", "alt_email_subject", "alt_email_body"}
 
 // run is the state of one Run call. It is never shared, so nothing in it
 // needs a lock.
@@ -482,9 +483,11 @@ func proposalView(p *proposal.Proposal) ProposalEvent {
 		Name: p.Name, Rule: p.Rule, Description: p.Description, AudienceSummary: p.AudienceSummary,
 		Channels: slices.Clone(p.Channels), Language: p.Language,
 		SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody,
+		AltLanguage: p.AltLanguage, AltSMSBody: p.AltSMSBody, AltEmailSubject: p.AltEmailSubject, AltEmailBody: p.AltEmailBody,
 		Count: CountView{
 			Total: p.Count.Total, SMS: p.Count.SMS, Email: p.Count.Email, Both: p.Count.Both,
 			MaxFirstNameLen: p.Count.MaxFirstNameLen, NonGSMNames: p.Count.NonGSMNames,
+			Languages: slices.Clone(p.Count.Languages),
 		},
 		WorstCase: p.WorstCase, SMS: p.SMS, Warnings: warnings,
 	}

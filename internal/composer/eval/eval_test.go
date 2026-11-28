@@ -45,6 +45,16 @@ func proposeCall(t *testing.T, id string, mod func(*proposal.Input)) llm.Call {
 	if mod != nil {
 		mod(&in)
 	}
+	// The seeded audience speaks both languages, so a proposal covers the
+	// other one too, unless the test has set its own alternate.
+	if in.AltLanguage == "" {
+		in.AltLanguage, in.AltSMSBody = "en", "Hi {{first_name}}, your cart is waiting! 30% off."
+		in.AltEmailSubject, in.AltEmailBody = "{{first_name}}, your cart is waiting", "Hello {{first_name}},\n\n30% off the items in your cart today."
+		if in.Language == "en" {
+			in.AltLanguage, in.AltSMSBody = "tr", "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim."
+			in.AltEmailSubject, in.AltEmailBody = "{{first_name}}, sepetin seni bekliyor", "Merhaba {{first_name}},\n\nSepetinde bugün %30 indirim var."
+		}
+	}
 	b, err := json.Marshal(in)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +84,7 @@ func TestRun_ReportsWhatHeldAndWhatDidNot(t *testing.T) {
 		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_2", nil)), 5000)),
 		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_3", func(in *proposal.Input) { in.SMSBody = "Selam {{first_name}}, %30 indirim seni bekliyor." })), 5300)),
 		// The English brief asks for Bursa and email only; the model answers with İstanbul and both.
-		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_4", func(in *proposal.Input) { in.Language = "en" })), 5000)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_4", nil)), 5000)),
 	)
 
 	rep := eval.Run(t, eval.Options{LLM: script, Model: "claude-test-1", Effort: "medium", Cases: twoCases(), Customers: 300})
@@ -117,6 +127,88 @@ func TestRun_ReportsWhatHeldAndWhatDidNot(t *testing.T) {
 	for _, want := range []string{"example brief (tr)", "PASS", "FAIL", "briefs passed 1 of 2", "estimated cost $", "x city"} {
 		if !strings.Contains(table, want) {
 			t.Errorf("the table lacks %q:\n%s", want, table)
+		}
+	}
+}
+
+// D-024: the seeded audience of the example brief speaks both languages, so a
+// proposal without the English copy is sent back, and the repaired one is
+// checked for the alternate.
+func TestRun_AMixedAudienceNeedsTheOtherLanguage(t *testing.T) {
+	script := llm.NewScript(
+		llm.Reply(cached(llm.ToolUseTurn(countCall("toolu_1")), 0)),
+		llm.Reply(cached(llm.ToolUseTurn(llm.Call{ID: "toolu_2", Name: "propose_campaign", Input: withoutAlt(t)}), 5000)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_3", nil)), 5300)),
+	)
+	one := []eval.Case{eval.DefaultCases()[0]}
+	one[0].Refine = ""
+
+	rep := eval.Run(t, eval.Options{LLM: script, Model: "claude-test-1", Effort: "medium", Cases: one, Customers: 300})
+
+	c := rep.Cases[0]
+	if !c.Passed() || c.Repairs != 1 {
+		t.Fatalf("passed = %t, repairs = %d; want a pass after one repair:\n%s", c.Passed(), c.Repairs, rep.Table())
+	}
+	found := false
+	for _, ch := range c.Checks {
+		if ch.Name == "alternate copy for the other language" {
+			found = ch.OK
+		}
+	}
+	if !found {
+		t.Errorf("no passing alternate-copy check among %+v: the seeded audience was not mixed, or the check is missing", c.Checks)
+	}
+}
+
+// withoutAlt is the example brief's proposal with the alternate left empty.
+func withoutAlt(t *testing.T) string {
+	t.Helper()
+	in := proposal.Input{
+		Name: "Sepet hatırlatma %30", Rule: rule(t, caseRuleJSON),
+		AudienceSummary: "Son 30 günde sepete ürün ekleyip almayan İstanbul'daki müşteriler.",
+		Channels:        []string{"sms", "email"}, Language: "tr",
+		SMSBody:      "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim, kaçırma.",
+		EmailSubject: "{{first_name}}, sepetindeki ürünler seni bekliyor",
+		EmailBody:    "Merhaba {{first_name}},\n\nSepetinde bıraktığın ürünlerde bugün %30 indirim var.",
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// D-024, amended: the copy languages follow the audience, not the brief. An
+// English brief for the mixed İstanbul audience gets Turkish copy with an
+// English alternate; the English main copy is sent back, and the eval expects
+// the repaired Turkish one.
+func TestRun_TheMainLanguageFollowsTheAudienceNotTheBrief(t *testing.T) {
+	english := func(in *proposal.Input) {
+		in.Language = "en"
+		in.SMSBody = "Hi {{first_name}}, your cart is waiting! 15% off."
+		in.EmailSubject = "{{first_name}}, your cart is waiting"
+		in.EmailBody = "Hello {{first_name}},\n\n15% off the items in your cart today."
+		in.AltLanguage = "tr"
+		in.AltSMSBody = "Selam {{first_name}}, sepetin seni bekliyor! %15 indirim."
+		in.AltEmailSubject = "{{first_name}}, sepetin seni bekliyor"
+		in.AltEmailBody = "Merhaba {{first_name}},\n\nSepetinde bugün %15 indirim var."
+	}
+	script := llm.NewScript(
+		llm.Reply(cached(llm.ToolUseTurn(countCall("toolu_1")), 0)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_2", english)), 5000)),
+		llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_3", nil)), 5300)),
+	)
+	one := []eval.Case{eval.DefaultCases()[3]}
+
+	rep := eval.Run(t, eval.Options{LLM: script, Model: "claude-test-1", Effort: "medium", Cases: one, Customers: 300})
+
+	c := rep.Cases[0]
+	if !c.Passed() || c.Repairs != 1 {
+		t.Fatalf("passed = %t, repairs = %d; want a pass after one repair:\n%s", c.Passed(), c.Repairs, rep.Table())
+	}
+	for _, ch := range c.Checks {
+		if ch.Name == "language" && !strings.Contains(ch.Detail, "tr") {
+			t.Errorf("the language check = %+v, want it to expect the audience's Turkish", ch)
 		}
 	}
 }

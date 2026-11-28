@@ -49,10 +49,10 @@ func engine(t *testing.T, mods ...func(*composer.Options)) *composer.Engine {
 func TestPrompt_Golden(t *testing.T) {
 	e := engine(t)
 
-	golden(t, "system.v1.golden.md", []byte(e.System()))
+	golden(t, "system.v2.golden.md", []byte(e.System()))
 
-	if e.PromptVersion() != "v1" {
-		t.Errorf("PromptVersion = %q, want v1", e.PromptVersion())
+	if e.PromptVersion() != "v2" {
+		t.Errorf("PromptVersion = %q, want v2", e.PromptVersion())
 	}
 	first := e.System()
 	if first == "" || e.System() != first {
@@ -97,13 +97,17 @@ func TestTools_VerbatimDescriptions(t *testing.T) {
 		"propose_campaign": {
 			desc: "Submit the complete campaign proposal. Call it once per turn. The system validates it after personalisation and returns issues when something breaks a rule; fix them all and call it again.",
 			props: map[string]string{
-				"name":             "A short campaign title in the brief's language, at most 80 characters.",
-				"audience_summary": "One to three sentences, at most 400 characters, naming every assumption you made.",
-				"channels":         "sms, email or both. Both unless the brief names one.",
-				"language":         "tr or en, matching the brief.",
-				"sms_body":         "The SMS text, at most 160 characters with {{first_name}} at its longest; the empty string when sms is not a channel.",
-				"email_subject":    "At most 80 characters with {{first_name}} at its longest; the empty string when email is not a channel.",
-				"email_body":       "Plain text; the empty string when email is not a channel.",
+				"name":              "A short campaign title in the brief's language, at most 80 characters.",
+				"audience_summary":  "One to three sentences, at most 400 characters, naming every assumption you made.",
+				"channels":          "sms, email or both. Both unless the brief names one.",
+				"language":          "tr or en: the language of the main copy. Turkish when consented Turkish speakers are on a chosen channel, English when only English speakers are; the brief's language when the count shows no languages.",
+				"sms_body":          "The SMS text, at most 160 characters with {{first_name}} at its longest; the empty string when sms is not a channel.",
+				"email_subject":     "At most 80 characters with {{first_name}} at its longest; the empty string when email is not a channel.",
+				"email_body":        "Plain text; the empty string when email is not a channel.",
+				"alt_language":      "tr or en: the language of the alt_ texts, the one the count's languages show besides language; the empty string when no consented customer needs it.",
+				"alt_sms_body":      "The SMS text in alt_language, same limits as sms_body; the empty string when alt_language is empty or sms is not a channel.",
+				"alt_email_subject": "The email subject in alt_language, same limits as email_subject; the empty string when alt_language is empty or email is not a channel.",
+				"alt_email_body":    "The plain-text email body in alt_language; the empty string when alt_language is empty or email is not a channel.",
 			},
 		},
 	}
@@ -116,6 +120,9 @@ func TestTools_VerbatimDescriptions(t *testing.T) {
 	}
 	if diff := cmp.Diff([]string{"count_audience", "sample_audience", "find_customer", "ask_marketer", "propose_campaign"}, names); diff != "" {
 		t.Fatalf("the tools and their order (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]string{"", "tr", "en"}, decodeProps(t, proposeTool(t, got))["alt_language"].Enum); diff != "" {
+		t.Errorf("alt_language enum (-want +got):\n%s", diff)
 	}
 	for _, tool := range got {
 		w := wants[tool.Name]
@@ -132,9 +139,9 @@ func TestTools_VerbatimDescriptions(t *testing.T) {
 }
 
 type propSchema struct {
-	Type        string `json:"type"`
-	Description string `json:"description"`
-	Enum        []string
+	Type        string   `json:"type"`
+	Description string   `json:"description"`
+	Enum        []string `json:"enum"`
 	Items       struct {
 		Enum []string `json:"enum"`
 	} `json:"items"`
@@ -205,7 +212,10 @@ func TestTools_ProposeSerialisesItsPropertiesInStreamingOrder(t *testing.T) {
 		if err := json.Unmarshal(raw, &s); err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"name", "rule", "audience_summary", "channels", "language", "sms_body", "email_subject", "email_body"}
+		want := []string{
+			"name", "rule", "audience_summary", "channels", "language", "alt_language",
+			"sms_body", "email_subject", "email_body", "alt_sms_body", "alt_email_subject", "alt_email_body",
+		}
 		if diff := cmp.Diff(want, keysInOrder(t, s.Properties)); diff != "" {
 			t.Errorf("%s: properties are not in the order the UI streams them (-want +got):\n%s", name, diff)
 		}

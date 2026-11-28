@@ -32,10 +32,10 @@ import (
 // promptVersion names the system prompt file. A change of the prompt is a new
 // version and a new file: a conversation started under the old one cannot be
 // replayed under the new one.
-const promptVersion = "v1"
+const promptVersion = "v2"
 
-//go:embed prompts/system.v1.md
-var systemV1 string
+//go:embed prompts/system.v2.md
+var systemV2 string
 
 // Budgets bound a run. A zero field takes the default shown.
 type Budgets struct {
@@ -109,7 +109,7 @@ func NewEngine(o Options) (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("composer: register metrics: %w", err)
 	}
-	e := &Engine{opts: o, budgets: b, system: systemV1, tools: buildTools(o.Catalog), metrics: m}
+	e := &Engine{opts: o, budgets: b, system: systemV2, tools: buildTools(o.Catalog), metrics: m}
 	toolsJSON, err := json.Marshal(e.tools)
 	if err != nil {
 		return nil, fmt.Errorf("composer: encode tools: %w", err)

@@ -141,6 +141,10 @@ func (c *conversation) assistant(m llm.Message) {
 func (c *conversation) result(b llm.Block) {
 	r := toolResult{tool: c.calls[b.ToolUseID], content: b.Content, isError: b.IsError}
 	c.tail.results = append(c.tail.results, r)
+	if r.tool == toolCount && !r.isError && c.plan != nil {
+		p := c.plan.withLanguages(r.content)
+		c.plan = &p
+	}
 	if r.tool == toolPropose && r.isError && c.plan != nil {
 		var body struct {
 			Issues []proposal.Issue `json:"issues"`
@@ -247,4 +251,25 @@ func stuckText(l language) string {
 		return "I could not get this proposal past validation: the same issue came back. In demo mode I only have fixed templates to work with."
 	}
 	return "Teklifi doğrulamadan geçiremedim: aynı sorun yeniden çıktı. Demo modunda yalnızca hazır şablonlarla çalışabiliyorum."
+}
+
+// withLanguages reads the language split out of a count_audience result. A
+// result without one leaves the plan unaware of languages, which is also how
+// an old CRM looks.
+func (p plan) withLanguages(content string) plan {
+	var r struct {
+		Languages []struct {
+			Language string `json:"language"`
+			SMS      int    `json:"sms"`
+			Email    int    `json:"email"`
+		} `json:"languages"`
+	}
+	p.langs = nil
+	if json.Unmarshal([]byte(content), &r) != nil {
+		return p
+	}
+	for _, l := range r.Languages {
+		p.langs = append(p.langs, langReach{language: language(l.Language), sms: l.SMS, email: l.Email})
+	}
+	return p
 }

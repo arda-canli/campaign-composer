@@ -86,6 +86,8 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 	wantDrafts := map[string]string{
 		"name": p.Name, "audience_summary": p.AudienceSummary,
 		"sms_body": p.SMSBody, "email_subject": p.EmailSubject, "email_body": p.EmailBody,
+		// A proposal with no alternate still writes its (empty) alt_ strings.
+		"alt_sms_body": "", "alt_email_subject": "", "alt_email_body": "",
 	}
 	if diff := cmp.Diff(wantDrafts, final); diff != "" {
 		t.Errorf("the last draft text of each field must equal the copy (-want +got):\n%s", diff)

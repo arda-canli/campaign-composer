@@ -106,6 +106,9 @@ func (r *Runner) build(ctx context.Context, id, runID uuid.UUID, user auth.User,
 		// conversation starts, seeded with the draft as text, and replaces
 		// the old one when it succeeds.
 		d := seedDraft{Name: camp.Name, Description: camp.RuleDescription, SMS: camp.SMSBody, Subject: camp.EmailSubject, Body: camp.EmailBody}
+		if a := camp.AltCopy; a != nil {
+			d.AltLanguage, d.AltSMS, d.AltSubject, d.AltBody = a.Language, a.SMSBody, a.EmailSubject, a.EmailBody
+		}
 		j.in = composer.RunInput{
 			Kind: composer.KindBrief, Text: buildSeed(camp.Brief, d, text), Brief: camp.Brief, Today: now, CustomerCount: r.customerCount(ctx),
 		}
@@ -208,10 +211,14 @@ func savedResult(c domain.Campaign) string {
 }
 
 func snapshotOf(c domain.Campaign) store.ProposalSnapshot {
-	return store.ProposalSnapshot{
+	snap := store.ProposalSnapshot{
 		Name: c.Name, SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
 		Rule: c.Rule, RuleDescription: c.RuleDescription,
 	}
+	if a := c.AltCopy; a != nil {
+		snap.AltLanguage, snap.AltSMSBody, snap.AltEmailSubject, snap.AltEmailBody = a.Language, a.SMSBody, a.EmailSubject, a.EmailBody
+	}
+	return snap
 }
 
 // editsOf lists what the marketer changed by hand since Claude last saw the
@@ -227,6 +234,10 @@ func editsOf(seen *store.ProposalSnapshot, c domain.Campaign) []composer.Edit {
 		{"sms_body", seen.SMSBody, now.SMSBody},
 		{"email_subject", seen.EmailSubject, now.EmailSubject},
 		{"email_body", seen.EmailBody, now.EmailBody},
+		{"alt_language", seen.AltLanguage, now.AltLanguage},
+		{"alt_sms_body", seen.AltSMSBody, now.AltSMSBody},
+		{"alt_email_subject", seen.AltEmailSubject, now.AltEmailSubject},
+		{"alt_email_body", seen.AltEmailBody, now.AltEmailBody},
 	} {
 		if f.before != f.after {
 			out = append(out, composer.Edit{Field: f.field, Before: f.before, After: f.after})

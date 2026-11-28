@@ -1,0 +1,25 @@
+case                       result    turns repairs    input   output  cache-rd  cache-wr     cost
+example brief (tr)            PASS          3       0        8     3630     16467     10711   $0.162
+thanks by SMS (tr)         PASS          2       0        4     1534     15606       753   $0.040
+new season by email (tr)   PASS          2       0        4     1693     15623       857   $0.044
+cart reminder (en)         PASS          2       0        4     1486     15602       749   $0.039
+thank-you email (en)       PASS          3       1        6     1931     23845      1640   $0.057
+
+hygiene (every turn, no model to blame):
+  ok      example brief (tr): input_transformations empty on every turn
+  ok      example brief (tr): cache reads from the second turn on: turns without a cache read: [] (of 3)
+  ok      example brief (tr): the stored conversation is byte-identical to the model's turns: 3 stored assistant turns, 3 turns from the model
+  ok      thanks by SMS (tr): input_transformations empty on every turn
+  ok      thanks by SMS (tr): cache reads from the second turn on: turns without a cache read: [] (of 2)
+  ok      thanks by SMS (tr): the stored conversation is byte-identical to the model's turns: 2 stored assistant turns, 2 turns from the model
+  ok      new season by email (tr): input_transformations empty on every turn
+  ok      new season by email (tr): cache reads from the second turn on: turns without a cache read: [] (of 2)
+  ok      new season by email (tr): the stored conversation is byte-identical to the model's turns: 2 stored assistant turns, 2 turns from the model
+  ok      cart reminder (en): input_transformations empty on every turn
+  ok      cart reminder (en): cache reads from the second turn on: turns without a cache read: [] (of 2)
+  ok      cart reminder (en): the stored conversation is byte-identical to the model's turns: 2 stored assistant turns, 2 turns from the model
+  ok      thank-you email (en): input_transformations empty on every turn
+  ok      thank-you email (en): cache reads from the second turn on: turns without a cache read: [] (of 3)
+  ok      thank-you email (en): the stored conversation is byte-identical to the model's turns: 3 stored assistant turns, 3 turns from the model
+
+briefs passed 5 of 5; estimated cost $0.341 (input $4.00/MTok, output $20.00/MTok, cache read x0.05, write x2.00)

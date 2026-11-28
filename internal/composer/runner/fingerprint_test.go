@@ -137,6 +137,19 @@ func TestBuildSeed(t *testing.T) {
 			t.Errorf("seed (-want +got):\n%s", cmp.Diff(want, got))
 		}
 	})
+	t.Run("the alternate copy is listed after the primary", func(t *testing.T) {
+		d := draft
+		d.AltLanguage, d.AltSMS, d.AltSubject, d.AltBody = "en", "Hi {{first_name}}", "Hello", "Body"
+		got := runner.BuildSeed(caseBrief, d, "Daha kısa yap")
+		want := caseBrief + "\n\n" +
+			"The current draft (made earlier, before a system update):\n" +
+			"- name: Sepet %30\n- audience: İstanbul, sepete ekledi\n- sms: Selam {{first_name}}\n- email subject: Merhaba\n- email body: Gövde\n" +
+			"- alt language: en\n- alt sms: Hi {{first_name}}\n- alt email subject: Hello\n- alt email body: Body\n\n" +
+			"The marketer now says: Daha kısa yap"
+		if got != want {
+			t.Errorf("seed (-want +got):\n%s", cmp.Diff(want, got))
+		}
+	})
 	t.Run("an empty draft says only what was asked", func(t *testing.T) {
 		got := runner.BuildSeed(caseBrief, runner.SeedDraft{}, "Avrupa yakası")
 		want := caseBrief + "\n\nThe marketer now says: Avrupa yakası"

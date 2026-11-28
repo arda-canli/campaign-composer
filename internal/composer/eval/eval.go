@@ -95,7 +95,9 @@ type Expect struct {
 	Events []EventExpect
 	// Channels is exactly the channels the proposal must use.
 	Channels []string
-	// Language is "tr" or "en", the language of the copy.
+	// Language is "tr" or "en", the language of the brief. The copy's language
+	// follows the audience (Turkish when Turkish speakers are reached, D-024),
+	// and this is expected only when the count shows no languages.
 	Language string
 }
 
@@ -484,7 +486,16 @@ type proposalView struct {
 	Language     string       `json:"language"`
 	SMSBody      string       `json:"sms_body"`
 	EmailSubject string       `json:"email_subject"`
+	AltLanguage  string       `json:"alt_language"`
+	AltSMSBody   string       `json:"alt_sms_body"`
+	AltSubject   string       `json:"alt_email_subject"`
+	AltBody      string       `json:"alt_email_body"`
 	Count        struct {
+		Languages []struct {
+			Language string `json:"language"`
+			SMS      int    `json:"sms"`
+			Email    int    `json:"email"`
+		} `json:"languages"`
 		Total           int `json:"total"`
 		MaxFirstNameLen struct {
 			SMS   int `json:"sms"`
@@ -627,7 +638,19 @@ func check(want Expect, p proposalView) []Check {
 		}
 	}
 	add("channels", sameSet(p.Channels, want.Channels), "want %v, the proposal has %v", want.Channels, p.Channels)
-	add("language", p.Language == want.Language, "want %q, the proposal says %q", want.Language, p.Language)
+	primary := expectedPrimary(want.Language, p)
+	add("language", p.Language == primary, "want %q (from the audience's languages), the proposal says %q", primary, p.Language)
+
+	// D-024: a mixed audience gets the copy of the other language too. The
+	// validator already refused a proposal without it, so this checks that the
+	// validator and the engine agree, and that the alternate is in the right
+	// language and complete. An unknown split (no languages) adds no check.
+	if other := otherLanguage(primary, p); other != "" {
+		complete := (!slices.Contains(p.Channels, "sms") || strings.TrimSpace(p.AltSMSBody) != "") &&
+			(!slices.Contains(p.Channels, "email") || (strings.TrimSpace(p.AltSubject) != "" && strings.TrimSpace(p.AltBody) != ""))
+		add("alternate copy for the other language", p.AltLanguage == other && complete,
+			"the audience also speaks %q on the chosen channels; alt_language is %q and the alternate is complete: %t", other, p.AltLanguage, complete)
+	}
 
 	// C1 again, from the proposal itself: the validator already refused
 	// anything over, and this checks the validator and the engine agree.
@@ -640,6 +663,36 @@ func check(want Expect, p proposalView) []Check {
 		add("email subject within 80 characters for the longest name", n <= 80, "%d characters", n)
 	}
 	return out
+}
+
+// expectedPrimary is the language of the main copy the audience calls for:
+// Turkish when Turkish speakers have consented on a chosen channel, English
+// when only English speakers have, and the brief's language when the count
+// shows no languages.
+func expectedPrimary(brief string, p proposalView) string {
+	for _, lang := range []string{"tr", "en"} {
+		for _, l := range p.Count.Languages {
+			if l.Language == lang && ((slices.Contains(p.Channels, "sms") && l.SMS > 0) || (slices.Contains(p.Channels, "email") && l.Email > 0)) {
+				return lang
+			}
+		}
+	}
+	return brief
+}
+
+// otherLanguage is the language, other than the copy's, that has consented
+// customers on a channel the proposal uses; "" when there is none or the CRM
+// reported no split.
+func otherLanguage(primary string, p proposalView) string {
+	for _, l := range p.Count.Languages {
+		if l.Language == primary {
+			continue
+		}
+		if (slices.Contains(p.Channels, "sms") && l.SMS > 0) || (slices.Contains(p.Channels, "email") && l.Email > 0) {
+			return l.Language
+		}
+	}
+	return ""
 }
 
 func daysOf(c *segment.Condition) any {

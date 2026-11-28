@@ -701,8 +701,17 @@
           "type": "array"
         },
         "language": {
-          "description": "tr or en, matching the brief.",
+          "description": "tr or en: the language of the main copy. Turkish when consented Turkish speakers are on a chosen channel, English when only English speakers are; the brief's language when the count shows no languages.",
           "enum": [
+            "tr",
+            "en"
+          ],
+          "type": "string"
+        },
+        "alt_language": {
+          "description": "tr or en: the language of the alt_ texts, the one the count's languages show besides language; the empty string when no consented customer needs it.",
+          "enum": [
+            "",
             "tr",
             "en"
           ],
@@ -719,6 +728,18 @@
         "email_body": {
           "description": "Plain text; the empty string when email is not a channel.",
           "type": "string"
+        },
+        "alt_sms_body": {
+          "description": "The SMS text in alt_language, same limits as sms_body; the empty string when alt_language is empty or sms is not a channel.",
+          "type": "string"
+        },
+        "alt_email_subject": {
+          "description": "The email subject in alt_language, same limits as email_subject; the empty string when alt_language is empty or email is not a channel.",
+          "type": "string"
+        },
+        "alt_email_body": {
+          "description": "The plain-text email body in alt_language; the empty string when alt_language is empty or email is not a channel.",
+          "type": "string"
         }
       },
       "required": [
@@ -727,9 +748,13 @@
         "audience_summary",
         "channels",
         "language",
+        "alt_language",
         "sms_body",
         "email_subject",
-        "email_body"
+        "email_body",
+        "alt_sms_body",
+        "alt_email_subject",
+        "alt_email_body"
       ],
       "type": "object"
     },

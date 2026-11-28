@@ -6,7 +6,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/arda-canli/campaign-composer/internal/composer/llm"
 	"github.com/arda-canli/campaign-composer/internal/composer/proposal"
+	"github.com/arda-canli/campaign-composer/internal/crmclient"
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
@@ -160,25 +162,44 @@ func TestBriefHeuristics(t *testing.T) {
 	}
 }
 
-// Everything the demo proposes passes the real validator, on every path.
+// Everything the demo proposes passes the real validator, on every path, for
+// an audience of one language and for a mixed one (whose count the demo read).
 func TestEveryProposalPassesValidation(t *testing.T) {
 	catalog := segment.DefaultCatalog(cities)
-	for _, name := range []string{"standard", "short", "friendly"} {
-		for _, brief := range []string{caseBrief, englishBrief, "Antalya customers get 15% off", "Ankara'da alışveriş yapmayan müşteriler"} {
-			c, turn := proposeAfterBrief(t, newDemo(&sleeper{}), brief)
-			switch name {
-			case "short":
-				c.say("shorter please", result(call(t, turn).ToolUseID, "saved", false))
-				turn = c.next()
-			case "friendly":
-				c.say("make it friendlier", result(call(t, turn).ToolUseID, "saved", false))
-				turn = c.next()
-			}
-			for _, names := range []int{9, 20} {
-				counter := fakeCounter{total: 1284, sms: 1100, email: 1200, names: names}
-				_, issues, err := proposal.Validate(t.Context(), call(t, turn).Input, catalog, counter, brief)
-				if err != nil || len(issues) > 0 {
-					t.Errorf("%s / %.30q / name %d: err %v, issues %+v", name, brief, names, err, issues)
+	audiences := map[string]struct {
+		split     string // the count result's "languages", "" for none
+		languages []crmclient.LanguageCount
+	}{
+		"unknown split": {},
+		"mixed":         {split: trAndEN, languages: trAndENCounts},
+	}
+	for audience, aud := range audiences {
+		for _, name := range []string{"standard", "short", "friendly"} {
+			for _, brief := range []string{caseBrief, englishBrief, "Antalya customers get 15% off", "Ankara'da alışveriş yapmayan müşteriler"} {
+				var c *convo
+				var turn llm.Turn
+				if aud.split == "" {
+					c, turn = proposeAfterBrief(t, newDemo(&sleeper{}), brief)
+				} else {
+					c, turn = proposeWithSplit(t, brief, aud.split)
+				}
+				switch name {
+				case "short":
+					c.say("shorter please", result(call(t, turn).ToolUseID, "saved", false))
+					turn = c.next()
+				case "friendly":
+					c.say("make it friendlier", result(call(t, turn).ToolUseID, "saved", false))
+					turn = c.next()
+				}
+				for _, names := range []int{9, 20} {
+					counter := fakeCounter{total: 1284, sms: 1100, email: 1200, names: names, languages: aud.languages}
+					p, issues, err := proposal.Validate(t.Context(), call(t, turn).Input, catalog, counter, brief)
+					if err != nil || len(issues) > 0 {
+						t.Errorf("%s / %s / %.30q / name %d: err %v, issues %+v", audience, name, brief, names, err, issues)
+					}
+					if aud.split != "" && p.AltCopy == nil {
+						t.Errorf("%s / %s / %.30q: a mixed audience got no alternate", audience, name, brief)
+					}
 				}
 			}
 		}
