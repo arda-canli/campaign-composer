@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b, FE3a (merged; full suite + lint green 2026-11-28) |
-| **Running** | Deploy test #2. Then: README final, ai-sessions (user `/export` + scrub), `make smoke-clean`, push (needs the user's OK) |
+| **Running** | Turkish UI (D-027) done. Deploy test #2. Then: README final, ai-sessions (user `/export` + scrub), `make smoke-clean`, push (needs the user's OK) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | Nothing from the user right now |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,26 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — The UI is Turkish by default with an English switch (D-027).** User request: "make the UI in Turkish… a language option, default Turkish, English with a switch. Implement, validate and commit."
+  - **Plan:** `docs/plan/i18n-plan.md` (core API, Turkish conventions, a glossary, file ownership); specs `docs/plan/tasks/I18N-1-foundation.md`, `I18N-areas.md`.
+  - **I18N-1 (foundation):** a typed `defineMessages(en, tr)` core with no new dependency, the `TR | EN` switch (shell, sign-in, landing), locale-aware numbers and dates, the shell, ds components and server problem codes in Turkish. `src/test/setup.ts` runs every existing test in `en`; `englishLeftovers` flags English in rendered Turkish.
+  - **I18N-2…7 in parallel worktrees:** Campaigns+Health, Compose, Review+Approve, Live+Message+Report, Landing, motion-module labels. Server sentences are translated by `code`, with the server's text as the fallback.
+  - **Orchestrator review fixes (test-first):**
+    - one word for the routing slip ("Yönlendirme fişi")
+    - a saved draft's UCS-2 warning (draft.go's sentence) stayed English on Compose; it now falls back to Review's translator
+    - the tape slot said `email` → "E-posta"
+    - the CSS-drawn "stamp" caption → "mühür"
+    - "İmzalar imzalamaz" → "İmzalanır imzalanmaz"
+    - the landing's guarantees log line had drifted in English; restored
+  - **Validation:**
+    - Web tests 2,886 → 3,282, every pre-existing assertion unchanged; lint, type check and build exit 0.
+    - A headless-Chrome CDP walk (signed in) of 12 screens: in `tr` the English scan went from hundreds of lines to data only (the English alternate copy, an SQL sample, a shell command); in `en` every screen's text equals the pre-i18n UI except the switch and timing data. A fresh profile opens in Turkish.
+  - **Lessons:**
+    - Labels drawn by CSS `attr()` are invisible to text-based tests and scans: grep `data-label=` and look at screenshots.
+    - A real-browser diff of the English text against the original UI caught a drift that no unit test asserted.
+    - Two servers wrote the "same" warning in different words (composer vs campaign api); a translation keyed only on one sentence shape missed the other.
+  - **Not done (README):** rule validation errors, `failure_reason` and unknown codes stay English; the dev gallery is English.
 
 - **2026-11-28 — A reviewer simulation and a requirements audit; extras B1, B3 and B4 approved, B2 skipped; a business-first UI redesign started.**
   - **Requirements audit** (Sonnet, static, shallow: 6 tool calls): every core requirement met. Blocking items: no git remote (DL1); no `ai-sessions/` (DL6); demo data not reset; README silent on the extra items.

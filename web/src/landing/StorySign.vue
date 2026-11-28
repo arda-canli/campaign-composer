@@ -117,7 +117,7 @@ const log = computed(() =>
             <div class="dp-signoff__line"><DpSignature :key="key" ref="sig" /></div>
             <p class="dp-signoff__name">{{ who.name }} · {{ m().marketerRole }} · {{ minute }}</p>
           </div>
-          <div class="dp-signoff__slot" data-label="stamp">
+          <div class="dp-signoff__slot" :data-label="m().sign.slot">
             <DpStamp :key="key" ref="stamp" :text="m().sign.stamp" :detail="`${who.name} · ${minute}`" :label="m().sign.stampLabel(who.name, minute)" :stamped="settled" />
           </div>
         </div>

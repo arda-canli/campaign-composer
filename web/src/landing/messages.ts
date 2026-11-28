@@ -129,6 +129,7 @@ export const m = defineMessages(
       pacingSms: (n: string, rate: number, s: number) => `SMS ${n} at ${rate}/s ≈ ${s} s`,
       pacingEmail: (n: string, rate: number, s: number) => `Email ${n} at ${rate}/s ≈ ${s} s`,
       stamp: 'Approved',
+      slot: 'stamp',
       stampLabel: (who: string, at: string) => `Approved by ${who} at ${at}`,
     },
 
@@ -176,6 +177,7 @@ export const m = defineMessages(
       pauseTitle: 'A 429 pauses the whole channel.',
       pauseBody: 'When a provider answers 429, every worker on that channel waits out Retry-After, then the channel resumes where it stopped. 5xx and timeouts retry with backoff and jitter; a 422 fails at once.',
       hold: '429 · hold',
+      pausedLog: (s: number) => `sms · 429 · channel paused ${s} s`,
       paused: (s: number) => `PAUSED · Retry-After ${s}s`,
       eventsLabel: 'Example events',
       a2Tag: 'A2 · consent at send',
@@ -354,6 +356,7 @@ export const m = defineMessages(
       pacingSms: (n: string, rate: number, s: number) => `SMS ${n}, ${rate}/s hızla ≈ ${s} sn`,
       pacingEmail: (n: string, rate: number, s: number) => `E-posta ${n}, ${rate}/s hızla ≈ ${s} sn`,
       stamp: 'Onaylandı',
+      slot: 'mühür',
       stampLabel: (who: string, at: string) => `Onaylayan: ${who}, saat ${at}`,
     },
 
@@ -401,6 +404,7 @@ export const m = defineMessages(
       pauseTitle: '429 yanıtı kanalın tamamını duraklatır.',
       pauseBody: 'Bir sağlayıcı 429 döndürdüğünde o kanaldaki tüm işçiler Retry-After süresini bekler, sonra kanal kaldığı yerden devam eder. 5xx ve zaman aşımları bekleme süresi ve jitter ile yeniden denenir; 422 hemen başarısız olur.',
       hold: '429 · beklemede',
+      pausedLog: (s: number) => `sms · 429 · kanal ${s} sn duraklatıldı`,
       paused: (s: number) => `DURAKLATILDI · Retry-After ${s}s`,
       eventsLabel: 'Örnek olaylar',
       a2Tag: 'A2 · gönderimde izin',

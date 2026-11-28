@@ -45,7 +45,7 @@ describe('the sheet in Turkish', () => {
     expect(by.sms!.main).toBe('1.102 alıcı · en kötü durum 121 / 160')
     expect(by.email!.main).toBe('968 alıcı · konu için en kötü durum 53 / 80')
     expect(by.consent!.main).toBe('Her gönderimden hemen önce yeniden denetlenir')
-    expect(by.when!.main).toBe('İmzalar imzalamaz')
+    expect(by.when!.main).toBe('İmzalanır imzalanmaz')
     expect(by.mode!.main).toBe('Demo · sağlayıcılar taklit')
     expect(by.mode!.small).toContain('gerçek kimseye mesaj gitmez')
   })

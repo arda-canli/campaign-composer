@@ -99,3 +99,12 @@ describe('the design-system components in Turkish', () => {
     expect(tape.get('.dp-receipt__cut').text()).toBe('kes')
   })
 })
+
+describe('the tape slot in Turkish', () => {
+  it('names the email channel "E-posta" (SMS stays SMS)', () => {
+    const email = mountDs(DpTape, { props: { text: 'Merhaba', channel: 'email', final: true } })
+    expect(email.find('.dp-slot').text()).toBe('E-posta')
+    const sms = mountDs(DpTape, { props: { text: 'Merhaba', channel: 'sms', final: true } })
+    expect(sms.find('.dp-slot').text()).toBe('SMS')
+  })
+})

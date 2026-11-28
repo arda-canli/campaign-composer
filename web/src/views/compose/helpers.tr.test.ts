@@ -185,6 +185,8 @@ describe('proposal words in Turkish', () => {
     expect(warningText(w('sms_ucs2', '7 of the people reached by SMS have a first name with characters outside GSM-7, so their SMS is sent as UCS-2: 70 characters per part instead of 160, and it takes 2 part(s).'))).toBe(
       'SMS ile ulaşılan kişilerden 7 kişinin adında GSM-7 dışı karakterler var; bu kişilerin SMS\'i UCS-2 olarak gönderilir: parça başına 160 yerine 70 karakter, 2 parça tutar.',
     )
+    // A saved draft carries the campaign API's sentences (draft.go), not the composer's: they are Turkish too.
+    expect(warningText(w('sms_ucs2', 'This SMS has characters outside the GSM alphabet (such as ç, ğ, ı, İ, ş), so it is sent as UCS-2: at most 70 characters per part.'))).not.toMatch(/This SMS/)
     expect(warningText(w('sms_ucs2', 'The SMS has characters outside GSM-7 (ü ı), so it is sent as UCS-2: 70 characters per part instead of 160, and it takes 2 part(s).'))).toContain('(ü ı)')
     expect(warningText(w('no_sms_audience', 'Nobody in this audience has consented to SMS, so the SMS would reach no one.'))).toBe('Bu kitlede kimse SMS iznini vermedi; SMS kimseye ulaşmaz.')
     expect(warningText(w('sms_multipart', 'This SMS needs 3 parts for the recipients with the longest names, and each part is billed.'))).toBe(

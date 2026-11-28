@@ -93,6 +93,8 @@ describe('Approve in Turkish', () => {
     expect(hook(w, 'row-pacing').text()).toContain('SMS 1.102 · 90/s ≈ 13 sn')
     expect(hook(w, 'row-variables').text()).toContain('Yalnızca')
     expect(hook(w, 'sign').text()).toBe('İmzala ve onayla')
+    // The stamp slot's caption is drawn by CSS from data-label, so the text checks cannot see it.
+    expect(w.get('.dp-signoff__slot').attributes('data-label')).toBe('mühür')
     expect(hook(w, 'sign-help').text()).toBe('Çizgiye çizin ya da Elif K. olarak imzalamak için İmzala ve onayla düğmesine basın')
     expect(hook(w, 'when').text()).toContain('Şimdi gönder')
     expect(hook(w, 'when').text()).toContain('Sonrası için zamanla')

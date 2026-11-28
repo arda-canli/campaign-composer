@@ -72,7 +72,7 @@ defineExpose({
         <SignaturePad ref="pad" :locked="busy || signed" :name="signAs" @ink="onInk" />
         <p class="dp-signoff__name" data-ap="signer">{{ signAs }}<template v-if="time"> · {{ time }}</template></p>
       </div>
-      <div class="dp-signoff__slot" data-label="stamp">
+      <div class="dp-signoff__slot" :data-label="t().sheet.slot">
         <DpStamp
           :text="t().sheet.stamp"
           :detail="approvedBy && time ? `${approvedBy} · ${time}` : signAs"

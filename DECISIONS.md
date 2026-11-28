@@ -578,3 +578,29 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 **Consequences.**
 - The v2 mocks stay in the repo as a record, marked not adopted.
 - Not built: undelivered CSV, message filters, the pause reason, the DEMO badge on sign-in, SMS cost.
+
+## D-027: Turkish UI by default, English on a switch (2026-11-28)
+
+**Context.**
+- The user, 2026-11-28: the UI must be Turkish. It was built in English, so add a language option: Turkish by default, English through a switch.
+
+**Options.**
+1. `vue-i18n`: the standard library; string keys, runtime lookups, one more dependency.
+2. A small typed dictionary module of our own: per-area `defineMessages(en, tr)` files.
+3. Replace the English with Turkish outright: no switch, which the user did not ask for.
+
+**Decision (orchestrator, inside the user's direct request).** Option 2.
+- `web/src/i18n/`: one reactive locale (`tr` by default, kept in `localStorage`, mirrored to `<html lang>`), `defineMessages`, locale-aware `formatNumber`/`formatPercent`; dates in `utils/time.ts`.
+- A `TR | EN` switch in the shell's top bar, the sign-in page and the landing header.
+
+**Why.**
+- The type checker proves each Turkish dictionary has the English one's keys and argument lists, which string-keyed lookups cannot.
+- No new dependency (rules §6, D-019's stack unchanged) and no bundle growth beyond the strings.
+- Dictionaries live next to their screens, so the six screen areas were translated in parallel with no shared file.
+
+**Consequences.**
+- Content is not translated: the brief, Claude's output, copy and customer data.
+- Server sentences are translated in the UI by their stable `code`; unknown codes, rule validation errors and `failure_reason` show the server's English (README, Not done).
+- Every pre-existing web test runs in English (`src/test/setup.ts`) and passed unchanged. The Turkish has its own tests, including a detector for English left in rendered Turkish screens. A headless-Chrome walk of every screen in both languages checked what the tests cannot see (CSS-drawn labels, layout).
+- Numbers and dates follow the language (`1.284`, `%30`, `23 Kas`).
+

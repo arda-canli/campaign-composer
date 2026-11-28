@@ -73,7 +73,7 @@ onBeforeUnmount(() => io?.disconnect())
           <div class="dp-conveyor__track lp-jam"><span class="dp-conveyor__gate" aria-hidden="true"></span><span class="dp-ticket dp-ticket--sms dp-ticket--held"><b>#0501</b><i>{{ m().guarantees.hold }}</i></span><p class="dp-conveyor__jam">{{ m().guarantees.paused(EXAMPLE.run.pauseFor) }}</p></div>
           <ol class="dp-log" :aria-label="m().guarantees.eventsLabel">
             <li class="dp-log__item dp-log__item--ok"><time>{{ EXAMPLE.run.log[0]!.at }}</time><span>{{ m().log(0) }}</span></li>
-            <li class="dp-log__item dp-log__item--err"><time>{{ EXAMPLE.run.log[1]!.at }}</time><span>{{ m().log(1) }}</span></li>
+            <li class="dp-log__item dp-log__item--err"><time>{{ EXAMPLE.run.log[1]!.at }}</time><span>{{ m().guarantees.pausedLog(EXAMPLE.run.pauseFor) }}</span></li>
           </ol>
         </div>
       </li>

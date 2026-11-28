@@ -1,6 +1,7 @@
 import type { Campaign, Channel, Check, Issue, LanguageCount, ProposalEvent, Rule, Warning } from '@/api'
 import { segments } from '@/components/ds/template'
 import { describeCondition } from '@/utils/rule'
+import { warningText as draftWarningText } from '../review/serverText'
 import { m, serverWarningText } from './messages'
 
 /** The two limits the spec sets (C1), after personalisation. The server enforces them; these only say what the worst case is measured against. */
@@ -138,7 +139,10 @@ export const warningTitle = (code: string): string => {
 }
 
 /** The sentence under a warning: Turkish when the code and the server's wording are known, else exactly what the server wrote. */
-export const warningText = (w: Pick<Warning, 'code' | 'message'>): string => serverWarningText(w.code, w.message) ?? w.message
+// A saved draft's warnings are the campaign API's sentences (draft.go), which the review screen already words;
+// the composer's own sentences are matched first.
+export const warningText = (w: Pick<Warning, 'code' | 'message'>): string =>
+  serverWarningText(w.code, w.message) ?? draftWarningText(w)
 
 export interface ChipSpec {
   key: string

@@ -68,6 +68,8 @@ In the app:
 5. Sign off and approve. The campaign is queued.
 6. Watch it on the Live screen, then open the campaign report and any message in the inspector.
 
+The UI is in **Turkish by default**. The **TR | EN** switch in the top bar (also on the sign-in page and the landing header) changes every screen to English at once, with no reload; the choice is kept in the browser (`localStorage`, key `composer.locale`). Only the UI's own words change: the brief, Claude's proposal, the copy and customer data stay as written.
+
 The same flow over the API. State-changing calls need an `Origin` header that matches the app's address:
 
 ```sh
@@ -224,6 +226,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
   - the allowlist enforced inside the service
   - Resend's signed webhooks mapped onto our delivery callbacks
 - **One-click unsubscribe** (RFC 8058 `List-Unsubscribe` headers and an opt-out route): Gmail's and Outlook's bulk-sender rules ask for it, and İYS requires an opt-out on the same channel. It is not built.
+- **A few server-written sentences stay English in the Turkish UI.** The UI translates the server's messages by their stable code (problem codes, proposal issues and warnings, delivery failure reasons). Sentences it has no Turkish for are shown as the server wrote them: segment-rule validation errors, a failed campaign's `failure_reason`, and any new code. The Go API itself is English-only. The dev-only component gallery is English.
 - **Stopping a compose run** works only in the api process that runs it. That holds for the single api process in compose, but a multi-process deployment would need the cancel routed to the lease holder.
 - **Known limits, to be documented as they are measured:**
   - **Rare state mismatch.** A lost ack followed by a consent revocation before the retry records the message as skipped, though the provider may already have delivered it. Nobody is messaged twice.

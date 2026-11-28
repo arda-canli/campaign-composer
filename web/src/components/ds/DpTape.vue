@@ -9,7 +9,7 @@
 // Variables ({{first_name}}) are tokens with a sample value; one that is still being typed is
 // plain text until its braces close.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { locale } from '@/i18n'
+import { common, locale } from '@/i18n'
 import { tape, tapeStream, tearOff } from '@/motion'
 import { m } from './messages'
 import { cancelMotion, useAlive } from './motion'
@@ -46,6 +46,9 @@ const props = withDefaults(
   }>(),
   { mode: 'stream', final: false, cols: 30 },
 )
+
+// English keeps the channel's code as the slot has always printed it; Turkish names the channel.
+const slotName = computed(() => (props.channel && locale() === 'tr' ? common().channel[props.channel] : props.channel))
 const emit = defineEmits<{ printed: [] }>()
 
 const paper = useTemplateRef<HTMLElement>('paper')
@@ -137,6 +140,6 @@ defineExpose({ play })
         </div>
       </div>
     </div>
-    <div v-if="channel" class="dp-slot" :class="{ 'is-printing': printing }" aria-hidden="true"><span>{{ channel }}</span><i class="dp-slot__led"></i></div>
+    <div v-if="channel" class="dp-slot" :class="{ 'is-printing': printing }" aria-hidden="true"><span>{{ slotName }}</span><i class="dp-slot__led"></i></div>
   </div>
 </template>
