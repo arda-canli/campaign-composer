@@ -4,6 +4,7 @@ import * as api from '@/api'
 import { ApiError, ClientCode, type Campaign, type ComposeEvent, type ComposeRequest, type Funnel, type Sample } from '@/api'
 import { format } from '@/motion'
 import { problemText } from '@/utils/errors'
+import { m } from '@/views/compose/messages'
 import { fromProposal, fromSaved, type ProposalView } from '@/views/compose/proposal'
 import { newRun, outcomeOf, reduceRun, type RequestKind, type RunView } from './composeRun'
 import { cancelSchedule as cancelScheduleOf } from './unschedule'
@@ -28,9 +29,9 @@ const requestBody = (kind: RequestKind, text: string): ComposeRequest => (kind =
 
 /** Why a brief cannot be sent, or null. Counted in characters, as the server counts them (a character outside the BMP is one). */
 function briefProblem(text: string): string | null {
-  if (text === '') return 'Write one sentence about who should hear from you and why.'
+  if (text === '') return m().brief.empty
   const n = Array.from(text).length
-  return n > MAX_TEXT ? `The brief is ${format(n)} characters; the limit is ${format(MAX_TEXT)}.` : null
+  return n > MAX_TEXT ? m().brief.tooLong(format(n), format(MAX_TEXT)) : null
 }
 
 /**
@@ -347,7 +348,7 @@ export const useComposeStore = defineStore('compose', () => {
     } catch (e) {
       const error = asApiError(e)
       // 409: no run is live any more. It ended between the press and the request, which is what was asked for.
-      if (error.status !== 409) stopError.value = `The run could not be stopped: ${problemText(error)}`
+      if (error.status !== 409) stopError.value = m().stopFailed(problemText(error))
       stopping.value = false
     }
   }

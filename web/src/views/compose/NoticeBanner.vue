@@ -7,6 +7,7 @@ import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import type { Action, Notice } from './failures'
 import { MAX_REPAIRS, type Rung } from './issues'
+import { m } from './messages'
 
 const props = defineProps<{
   notice: Notice
@@ -34,7 +35,7 @@ const pct = (n: number) => `${((n / scale.value) * 100).toFixed(1)}%`
         </span>
         <span>{{ r.chars }} / {{ r.limit }}</span>
       </span>
-      <span class="cp-ladder__lim">limit {{ ladder.rungs[0]?.limit }} · worst case, the longest first name · repairs stop at {{ MAX_REPAIRS }}</span>
+      <span class="cp-ladder__lim">{{ m().issue.ladder(ladder.rungs[0]?.limit, MAX_REPAIRS) }}</span>
     </span>
     <template v-if="notice.actions.length > 0" #actions>
       <DpButton v-for="a in notice.actions" :key="a.id" size="sm" :variant="a.primary ? 'primary' : 'secondary'" @click="emit('action', a)">{{ a.label }}</DpButton>

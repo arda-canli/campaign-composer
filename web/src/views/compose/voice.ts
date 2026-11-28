@@ -1,4 +1,5 @@
 import type { LlmMode } from '@/api'
+import { m } from './messages'
 
 /** Who is writing: the name the screen uses wherever the assistant speaks or is spoken of. */
 export type Who = 'Claude' | 'Mock LLM' | 'The assistant'
@@ -8,6 +9,12 @@ export function whoOf(mode: LlmMode | null | undefined): Who {
   if (mode === 'anthropic') return 'Claude'
   if (mode === 'demo') return 'Mock LLM'
   return 'The assistant'
+}
+
+/** The name to show for whoever is writing. `Who` stays the key the code compares; this is what is read. */
+export function whoName(who: Who): string {
+  const names = m().who
+  return who === 'Claude' ? names.claude : who === 'Mock LLM' ? names.mock : names.assistant
 }
 
 /**

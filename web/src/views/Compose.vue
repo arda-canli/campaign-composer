@@ -26,7 +26,8 @@ import { issueText, ladderOf, repairedPhrase } from './compose/issues'
 import MessagesCard from './compose/MessagesCard.vue'
 import NoticeBanner from './compose/NoticeBanner.vue'
 import ProposalBar from './compose/ProposalBar.vue'
-import { checksOf, warningTitle } from './compose/proposal'
+import { m } from './compose/messages'
+import { checksOf, warningText, warningTitle } from './compose/proposal'
 import { tapesOf } from './compose/tapes'
 import { whoOf } from './compose/voice'
 
@@ -45,8 +46,8 @@ const who = computed(() => whoOf(app.llm?.mode))
 const mock = computed(() => app.llm?.mode === 'demo')
 // Until the app has said which model is in use, nothing may be drafted: every label depends on it.
 const ready = computed(() => app.info !== null || app.error !== null)
-const model = computed(() => (mock.value ? 'scripted' : (app.llm?.model ?? '')))
-const userName = computed(() => session.user?.display_name || 'You')
+const model = computed(() => (mock.value ? m().scripted : (app.llm?.model ?? '')))
+const userName = computed(() => session.user?.display_name || m().you)
 const userInitials = computed(() => initials(userName.value))
 
 // --- which campaign --------------------------------------------------------------------------------
@@ -84,7 +85,7 @@ onBeforeUnmount(() => {
 // --- what to show ----------------------------------------------------------------------------------
 const locked = computed(() => store.hasConversation || store.streaming || store.recovering || store.scheduled)
 const showWork = computed(() => store.runs.length > 0 || store.proposal !== null || store.recovering)
-const title = computed(() => (route.name === 'new' ? 'What do you want to send?' : (store.proposal?.name ?? store.campaign?.name ?? 'What do you want to send?')))
+const title = computed(() => (route.name === 'new' ? m().askTitle : (store.proposal?.name ?? store.campaign?.name ?? m().askTitle)))
 const unchangedAfterRefusal = computed(() => {
   const run = store.last
   return run !== null && run.kind === 'brief' && outcomeOf(run) === 'declined' && store.brief.trim() === run.text
@@ -140,7 +141,7 @@ const warnings = computed(() => (writing.value ? [] : (store.proposal?.warnings 
 const announcement = computed(() => {
   const run = store.last
   if (!run || run.end === null) return ''
-  if (run.end === 'proposed' && store.proposal) return `Proposal ready and validated. ${format(store.proposal.count.total)} people match.`
+  if (run.end === 'proposed' && store.proposal) return m().announce(format(store.proposal.count.total))
   return notice.value?.title ?? ''
 })
 
@@ -156,9 +157,9 @@ async function draft() {
 function askAgainText(): string {
   const found = store.last ? ladderOf(store.last.failed) : null
   const limit = found?.rungs[0]?.limit
-  if (found?.field === 'sms_body' && limit) return `Please make the SMS shorter: it must fit in ${limit} characters for the longest first name.`
-  if (found?.field === 'email_subject' && limit) return `Please make the email subject shorter: it must fit in ${limit} characters for the longest first name.`
-  return 'Please fix what was wrong with the last draft.'
+  if (found?.field === 'sms_body' && limit) return m().askAgain.sms(limit)
+  if (found?.field === 'email_subject' && limit) return m().askAgain.subject(limit)
+  return m().askAgain.other
 }
 
 async function onAction(action: Action) {
@@ -205,20 +206,20 @@ async function drop(index: number) {
 <template>
   <div class="cp-head">
     <div class="cp-head__lead">
-      <p class="dp-eyebrow">{{ route.name === 'new' ? 'New campaign' : 'Campaign' }} · draft</p>
+      <p class="dp-eyebrow">{{ route.name === 'new' ? m().newCampaign : m().campaign }} · {{ m().draftTag }}</p>
       <h1 id="brief-title" class="dp-pagehead__title">{{ title }}</h1>
     </div>
     <div class="cp-head__side">
-      <ol class="cp-steps" aria-label="Campaign steps">
-        <li aria-current="step">1 Draft</li>
-        <li>2 Review</li>
-        <li>3 Approve</li>
-        <li>4 Send</li>
+      <ol class="cp-steps" :aria-label="m().stepsLabel">
+        <li aria-current="step">{{ m().steps.draft }}</li>
+        <li>{{ m().steps.review }}</li>
+        <li>{{ m().steps.approve }}</li>
+        <li>{{ m().steps.send }}</li>
       </ol>
     </div>
   </div>
 
-  <p v-if="store.loadStatus === 'loading'" class="cp-quiet" role="status">Loading the campaign…</p>
+  <p v-if="store.loadStatus === 'loading'" class="cp-quiet" role="status">{{ m().loading }}</p>
 
   <NoticeBanner v-if="notice && store.loadError" :notice="notice" @action="onAction" />
 
@@ -269,7 +270,7 @@ async function drop(index: number) {
       />
       <div class="cp-proposal">
         <div v-if="warnings.length > 0" class="cp-warns">
-          <DpBanner v-for="w in warnings" :key="w.code" tone="warning" :title="warningTitle(w.code)" data-cp="warning">{{ w.message }}</DpBanner>
+          <DpBanner v-for="w in warnings" :key="w.code" tone="warning" :title="warningTitle(w.code)" data-cp="warning">{{ warningText(w) }}</DpBanner>
         </div>
         <AudienceCard
           :audience="audience"

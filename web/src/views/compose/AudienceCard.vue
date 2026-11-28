@@ -8,15 +8,18 @@ import DpButton from '@/components/ds/DpButton.vue'
 import DpConstellation from '@/components/ds/DpConstellation.vue'
 import DpDieSet from '@/components/ds/DpDieSet.vue'
 import DpMeter from '@/components/ds/DpMeter.vue'
+import { common, locale } from '@/i18n'
 import { format } from '@/motion'
 import type { Insight } from '@/stores/compose'
 import type { AudienceView } from '@/stores/composeRun'
 import type { Funnel, Sample } from '@/api'
 import FunnelBars from './FunnelBars.vue'
 import { splitLine, languageName } from '@/utils/language'
+import { describeCondition } from '@/utils/rule'
+import { m } from './messages'
 import { chipsOf, type ProposalView } from './proposal'
 import SampleTable from './SampleTable.vue'
-import type { Who } from './voice'
+import { whoName, type Who } from './voice'
 
 const props = defineProps<{
   /** The latest count of the run on screen, or of the saved draft. */
@@ -36,14 +39,16 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ drop: [index: number]; 'reload-insights': [] }>()
 
-const LOCKED_NOTE_DEFAULT = 'Consent is added by the system and checked again right before each send.'
-
 const chips = computed(() => (props.view ? chipsOf(props.view.rule) : []))
 const conditions = computed(() => props.view?.rule.conditions.length ?? 0)
 // An answer for another version of the draft is not shown against this one.
 const funnelNow = computed(() => (props.funnel.status === 'ready' && props.funnel.version === props.view?.version ? props.funnel.data : null))
 const sampleNow = computed(() => (props.sample.status === 'ready' && props.sample.version === props.view?.version ? props.sample.data : null))
-const words = computed(() => props.view?.description || props.audience?.description || '')
+// In Turkish a saved rule is worded here from its conditions, as the chips are: the server's description is English.
+const words = computed(() => (locale() === 'tr' && props.view ? props.view.rule.conditions.map(describeCondition).join(' · ') : props.view?.description || props.audience?.description || ''))
+// The server's own sentence is English: while no rule is saved to describe it from, it is shown as it is, marked as English.
+const wordsLang = computed(() => (locale() === 'tr' && !props.view && words.value !== '' ? 'en' : undefined))
+const name = computed(() => whoName(props.who))
 const json = computed(() => (props.view ? JSON.stringify(props.view.rule, null, 2) : ''))
 
 // --- the line under the chips -------------------------------------------------------------------
@@ -55,9 +60,9 @@ const without = computed(() => {
   return funnelNow.value.without.find((w) => w.index === i)?.total ?? null
 })
 const message = computed(() => {
-  if (without.value !== null) return `Without this: ${format(without.value)}`
-  if (lock.value) return `Consent is added by the system, not by ${props.who}, and checked again right before each send. It cannot be removed.`
-  return LOCKED_NOTE_DEFAULT
+  if (without.value !== null) return m().aud.without(format(without.value))
+  if (lock.value) return m().aud.locked(name.value)
+  return m().aud.lockedDefault
 })
 
 function chipIndex(event: Event): number | null {
@@ -74,8 +79,8 @@ function point(event: Event) {
 const leave = () => (hovered.value = null)
 
 const waitText = computed(() => {
-  if (props.crmDown) return "can't count right now"
-  return props.ended && !props.streaming ? 'Nothing was counted.' : `${props.who} counts the audience before it writes a word.`
+  if (props.crmDown) return m().aud.cantCount
+  return props.ended && !props.streaming ? m().aud.nothingCounted : m().aud.counts(name.value)
 })
 const reachTotal = computed(() => props.audience?.total ?? 0)
 // The split by language is the server's count that came with the proposal (or the saved audience): with none, nothing is said.
@@ -84,7 +89,7 @@ const splitText = computed(() => splitLine(languages.value))
 const smsOn = computed(() => props.view?.channels.includes('sms') ?? true)
 const emailOn = computed(() => props.view?.channels.includes('email') ?? true)
 const reachOf = (l: { sms: number; email: number }) =>
-  [smsOn.value ? `${format(l.sms)} by SMS` : '', emailOn.value ? `${format(l.email)} by email` : ''].filter(Boolean).join(' · ')
+  [smsOn.value ? m().aud.bySms(format(l.sms)) : '', emailOn.value ? m().aud.byEmail(format(l.email)) : ''].filter(Boolean).join(' · ')
 const tipPerson = (index: number) => {
   const c = sampleNow.value?.customers[index]
   return c ? { name: `${c.first_name} ${c.last_initial}.`, where: c.district ?? c.city } : null
@@ -94,8 +99,8 @@ const tipPerson = (index: number) => {
 <template>
   <section class="dp-card dp-cq" aria-labelledby="aud-h">
     <div class="cp-card-h">
-      <h2 id="aud-h" class="dp-card__title">Audience</h2>
-      <span v-if="population !== null" class="dp-card__aside">crm · {{ format(population) }} customers</span>
+      <h2 id="aud-h" class="dp-card__title">{{ m().aud.title }}</h2>
+      <span v-if="population !== null" class="dp-card__aside">{{ m().aud.crm(format(population)) }}</span>
     </div>
 
     <div v-if="!audience" class="cp-wait" data-cp="audience-wait">
@@ -105,59 +110,59 @@ const tipPerson = (index: number) => {
     <template v-else>
       <DpConstellation :total="audience.total" :sms="audience.sms" :email="audience.email" :both="audience.both ?? undefined" :population="population">
         <template #tip="{ point: p }">
-          <template v-if="tipPerson(p.sample)">{{ tipPerson(p.sample)?.name }} · <span lang="tr">{{ tipPerson(p.sample)?.where }}</span><small>sample {{ p.sample + 1 }} of {{ sampleNow?.customers.length }}</small></template>
-          <template v-else>Sample {{ p.sample + 1 }}</template>
+          <template v-if="tipPerson(p.sample)">{{ tipPerson(p.sample)?.name }} · <span lang="tr">{{ tipPerson(p.sample)?.where }}</span><small>{{ m().aud.tipOf(p.sample + 1, sampleNow?.customers.length) }}</small></template>
+          <template v-else>{{ m().aud.tip(p.sample + 1) }}</template>
         </template>
       </DpConstellation>
 
-      <p v-if="words" class="cp-checked__line cp-words" data-cp="rule-words"><span>In words: <span>{{ words }}</span></span></p>
+      <p v-if="words" class="cp-checked__line cp-words" data-cp="rule-words"><span>{{ m().aud.inWords }}<span :lang="wordsLang">{{ words }}</span></span></p>
 
-      <div v-if="view && funnel.status === 'ready' && funnelNow" class="cp-funnel-wrap"><FunnelBars :funnel="funnelNow" /></div>
+      <div v-if="view && funnel.status === 'ready' && funnelNow" class="cp-funnel-wrap"><FunnelBars :funnel="funnelNow" :rule="view.rule" /></div>
       <p v-else-if="view && funnel.status === 'error' && funnel.version === view.version" class="cp-quiet" data-cp="funnel-error" role="status">
-        Where the audience narrows could not be counted just now.
-        <DpButton size="sm" @click="emit('reload-insights')">Try again</DpButton>
+        {{ m().aud.narrowError }}
+        <DpButton size="sm" @click="emit('reload-insights')">{{ m().notice.actions.retry }}</DpButton>
       </p>
-      <p v-else-if="view && funnel.status === 'loading'" class="cp-quiet" role="status">Counting where the audience narrows…</p>
+      <p v-else-if="view && funnel.status === 'loading'" class="cp-quiet" role="status">{{ m().aud.narrowLoading }}</p>
 
       <div class="cp-rule" :class="{ 'cp-rule--solo': !view }">
         <div v-if="view">
           <template v-if="view">
-            <p id="rule-h" class="dp-eyebrow cp-rule__h">Segment rule · remove a rule to edit it in review</p>
+            <p id="rule-h" class="dp-eyebrow cp-rule__h">{{ m().aud.ruleHead }}</p>
             <div @mouseover="point" @mouseout="leave" @focusin="point" @focusout="leave">
-              <DpDieSet :chips="chips" label="Segment rule" :removable="!streaming" @remove="emit('drop', $event)" @locked="lock = true" />
+              <DpDieSet :chips="chips" :label="m().aud.ruleLabel" :removable="!streaming" @remove="emit('drop', $event)" @locked="lock = true" />
             </div>
             <p class="cp-msg" :class="{ 'is-lock': lock && without === null, 'is-without': without !== null }" data-cp="rule-msg" role="status">{{ message }}</p>
           </template>
         </div>
         <div class="cp-split" data-cp="reach">
-          <p class="dp-eyebrow">Reachable by channel</p>
-          <DpMeter label="SMS" :value="audience.sms" :total="reachTotal" channel="sms" />
-          <DpMeter label="Email" :value="audience.email" :total="reachTotal" channel="email" />
-          <p class="dp-help">Per-channel consent. Nobody gets a channel they did not agree to.</p>
+          <p class="dp-eyebrow">{{ m().aud.reach }}</p>
+          <DpMeter :label="common().channel.sms" :value="audience.sms" :total="reachTotal" channel="sms" />
+          <DpMeter :label="common().channel.email" :value="audience.email" :total="reachTotal" channel="email" />
+          <p class="dp-help">{{ m().aud.consentHelp }}</p>
           <div v-if="splitText" class="cp-langs" data-cp="languages">
-            <p class="dp-eyebrow">Languages</p>
+            <p class="dp-eyebrow">{{ m().aud.languages }}</p>
             <p class="cp-langs__split" data-cp="language-split">{{ splitText }}</p>
             <ul class="cp-langs__rows">
               <li v-for="l in languages" :key="l.language" data-cp="language-row"><b>{{ languageName(l.language) }}</b> {{ reachOf(l) }}</li>
             </ul>
-            <p class="dp-help">Everyone is sent copy in their own language, within the consent they gave.</p>
+            <p class="dp-help">{{ m().aud.languagesHelp }}</p>
           </div>
         </div>
       </div>
 
       <div v-if="view" class="cp-checked">
-        <p class="cp-checked__line"><span class="dp-check" aria-hidden="true"></span><span>Rule checked: allow-listed fields only, compiled to parameterised SQL. {{ who }}&rsquo;s rule never runs as SQL.</span></p>
+        <p class="cp-checked__line"><span class="dp-check" aria-hidden="true"></span><span>{{ m().aud.checked(name) }}</span></p>
         <details class="dp-details">
-          <summary>Rule JSON · validated by the backend</summary>
+          <summary>{{ m().aud.json }}</summary>
           <div class="cp-code">
-            <span class="cp-code__lab">The rule after validation: the one the backend counts with</span>
+            <span class="cp-code__lab">{{ m().aud.jsonNote }}</span>
             <pre class="dp-code" lang="tr">{{ json }}</pre>
           </div>
         </details>
       </div>
 
       <SampleTable v-if="view && sampleNow" :sample="sampleNow" :total="view.count.total" />
-      <p v-else-if="view && sample.status === 'error' && sample.version === view.version" class="cp-quiet" data-cp="sample-error" role="status">A sample of the audience could not be drawn just now.</p>
+      <p v-else-if="view && sample.status === 'error' && sample.version === view.version" class="cp-quiet" data-cp="sample-error" role="status">{{ m().aud.sampleError }}</p>
     </template>
   </section>
 </template>

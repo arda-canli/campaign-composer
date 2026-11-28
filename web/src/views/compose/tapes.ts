@@ -1,5 +1,6 @@
 import type { Channel } from '@/api'
 import type { DraftFieldName, RunView } from '@/stores/composeRun'
+import { m } from './messages'
 import type { ProposalView } from './proposal'
 
 export interface TapeField {
@@ -60,7 +61,7 @@ function fromView(view: ProposalView): TapeSet {
 export function tapesOf(run: RunView | null, view: ProposalView | null): Tapes {
   if (run?.proposal) {
     const shown = fromProposal(run)
-    return { ...shown, altLanguage: run.proposal.alt_language === '' ? null : run.proposal.alt_language, label: `v${run.proposal.version}`, channels: run.proposal.channels }
+    return { ...shown, altLanguage: run.proposal.alt_language === '' ? null : run.proposal.alt_language, label: m().tape.version(run.proposal.version), channels: run.proposal.channels }
   }
   const previous = view ? fromView(view) : null
 
@@ -79,12 +80,12 @@ export function tapesOf(run: RunView | null, view: ProposalView | null): Tapes {
       altBody: live('altBody'),
       // The language of the copy being written is not on the stream; the draft before it is what is known.
       altLanguage: view?.altLanguage ?? null,
-      label: `draft ${run.attempt}`,
+      label: m().tape.draft(run.attempt),
       channels: view?.channels ?? null,
     }
   }
 
-  if (view && previous) return { ...previous, altLanguage: view.altLanguage, label: view.source === 'saved' ? `saved v${view.version}` : `v${view.version}`, channels: view.channels }
+  if (view && previous) return { ...previous, altLanguage: view.altLanguage, label: view.source === 'saved' ? m().tape.saved(view.version) : m().tape.version(view.version), channels: view.channels }
 
   if (run) {
     const kept = (name: TapeName): TapeField => {
@@ -101,7 +102,7 @@ export function tapesOf(run: RunView | null, view: ProposalView | null): Tapes {
       altSubject: kept('altSubject'),
       altBody: kept('altBody'),
       altLanguage: null,
-      label: `draft ${run.attempt}`,
+      label: m().tape.draft(run.attempt),
       channels: null,
     }
   }
