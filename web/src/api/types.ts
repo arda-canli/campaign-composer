@@ -371,6 +371,12 @@ export interface SystemStatus {
   checked_at: string
 }
 
+/** GET /v1/session/demo: the demo account, offered only when the api runs with DEMO_SIGNIN_PREFILL. */
+export interface DemoCredentials {
+  username: string
+  password: string
+}
+
 export interface Session {
   username: string
   display_name: string

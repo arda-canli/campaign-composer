@@ -170,7 +170,7 @@ describe('the pinned story follows the scroll (a desktop with room, motion allow
     expect(w.get('.lp-pnl--email').attributes('data-printed')).toBe('yes')
   })
 
-  it('the SMS counter is in step with the print: part way up while it prints, not yet at 116', async () => {
+  it('the SMS counter is in step with the print: part way up while it prints, not yet at 118', async () => {
     const w = await visit()
     await scrollTo(w, 2.0, 3000)
     await scrollTo(w, 2.12, 250)

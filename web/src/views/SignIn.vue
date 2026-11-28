@@ -5,7 +5,7 @@
 // "your session ended" for a visitor sent here by a 401 in the middle of use.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ApiError } from '@/api'
+import { ApiError, getDemoCredentials } from '@/api'
 import { safeNext } from '@/auth/next'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
@@ -44,6 +44,8 @@ const expired = computed(() => route.query.reason === 'expired')
 
 const usernameField = useTemplateRef<InstanceType<typeof DpField>>('usernameField')
 const passwordField = useTemplateRef<InstanceType<typeof DpField>>('passwordField')
+const submitButton = useTemplateRef<InstanceType<typeof DpButton>>('submitButton')
+const demoFilled = ref(false)
 
 function focusIn(field: typeof usernameField) {
   const input = (field.value?.$el as HTMLElement | undefined)?.querySelector('input')
@@ -81,8 +83,24 @@ onBeforeUnmount(() => clearTimeout(timer))
 onMounted(async () => {
   // A known "out" costs no request; "unknown" (a first visit, or an unreachable server) asks once.
   if (session.status === 'unknown') await session.whoami()
-  if (session.status === 'in') await router.replace(target.value)
+  if (session.status === 'in') {
+    await router.replace(target.value)
+    return
+  }
+  await prefillDemo()
 })
+
+// The demo stack offers its account; anywhere else the answer is null and nothing changes. What the
+// visitor typed while the answer was on its way wins: it is filled only into a form still empty.
+async function prefillDemo() {
+  const demo = await getDemoCredentials()
+  if (!demo || username.value !== '' || password.value !== '') return
+  username.value = demo.username
+  password.value = demo.password
+  demoFilled.value = true
+  await nextTick()
+  ;(submitButton.value?.$el as HTMLElement | undefined)?.focus()
+}
 
 // --- submit --------------------------------------------------------------------------------------
 async function submit() {
@@ -186,8 +204,9 @@ async function explain(e: unknown) {
             :error="missing === 'password' && password === '' ? m().needPassword : undefined"
             :help="m().help"
           />
-          <DpButton type="submit" variant="primary" block :loading="pending" :disabled="locked">{{ m().signIn }}<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></DpButton>
+          <DpButton ref="submitButton" type="submit" variant="primary" block :loading="pending" :disabled="locked">{{ m().signIn }}<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></DpButton>
         </form>
+        <p v-if="demoFilled" class="si-note" role="status" data-testid="demo-note">{{ m().demoFilled }}</p>
         <p class="si-note">{{ m().note }}</p>
       </div>
     </section>

@@ -398,7 +398,8 @@ describe('a visitor who is already signed in', () => {
 
   it('does not ask the server when the store already knows nobody is signed in (the 401 redirect case)', async () => {
     const { w, backend } = await open('/signin?reason=expired', { before: ({ session }) => session.clear() })
-    expect(backend.asked).toEqual([])
+    // The only request is the one for the demo account; the session is not asked.
+    expect(backend.asked).toEqual(['GET /v1/session/demo'])
     expect(w.find('form').exists()).toBe(true)
   })
 })
@@ -432,5 +433,60 @@ describe('a double submit', () => {
     await signInWith(w, 'elif', 'one')
     await signInWith(w, 'elif', 'two')
     expect(backend.to('/v1/session', 'POST')).toHaveLength(2)
+  })
+})
+
+describe('the pre-filled demo account', () => {
+  const demo = { username: 'zeynep', password: 'demo-pass' }
+  const notFound = () => new Response('404 page not found', { status: 404 })
+
+  it('fills both empty fields, says so, and puts the focus on the sign-in button', async () => {
+    const { w } = await open('/signin', { handlers: { 'GET /v1/session/demo': () => demo } })
+    expect(username(w).element.value).toBe('zeynep')
+    expect(password(w).element.value).toBe('demo-pass')
+    expect(w.get('[data-testid="demo-note"]').text()).toBe('The demo account is filled in for you.')
+    expect(document.activeElement).toBe(submitButton(w).element)
+  })
+
+  it('asks once, and signing in with the filled fields posts them', async () => {
+    const { w, backend } = await open('/signin', { handlers: { 'GET /v1/session/demo': () => demo } })
+    expect(backend.to('/v1/session/demo')).toHaveLength(1)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodyOf(backend, 'POST /v1/session')).toEqual(demo)
+  })
+
+  it('leaves the form empty and shows no note on a 404', async () => {
+    const { w } = await open('/signin', { handlers: { 'GET /v1/session/demo': notFound } })
+    expect(username(w).element.value).toBe('')
+    expect(password(w).element.value).toBe('')
+    expect(w.find('[data-testid="demo-note"]').exists()).toBe(false)
+  })
+
+  it('leaves the form empty when the call fails outright', async () => {
+    const { w } = await open('/signin', { handlers: { 'GET /v1/session/demo': () => { throw new Error('offline') } } })
+    expect(username(w).element.value).toBe('')
+    expect(w.find('[data-testid="demo-note"]').exists()).toBe(false)
+  })
+
+  it('does not overwrite what was typed before the answer arrived (either field)', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { w } = await open('/signin', {
+      handlers: { 'GET /v1/session/demo': async () => { await gate; return demo } },
+    })
+    await username(w).setValue('mert')
+    release()
+    await flushPromises()
+    expect(username(w).element.value).toBe('mert')
+    expect(password(w).element.value).toBe('')
+    expect(w.find('[data-testid="demo-note"]').exists()).toBe(false)
+  })
+
+  it('does not ask a visitor who is already signed in', async () => {
+    const { backend } = await open('/signin', {
+      handlers: { 'GET /v1/session/demo': () => demo, 'GET /v1/session': () => ELIF },
+    })
+    expect(backend.to('/v1/session/demo')).toHaveLength(0)
   })
 })

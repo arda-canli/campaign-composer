@@ -73,9 +73,9 @@ describe('the send numbers add up', () => {
 
 describe('the copy is within its limits, counted after personalisation (C1)', () => {
   const c = EXAMPLE.copy
-  it('the SMS is 116 characters for Elif, and its worst case 121, for the longest name', () => {
+  it('the SMS is 118 characters for Zeynep, and its worst case 121, for the longest name', () => {
     expect(counterGSM(renderTemplate(c.sms, NAME)).chars).toBe(c.smsChars)
-    expect(c.smsChars).toBe(116)
+    expect(c.smsChars).toBe(118)
     expect(counterGSM(renderTemplate(c.sms, { first_name: c.longestName })).chars).toBe(c.smsWorst)
     expect(c.smsWorst).toBe(121)
     expect(c.smsWorst).toBeLessThanOrEqual(160)
@@ -89,9 +89,9 @@ describe('the copy is within its limits, counted after personalisation (C1)', ()
     expect(c.smsParts).toBe(2)
   })
 
-  it('the subject is 48 characters for Elif, within 80', () => {
+  it('the subject is 50 characters for Zeynep, within 80', () => {
     expect(counterGSM(renderTemplate(c.subject, NAME)).chars).toBe(c.subjectChars)
-    expect(c.subjectChars).toBe(48)
+    expect(c.subjectChars).toBe(50)
     expect(c.subjectChars).toBeLessThanOrEqual(80)
   })
 

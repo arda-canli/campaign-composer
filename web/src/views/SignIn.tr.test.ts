@@ -118,3 +118,11 @@ describe('SignIn in Turkish', () => {
     expect(w.get('blockquote small').attributes('lang')).toBe('en')
   })
 })
+
+describe('SignIn pre-filled demo account in Turkish', () => {
+  it('says so in Turkish', async () => {
+    const w = await open('/signin', { 'GET /v1/session/demo': () => ({ username: 'zeynep', password: 'p' }) })
+    expect(w.get('[data-testid="demo-note"]').text()).toBe('Demo hesabı sizin için dolduruldu.')
+    expect(englishLeftovers(w.get('[data-testid="demo-note"]').text())).toEqual([])
+  })
+})

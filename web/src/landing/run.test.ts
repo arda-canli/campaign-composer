@@ -10,7 +10,7 @@ import { EMAIL_HEAD, EMAIL_LABEL, EMAIL_PAPER, emailTape, idleSend, SEND_SECONDS
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-describe('the SMS tape (counts 116 as it prints)', () => {
+describe('the SMS tape (counts 118 as it prints)', () => {
   const plan = smsTape()
   const PER = 0.17
 
@@ -28,7 +28,7 @@ describe('the SMS tape (counts 116 as it prints)', () => {
 
   it('the head counts nothing, so the first characters come with the first row of text', () => {
     expect(tapeAt(plan, PER, 0).chars).toBe(0)
-    expect(tapeAt(plan, PER, PER).chars).toBe(Array.from('Selam Elif,').length)
+    expect(tapeAt(plan, PER, PER).chars).toBe(Array.from('Selam Zeynep,').length)
   })
 
   it('the printed length never goes down as time passes, and never beyond the paper', () => {
@@ -45,13 +45,13 @@ describe('the SMS tape (counts 116 as it prints)', () => {
   })
 
   it('a soft wrap between two counted rows is one character, the space the SMS has there', () => {
-    // 5 rows of text: their characters plus 4 spaces are the 116 of the rendered SMS.
+    // 5 rows of text: their characters plus 4 spaces are the 118 of the rendered SMS.
     const rows = plan.lines.filter((l) => l.kind === 'row')
     expect(rows.reduce((n, l) => n + l.chars, 0) + (rows.length - 1)).toBe(EXAMPLE.copy.smsChars)
   })
 })
 
-describe('the email tape (counts only the subject, 48)', () => {
+describe('the email tape (counts only the subject, 50)', () => {
   const plan = emailTape()
 
   it('prints the subject, then the body, and the counter stops at the subject\'s length', () => {
@@ -67,7 +67,7 @@ describe('the email tape (counts only the subject, 48)', () => {
   })
 
   it('is the paper a DpTape shows for the same text: one line per row of its markup, in the same order', async () => {
-    const w = mount(DpTape, { props: { mode: 'replay', text: EMAIL_PAPER, head: EMAIL_HEAD, label: EMAIL_LABEL, vars: { first_name: 'Elif' } } })
+    const w = mount(DpTape, { props: { mode: 'replay', text: EMAIL_PAPER, head: EMAIL_HEAD, label: EMAIL_LABEL, vars: { first_name: 'Zeynep' } } })
     const printed = w.findAll('.dp-receipt__paper > .dp-receipt__row')
     expect(printed.map((r) => r.classes().includes('dp-receipt__cut') ? 'cut' : r.classes().includes('dp-receipt__lab') ? 'label' : r.classes().includes('dp-receipt__head') ? 'head' : 'row')).toEqual(plan.lines.map((l) => l.kind))
     w.unmount()
