@@ -162,14 +162,14 @@ func TestMigrations_DownFromTheAttemptsRemovesTheTableAndTheColumns(t *testing.T
 		t.Fatalf("before going down: attempts table = %v, new columns = %d (err %v); want present, 2", attempts, columns, err)
 	}
 
-	// The attempts' is no longer the newest migration (the schedule's is, and
-	// it is tested on its own), so go down past both.
+	// The attempts' is no longer the newest migration (the schedule's and the
+	// languages' are, and are tested on their own), so go down past all three.
 	results, err := provider.DownTo(t.Context(), 7)
 	if err != nil {
 		t.Fatalf("DownTo: %v", err)
 	}
-	if n := len(results); n != 2 || results[n-1].Source.Version != 8 {
-		t.Errorf("DownTo(7) rolled back %d migrations, want 2 ending with 8 (the attempts')", n)
+	if n := len(results); n != 3 || results[n-1].Source.Version != 8 {
+		t.Errorf("DownTo(7) rolled back %d migrations, want 3 ending with 8 (the attempts')", n)
 	}
 
 	if err := pool.QueryRow(t.Context(), probe).Scan(&attempts, &columns, &conversations, &messages); err != nil {

@@ -63,12 +63,14 @@ func TestMigrations_DownFromTheScheduleTurnsScheduledCampaignsBackIntoDrafts(t *
 		t.Fatal(err)
 	}
 
-	res, err := provider.Down(t.Context())
+	// The schedule's is no longer the newest migration (the languages' is),
+	// so go down past both.
+	results, err := provider.DownTo(t.Context(), 8)
 	if err != nil {
-		t.Fatalf("Down: %v", err)
+		t.Fatalf("DownTo: %v", err)
 	}
-	if res.Source.Version != 9 {
-		t.Errorf("Down rolled back migration %d, want 9 (the schedule's)", res.Source.Version)
+	if n := len(results); n != 2 || results[n-1].Source.Version != 9 {
+		t.Errorf("DownTo(8) rolled back %d migrations, want 2 ending with 9 (the schedule's)", n)
 	}
 	var status string
 	if err := pool.QueryRow(t.Context(), `SELECT status FROM campaigns WHERE id = $1`, id).Scan(&status); err != nil || status != "draft" {

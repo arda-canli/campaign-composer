@@ -28,6 +28,14 @@ type Campaign struct {
 	EmailSubject string
 	EmailBody    string
 
+	// Language is the language the primary copy is written in ("tr" or "en"),
+	// or "" when unknown (a campaign from before languages were recorded).
+	Language string
+	// AltCopy is the optional copy in the other language, nil when there is
+	// none. It never enables a channel: EnabledChannels looks at the primary
+	// copy only.
+	AltCopy *AltCopy
+
 	// Audience is the last count shown to the marketer, nil until counted.
 	Audience *Audience
 
@@ -110,6 +118,19 @@ type Audience struct {
 	// nil for an audience stored before the CRM counted them: unknown is not
 	// zero, and a reader sizing an SMS assumes the safer UCS-2.
 	NonGSMNames *ChannelInts `json:"non_gsm_names"`
+	// Languages splits the consented audience by language, as the CRM counted
+	// it. It is nil, and "null" on the wire, for an audience stored before the
+	// CRM reported it (or counted by a CRM that did not send it): unknown is
+	// not "nobody speaks anything", and a reader must not treat it as empty.
+	Languages []LanguageCount `json:"languages"`
+}
+
+// LanguageCount is one language's share of an audience.
+type LanguageCount struct {
+	Language string `json:"language"`
+	Total    int    `json:"total"`
+	SMS      int    `json:"sms"`
+	Email    int    `json:"email"`
 }
 
 // ChannelInts holds one number per channel.
@@ -151,7 +172,11 @@ type Draft struct {
 	SMSBody         string
 	EmailSubject    string
 	EmailBody       string
-	Audience        *Audience
+	// Language and AltCopy are as on Campaign. Like the other copy fields they
+	// are replaced as a whole: a nil AltCopy clears a stored one.
+	Language string
+	AltCopy  *AltCopy
+	Audience *Audience
 	// Brief, when set, replaces the campaign's brief. It applies only while
 	// Claude has not drafted from it (the campaign has no conversation).
 	Brief *string

@@ -162,3 +162,73 @@ func checkField(field, text string, limit int, vars map[string]Var, worst MaxLen
 	}
 	return []Issue{{Field: field, Code: code, Message: message, Limit: limit, Actual: n}}
 }
+
+// Codes and field names for the alternate-language copy (D-024).
+const (
+	// CodeCopyMismatch marks copy that does not fit the channels: a channel in
+	// use without its text, or text for a channel that is not in use.
+	CodeCopyMismatch = "copy_mismatch"
+	// CodeInvalid marks a value outside its allowed set.
+	CodeInvalid = "invalid"
+
+	FieldAltLanguage     = "alt_language"
+	FieldAltSMSBody      = "alt_sms_body"
+	FieldAltEmailSubject = "alt_email_subject"
+	FieldAltEmailBody    = "alt_email_body"
+)
+
+// Alt is a campaign's copy in the other language.
+type Alt struct {
+	Language     string
+	SMSBody      string
+	EmailSubject string
+	EmailBody    string
+}
+
+// ValidateAlt checks the alternate-language copy the way the primary copy is
+// checked. The alternate must be written for exactly the channels in use
+// (copy_mismatch, as the composer's proposal check reports for the primary),
+// and each text passes the same length and variable rules as ValidateChannels,
+// sized with the audience's longest first names. Its language must be tr or en
+// and, once the primary's is known, differ from it. An alternate with every
+// field empty is no alternate and has no issues; whether one is required is the
+// caller's decision.
+//
+// The copy-mismatch rule is replicated from composer/proposal (which imports
+// content, so it cannot be shared the other way round without a cycle); a
+// parity test in that package pins the two.
+func ValidateAlt(a Alt, primaryLanguage string, vars map[string]Var, lim Limits, sms, email bool, smsMax, emailMax int) []Issue {
+	if a == (Alt{}) {
+		return nil
+	}
+	var issues []Issue
+	switch {
+	case a.Language != "tr" && a.Language != "en":
+		issues = append(issues, Issue{Field: FieldAltLanguage, Code: CodeInvalid, Message: `alt language must be "tr" or "en"`})
+	case a.Language == primaryLanguage:
+		issues = append(issues, Issue{Field: FieldAltLanguage, Code: CodeInvalid, Message: "alt language must differ from the language of the main copy"})
+	}
+
+	fields := []struct {
+		name, text, what string
+		selected         bool
+		limit            int
+		worst            MaxLens
+	}{
+		{FieldAltSMSBody, a.SMSBody, "the SMS text", sms, lim.SMSBody, MaxLens{VarFirstName: smsMax}},
+		{FieldAltEmailSubject, a.EmailSubject, "the email subject", email, lim.EmailSubject, MaxLens{VarFirstName: emailMax}},
+		{FieldAltEmailBody, a.EmailBody, "the email body", email, lim.EmailBody, MaxLens{VarFirstName: emailMax}},
+	}
+	for _, f := range fields {
+		empty := strings.TrimSpace(f.text) == ""
+		switch {
+		case f.selected && empty:
+			issues = append(issues, Issue{Field: f.name, Code: CodeCopyMismatch, Message: fmt.Sprintf("%s is empty but its channel is in use; write %s", f.name, f.what)})
+		case !f.selected && !empty:
+			issues = append(issues, Issue{Field: f.name, Code: CodeCopyMismatch, Message: f.name + " must be empty because its channel is not in use"})
+		case f.selected:
+			issues = append(issues, checkField(f.name, f.text, f.limit, vars, f.worst)...)
+		}
+	}
+	return issues
+}

@@ -600,3 +600,36 @@ func TestApprove_StoresTheNonGSMNamesAsCounted(t *testing.T) {
 		})
 	}
 }
+
+// The audience that is stored is the one counted at approval, languages
+// included; a CRM that does not report them leaves them unknown (null).
+func TestApprove_StoresTheLanguagesAsCounted(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		got  []crmclient.LanguageCount
+		want []domain.LanguageCount
+	}{
+		{"counted", []crmclient.LanguageCount{{Language: "tr", Total: 80, SMS: 70, Email: 60}, {Language: "en", Total: 20, SMS: 10, Email: 30}},
+			[]domain.LanguageCount{{Language: "tr", Total: 80, SMS: 70, Email: 60}, {Language: "en", Total: 20, SMS: 10, Email: 30}}},
+		{"unknown", nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.crm.count.Languages = tt.got
+			svc := f.service(t)
+			draft := f.draft(t, 1, draftSpec{})
+
+			got, err := svc.Approve(t.Context(), draft.ID, marketer, draft.Version, nil)
+
+			if err != nil {
+				t.Fatalf("Approve: %v", err)
+			}
+			if diff := cmp.Diff(tt.want, got.Audience.Languages); diff != "" {
+				t.Errorf("returned audience.Languages (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tt.want, f.campaign(t, draft.ID).Audience.Languages); diff != "" {
+				t.Errorf("stored audience.Languages (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
