@@ -9,6 +9,7 @@ import { DpSignature, DpStamp, DpVar } from '@/components/ds'
 import { ease } from '@/motion/ease'
 import { format } from '@/motion'
 import { EXAMPLE } from './example'
+import { m } from './messages'
 import { stopwatch } from './stopwatch'
 
 const props = defineProps<{ armed: boolean; settled: boolean }>()
@@ -85,39 +86,39 @@ onBeforeUnmount(() => {
 
 const log = computed(() =>
   phase.value === 'signed'
-    ? { time: EXAMPLE.run.approvedAt, text: `campaign approved by ${who.name} · ${n(EXAMPLE.messages)} messages queued`, human: true }
-    : { time: EXAMPLE.run.proofReadyAt, text: 'proof ready · waiting for a signature', human: false },
+    ? { time: EXAMPLE.run.approvedAt, text: m().sign.approved(who.name, EXAMPLE.messages), human: true }
+    : { time: EXAMPLE.run.proofReadyAt, text: m().sign.proofReady, human: false },
 )
 </script>
 
 <template>
   <article id="s4" class="lp-scene lp-s4" data-scene="4" aria-labelledby="h-s4" :data-signed="phase === 'idle' ? 'no' : 'yes'">
     <div class="lp-cap lp-s4__cap">
-      <p class="dp-eyebrow"><span class="lp-no">04</span>Approve</p>
-      <h2 id="h-s4" class="lp-h2">Claude drafts. A person decides.</h2>
-      <p class="lp-lede">Nothing is queued until a marketer signs the proof. It shows what goes out, to whom, and how long each message is once the names are filled in. Edits pass the same checks before the signature counts.</p>
-      <ol class="dp-log lp-s4__log" aria-label="Approval" aria-live="polite">
+      <p class="dp-eyebrow"><span class="lp-no">04</span>{{ m().sign.eyebrow }}</p>
+      <h2 id="h-s4" class="lp-h2">{{ m().sign.title }}</h2>
+      <p class="lp-lede">{{ m().sign.lede }}</p>
+      <ol class="dp-log lp-s4__log" :aria-label="m().sign.logLabel" aria-live="polite">
         <li class="dp-log__item" :class="{ 'dp-log__item--human': log.human, 'dp-log__item--new': log.human && !settled }"><time>{{ log.time }}</time><span>{{ log.text }}</span></li>
       </ol>
     </div>
     <div class="lp-s4__sheet dp-cq">
-      <article class="dp-signoff" aria-label="Proof sign-off">
-        <header class="dp-signoff__head"><span>Proof sign-off · <span lang="tr">Sepet hatırlatma · %30</span></span><span>{{ EXAMPLE.label }}</span></header>
+      <article class="dp-signoff" :aria-label="m().sign.sheetLabel">
+        <header class="dp-signoff__head"><span>{{ m().sign.sheetHead }}<span lang="tr">Sepet hatırlatma · %30</span></span><span>{{ m().exampleLabel }}</span></header>
         <dl class="dp-signoff__rows">
-          <div class="dp-signoff__row"><dt>Audience</dt><dd>{{ n(a.people) }} people<small>Rule checked, compiled to parameterised SQL</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
-          <div class="dp-signoff__row"><dt>SMS</dt><dd>{{ n(a.sms) }} recipients · {{ c.smsChars }} / 160<small>Worst case {{ c.smsWorst }} ({{ c.longestName }}) · UCS-2 · {{ c.smsParts }} parts</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
-          <div class="dp-signoff__row"><dt>Email</dt><dd>{{ n(a.email) }} recipients · subject {{ c.subjectChars }} / 80</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
-          <div class="dp-signoff__row"><dt>Variables</dt><dd><DpVar name="first_name" /> only</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
-          <div class="dp-signoff__row"><dt>Consent</dt><dd>Re-checked right before each send</dd><span class="dp-check" role="img" aria-label="checked"></span></div>
-          <div class="dp-signoff__row"><dt>Pacing</dt><dd>SMS {{ n(a.sms) }} at {{ EXAMPLE.rate }}/s ≈ {{ seconds(a.sms) }} s<small>Email {{ n(a.email) }} at {{ EXAMPLE.rate }}/s ≈ {{ seconds(a.email) }} s</small></dd><span class="dp-check" role="img" aria-label="checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.audience }}</dt><dd>{{ m().sign.people(n(a.people)) }}<small>{{ m().sign.ruleChecked }}</small></dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.sms }}</dt><dd>{{ m().sign.recipients(n(a.sms)) }} · {{ c.smsChars }} / 160<small>{{ m().sign.worst(c.smsWorst, c.longestName, c.smsParts) }}</small></dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.email }}</dt><dd>{{ m().sign.recipients(n(a.email)) }} · {{ m().sign.subjectLine(c.subjectChars) }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.variables }}</dt><dd><DpVar name="first_name" />{{ m().sign.only }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.consent }}</dt><dd>{{ m().sign.consentBody }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.pacing }}</dt><dd>{{ m().sign.pacingSms(n(a.sms), EXAMPLE.rate, seconds(a.sms)) }}<small>{{ m().sign.pacingEmail(n(a.email), EXAMPLE.rate, seconds(a.email)) }}</small></dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
         </dl>
         <div class="dp-signoff__foot">
           <div class="dp-signoff__sign">
             <div class="dp-signoff__line"><DpSignature :key="key" ref="sig" /></div>
-            <p class="dp-signoff__name">{{ who.name }} · {{ who.role }} · {{ minute }}</p>
+            <p class="dp-signoff__name">{{ who.name }} · {{ m().marketerRole }} · {{ minute }}</p>
           </div>
           <div class="dp-signoff__slot" data-label="stamp">
-            <DpStamp :key="key" ref="stamp" text="Approved" :detail="`${who.name} · ${minute}`" :label="`Approved by ${who.name} at ${minute}`" :stamped="settled" />
+            <DpStamp :key="key" ref="stamp" :text="m().sign.stamp" :detail="`${who.name} · ${minute}`" :label="m().sign.stampLabel(who.name, minute)" :stamped="settled" />
           </div>
         </div>
       </article>

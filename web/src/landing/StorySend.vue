@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { DpCircledZero, DpConveyor, DpFlap, DpTally, type TallyItem } from '@/components/ds'
 import { EXAMPLE } from './example'
+import { m } from './messages'
 import { idleSend, SEND_SECONDS, sendAt } from './run'
 import { stopwatch } from './stopwatch'
 
@@ -66,11 +67,11 @@ onBeforeUnmount(() => clock.stop())
 const tally = computed<TallyItem[]>(() => {
   const t = run.value.tally
   return [
-    { key: 'del', label: 'Delivered', value: t.delivered, tone: 'leaf' },
-    { key: 'und', label: 'Undelivered', value: t.undelivered },
-    { key: 'fail', label: 'Failed', value: t.failed, tone: 'alarm', sub: 'invalid number' },
-    { key: 'retry', label: 'Retried', value: t.retried, tone: 'sms', sub: '429 / 5xx' },
-    { key: 'dup', label: 'Duplicates', value: t.duplicates, tone: 'leaf' },
+    { key: 'del', label: m().send.delivered, value: t.delivered, tone: 'leaf' },
+    { key: 'und', label: m().send.undelivered, value: t.undelivered },
+    { key: 'fail', label: m().send.failed, value: t.failed, tone: 'alarm', sub: m().send.invalidNumber },
+    { key: 'retry', label: m().send.retried, value: t.retried, tone: 'sms', sub: '429 / 5xx' },
+    { key: 'dup', label: m().send.duplicates, value: t.duplicates, tone: 'leaf' },
   ]
 })
 const runSeconds = Math.round(SEND_SECONDS)
@@ -79,17 +80,17 @@ const runSeconds = Math.round(SEND_SECONDS)
 <template>
   <article id="s5" class="lp-scene lp-s5" data-scene="5" aria-labelledby="h-s5" :data-run="phase">
     <div class="lp-cap lp-s5__cap">
-      <p class="dp-eyebrow"><span class="lp-no">05</span>Send</p>
-      <h2 id="h-s5" class="lp-h2">Then it leaves at a steady pulse.</h2>
-      <p class="lp-lede lp-lede--opt">At most {{ EXAMPLE.rate }} messages a second per channel: the pacer aims a little below the cap, so a send that wakes late never pushes a second over it. When the SMS provider answers 429, the whole channel waits out Retry-After, then carries on where it stopped.</p>
+      <p class="dp-eyebrow"><span class="lp-no">05</span>{{ m().send.eyebrow }}</p>
+      <h2 id="h-s5" class="lp-h2">{{ m().send.title }}</h2>
+      <p class="lp-lede lp-lede--opt">{{ m().send.lede(EXAMPLE.rate) }}</p>
     </div>
     <div class="lp-s5__meter">
       <p class="lp-clock">
-        <i class="dp-ico dp-ico--clock dp-ico--sm" aria-hidden="true"></i><DpFlap :value="run.clock" size="sm" ink /><span>send clock · started {{ EXAMPLE.run.startedAt }}</span>
-        <span class="lp-queue">in queue <DpFlap :value="run.queue" size="xs" :duration="0" /></span>
+        <i class="dp-ico dp-ico--clock dp-ico--sm" aria-hidden="true"></i><DpFlap :value="run.clock" size="sm" ink /><span>{{ m().send.clock(EXAMPLE.run.startedAt) }}</span>
+        <span class="lp-queue">{{ m().send.inQueue }} <DpFlap :value="run.queue" size="xs" :duration="0" /></span>
       </p>
       <!-- The numbers change at every frame of the run: a flap that counts toward each new value would never get anywhere, so they cut. -->
-      <DpTally :items="tally" label="SMS outcome" :duration="0">
+      <DpTally :items="tally" :label="m().send.tallyLabel" :duration="0">
         <template #value="{ item }">
           <span v-if="item.key === 'dup'" class="lp-dup"><DpCircledZero :value="item.value" :play="phase === 'done'" size="md" /></span>
           <DpFlap v-else :value="item.value" plain :duration="0" />
@@ -98,26 +99,26 @@ const runSeconds = Math.round(SEND_SECONDS)
     </div>
     <div class="lp-s5__machine dp-cq">
       <div class="lp-belts">
-        <DpConveyor :key="`sms-${belts}`" ref="smsBelt" mode="replay" channel="sms" :total="a.sms" :sent="0" :pause-at="EXAMPLE.run.pauseAt" :pause-for="EXAMPLE.run.pauseFor" :retry-tickets="[{ seq: 21, label: '503 ↻ 2/5' }, { seq: 70, label: '429 ↻ 2/5' }]" caption="queue → sms-service">
+        <DpConveyor :key="`sms-${belts}`" ref="smsBelt" mode="replay" channel="sms" :total="a.sms" :sent="0" :pause-at="EXAMPLE.run.pauseAt" :pause-for="EXAMPLE.run.pauseFor" :retry-tickets="[{ seq: 21, label: '503 ↻ 2/5' }, { seq: 70, label: '429 ↻ 2/5' }]" :caption="m().send.queueSms">
           <p class="dp-conveyor__rate">
             <span class="dp-state" :class="`dp-state--${run.rate.sms.kind}`">{{ run.rate.sms.text }}</span>
-            <span v-show="run.tags.tooMany" class="dp-tag dp-tag--alarm lp-tag">429 · paused {{ EXAMPLE.run.pauseFor }} s</span>
+            <span v-show="run.tags.tooMany" class="dp-tag dp-tag--alarm lp-tag">{{ m().send.pausedTag(EXAMPLE.run.pauseFor) }}</span>
           </p>
         </DpConveyor>
-        <DpConveyor :key="`email-${belts}`" ref="emailBelt" mode="replay" channel="email" :total="a.email" :sent="0" :retry-tickets="[{ seq: 24, label: '503 ↻ 2/5' }]" caption="queue → email-service">
+        <DpConveyor :key="`email-${belts}`" ref="emailBelt" mode="replay" channel="email" :total="a.email" :sent="0" :retry-tickets="[{ seq: 24, label: '503 ↻ 2/5' }]" :caption="m().send.queueEmail">
           <p class="dp-conveyor__rate">
             <span class="dp-state" :class="`dp-state--${run.rate.email.kind}`">{{ run.rate.email.text }}</span>
-            <span v-show="run.tags.unavailable" class="dp-tag lp-tag">1 retry · 503</span>
+            <span v-show="run.tags.unavailable" class="dp-tag lp-tag">{{ m().send.retryTag }}</span>
           </p>
         </DpConveyor>
       </div>
     </div>
     <div class="lp-s5__foot">
       <div class="lp-s5__note">
-        <p>Each ticket is one send. Its idempotency key is <span class="dp-mono">uuid5(campaign · recipient · channel)</span>, so a retry reuses the key and nobody gets the same message twice.</p>
-        <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" :disabled="phase === 'running'" @click="go"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay the send · about {{ runSeconds }} s</button>
+        <p>{{ m().send.noteA }}<span class="dp-mono">uuid5(campaign · recipient · channel)</span>{{ m().send.noteB }}</p>
+        <button class="dp-btn dp-btn--secondary dp-btn--sm" type="button" :disabled="phase === 'running'" @click="go"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>{{ m().send.replay(runSeconds) }}</button>
       </div>
-      <ol class="dp-log" aria-label="Event log, newest first" aria-live="polite">
+      <ol class="dp-log" :aria-label="m().send.logLabel" aria-live="polite">
         <li v-for="(l, i) in run.log" :key="l.at" class="dp-log__item" :class="[`dp-log__item--${l.kind}`, { 'dp-log__item--new': phase === 'running' && i === 0 && run.log.length > 1 }]"><time>{{ l.at }}</time><span>{{ l.text }}</span></li>
       </ol>
     </div>
