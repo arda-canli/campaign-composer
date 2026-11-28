@@ -29,7 +29,7 @@
 @media (max-width: 760px) { .lp-nav { display: none; } .lp-top > .dp-btn { margin-left: auto; } }
 
 /* ---------- Story type ---------- */
-.lp-hero { margin-top: 14px; font-size: clamp(2.5rem, 5.3vw, 5.1rem); max-width: 11em; }
+.lp-hero { margin-top: 14px; font-size: clamp(2.3rem, 4.1vw, 3.9rem); max-width: 13em; }
 .lp-h2 {
   margin-top: 10px; max-width: 15ch;
   font-family: var(--dp-font-display); font-weight: 600;

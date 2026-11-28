@@ -231,6 +231,8 @@ a:hover { color: var(--dp-ink); }
   font-family: var(--dp-font-display); font-weight: 600;
   font-size: var(--dp-text-hero); line-height: 1.02; letter-spacing: -.02em; text-wrap: balance;
 }
+/* The serif's tall capitals (İ) need air under a mono eyebrow. */
+.dp-eyebrow + :is(h1, h2, .dp-h1, .dp-display, .dp-pagehead__title) { margin-top: 6px; }
 .dp-h1 { font-family: var(--dp-font-display); font-weight: 600; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.05; letter-spacing: -.015em; }
 .dp-h2 { font-family: var(--dp-font-display); font-weight: 600; font-size: var(--dp-text-xl); line-height: 1.15; }
 .dp-h3 { font-family: var(--dp-font-display); font-weight: 600; font-size: 17px; line-height: 1.2; }

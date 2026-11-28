@@ -58,6 +58,8 @@
 }
 .lv-cellbtn:hover { border-color: var(--dp-line-ctl-hover); background: #FFFFFF; }
 .lv-cellbtn .dp-flap { font-size: 22px; }
+/* Longer state names ("teslim edilemedi") wrap inside the cell instead of being clipped. */
+.lv-cellbtn .dp-state { max-width: 100%; white-space: normal; line-height: 1.25; }
 .lv-cellbtn.is-zero .dp-flap { color: var(--dp-ink-3); }
 .lv-rib__bar { grid-column: 2 / -1; }
 @container dp-main (max-width: 760px) {

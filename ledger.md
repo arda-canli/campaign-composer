@@ -184,6 +184,13 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 
 ## Log
 
+- **2026-11-28 — Typography and landing names (D-028, Gate A).** The user: the italic serif and the display face read as "AI slop"; the landing's `{{first_name}}` chips make no sense to a visitor.
+  - **Gate A:** a specimen mock with three directions (`docs/design/type-v3/`, artifact https://claude.ai/artifact/3Unk2J7N6FBoRCUZSN4wFd). The user chose A (Newsreader + Hanken Grotesk, Plex Mono kept) and one **static** marked name.
+  - **TY1:** new faces self-hosted per subset (`styles/faces.css`, latin + latin-ext); every italic and `font-stretch` removed; the marketer's voice is the upright serif with a signal rule. Bricolage, Instrument Sans and Instrument Serif uninstalled.
+  - **LN1:** an opt-in `names` prop on `DpTape` (value in `<mark class="dp-name">`; the app keeps its tokens); the landing's lede, checklist, sign-off row and a caption say it in words.
+  - **Orchestrator fixes from screenshots:** the landing hero was five lines (sized for the condensed face) → three; air between a mono eyebrow and a serif title with a dotted İ; Live state chips ("teslim edilemedi") wrap instead of clipping; one Turkish word ("ad") for the first name.
+  - **Verified on main (exit codes):** web-test 0 (3,295), lint 0, type check 0, build 0; screenshots of the landing scenes and every app screen.
+
 - **2026-11-28 — The UI is Turkish by default with an English switch (D-027).** User request: "make the UI in Turkish… a language option, default Turkish, English with a switch. Implement, validate and commit."
   - **Plan:** `docs/plan/i18n-plan.md` (core API, Turkish conventions, a glossary, file ownership); specs `docs/plan/tasks/I18N-1-foundation.md`, `I18N-areas.md`.
   - **I18N-1 (foundation):** a typed `defineMessages(en, tr)` core with no new dependency, the `TR | EN` switch (shell, sign-in, landing), locale-aware numbers and dates, the shell, ds components and server problem codes in Turkish. `src/test/setup.ts` runs every existing test in `en`; `englishLeftovers` flags English in rendered Turkish.
