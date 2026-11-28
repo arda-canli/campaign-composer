@@ -36,7 +36,53 @@ export interface TicketInfo {
   el: HTMLButtonElement
 }
 
+/** The words the conveyor writes itself. The default is English; a screen passes its own. */
+export interface ConveyorLabels {
+  /** A channel's name inside a sentence (default: the channel id). */
+  channel: (channel: ConveyorChannel) => string
+  /** One ticket's accessible name; `id` is "#0042". */
+  message: (id: string) => string
+  /** A ticket that stands for several messages; both ends are "#0042". */
+  messages: (from: string, to: string) => string
+  held: string
+  sending: string
+  retried: string
+  /** Appended when tickets are clickable. */
+  openInspector: string
+  /** The belt's accessible name. */
+  belt: (channel: string) => string
+  /** A held ticket's tag. */
+  holdTag: string
+  /** A retried ticket's tag in the replay. */
+  retryTag: string
+  /** The jam's tag in the follower, without the wait. */
+  paused: string
+  /** The replay's jam tag, with the wait in seconds. */
+  pausedFor: (seconds: number) => string
+  resumed: string
+}
+
+export const CONVEYOR_LABELS: ConveyorLabels = {
+  channel: (c) => c,
+  message: (id) => 'Message ' + id,
+  messages: (from, to) => 'Messages ' + from + ' to ' + to,
+  held: 'held',
+  sending: 'sending',
+  retried: 'retried',
+  openInspector: 'Open in the inspector',
+  belt: (c) => c + ' sends, newest on the left',
+  holdTag: '429 · hold',
+  retryTag: '503 ↻ retry',
+  paused: 'PAUSED · Retry-After',
+  pausedFor: (s) => 'PAUSED · Retry-After ' + s + 's',
+  resumed: 'RESUMED',
+}
+
+const withLabels = (l: Partial<ConveyorLabels> | undefined): ConveyorLabels => ({ ...CONVEYOR_LABELS, ...l })
+
 export interface ConveyorOptions {
+  /** The words it writes (default English). */
+  labels?: Partial<ConveyorLabels>
   /** Messages on this channel (e.g. 1102). */
   total: number
   /** Messages per second (S1; default 100). */
@@ -75,6 +121,8 @@ export interface ConveyorController {
   finish(): ConveyorController
   /** Make tickets clickable (focusable buttons) and call handler(info, event) on click. */
   onTicketClick(handler: (info: TicketInfo, event: Event) => void): ConveyorController
+  /** Changes the words and relabels what is on the belt. */
+  setLabels(labels: Partial<ConveyorLabels>): void
   /** Stop and remove the belt and listeners. */
   destroy(): void
   state(): ConveyorState
@@ -145,12 +193,13 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
   const channel = (opts.channel || box.getAttribute('data-channel') || 'sms') as ConveyorChannel
   const onTick = callback(opts.onTick)
   const onEvent = callback(opts.onEvent)
-  const jamText = opts.jamText || 'PAUSED · Retry-After ' + pauseFor + 's'
-  const resumeText = opts.resumeText || 'RESUMED'
-  const retries = new Map<number, string>()
+  let words = withLabels(opts.labels)
+  const jamText = (): string => opts.jamText || words.pausedFor(pauseFor)
+  const resumeText = (): string => opts.resumeText || words.resumed
+  const retries = new Map<number, string | undefined>()
   for (const r of opts.retryTickets ?? []) {
-    if (typeof r === 'number') retries.set(r, '503 ↻ retry')
-    else if (r && r.seq != null) retries.set(r.seq, r.label || '503 ↻ retry')
+    if (typeof r === 'number') retries.set(r, undefined)
+    else if (r && r.seq != null) retries.set(r.seq, r.label)
   }
   const maxSeq = Math.ceil(total / per)
   const { hasJam, duration, sentAt, pausedAt } = conveyorTimeline({ total, rate, pauseAt, pauseFor })
@@ -224,9 +273,9 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
     node.held = held
     node.index = idx
     node.id.textContent = id
-    node.tag.textContent = held ? '429 · hold' : retries.get(s) || channel
+    node.tag.textContent = held ? words.holdTag : retries.has(s) ? retries.get(s) || words.retryTag : words.channel(channel)
     node.el.className = 'dp-ticket dp-ticket--' + channel + (retries.has(s) ? ' dp-ticket--retry' : '') + (held ? ' dp-ticket--held' : '')
-    node.el.setAttribute('aria-label', 'Message ' + id + ', ' + channel + (retries.has(s) ? ', retried' : '') + (handlers.length ? '. Open in the inspector' : ''))
+    node.el.setAttribute('aria-label', words.message(id) + ', ' + words.channel(channel) + (retries.has(s) ? ', ' + words.retried : '') + (handlers.length ? '. ' + words.openInspector : ''))
   }
   const paint = (P: number, paused: boolean): void => {
     ensurePool()
@@ -260,7 +309,7 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
       lastPaused = paused
       if (paused) {
         box.setAttribute('data-paused', '')
-        jamEl.textContent = jamText
+        jamEl.textContent = jamText()
         jamEl.classList.remove('is-resumed')
         jamEl.hidden = false
         accent(jamEl, [{ scale: '1.7', rotate: '-9deg' }, { scale: '1', rotate: '0deg' }], { duration: 160, easing: 'cubic-bezier(.34, 1.56, .64, 1)' })
@@ -275,7 +324,7 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
       const resumed = !final && hasJam && time >= jamStart + pauseFor && time < jamStart + pauseFor + 0.7
       if (resumed) {
         if (jamEl.hidden || !jamEl.classList.contains('is-resumed')) {
-          jamEl.textContent = resumeText
+          jamEl.textContent = resumeText()
           jamEl.classList.add('is-resumed')
           jamEl.hidden = false
         }
@@ -400,12 +449,18 @@ export function conveyor(track: HTMLElement, opts: ConveyorOptions): ConveyorCon
       if (typeof handler === 'function') handlers.push(handler)
       belt.removeAttribute('aria-hidden')
       belt.setAttribute('role', 'group')
-      belt.setAttribute('aria-label', channel + ' sends, newest on the left')
+      belt.setAttribute('aria-label', words.belt(words.channel(channel)))
       for (const b of pool) {
         b.el.tabIndex = 0
         if (b.seq > 0) label(b, b.seq, b.held)
       }
       return ctl
+    },
+    setLabels(next) {
+      words = withLabels(next)
+      if (belt.getAttribute('role') === 'group') belt.setAttribute('aria-label', words.belt(words.channel(channel)))
+      for (const b of pool) if (b.seq > 0) label(b, b.seq, b.held)
+      if (!jamEl.hidden) jamEl.textContent = jamEl.classList.contains('is-resumed') ? resumeText() : jamText()
     },
     destroy() {
       ctl.stop()
@@ -452,6 +507,8 @@ export interface ConveyorFollowState {
 }
 
 export interface ConveyorFollowOptions {
+  /** The words it writes (default English). */
+  labels?: Partial<ConveyorLabels>
   /** Default: data-channel on the .dp-conveyor, else 'sms'. */
   channel?: ConveyorChannel
   /** The paced rate: labels the gate and sizes a ticket (default 100 a second). */
@@ -486,6 +543,8 @@ export interface ConveyorFollower {
   update(state: ConveyorFollowState, opts?: { instant?: boolean }): void
   /** Make tickets clickable (focusable buttons) and call handler(info, event) on click. */
   onTicketClick(handler: (info: FollowTicketInfo, event: Event) => void): ConveyorFollower
+  /** Changes the words and relabels the belt, its tickets and the jam tag showing now. */
+  setLabels(labels: Partial<ConveyorLabels>): void
   /** The count on the belt now: a whole number, never above the latest sent. */
   shown(): number
   state(): 'running' | 'paused' | 'done' | 'destroyed'
@@ -523,7 +582,7 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
   const channel = (opts.channel || box.getAttribute('data-channel') || 'sms') as ConveyorChannel
   const onTick = callback(opts.onTick)
   const onEvent = callback(opts.onEvent)
-  const defaultJam = 'PAUSED · Retry-After'
+  let words = withLabels(opts.labels)
   const resumedFor = 700
 
   track.classList.add('dp-conveyor__track')
@@ -559,7 +618,7 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
   let paused = false
   let finished = false
   let destroyed = false
-  let jamText = defaultJam
+  let jamText: string | undefined
   let resumeUntil = 0
   let lastTick = -1
   let raf = 0
@@ -595,8 +654,8 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
     }
   }
   const describe = (node: FollowTicket): string => {
-    const range = node.from === node.to ? 'Message #' + pad(node.to, 4) : 'Messages #' + pad(node.from, 4) + ' to #' + pad(node.to, 4)
-    return range + ', ' + channel + (node.state === 'held' ? ', held' : node.state === 'sending' ? ', sending' : '') + (handlers.length ? '. Open in the inspector' : '')
+    const range = node.from === node.to ? words.message('#' + pad(node.to, 4)) : words.messages('#' + pad(node.from, 4), '#' + pad(node.to, 4))
+    return range + ', ' + words.channel(channel) + (node.state === 'held' ? ', ' + words.held : node.state === 'sending' ? ', ' + words.sending : '') + (handlers.length ? '. ' + words.openInspector : '')
   }
   const label = (node: FollowTicket, seq: number, whole: number): void => {
     const complete = edge(seq) <= whole
@@ -609,7 +668,7 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
     node.from = from
     node.to = to
     node.id.textContent = '#' + pad(to, 4)
-    node.tag.textContent = state === 'held' ? '429 · hold' : channel
+    node.tag.textContent = state === 'held' ? words.holdTag : words.channel(channel)
     node.el.className = 'dp-ticket dp-ticket--' + channel + (state === 'held' ? ' dp-ticket--held' : '')
     node.el.dataset.seq = String(seq)
     node.el.dataset.from = String(from)
@@ -659,7 +718,7 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
   }
   const enterJam = (animate: boolean): void => {
     box.setAttribute('data-paused', '')
-    jamEl.textContent = jamText
+    jamEl.textContent = jamText ?? words.paused
     jamEl.classList.remove('is-resumed')
     jamEl.hidden = false
     resumeUntil = 0
@@ -676,7 +735,7 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
   }
   const leaveJam = (): void => {
     box.removeAttribute('data-paused')
-    jamEl.textContent = 'RESUMED'
+    jamEl.textContent = words.resumed
     jamEl.classList.add('is-resumed')
     jamEl.hidden = false
     resumeUntil = now() + resumedFor
@@ -755,9 +814,9 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
       finished = !!next.done
       if (finished) shown = sent
       paused = !!next.paused && !finished
-      jamText = next.pauseText ?? defaultJam
+      jamText = next.pauseText
       if (paused && !wasPaused) enterJam(!instant)
-      else if (paused && jamEl.textContent !== jamText) jamEl.textContent = jamText
+      else if (paused && jamEl.textContent !== (jamText ?? words.paused)) jamEl.textContent = jamText ?? words.paused
       else if (!paused && wasPaused) {
         if (finished) clearJam()
         else {
@@ -776,7 +835,7 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
       if (typeof handler === 'function') handlers.push(handler)
       belt.removeAttribute('aria-hidden')
       belt.setAttribute('role', 'group')
-      belt.setAttribute('aria-label', channel + ' sends, newest on the left')
+      belt.setAttribute('aria-label', words.belt(words.channel(channel)))
       for (const node of pool) {
         node.el.tabIndex = 0
         if (node.seq > 0) node.el.setAttribute('aria-label', describe(node))
@@ -785,6 +844,16 @@ export function conveyorFollow(track: HTMLElement, opts: ConveyorFollowOptions =
     },
     shown: () => Math.floor(shown),
     state: () => (destroyed ? 'destroyed' : finished ? 'done' : paused ? 'paused' : 'running'),
+    setLabels(next) {
+      words = withLabels(next)
+      if (belt.getAttribute('role') === 'group') belt.setAttribute('aria-label', words.belt(words.channel(channel)))
+      for (const node of pool) {
+        if (node.seq <= 0) continue
+        node.el.setAttribute('aria-label', describe(node))
+        node.tag.textContent = node.state === 'held' ? words.holdTag : words.channel(channel)
+      }
+      if (!jamEl.hidden) jamEl.textContent = jamEl.classList.contains('is-resumed') ? words.resumed : (jamText ?? words.paused)
+    },
     destroy() {
       destroyed = true
       if (raf) cancelFrame(raf)

@@ -1,3 +1,4 @@
+import { m } from './messages'
 import { toast, type ToastHandle, type ToastOptions } from '@/motion'
 
 export interface ToastAction {
@@ -17,7 +18,7 @@ export interface ShowToastOptions extends ToastOptions {
 export function useToast() {
   function show(text: string, options: ShowToastOptions = {}): ToastHandle {
     const { action, ...rest } = options
-    const handle = toast(text, rest)
+    const handle = toast(text, { dismissLabel: m().dismiss, ...rest })
     if (action && handle.el) {
       const button = document.createElement('button')
       button.type = 'button'

@@ -7,7 +7,8 @@
 //    are drawn finished, and play() runs them again.
 // The rows are drawn by the motion module inside the empty <ol>, so Vue never patches them.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
-import { slip, slipFollow, type SlipFollower, type SlipOptions, type SlipPhase, type SlipRow, type SlipStep } from '@/motion'
+import { locale } from '@/i18n'
+import { slip, slipFollow, type SlipFollower, type SlipLabels, type SlipOptions, type SlipPhase, type SlipRow, type SlipStep } from '@/motion'
 import { m } from './messages'
 import { cancelMotion, useAlive } from './motion'
 
@@ -36,14 +37,20 @@ const emit = defineEmits<{
 
 const list = useTemplateRef<HTMLElement>('list')
 const alive = useAlive()
+
+const words = (): SlipLabels => {
+  const { done, failed, waiting, running } = m().slip
+  return { done, failed, waiting, running }
+}
 let follower: SlipFollower | null = null
 
 // A replay shows each row's final state: a row that is still pending or running has none yet.
 const toStep = (r: SlipRow): SlipStep => ({ tool: r.tool, label: r.label, state: r.state === 'error' ? 'error' : 'done', ...(r.ms != null && { ms: r.ms }), ...(r.stamp && { stamp: r.stamp }) })
-const atRest = () => void slip(list.value, props.steps.map(toStep), { instant: true })
+const atRest = () => void slip(list.value, props.steps.map(toStep), { instant: true, labels: words() })
 
 async function play(): Promise<boolean> {
   const ok = await slip(list.value, props.steps.map(toStep), {
+    labels: words(),
     ...props.options,
     // A cancelled replay reports nothing more, and neither does one whose screen has gone.
     onStep: (i, phase) => {
@@ -60,7 +67,7 @@ onMounted(() => {
     atRest()
     if (props.autoplay) void play()
   } else {
-    follower = slipFollow(list.value)
+    follower = slipFollow(list.value, { labels: words() })
     follower.sync(props.steps, { instant: true })
   }
 })
@@ -73,6 +80,15 @@ watch(
     else follower?.sync(steps)
   },
   { deep: true },
+)
+
+// A switch of language rewrites the words on the rows that are there.
+watch(
+  () => locale(),
+  () => {
+    if (props.mode === 'replay') atRest()
+    else follower?.setLabels(words())
+  },
 )
 
 onBeforeUnmount(() => {

@@ -3,7 +3,16 @@ import { ease } from './ease'
 import { claim, done, tween, wait, type Job } from './job'
 import { reduced } from './reduced'
 
+/** The remove button's accessible names; the argument is the chip's text. Default English. */
+export interface ChipLabels {
+  remove: (rule: string) => string
+  restore: (rule: string) => string
+}
+
+const CHIP_LABELS: ChipLabels = { remove: (t) => 'Remove rule: ' + t, restore: (t) => 'Add rule back: ' + t }
+
 export interface PunchOptions {
+  labels?: ChipLabels
   /** Seconds before the punch. */
   delay?: number
   /** Jump to the punched state. */
@@ -11,6 +20,7 @@ export interface PunchOptions {
 }
 
 export interface UnpunchOptions {
+  labels?: ChipLabels
   /** Also collapse the die and remove it from the DOM. */
   remove?: boolean
   /** Skip the animation. */
@@ -31,9 +41,9 @@ function chipText(chip: HTMLElement): string {
   return (t ? t.textContent : chip.textContent)?.trim() ?? ''
 }
 
-function chipLabel(chip: HTMLElement, inPlay: boolean): void {
+function chipLabel(chip: HTMLElement, inPlay: boolean, labels: ChipLabels = CHIP_LABELS): void {
   const x = chip.querySelector('.dp-chip__x')
-  if (x) x.setAttribute('aria-label', (inPlay ? 'Remove rule: ' : 'Add rule back: ') + chipText(chip))
+  if (x) x.setAttribute('aria-label', (inPlay ? labels.remove : labels.restore)(chipText(chip)))
 }
 
 function place(el: HTMLElement, x: number, y: number, r: number, s: number): void {
@@ -55,7 +65,7 @@ export function punch(chip: HTMLElement | null | undefined, opts: PunchOptions =
     chip.style.transform = ''
     chip.classList.remove('is-punching')
     chip.classList.remove('is-out')
-    chipLabel(chip, true)
+    chipLabel(chip, true, opts.labels)
   }
   if (reduced() || opts.instant) {
     rest()
@@ -75,7 +85,7 @@ export function punch(chip: HTMLElement | null | undefined, opts: PunchOptions =
       if (!ok) return false
       chip.classList.remove('is-out')
       chip.classList.add('is-punching')
-      chipLabel(chip, true)
+      chipLabel(chip, true, opts.labels)
       place(chip, 0, 0, 0, 0.9)
       if (die) accent(die, [{ backgroundColor: 'rgba(242, 90, 29, .22)' }, { backgroundColor: 'rgba(242, 90, 29, 0)' }], { duration: 260, easing: 'steps(3, end)' })
       return tween(j, 0.2, (p) => {
@@ -142,7 +152,7 @@ export function unpunch(chip: HTMLElement | null | undefined, opts: UnpunchOptio
     chip.style.transform = ''
     chip.classList.remove('is-punching')
     chip.classList.add('is-out')
-    chipLabel(chip, false)
+    chipLabel(chip, false, opts.labels)
   }
   if (reduced() || opts.instant) {
     flat()

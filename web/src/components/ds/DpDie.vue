@@ -42,12 +42,13 @@ const TILTS = [-1.5, 1.2, -0.8, 1.6]
 const tilt = computed(() => `${TILTS[props.index % TILTS.length]}deg`)
 const number = computed(() => props.no ?? (props.system ? 'SYS' : props.index + 1))
 const removeLabel = computed(() => (out.value ? m().die.restore(props.label) : m().die.remove(props.label)))
+const chipLabels = () => ({ remove: m().die.remove, restore: m().die.restore })
 const lockedLabel = computed(() => m().die.locked(props.label))
 
 onMounted(() => {
   if (!chip.value) return
-  if (props.removed) void unpunch(chip.value, { instant: true })
-  else if (props.enter === 'punch') void punch(chip.value, { delay: props.delay })
+  if (props.removed) void unpunch(chip.value, { instant: true, labels: chipLabels() })
+  else if (props.enter === 'punch') void punch(chip.value, { delay: props.delay, labels: chipLabels() })
 })
 
 watch(
@@ -56,7 +57,7 @@ watch(
     const el = chip.value
     if (!el || !!removed === el.classList.contains('is-out')) return
     out.value = !!removed
-    void (removed ? unpunch(el) : punch(el))
+    void (removed ? unpunch(el, { labels: chipLabels() }) : punch(el, { labels: chipLabels() }))
   },
 )
 
@@ -70,11 +71,11 @@ async function toggle() {
     return
   }
   if (el.classList.contains('is-out')) {
-    if ((await punch(el)) && alive()) {
+    if ((await punch(el, { labels: chipLabels() })) && alive()) {
       out.value = false
       emit('restore', props.index)
     }
-  } else if ((await unpunch(el)) && alive()) {
+  } else if ((await unpunch(el, { labels: chipLabels() })) && alive()) {
     out.value = true
     emit('remove', props.index)
   }

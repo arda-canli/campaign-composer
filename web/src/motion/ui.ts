@@ -27,6 +27,8 @@ export interface ToastOptions {
   title?: string
   /** Milliseconds; 0 keeps it until dismissed (default 5000). */
   timeout?: number
+  /** The close button's accessible name (default "Dismiss"). */
+  dismissLabel?: string
 }
 
 export interface ToastHandle {
@@ -179,7 +181,7 @@ export function toast(message: string, opts: ToastOptions = {}): ToastHandle {
   body.appendChild(document.createTextNode(message))
   const x = mk('button', 'dp-btn dp-btn--ghost dp-btn--icon dp-btn--sm dp-toast__close')
   x.type = 'button'
-  x.setAttribute('aria-label', 'Dismiss')
+  x.setAttribute('aria-label', opts.dismissLabel ?? 'Dismiss')
   const xi = mk('i', 'dp-ico dp-ico--x dp-ico--sm')
   xi.setAttribute('aria-hidden', 'true')
   x.appendChild(xi)
