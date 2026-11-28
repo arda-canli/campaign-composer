@@ -122,7 +122,14 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 - **The costs:**
   - The guard gives up a few hundred late slots per run, about 2–3% of throughput.
   - The attempt record (D-020) adds about 0.08 ms per message.
-- **The limits:** everything ran on one laptop's Docker VM at load average 9–22. It runs at the cap, not beyond it, and the clean runs number 5, so the result is "0 of N windows", not "never". Above-cap throughput and replica scaling are not measured (see below).
+- **The limits:** everything ran on one laptop's Docker VM at load average 9–22, and the clean runs number 5, so the result is "0 of N windows", not "never".
+
+**Beyond the cap** (Part C of the same doc; indicative only, on 4 shared vCPUs). The cap is configurable, so we also measured where the design stops scaling:
+- **The SMS service on its own** sustains 2,000 requests/s at p99 84 ms, 20× the spec's cap, measured with k6 open-loop and replayed keys mixed in.
+- **The send path's first limit is the pacer's single row per channel,** at about **135 messages/s per channel**. Above it throughput collapses rather than levelling off: refused and late slots queue on the same row lock.
+- **S1 and S2 held at every step,** including the collapsed ones.
+- **What would fix it:** a throwaway prototype of group slot reservation took a 300/s cap from 8% to 89% of target. Behind it are the per-event NOTIFY and Postgres's commit path: about 18 commits per message today, and about 7 of them flush WAL.
+- **At 10× and 50×:** what the next steps would be is in the doc. 50× needs the send path partitioned and a job broker; more worker replicas did not help.
 
 ## How AI was used, and how its output was verified
 
@@ -151,7 +158,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 ## Not done yet
 
 - **The sign-in screen** is designed and waiting on a design review. Meanwhile, sign in as shown in [Run it](#run-it).
-- **Load beyond the cap** (T12b): the provider's saturation point, throughput above 100/s and more than one worker or api replica are not measured. The single-machine numbers above are not a claim about them.
+- **Scaling past ~135 messages/s per channel** needs group slot reservation in the pacer (prototyped and measured, not merged) and fewer commits per message. See [Under load](#under-load).
 - **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run.
 - **UAT mode, deferred by decision (D-021):** real email through Resend to an allowlisted inbox, with SMS still mocked. The plan:
   - a Resend driver behind the same messaging contract (every service already has a `prod` mode slot)
@@ -164,5 +171,6 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
   - **Rare state mismatch.** A lost ack followed by a consent revocation before the retry records the message as skipped, though the provider may already have delivered it. Nobody is messaged twice.
   - **A hard crash of the worker** brings throughput back within about 13 s of the kill. The few jobs that were running when it died (10 at full size) wait one rescue window (`RESCUE_STUCK_AFTER`, 60 s), then complete with no duplicates. A graceful restart costs nothing.
   - **A message hit by a provider outage is retried behind the backlog:** a snoozed job is queued after everything already waiting (about 400 s at full size). That is fine for a campaign, but would not be for latency-sensitive traffic.
+  - **Sustained database overload uses up retries.** If Postgres stays saturated, the pacer's state read times out and the message is retried with an attempt used. After 6 attempts it would end `failed` (`pacer_unavailable`) instead of waiting. This was seen only when the cap was raised far above 100/s; at the spec's cap the database is far from saturated.
   - **The mock's own rate limiter** refuses one request after a backward clock step of 100 ms or more. Seen once in a load run, as one 429 per channel; the product handled it as a normal 429.
   - **`delivery_events` has no retention job.**

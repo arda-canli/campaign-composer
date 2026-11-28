@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3 (merged; full suite + lint green 2026-11-28) |
-| **Running** | Nothing. Next: T12b scaling (spec ready), FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b (merged; full suite + lint green 2026-11-28) |
+| **Running** | Nothing. Next: FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,24 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — T12b merged (load proof Part C: beyond the cap). Harness and docs only.**
+  - **R1:** k6 0.58.0, open-loop, on the compose network. The SMS service alone sustained 2,000 req/s (p99 84 ms; 3,000 with a pool of 40). The limit is its 10-connection pool. Replays cost more statements than first sends (G9).
+  - **R4:**
+    - The first limit is the pacer's hot row, at ~135 msg/s per channel. Throughput fell to 74–79% of target at cap 200, 8–10% at 300, and <1% at 1,000 and 5,000. That is a collapse: about 2.5 refused reservations per message, and stale clocks under the lock queue (G1, G2).
+    - S1, S2, A2 and F4 held in all 12 completed runs.
+  - **The prototype (throwaway, not merged):** group slot reservation + a NOTIFY gate. Cap 300 went from 8% to 89% of target.
+  - **The next limits:** a NOTIFY that takes a database-wide lock at commit (G3), and the commit path. 18 commits per message, refuting the plan's "~3" (G7).
+  - **Replicas made it worse on this VM** (G8).
+  - **Overload uses up River attempts** (G4: `pacer_unavailable` after 6 attempts). The api goes unresponsive when the DB is saturated (G5). One River rescuer deadlock was seen once (G6).
+  - **Cut:** 5,000/s, replica gains, and the 50k audience above 100/s. All listed in C8.
+  - **Orchestrator fix in review:** inconsistent commits-per-message figures in C0 and C7.
+  - **Verified (exit codes):** harness tests 0, lint 0, compose config 0; product code untouched.
+  - **Backlog candidates (not started; would need Gate B for the pacer change):**
+    - group slot reservation + `clock_timestamp()` inside the reservation
+    - a NOTIFY gate
+    - G4: overload shouldn't consume attempts
+    - the messaging pool at 40
 
 - **2026-11-28 — T12a-3 merged: F1 fixed and re-measured; the load proof is complete at the cap.**
   - **F1 fix:** `rereadAt` is now taken before the re-read query. `MaxStartsPerWindow` has no rtt term (94 at the defaults, pinned). A red test advances the clock during the re-read.
