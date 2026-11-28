@@ -459,7 +459,7 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
    - `pacer.Wait` returns a slot handle carrying the lateness measured at its post-sleep re-read and the local time of that re-read.
    - Right before the HTTP call (after the mark-sending commit), the sender computes the lateness with the injected monotonic clock. That is no extra query, and no clock-skew problem.
    - Over 30 ms late → `Wait` again (bounded). If that snoozes → revert to `queued` and `JobSnooze`.
-   - Result, by construction: every request starts within 30 ms + re-read RTT of a slot on an 11.1 ms lattice, so at most ~94 starts per channel in any sliding second.
+   - Result, by construction: every request starts within 30 ms of a slot on an 11.1 ms lattice, so at most 94 starts per channel in any sliding second (see the 2026-11-28 amendment below on where the local time is read).
 2. **Outage breaker.**
    - Dial timeout 300 ms.
    - A dial failure (nothing written) is classified **not sent**: pause the channel through the shared pacer pause (1 s doubling to 10 s, reset on the first success), revert to `queued`, and `JobSnooze`. No River attempt is used up.
@@ -470,7 +470,13 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 **Why.** It bounds what our system controls, with arithmetic, rather than tuning a margin until the test passes. The breaker also stops outage retries from burning attempts.
 
 **Consequences.**
-- **The honest S1 claim:** the sender bound is ≤ ~94 per channel per sliding second, by construction. Arrival at the provider matches unless network or provider delay varies by more than ~110 ms within a second, and the 10% headroom absorbs that.
+- **The honest S1 claim:** the sender bound is ≤ 94 per channel per sliding second, by construction. Arrival at the provider matches unless network or provider delay varies by more than ~110 ms within a second, and the 10% headroom absorbs that.
+- **Amended 2026-11-28 after the load re-run (T12a-2, F1):**
+  - **The defect:** as first built, the handle's local time was read when the re-read's answer arrived. The worker's scheduling delay after the database read its clock went uncounted, and a starved worker reached 98 starts in a second.
+  - **The fix:** it is now read before the query is issued. The database's reading lies between the two, so the estimate can only err late, and the bound has no round-trip term: `ceil((1 s + 30 ms) / step) + 1` = 94.
+  - **Re-measured (T12a-3):** a busiest window of 93 in all 6 runs.
+  - **The residual:** the code between the guard's check and the request's first byte, which does no I/O.
+- **Breaker pauses have their own metric,** `sender_breaker_pauses_total`. `sender_channel_paused_total` counts 429 pauses only.
 - **Attempt counter:** a late slot adds one counted, unsent attempt.
 - **Load re-run (T12a, full matrix) asserts:**
   - the sender window ≤ the derived bound

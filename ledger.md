@@ -16,8 +16,8 @@ Conventions:
 |---|---|
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18 (merged and staged; full suite + lint green 2026-11-27) |
-| **Running** | T12a-2 (the full load matrix on the fixed code) — alone on the machine. Next: T12b scaling, FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub) |
+| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3 (merged; full suite + lint green 2026-11-28) |
+| **Running** | Nothing. Next: T12b scaling (spec ready), FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -183,6 +183,27 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — T12a-3 merged: F1 fixed and re-measured; the load proof is complete at the cap.**
+  - **F1 fix:** `rereadAt` is now taken before the re-read query. `MaxStartsPerWindow` has no rtt term (94 at the defaults, pinned). A red test advances the clock during the re-read.
+  - **F4:** `sender_breaker_pauses_total{channel}`.
+  - **Re-run** (R3 ×2, R5 sms-service + api, R2 ×2): the sender's busiest window was 93 against 94 in all 6 runs, the provider's at most 95. 0 duplicates, 0 failed. The probe's worst re-read rtt reached 135 ms, which the old formula would have needed a bound of 106 for.
+  - **F6 (the mock, not the product):** after a backward clock step of 100 ms or more, the mock's limiter refuses one request. It caused one 429 per channel in R2 run 1 and failed `R2.clean`; a second R2 run was clean. Optional fix: treat a backward step as a full bucket.
+  - **The consent tail:** one SMS was stamped 906 ms after a withdrawal (within the 1.5 s bound). Both the README A2 row and the load doc now state the bound.
+  - **Verified on main (exit codes):** Go suite `-race` 0, lint (load, smoke, live tags) 0.
+  - **Docs:** the README status, the S1 and A2 rows, a new "Under load" section and the limits. D-022 amended (where the local time is read; the breaker metric).
+  - **Not re-run on the final pacer (marked "before F1" in the doc):** R2 run 3, R5 worker, R6. They don't exercise the changed line any differently.
+
+- **2026-11-28 — T12a-2 done (the full matrix on D-022's code, committed on `task/T12a2`); one claim failed; T12a-3 started.**
+  - **9 full-size runs, ~906k messages:** 0 provider windows over 100 per channel (busiest 97). 0 duplicates, 0 failed, 0 `status_unknown`; every run completed.
+  - **The breaker works:** a 10 s SMS-service kill produced 5 not-sent calls and a paused channel. No River job went past attempt 1, and the provider's busiest second was 93 (141 before).
+  - **The guard works:** 7,359 late slots given up and 4,009 stale sends re-taken in the 3 clean runs. Cost: 2–3% throughput.
+  - **F1, the failed claim:** the sender bound exceeded 95 under CPU starvation (98 in R3, 97 in R5-api). `rereadAt` was stamped after the re-read's answer, so worker scheduling delay went uncounted. Fix (orchestrator, inside D-022): stamp it before the query. The estimate can then only err late, and the bound is 94 whatever the round trip.
+  - **F2:** consent is re-checked before the slot wait, so the lag is ≤ ~1.5 s (0.53 s at full size; the same before T18). The assertion's grace is now 1,500 ms. README to state the bound; İYS allows 3 business days.
+  - **F3:** whole-system silences of 0.3–0.5 s happen at load 11–21. Not the checkpointer; absorbed by the guard.
+  - **F4:** breaker pauses had no metric; T12a-3 adds one.
+  - **F5:** a message hit by an outage is retried behind the backlog (~400 s later). Documented.
+  - **Lesson:** a bound "by construction" is only as good as where each clock reading is taken. Stamp the local reading before the remote one, so the error falls on the safe side.
 
 - **2026-11-28 — T18 merged (D-022: the send-time guard + the outage breaker); the full load re-run started.**
   - **T18:**

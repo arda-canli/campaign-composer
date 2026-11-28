@@ -2,12 +2,12 @@
 
 A marketer writes one sentence. Claude proposes the audience and the SMS and email copy, the marketer reviews and approves, and the messages go out through a paced, idempotent queue to our own SMS and email services, with live delivery status.
 
-> **Status (2026-11-27): the core flow works end to end; the last screens and the load proof are in progress.**
+> **Status (2026-11-28): the core flow works end to end, and the send path is load-tested at the cap.**
 > - **Built:**
 >   - **The backend, brief to delivered:** CRM, composer (Claude's tool loop with validation and repair), campaign API, approval, the paced idempotent send worker with a per-attempt record, the mock providers, delivery callbacks, the reconciler and live status.
->   - **The Vue app:** landing, campaigns, compose, review and edit, sign-off, live send, message inspector and system.
+>   - **The Vue app:** landing, campaigns, compose, review and edit, sign-off, live send, message inspector, campaign report and system.
 >   - `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
-> - **In progress:** the campaign report screen, and the load, stress and chaos runs.
+> - **Load proof:** 15 full-size runs (about 1.5 million messages) through the real compose stack, with crashes and faults injected; see [Under load](#under-load).
 > - **Waiting on a design review:** the sign-in screen. Until it lands, the app's screens are reachable only with a session cookie from `POST /v1/session`; see [Run it](#run-it).
 > - **The real Claude client** is built and runs when `ANTHROPIC_API_KEY` is set. Without a key, the composer uses a scripted demo LLM, and the UI says so.
 >
@@ -89,10 +89,10 @@ make lint   # golangci-lint, eslint and the TypeScript type check
 | Requirement | How | Where it is proved |
 |---|---|---|
 | **A1** — the rule is never run as SQL | Claude's rule is a flat, allow-listed DSL (typed condition variants with catalog enums), validated in Go, then compiled by the CRM into parameterised SQL. It is always ANDed with the channel-consent filter. | `internal/segment`, `internal/crm/segmentsql` tests |
-| **A2** — consent per channel | Filtered when the audience is built, **and re-checked right before every send**, micro-batched to ≤100 IDs or 20 ms. If the check can't be made, the message isn't sent. | `internal/campaign/sender` (consent batcher, worker tests) |
+| **A2** — consent per channel | Filtered when the audience is built, **and re-checked by the worker before it waits for its send slot**, micro-batched to ≤100 IDs or 20 ms. If the check can't be made, the message isn't sent. A withdrawal therefore takes effect within about 1.5 s at worst (measured: at most 0.53 s in 9 full-size runs, 0.91 s in one more); İYS allows 3 business days. | `internal/campaign/sender` (consent batcher, worker tests) |
 | **C1** — SMS ≤160, subject ≤80, *after personalisation* | Approval checks the copy against the **longest real first name** in the audience. Each recipient's render is checked again while materialising and again before sending. The worst case also accounts for **names with letters outside GSM-7** (ş, ğ, ı, İ), which make a GSM template go out as UCS-2. SMS parts are counted the way a handset bills them. A golden file written by Go is checked by the browser's counter, so the two always agree. | `internal/content`, `approval`, `sender` tests |
 | **C2** — variables | An allow-list (`{{first_name}}`, with a fallback). Unknown variables are rejected with their position. | `internal/content` |
-| **S1** — ≤100 msg/s per channel | A GCRA pacer on one Postgres row per channel, so it holds across any number of workers. It targets 90/s for the 100/s cap: measured send jitter needed the 10% headroom. A worker that wakes more than 30 ms after its slot gives the slot up instead of sending late, because late sends are what bunch up at the provider. A 429 pauses the whole channel for `Retry-After`. | `internal/campaign/pacer`; an end-to-end test through River checks that no sliding second at the provider exceeds 100. Measured under three concurrent test suites (load 15–28), the busiest second was 88–100; before the late-slot guard it was up to 106. |
+| **S1** — ≤100 msg/s per channel | A GCRA pacer on one Postgres row per channel, so it holds across any number of workers. It targets 90/s for the 100/s cap. **A send-time guard** (D-022): right before the HTTP call, the sender checks how late it is against its slot, on its own monotonic clock with no query, and gives up a slot more than 30 ms old. So by construction **at most 94 requests start per channel in any sliding second**, whatever the database or the scheduler does. **An outage breaker:** a connect that fails within 300 ms pauses the channel (1 s doubling to 10 s, then one probe request), so a provider coming back gets no burst, and the retries use no attempts. A 429 pauses the whole channel for `Retry-After`. | `internal/campaign/pacer` (the bound is pinned and property-tested), `sender` (guard and breaker tests), an end-to-end test through River. **Measured end to end** ([Under load](#under-load)): 0 sliding seconds over 100 at the provider in 15 full-size runs; busiest 97. On the final code, the sender's busiest second was 93 against the bound of 94 in all 6 runs. |
 | **S2** — never twice | **Message ID** = uuid5(campaign, customer, channel), which is also the `Idempotency-Key`. The provider stores sends by key and answers a repeat with the original response. **Retries:** backoff with jitter. 4xx is final, 429 snoozes, and a lost ack is replayed safely. **Callbacks:** applied exactly once. **Every attempt is recorded** (D-020), in the same statement as the message's state change: its outcome, status, timing and whether the provider replayed it. That record gives the inspector's receipts and the retries by cause. | `sender` (lost-ack, crash-recovery tests), `provider` (replays), `callbacks` (50 concurrent copies of one event, applied once). The mock counts what each *recipient* actually received. |
 | **T1** — status, metrics, health | Delivery callbacks are signed (HMAC) and applied forward-only. A Postgres NOTIFY feeds an SSE stream, debounced to 4/s per campaign. A leader-only reconciler asks the provider about messages whose callback never came; a message still unaccounted for after 24 h ends `undelivered` / `status_unknown`, so its campaign can complete. Every service exposes Prometheus metrics and health/readiness. | `internal/campaign/callbacks`, `internal/campaign/live`, `internal/campaign/reconciler` |
 | **RS3** — a realistic mock | Its own rate limit (120/s), seeded latency, 5xx errors, random 429s, "accepted but the ack was lost", magic recipients (`+90500…0000` refused, `+90500…0001` undelivered, `invalid@` / `bounce@`), and per-recipient delivery counters (`GET /v1/stats`). | `internal/provider` |
@@ -104,6 +104,25 @@ make lint   # golangci-lint, eslint and the TypeScript type check
 | **DL2** — one command | `docker compose up --build`: a run-once seed, healthchecks and dependency order, nginx as the only published port. | `test/smoke` (brief → delivered through nginx, run with `make smoke`) |
 
 The full list, with each requirement's ID, is in `rules.md` §1. The decisions and their reasons are in [`DECISIONS.md`](DECISIONS.md).
+
+## Under load
+
+[`docs/load-testing.md`](docs/load-testing.md) is the load proof. The harness is `test/load` (`make load-*`, not part of `make test`). It drives the real `docker compose` stack through nginx with a 100,000-customer seed, about 110,000 messages per campaign at the cap. Every assertion is code that exits non-zero, and each detector was shown to trip on a deliberate breach, a hand-posted duplicate and a wrong campaign id.
+
+- **What the first runs found:**
+  - Short whole-system stalls pushed **101–102 sends into one second** in 2 of 3 clean runs.
+  - A 10 s SMS-service outage released **141 in one second** when it came back.
+- **The fix (T18, D-022):** the send-time guard and the outage breaker above.
+- **What the re-run then found:** the guard measured lateness from when the database *answered*, so a starved worker could still start 98 requests in a second (F1). It now measures from when it *asked*, so the estimate can only err late.
+- **On the fixed code:**
+  - **The cap:** 0 sliding seconds over 100 at the provider in any run (busiest 97); the sender's busiest was 93 against its bound of 94.
+  - **Duplicates and failures:** 0 duplicates and 0 failed messages in every run. That includes SIGKILL of the worker, the SMS service and the api mid-send. The provider's busiest second after the SMS outage was 93, and email kept its rate meanwhile.
+  - **Consent:** withdrawn for 1% of the audience mid-send, and honoured with 0 violations.
+  - **Live viewers:** 990 watched one campaign, and every one received the final snapshot (p95 85 ms).
+- **The costs:**
+  - The guard gives up a few hundred late slots per run, about 2–3% of throughput.
+  - The attempt record (D-020) adds about 0.08 ms per message.
+- **The limits:** everything ran on one laptop's Docker VM at load average 9–22. It runs at the cap, not beyond it, and the clean runs number 5, so the result is "0 of N windows", not "never". Above-cap throughput and replica scaling are not measured (see below).
 
 ## How AI was used, and how its output was verified
 
@@ -121,6 +140,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
   - SMS part counts that differed between Go and the browser
   - an audience overlap that was a lower bound, shown as a count
   - a compile that ran out of memory in the Docker build
+  - two breaches of the 100/s cap under load, and then a bound that held only while the worker wasn't starved (the load proof)
 - **The advisor's reviews changed designs before any code was written:**
   - **Preserved thinking:** a refine would have returned a 400 once thinking signatures bound the prompt.
   - **SDK behaviour:** the SDK re-escapes JSON and its accumulator silently rewrites cut-off tool input; both would have broken the byte-exact replay.
@@ -131,7 +151,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 ## Not done yet
 
 - **The sign-in screen** is designed and waiting on a design review. Meanwhile, sign in as shown in [Run it](#run-it).
-- **The campaign report screen** (in progress) and **the load, stress and chaos report** (`docs/plan/backend-plan.md` §6, next).
+- **Load beyond the cap** (T12b): the provider's saturation point, throughput above 100/s and more than one worker or api replica are not measured. The single-machine numbers above are not a claim about them.
 - **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run.
 - **UAT mode, deferred by decision (D-021):** real email through Resend to an allowlisted inbox, with SMS still mocked. The plan:
   - a Resend driver behind the same messaging contract (every service already has a `prod` mode slot)
@@ -142,5 +162,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 - **Stopping a compose run** works only in the api process that runs it. That holds for the single api process in compose, but a multi-process deployment would need the cancel routed to the lease holder.
 - **Known limits, to be documented as they are measured:**
   - **Rare state mismatch.** A lost ack followed by a consent revocation before the retry records the message as skipped, though the provider may already have delivered it. Nobody is messaged twice.
-  - **A hard crash of the worker costs about one rescue window.** With `docker compose kill -s SIGKILL api worker` in the middle of a send, the campaign stalled for about 60 s (`RESCUE_STUCK_AFTER`), then completed with no duplicates. A graceful restart costs nothing: the campaign carried straight on.
+  - **A hard crash of the worker** brings throughput back within about 13 s of the kill. The few jobs that were running when it died (10 at full size) wait one rescue window (`RESCUE_STUCK_AFTER`, 60 s), then complete with no duplicates. A graceful restart costs nothing.
+  - **A message hit by a provider outage is retried behind the backlog:** a snoozed job is queued after everything already waiting (about 400 s at full size). That is fine for a campaign, but would not be for latency-sensitive traffic.
+  - **The mock's own rate limiter** refuses one request after a backward clock step of 100 ms or more. Seen once in a load run, as one 429 per channel; the product handled it as a normal 429.
   - **`delivery_events` has no retention job.**
