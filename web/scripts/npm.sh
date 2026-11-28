@@ -14,7 +14,11 @@ if command -v npm >/dev/null 2>&1 && node -e 'process.exit(Number(process.versio
   cd "$web"
   # Install only when the lockfile is newer than what is installed, so a warm
   # tree does not pay for `npm ci` (which deletes node_modules) on every run.
-  if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+  # A task worktree links node_modules to the main checkout's: `npm ci` there
+  # would delete the main checkout's install, so a linked tree is used as is.
+  if [ -L node_modules ]; then
+    :
+  elif [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
     npm ci --no-audit --no-fund
   fi
   if [ "$#" -gt 0 ]; then
