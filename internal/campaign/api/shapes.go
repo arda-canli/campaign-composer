@@ -30,10 +30,14 @@ type campaignView struct {
 	EmailSubject    string                `json:"email_subject"`
 	EmailBody       string                `json:"email_body"`
 	// Channels are the channels whose copy is non-empty.
-	Channels   []domain.Channel `json:"channels"`
-	Audience   *domain.Audience `json:"audience"`
-	ApprovedBy *string          `json:"approved_by"`
-	ApprovedAt *time.Time       `json:"approved_at"`
+	Channels []domain.Channel `json:"channels"`
+	Audience *domain.Audience `json:"audience"`
+	// ScheduledAudience is the estimate counted when the campaign was
+	// scheduled; Audience is the fresh count once it starts. Null for a
+	// campaign that was never scheduled.
+	ScheduledAudience *domain.Audience `json:"scheduled_audience"`
+	ApprovedBy        *string          `json:"approved_by"`
+	ApprovedAt        *time.Time       `json:"approved_at"`
 	// SendAt is when a scheduled campaign starts; null for any other.
 	SendAt         *time.Time    `json:"send_at"`
 	MaterializedAt *time.Time    `json:"materialized_at"`
@@ -66,7 +70,7 @@ func newCampaignView(c domain.Campaign, counts domain.Counts, now time.Time) cam
 		SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
 		Channels: domain.EnabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody),
 		Language: textPtr(c.Language), AltCopy: c.AltCopy,
-		Audience:   c.Audience,
+		Audience: c.Audience, ScheduledAudience: c.ScheduledAudience,
 		ApprovedBy: textPtr(c.ApprovedBy), ApprovedAt: c.ApprovedAt, SendAt: c.SendAt, MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt,
 		FailureReason: textPtr(c.FailureReason),
 		CreatedAt:     c.CreatedAt, UpdatedAt: c.UpdatedAt, Counts: counts, Composing: c.Composing(now),

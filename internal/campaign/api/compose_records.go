@@ -32,6 +32,13 @@ type proposalView struct {
 	SMSBody         string        `json:"sms_body"`
 	EmailSubject    string        `json:"email_subject"`
 	EmailBody       string        `json:"email_body"`
+	// Language and the alternate (D-024) are null where the proposal has none,
+	// and for a proposal stored before they were kept.
+	Language        *string `json:"language"`
+	AltLanguage     *string `json:"alt_language"`
+	AltSMSBody      *string `json:"alt_sms_body"`
+	AltEmailSubject *string `json:"alt_email_subject"`
+	AltEmailBody    *string `json:"alt_email_body"`
 }
 
 type proposalAnswer struct {
@@ -61,6 +68,8 @@ func (a *API) proposal(w http.ResponseWriter, r *http.Request) {
 		out.Proposal = &proposalView{
 			Name: snap.Name, Rule: snap.Rule, RuleDescription: snap.RuleDescription,
 			SMSBody: snap.SMSBody, EmailSubject: snap.EmailSubject, EmailBody: snap.EmailBody,
+			Language: textPtr(snap.Language), AltLanguage: textPtr(snap.AltLanguage), AltSMSBody: textPtr(snap.AltSMSBody),
+			AltEmailSubject: textPtr(snap.AltEmailSubject), AltEmailBody: textPtr(snap.AltEmailBody),
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)

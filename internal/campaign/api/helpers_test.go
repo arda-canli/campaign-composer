@@ -567,7 +567,7 @@ type campaignJSON struct {
 // campaignKeys are the keys of a Campaign, as the task spec lists them.
 var campaignKeys = sorted("id", "name", "brief", "status", "version", "rule", "rule_description", "sms_body", "email_subject",
 	"email_body", "channels", "audience", "approved_by", "approved_at", "send_at", "materialized_at", "completed_at", "failure_reason",
-	"created_at", "updated_at", "counts", "composing", "pending_question", "language", "alt_copy")
+	"created_at", "updated_at", "counts", "composing", "pending_question", "language", "alt_copy", "scheduled_audience")
 
 // stateNames are the seven states of a message, as JSON keys of counts.
 var stateNames = []string{"queued", "sending", "accepted", "delivered", "undelivered", "failed", "skipped"}

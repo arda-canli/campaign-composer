@@ -22,6 +22,7 @@ const (
 	StatsLatencySQL  = statsLatencySQL
 	StatsSeriesSQL   = statsSeriesSQL
 	StatsPeakSQL     = statsPeakSQL
+	StatsPeopleSQL   = statsPeopleSQL
 	StatsAttemptsSQL = statsAttemptsSQL
 	StatsReportsSQL  = statsReportsSQL
 )

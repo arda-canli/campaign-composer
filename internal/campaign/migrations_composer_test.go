@@ -215,8 +215,8 @@ func TestMigrations_DownFromTheComposerRemovesItsTablesAndColumns(t *testing.T) 
 	if err != nil {
 		t.Fatalf("DownTo: %v", err)
 	}
-	if n := len(results); n != 4 || results[n-1].Source.Version != 7 {
-		t.Errorf("DownTo(6) rolled back %d migrations, want 4 ending with 7 (the composer's)", n)
+	if n := len(results); n != 5 || results[n-1].Source.Version != 7 {
+		t.Errorf("DownTo(6) rolled back %d migrations, want 5 ending with 7 (the composer's)", n)
 	}
 
 	if err := pool.QueryRow(t.Context(), probe).Scan(&conversations, &turns, &runs, &columns, &campaigns, &throttle); err != nil {
