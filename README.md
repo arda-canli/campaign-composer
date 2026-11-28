@@ -50,14 +50,61 @@ make down         # stops it (make smoke-clean also deletes its data)
 | `api` :8080, `worker` :8081, `crm` :8070, `sms-service` / `email-service` :8090, Postgres | internal networks only | demo tokens from `.env.example` (demo only) |
 | The test database for `make test` | localhost:55432 | `postgres` / `postgres` |
 
-Every service has `/healthz`, `/readyz` and `/metrics` on its internal port. nginx proxies only `/v1/`, and never the `/internal/` delivery callbacks.
+Every service has `/healthz`, `/readyz` and `/metrics`, but on its internal port only. nginx proxies just `/v1/`; `/metrics`, `/readyz` and the `/internal/` delivery callbacks answer 404 on http://localhost:3000. To read the api's metrics from a running stack, go through the web container, which sits on the same network (swap `api:8080` for `worker:8081`, `crm:8070`, `sms-service:8090` or `email-service:8090` for the others):
+
+```sh
+docker compose exec -T web wget -qO- http://api:8080/metrics | head
+```
+
+## Use it
+
+In the app:
+1. Open http://localhost:3000/app and sign in with `elif` / `demo-password`.
+2. Start a new campaign and paste the spec's brief: *Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.*
+3. Watch Claude's steps. The audience rule and the customer count appear, then the SMS and email copy streams in.
+4. Review the copy and the rule. Edit anything you like; the server re-checks the limits as you type.
+5. Sign off and approve. The campaign is queued.
+6. Watch it on the Live screen, then open the campaign report and any message in the inspector.
+
+The same flow over the API. State-changing calls need an `Origin` header that matches the app's address:
+
+```sh
+B=http://localhost:3000; H='Content-Type: application/json'
+BRIEF="Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+
+# sign in (the cookie goes to the jar), then create a draft
+curl -s -c jar -H "Origin: $B" -H "$H" -d '{"username":"elif","password":"demo-password"}' $B/v1/session
+ID=$(curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"brief\":\"$BRIEF\"}" $B/v1/campaigns | jq -r .id)
+
+# compose: an SSE stream (audience, draft, validation, proposal, done)
+curl -sN -b jar -H "Origin: $B" -H "$H" -d "{\"brief\":\"$BRIEF\"}" $B/v1/campaigns/$ID/compose
+
+# approve the version you reviewed, then poll until "completed"
+V=$(curl -s -b jar $B/v1/campaigns/$ID | jq .version)
+curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"version\":$V}" $B/v1/campaigns/$ID/approve
+curl -s -b jar $B/v1/campaigns/$ID | jq '{status, counts}'
+```
+
+`GET /v1/campaigns/$ID/live` streams the status as it changes. Approving an old version answers 409, so an edit made after your review is never sent by accident.
+
 
 ## Test it
 
 ```sh
-make test   # starts a test Postgres in Docker, runs every Go test with the race detector, and the web app's tests
-make lint   # golangci-lint, eslint and the TypeScript type check
+make test       # starts a test Postgres in Docker, runs every Go test with the race detector, and the web app's tests
+make test-unit  # the same without Docker: the tests that need Postgres skip
+make lint       # golangci-lint, eslint and the TypeScript type check
 ```
+
+What the host needs:
+- **Docker**, for `make test` (the test Postgres) and for the web tests when there is no Node 22 on the host.
+- **Go 1.27.4** (the `go` line in `go.mod`).
+- **Node 22.12 or newer** for the web tests, or nothing: `make web-test` falls back to a `node:22-alpine` container.
+- **golangci-lint 2.15** for `make lint`.
+
+The test Postgres listens on localhost:55432. If something else has that port, run `make test TEST_DB_PORT=55433`. There is one test database (compose project `campaign-composer-test`), so a new port moves it rather than starting a second one.
+
+CI (`.github/workflows/ci.yml`) runs on every push and pull request: Go lint and tests against the test Postgres, the web lint, type check, tests and build, and `make smoke`, which builds the whole stack with `docker compose` and drives one campaign through nginx.
 
 `make test` needs no API keys and makes no network calls beyond localhost. Tests use real Postgres, real River, `httptest` servers, injected clocks and seeded randomness. No test sleeps; the one exception, an SSE write-deadline test, is documented in it.
 
