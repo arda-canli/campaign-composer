@@ -184,6 +184,13 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 
 ## Log
 
+- **2026-11-28 — The demo account is Zeynep; the demo sign-in is pre-filled (D-029).**
+  - **DM1a (Go):** `GET /v1/session/demo` behind `DEMO_SIGNIN_PREFILL` (compose default true; 404 when off; `no-store`; no log line; refused with `APP_ENV=uat`). Defaults `zeynep` / `Zeynep K.` in compose and `.env.example`; smoke asserts the endpoint through nginx. The local `.env`'s two demo-name lines were updated too.
+  - **DM1b (web):** the sign-in page asks once, fills both fields only while empty, shows "Demo hesabı sizin için dolduruldu." and focuses the button; the landing's example marketer and recipient are Zeynep (SMS 116→118, subject 48→50; worst case 121 unchanged).
+  - **Branding found in the main checkout** (BrandMark, favicons, OG image, manifest; not this session's work): committed as found at the user's request (`b9175e3`), then the merges went on top. Gates green with it.
+  - **Incident (mine):** DM1a's brief said "run `make test`"; in a worktree `make test` → `web/scripts/npm.sh` → `npm ci` through the `node_modules` symlink, which emptied main's install. Restored with `npm ci`; **`npm.sh` now skips installing when `node_modules` is a symlink** (tested with a newer lockfile). Lesson: a worktree that shares a dependency tree by symlink must never run a target that reinstalls it; say so in every brief, and make the tool refuse.
+  - **Verified on main (exit codes):** `make test` 0 (Go `-race` + 3,308 web), `make lint` 0, smoke vet 0, compose config 0. Real stack: the endpoint returns zeynep with `no-store`; a fresh browser opens sign-in filled, one click signs in as Zeynep K.; the Approve sheet signs "Zeynep K."; no "Elif" in any landing scene.
+
 - **2026-11-28 — Typography and landing names (D-028, Gate A).** The user: the italic serif and the display face read as "AI slop"; the landing's `{{first_name}}` chips make no sense to a visitor.
   - **Gate A:** a specimen mock with three directions (`docs/design/type-v3/`, artifact https://claude.ai/artifact/3Unk2J7N6FBoRCUZSN4wFd). The user chose A (Newsreader + Hanken Grotesk, Plex Mono kept) and one **static** marked name.
   - **TY1:** new faces self-hosted per subset (`styles/faces.css`, latin + latin-ext); every italic and `font-stretch` removed; the marketer's voice is the upright serif with a signal rule. Bricolage, Instrument Sans and Instrument Serif uninstalled.
