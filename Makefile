@@ -3,7 +3,12 @@
 
 .PHONY: load-build load-controls load-r2 load-r3 load-r5 load-r5-provider load-r6 load-r1 load-r4 load-down eval record-cassette help test test-unit test-down lint fmt tidy cover build docker-build up down smoke smoke-clean web-install web-test web-lint web-build
 
-TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable
+# The host port of the test Postgres. Change it when 55432 is taken:
+# `make test TEST_DB_PORT=55433`. The compose project is fixed, so this moves
+# the one test database to the new port (compose recreates the container).
+TEST_DB_PORT ?= 55432
+export TEST_DB_PORT
+TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:$(TEST_DB_PORT)/postgres?sslmode=disable
 
 help: ## Show this help
 	@echo "Targets:"

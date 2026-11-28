@@ -36,6 +36,9 @@ type (
 	Count = contract.Count
 	// ChannelInts holds one number per channel.
 	ChannelInts = contract.ChannelInts
+	// LanguageCount is one language's share of an audience; see
+	// contract.LanguageCount. A Count whose Languages is nil is unknown.
+	LanguageCount = contract.LanguageCount
 	// Customer is a customer with email and phone masked.
 	Customer = contract.Customer
 	// Recipient is one send target with its unmasked address.

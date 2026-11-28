@@ -261,7 +261,9 @@ func TestApp_ReportsThePacingFromTheWorkersSettings(t *testing.T) {
 		TargetSMSPerSec   float64 `json:"target_sms_per_sec"`
 		TargetEmailPerSec float64 `json:"target_email_per_sec"`
 	}
-	read := func(env map[string]string) pacing {
+	// Takes the subtest's t: a skip (no database) must stop that subtest, not
+	// be called on the parent from another goroutine.
+	read := func(t *testing.T, env map[string]string) pacing {
 		t.Helper()
 		s := newStack(t, stackOptions{env: env})
 		s.login()
@@ -271,21 +273,21 @@ func TestApp_ReportsThePacingFromTheWorkersSettings(t *testing.T) {
 	}
 
 	t.Run("the defaults are the worker's: 100 a second at the pacer's 10% headroom", func(t *testing.T) {
-		got := read(nil)
+		got := read(t, nil)
 
 		if want := (pacing{100, 100, 0.10, 90, 90}); got != want {
 			t.Errorf("pacing = %+v, want %+v", got, want)
 		}
 	})
 	t.Run("a blank headroom is the default, as compose passes it", func(t *testing.T) {
-		got := read(map[string]string{"PACER_HEADROOM": ""})
+		got := read(t, map[string]string{"PACER_HEADROOM": ""})
 
 		if got.Headroom != 0.10 || got.TargetSMSPerSec != 90 {
 			t.Errorf("pacing = %+v, want the default 10%% headroom", got)
 		}
 	})
 	t.Run("explicit settings are reported with the rate aimed at", func(t *testing.T) {
-		got := read(map[string]string{"SMS_RATE_PER_SEC": "50", "EMAIL_RATE_PER_SEC": "20", "PACER_HEADROOM": "0.25"})
+		got := read(t, map[string]string{"SMS_RATE_PER_SEC": "50", "EMAIL_RATE_PER_SEC": "20", "PACER_HEADROOM": "0.25"})
 
 		if want := (pacing{50, 20, 0.25, 37.5, 15}); got != want {
 			t.Errorf("pacing = %+v, want %+v", got, want)

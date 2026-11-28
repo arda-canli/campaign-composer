@@ -101,6 +101,21 @@ type Count struct {
 	// without it (a CRM that predates the field) is told from "none": nil is
 	// unknown, and a reader assumes the safer UCS-2.
 	NonGSMNames *ChannelInts `json:"non_gsm_names"`
+	// Languages splits the audience by language: only the languages present,
+	// the largest first, then by language; the totals, SMS and Email add up to
+	// the fields above. The CRM always sends it, an empty audience as []. A
+	// reader that gets nil (a CRM that predates the field) has no language
+	// information: unknown, not "nobody".
+	Languages []LanguageCount `json:"languages"`
+}
+
+// LanguageCount is how many of the audience speak Language (Total), and how
+// many of those have consented to SMS and to email.
+type LanguageCount struct {
+	Language string `json:"language"`
+	Total    int    `json:"total"`
+	SMS      int    `json:"sms"`
+	Email    int    `json:"email"`
 }
 
 // SampleRequest is the body of POST /v1/audience/sample. Limit is 1 to

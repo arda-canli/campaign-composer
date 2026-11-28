@@ -51,6 +51,10 @@ func (a *API) count(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, "count", err)
 		return
 	}
+	languages := make([]contract.LanguageCount, 0, len(res.Languages))
+	for _, l := range res.Languages {
+		languages = append(languages, contract.LanguageCount{Language: l.Language, Total: l.Total, SMS: l.SMS, Email: l.Email})
+	}
 	httpx.WriteJSON(w, http.StatusOK, contract.Count{
 		Rule:            rule,
 		Description:     segment.Describe(rule, cat),
@@ -60,6 +64,7 @@ func (a *API) count(w http.ResponseWriter, r *http.Request) {
 		Both:            res.Both,
 		MaxFirstNameLen: contract.ChannelInts{SMS: res.MaxFirstNameLen.SMS, Email: res.MaxFirstNameLen.Email},
 		NonGSMNames:     &contract.ChannelInts{SMS: res.NonGSMNames.SMS, Email: res.NonGSMNames.Email},
+		Languages:       languages,
 	})
 }
 
