@@ -5,17 +5,18 @@ import type { CampaignStatus, CampaignSummary, Counts, StateCounts } from '@/api
 import { format } from '@/motion'
 import { scheduleFailureLabel, scheduledAtText, untilText } from '@/utils/schedule'
 import { sentOf, totalOf } from '../shared/counts'
+import { m } from './messages'
 
 export type FilterKey = 'all' | 'sending' | 'scheduled' | 'needs-you' | 'completed' | 'failed'
 
-export const FILTERS: ReadonlyArray<{ key: FilterKey; label: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'sending', label: 'Sending' },
-  { key: 'scheduled', label: 'Scheduled' },
-  { key: 'needs-you', label: 'Needs you' },
-  { key: 'completed', label: 'Completed' },
-  { key: 'failed', label: 'Failed' },
-]
+// The label is a getter, so it is read in the language of the moment and follows a switch.
+const filter = (key: FilterKey): { key: FilterKey; readonly label: string } => ({
+  key,
+  get label() {
+    return m().filters[key]
+  },
+})
+export const FILTERS: ReadonlyArray<{ key: FilterKey; readonly label: string }> = (['all', 'sending', 'scheduled', 'needs-you', 'completed', 'failed'] as const).map(filter)
 
 /** A list row, with what the live feed knows that the list cannot say. */
 export interface Row extends CampaignSummary {
@@ -92,30 +93,30 @@ export function destination(row: CampaignSummary): RouteLocationRaw {
   }
 }
 
-const people = (row: CampaignSummary) => (row.audience ? `${format(row.audience.total)} ${row.audience.total === 1 ? 'person' : 'people'}` : null)
+const people = (row: CampaignSummary) => (row.audience ? m().status.people(row.audience.total) : null)
 const joined = (...parts: Array<string | null>) => parts.filter((p) => p !== null).join(' · ')
 
 /** The line under the name, in the press voice: what the campaign is doing and what is next. */
 export function statusPhrase(row: Row, now: Date = new Date()): { text: string; bad: boolean } {
   switch (row.status) {
     case 'draft': {
-      if (row.composing) return { text: 'composing…', bad: false }
+      if (row.composing) return { text: m().status.composing, bad: false }
       const didNotStart = scheduleFailureLabel(row.failure_reason)
-      if (didNotStart) return { text: `${didNotStart} · your draft is kept, open it to schedule again`, bad: true }
-      if (row.audience === null) return { text: 'no audience yet · open it to write the brief', bad: false }
-      return { text: joined(people(row), "Claude's proposal is ready to review"), bad: false }
+      if (didNotStart) return { text: m().status.draftKept(didNotStart), bad: true }
+      if (row.audience === null) return { text: m().status.noAudience, bad: false }
+      return { text: joined(people(row), m().status.proposalReady), bad: false }
     }
     case 'scheduled':
-      return { text: row.send_at ? `Scheduled · ${scheduledAtText(row.send_at, now)} · ${untilText(row.send_at, now)}` : 'Scheduled', bad: false }
+      return { text: row.send_at ? m().status.scheduledAt(scheduledAtText(row.send_at, now), untilText(row.send_at, now)) : m().status.scheduled, bad: false }
     case 'approving':
-      return { text: joined(people(row), 'signed off, queuing the messages'), bad: false }
+      return { text: joined(people(row), m().status.signedOff), bad: false }
     case 'sending':
-      return { text: joined(people(row), 'on the press now'), bad: false }
+      return { text: joined(people(row), m().status.onPress), bad: false }
     case 'completed':
-      return { text: joined(people(row), 'finished'), bad: false }
+      return { text: joined(people(row), m().status.finished), bad: false }
     case 'failed':
       // The list carries no reason; only a live snapshot of a campaign that failed under our eyes does.
-      return { text: row.failure_reason ? `stopped: ${row.failure_reason}` : 'stopped before it finished · open it to see what happened', bad: true }
+      return { text: row.failure_reason ? m().status.stopped(row.failure_reason) : m().status.stoppedEarly, bad: true }
   }
 }
 
@@ -148,17 +149,17 @@ export function progressNote(row: Row): string {
   const total = totalOf(row.totals)
   switch (row.status) {
     case 'draft':
-      return row.composing ? 'composing…' : row.audience ? 'proposal ready' : 'no proposal yet'
+      return row.composing ? m().status.composing : row.audience ? m().progress.proposalReady : m().progress.noProposal
     case 'scheduled':
-      return 'waiting for its time'
+      return m().progress.waiting
     case 'approving':
     case 'sending':
-      return 'queuing…'
+      return m().progress.queuing
     case 'completed': {
       const skipped = row.totals.skipped
-      return skipped > 0 ? `${format(total)} messages · ${format(skipped)} skipped` : `${format(total)} messages`
+      return skipped > 0 ? m().progress.messagesSkipped(format(total), format(skipped)) : m().progress.messages(format(total))
     }
     case 'failed':
-      return total > 0 ? `${format(sentOf(row.totals))} sent of ${format(total)}` : `${format(sentOf(row.totals))} sent`
+      return total > 0 ? m().progress.sentOf(format(sentOf(row.totals)), format(total)) : m().progress.sent(format(sentOf(row.totals)))
   }
 }

@@ -6,6 +6,7 @@
 // here: its numbers were an example, and this page only shows what the API reports now.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { badgeAt, boxOf, edgeSpecs, NODE_IDS, pointAlong, routePath, zoneOf, type Boxes, type EdgeSpec } from './edges'
+import { m } from './messages'
 import type { EdgeFlags, Station } from './model'
 import StationCard from './StationCard.vue'
 
@@ -80,7 +81,7 @@ const edgeClass = (e: EdgeSpec) => {
     f.hot && 'e--hot',
   ]
 }
-const labelOf = (e: EdgeSpec) => (flagsOf(e).hot ? '429 · channel paused' : e.label)
+const labelOf = (e: EdgeSpec) => (flagsOf(e).hot ? m().map.paused : e.label)
 const labelPos = (e: EdgeSpec) => pointAlong(e.pts, e.labelAt)
 </script>
 
@@ -89,7 +90,7 @@ const labelPos = (e: EdgeSpec) => pointAlong(e.pts, e.labelAt)
     <svg ref="svg" class="sy-svg" aria-hidden="true" focusable="false" :viewBox="geometry ? `0 0 ${geometry.width} ${geometry.height}` : undefined">
       <template v-if="geometry && zone">
         <rect class="zone" :x="zone.x" :y="zone.y" :width="zone.width" :height="zone.height" rx="18" />
-        <text class="zone-lab" :x="zone.labelX" :y="zone.labelY">internal network · no published ports</text>
+        <text class="zone-lab" :x="zone.labelX" :y="zone.labelY">{{ m().map.zone }}</text>
         <path v-for="e in edges" :id="`sy-e-${e.id}`" :key="e.id" :class="edgeClass(e)" :d="routePath(e.pts)" />
         <template v-for="e in edges" :key="`l-${e.id}`">
           <text v-if="labelOf(e)" class="lab" :class="{ 'lab--cb': e.kind === 'cb', 'lab--hot': flagsOf(e).hot }" :x="labelPos(e).x" :y="labelPos(e).y - 6" text-anchor="middle">{{ labelOf(e) }}</text>
@@ -102,6 +103,6 @@ const labelPos = (e: EdgeSpec) => pointAlong(e.pts, e.labelAt)
       </template>
     </svg>
     <StationCard v-for="s in stations" :key="s.id" :station="s" />
-    <p class="sy-ext1" aria-hidden="true">outside →</p>
+    <p class="sy-ext1" aria-hidden="true">{{ m().map.outside }}</p>
   </div>
 </template>

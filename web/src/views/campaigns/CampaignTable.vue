@@ -2,6 +2,7 @@
 import type { LiveState } from '@/api'
 import DpButton from '@/components/ds/DpButton.vue'
 import CampaignRow from './CampaignRow.vue'
+import { m } from './messages'
 import type { Row } from './rows'
 
 defineProps<{
@@ -19,15 +20,15 @@ defineEmits<{ showAll: []; cancelSchedule: [id: string] }>()
 <template>
   <div class="dp-table-wrap pg-wrap">
     <table class="dp-table pg-camps">
-      <caption class="dp-sr">Campaigns, most recent first.</caption>
+      <caption class="dp-sr">{{ m().table.caption }}</caption>
       <thead>
         <tr>
-          <th scope="col">Campaign</th>
-          <th scope="col">Status</th>
-          <th scope="col">Progress per channel</th>
-          <th scope="col" class="is-num">Sent</th>
-          <th scope="col" class="is-num">Delivered</th>
-          <th scope="col">Updated</th>
+          <th scope="col">{{ m().table.campaign }}</th>
+          <th scope="col">{{ m().table.status }}</th>
+          <th scope="col">{{ m().table.progress }}</th>
+          <th scope="col" class="is-num">{{ m().table.sent }}</th>
+          <th scope="col" class="is-num">{{ m().table.delivered }}</th>
+          <th scope="col">{{ m().table.updated }}</th>
         </tr>
       </thead>
       <tbody>
@@ -43,8 +44,8 @@ defineEmits<{ showAll: []; cancelSchedule: [id: string] }>()
         />
         <tr v-if="rows.length === 0" class="pg-none">
           <td colspan="6">
-            {{ hasMore ? 'None of the campaigns loaded so far match.' : 'No campaigns match.' }}
-            <DpButton variant="ghost" size="sm" @click="$emit('showAll')">Show all</DpButton>
+            {{ hasMore ? m().table.noneLoaded : m().table.none }}
+            <DpButton variant="ghost" size="sm" @click="$emit('showAll')">{{ m().table.showAll }}</DpButton>
           </td>
         </tr>
       </tbody>

@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import DpFlap from '@/components/ds/DpFlap.vue'
 import { clockTimeMs } from '@/utils/time'
+import { m } from './messages'
 import type { Station } from './model'
 
 const props = defineProps<{ station: Station }>()
@@ -31,7 +32,7 @@ const hot = computed(() => props.station.pausedUntil !== null)
         <dd><DpFlap v-if="fact.flap !== undefined" :value="fact.flap" plain :duration="0.4" />{{ fact.suffix }}{{ fact.text }}</dd>
       </div>
     </dl>
-    <p v-if="station.pausedUntil" class="sy-jam">PAUSED until {{ clockTimeMs(station.pausedUntil) }}</p>
+    <p v-if="station.pausedUntil" class="sy-jam">{{ m().map.pausedUntil(clockTimeMs(station.pausedUntil)) }}</p>
     <p v-if="station.links" class="sy-links">{{ station.links }}</p>
   </article>
 </template>

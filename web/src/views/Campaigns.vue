@@ -14,8 +14,10 @@ import { MAX_LIVE, useCampaignsStore } from '@/stores/campaigns'
 import { useSystemStore } from '@/stores/system'
 import { problemText } from '@/utils/errors'
 import { usePolling } from '@/utils/polling'
+import { common } from '@/i18n'
 import CampaignTable from './campaigns/CampaignTable.vue'
 import EmptyCampaigns from './campaigns/EmptyCampaigns.vue'
+import { m } from './campaigns/messages'
 import ServicesStrip from './campaigns/ServicesStrip.vue'
 import './campaigns/campaigns.css'
 import { FILTERS, filterCounts, inFilter, isInFlight, matchesSearch, needsYou, type FilterKey } from './campaigns/rows'
@@ -72,27 +74,26 @@ const inFlightRows = computed(() => store.rows.filter((r) => isInFlight(r.status
 
 const nowSub = computed(() => {
   const [first, ...rest] = inFlightRows.value
-  if (!first) return 'nothing sending'
-  return rest.length === 0 ? first.name : `${first.name} and ${rest.length} more`
+  if (!first) return m().tiles.nothingSending
+  return rest.length === 0 ? first.name : m().tiles.andMore(first.name, rest.length)
 })
 
 const tiles = computed<TallyItem[]>(() => {
   const waiting = store.rows.filter(needsYou).length
-  const items: TallyItem[] = [{ key: 'now', label: 'Sending now', value: inFlightRows.value.length, tone: 'sms', sub: nowSub.value }]
+  const items: TallyItem[] = [{ key: 'now', label: m().tiles.now, value: inFlightRows.value.length, tone: 'sms', sub: nowSub.value }]
   const week = store.week
   if (week) {
     items.push({
       key: 'week',
-      label: 'Sent, last 7 days',
+      label: m().tiles.week,
       value: week.sent,
-      sub: week.capped ? 'SMS and email · of the last 200 campaigns' : `SMS and email · ${week.campaigns} ${week.campaigns === 1 ? 'campaign' : 'campaigns'}`,
+      sub: week.capped ? m().tiles.weekCapped : m().tiles.weekCampaigns(week.campaigns),
     })
   }
-  items.push({ key: 'waiting', label: 'Waiting for you', value: waiting, tone: 'email', sub: waiting > 0 ? 'proposals ready to review' : 'nothing waiting' })
+  items.push({ key: 'waiting', label: m().tiles.waiting, value: waiting, tone: 'email', sub: waiting > 0 ? m().tiles.waitingSome : m().tiles.waitingNone })
   const dup = store.duplicates
   if (dup) {
-    const missing = dup.missing.length > 0 ? ` · ${dup.missing.join(' and ')} not reported` : ''
-    items.push({ key: 'duplicates', label: 'Duplicates', value: dup.value, tone: 'leaf', sub: `on the last completed campaign · measured at the provider${missing}` })
+    items.push({ key: 'duplicates', label: m().tiles.duplicates, value: dup.value, tone: 'leaf', sub: m().tiles.duplicatesSub(dup.missing) })
   }
   return items
 })
@@ -103,41 +104,42 @@ const loading = computed(() => (store.status === 'idle' || store.status === 'loa
 
 const servicesDown = computed(() => system.status?.services.filter((s) => s.status === 'down').length ?? 0)
 const lede = computed(() => {
-  if (empty.value) return servicesDown.value > 0 ? 'Nothing sent yet. A service is down: check Health before your first send.' : system.status ? 'Nothing sent yet. Services are up.' : 'Nothing sent yet.'
+  const l = m().page.lede
+  if (empty.value) return servicesDown.value > 0 ? l.emptyDown : system.status ? l.emptyUp : l.empty
   const n = inFlightRows.value.length
-  if (n === 0) return 'Nothing is sending right now.'
-  if (n === 1) return 'One campaign is sending right now. Its row updates live.'
-  return n <= MAX_LIVE ? `${n} campaigns are sending right now. Their rows update live.` : `${n} campaigns are sending right now. The newest ${MAX_LIVE} update live; the rest refresh every 10 seconds.`
+  if (n === 0) return l.none
+  if (n === 1) return l.one
+  return n <= MAX_LIVE ? l.some(n) : l.many(n, MAX_LIVE)
 })
 
-const announcement = computed(() => (store.status === 'ready' ? `${visible.value.length} of ${store.rows.length} campaigns shown.` : ''))
+const announcement = computed(() => (store.status === 'ready' ? m().page.shown(visible.value.length, store.rows.length) : ''))
 </script>
 
 <template>
   <div class="dp-pagehead">
     <div>
-      <p class="dp-eyebrow">Workspace</p>
-      <h1 class="dp-pagehead__title" style="margin-top: 6px">Campaigns</h1>
+      <p class="dp-eyebrow">{{ m().page.eyebrow }}</p>
+      <h1 class="dp-pagehead__title" style="margin-top: 6px">{{ m().page.title }}</h1>
       <p class="dp-pagehead__sub">{{ lede }}</p>
     </div>
     <div class="dp-pagehead__actions">
-      <DpButton variant="primary" :to="{ name: 'new' }"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>New campaign</DpButton>
+      <DpButton variant="primary" :to="{ name: 'new' }"><i class="dp-ico dp-ico--plus" aria-hidden="true"></i>{{ m().page.newCampaign }}</DpButton>
     </div>
   </div>
 
-  <DpBanner v-if="store.status === 'error' && store.error" tone="error" title="We could not load your campaigns" role="alert" class="app-banner">
+  <DpBanner v-if="store.status === 'error' && store.error" tone="error" :title="m().page.loadFailed" role="alert" class="app-banner">
     {{ problemText(store.error) }}
     <template #actions>
-      <DpButton size="sm" @click="store.load()"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Retry</DpButton>
+      <DpButton size="sm" @click="store.load()"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>{{ common().retry }}</DpButton>
     </template>
   </DpBanner>
 
-  <p v-else-if="loading" class="pg-loading" role="status">Loading your campaigns…</p>
+  <p v-else-if="loading" class="pg-loading" role="status">{{ m().page.loading }}</p>
 
   <EmptyCampaigns v-else-if="empty" />
 
   <template v-else-if="store.status === 'ready'">
-    <section class="pg-tally" aria-label="At a glance">
+    <section class="pg-tally" :aria-label="m().page.glance">
       <DpTally :items="tiles">
         <template #value="{ item }">
           <DpCircledZero v-if="item.key === 'duplicates'" :value="item.value" play />
@@ -148,17 +150,17 @@ const announcement = computed(() => (store.status === 'ready' ? `${visible.value
 
     <ServicesStrip />
 
-    <p v-if="store.refreshFailed" class="pg-note" style="margin-bottom: 10px">Could not refresh just now; showing the last list we could read.</p>
+    <p v-if="store.refreshFailed" class="pg-note" style="margin-bottom: 10px">{{ m().page.refreshFailed }}</p>
 
     <div class="pg-tools">
-      <div class="dp-filter pg-filter" role="group" aria-label="Show campaigns">
+      <div class="dp-filter pg-filter" role="group" :aria-label="m().page.showCampaigns">
         <button v-for="f in FILTERS" :key="f.key" type="button" :aria-pressed="filter === f.key ? 'true' : 'false'" @click="setFilter(f.key)">
           {{ f.label }}<b>{{ counts[f.key] }}</b>
         </button>
       </div>
       <div class="pg-search">
-        <label class="dp-sr" for="campaign-search">Search campaigns</label>
-        <input id="campaign-search" v-model="typed" class="dp-input" type="search" placeholder="Search campaigns" autocomplete="off" />
+        <label class="dp-sr" for="campaign-search">{{ m().page.search }}</label>
+        <input id="campaign-search" v-model="typed" class="dp-input" type="search" :placeholder="m().page.search" autocomplete="off" />
       </div>
     </div>
 
@@ -175,7 +177,7 @@ const announcement = computed(() => (store.status === 'ready' ? `${visible.value
 
     <div v-if="store.next !== null" class="pg-more">
       <span v-if="store.moreError" class="pg-more__err" role="alert">{{ problemText(store.moreError) }}</span>
-      <DpButton :loading="store.loadingMore" @click="store.loadMore()">Show more</DpButton>
+      <DpButton :loading="store.loadingMore" @click="store.loadMore()">{{ m().page.showMore }}</DpButton>
     </div>
     <p class="dp-sr" role="status">{{ announcement }}</p>
   </template>

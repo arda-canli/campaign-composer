@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import * as api from '@/api'
 import { ApiError, ClientCode, liveStream, type CampaignList, type CampaignSummary, type Channel, type LiveHandle, type LiveState, type Snapshot } from '@/api'
 import { problemText } from '@/utils/errors'
+import { m } from '@/views/campaigns/messages'
 import { isInFlight, type Row } from '@/views/campaigns/rows'
 import { sentOf } from '@/views/shared/counts'
 import { cancelSchedule as cancelScheduleOf } from './unschedule'
@@ -46,7 +47,13 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   const handles = new Map<string, LiveHandle>()
   /** Rows whose schedule is being cancelled right now, and what a cancel that did not go through has to say. */
   const cancelling = ref<Record<string, true>>({})
-  const notes = ref<Record<string, string>>({})
+  // What a cancel that did not go through has to say is kept as its cause and worded when read, so it follows a language switch.
+  const causes = ref<Record<string, 'changed' | ApiError>>({})
+  const notes = computed(() =>
+    Object.fromEntries(
+      Object.entries(causes.value).map(([id, cause]) => [id, cause === 'changed' ? m().notes.changed : m().notes.notCancelled(problemText(cause))]),
+    ),
+  )
 
   // Pages fetched since the last load, by cursor. A page is fetched once however many readers want it.
   const pages = new Map<string, Promise<CampaignList>>()
@@ -276,9 +283,9 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     syncLive([])
   }
 
-  const setNote = (id: string, text: string | null) => {
-    const { [id]: _old, ...rest } = notes.value
-    notes.value = text === null ? rest : { ...rest, [id]: text }
+  const setNote = (id: string, cause: 'changed' | ApiError | null) => {
+    const { [id]: _old, ...rest } = causes.value
+    causes.value = cause === null ? rest : { ...rest, [id]: cause }
   }
 
   /**
@@ -298,10 +305,10 @@ export const useCampaignsStore = defineStore('campaigns', () => {
           r.id === id ? { ...r, status: back.status, send_at: back.send_at, failure_reason: back.failure_reason, updated_at: back.updated_at } : r,
         )
       } else if (result.kind === 'changed') {
-        setNote(id, 'It changed while you were looking: the list is up to date now.')
+        setNote(id, 'changed')
         await refresh()
       } else {
-        setNote(id, `The schedule was not cancelled. ${problemText(result.error)}`)
+        setNote(id, result.error)
       }
     } finally {
       const { [id]: _done, ...rest } = cancelling.value

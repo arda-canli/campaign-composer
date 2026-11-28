@@ -2,6 +2,8 @@
 // boxes of the stations on the page, where each flow runs. Pure, so it is tested with made-up
 // boxes; the component only measures the real ones.
 
+import { m } from './messages'
+
 export type NodeId = 'web' | 'api' | 'claude' | 'crm' | 'postgres' | 'worker' | 'sms' | 'email' | 'twilio' | 'resend'
 
 export interface Box {
@@ -113,14 +115,14 @@ export function edgeSpecs(B: Boxes): EdgeSpec[] {
   ): EdgeSpec => ({ id, n, kind, from, to, label, labelAt, badge, pts })
   return [
     edge(1, 'web-api', 'req', 'web', 'api', [0, 0.5], [[B.web.r, B.web.cy], [B.api.l, B.api.cy]]),
-    edge(2, 'api-claude', 'ext', 'api', 'claude', [0, 0.12], [[B.api.r, B.api.cy - 14], [B.claude.l, B.api.cy - 14]], 'Messages API · tool use', 0.55),
+    edge(2, 'api-claude', 'ext', 'api', 'claude', [0, 0.12], [[B.api.r, B.api.cy - 14], [B.claude.l, B.api.cy - 14]], m().edges.messagesApi, 0.55),
     edge(3, 'api-crm', 'req', 'api', 'crm', [1, 0.55], [[B.api.l + 26, B.api.b], [B.api.l + 26, gy - 6], [B.crm.cx, gy - 6], [B.crm.cx, B.crm.t]]),
     edge(4, 'api-pg', 'req', 'api', 'postgres', [0, 0.5], [[B.api.cx - 8, B.api.b], [B.api.cx - 8, B.postgres.t]]),
     edge(5, 'pg-worker', 'req', 'postgres', 'worker', [0, 0.5], [[B.postgres.r, B.postgres.cy], [B.worker.l, B.postgres.cy]]),
-    edge(6, 'worker-crm', 'req', 'worker', 'crm', [1, 0.12], [[B.worker.cx - 24, B.worker.b], [B.worker.cx - 24, under], [B.crm.cx + 24, under], [B.crm.cx + 24, B.crm.b]], 'consent re-check', 0.5),
+    edge(6, 'worker-crm', 'req', 'worker', 'crm', [1, 0.12], [[B.worker.cx - 24, B.worker.b], [B.worker.cx - 24, under], [B.crm.cx + 24, under], [B.crm.cx + 24, B.crm.b]], m().edges.consent, 0.5),
     edge(7, 'worker-sms', 'send', 'worker', 'sms', [0, 0.5], [[B.worker.r, B.sms.cy - 10], [B.sms.l, B.sms.cy - 10]]),
     edge(8, 'worker-email', 'send', 'worker', 'email', [1, 0.55], [[B.worker.r - 34, B.worker.b], [B.worker.r - 34, B.email.cy - 10], [B.email.l, B.email.cy - 10]]),
-    edge(9, 'sms-api', 'cb', 'sms', 'api', [1, 0.2], [[B.sms.cx - 22, B.sms.t], [B.sms.cx - 22, gy + 4], [B.api.r - 34, gy + 4], [B.api.r - 34, B.api.b]], 'signed delivery reports', 0.5),
+    edge(9, 'sms-api', 'cb', 'sms', 'api', [1, 0.2], [[B.sms.cx - 22, B.sms.t], [B.sms.cx - 22, gy + 4], [B.api.r - 34, gy + 4], [B.api.r - 34, B.api.b]], m().edges.reports, 0.5),
     edge(10, 'email-api', 'cb', 'email', 'api', [1, 0.62], [[B.email.l, B.email.cy + 14], [gx, B.email.cy + 14], [gx, gy + 4], [B.api.r - 34, gy + 4], [B.api.r - 34, B.api.b]]),
     edge(11, 'sms-twilio', 'prod', 'sms', 'twilio', [0, 0.5], [[B.sms.r, B.twilio.cy], [B.twilio.l, B.twilio.cy]]),
     edge(12, 'email-resend', 'prod', 'email', 'resend', [0, 0.5], [[B.email.r, B.resend.cy], [B.resend.l, B.resend.cy]]),
