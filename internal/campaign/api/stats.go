@@ -103,9 +103,18 @@ type channelsRunView struct {
 	Email *channelRunView `json:"email"`
 }
 
+// peopleView counts customers, not messages (store.People): always present,
+// zeros for a campaign with no messages.
+type peopleView struct {
+	Targeted  int `json:"targeted"`
+	Sent      int `json:"sent"`
+	Delivered int `json:"delivered"`
+}
+
 type runStatsView struct {
 	GeneratedAt time.Time       `json:"generated_at"`
 	Channels    channelsRunView `json:"channels"`
+	People      peopleView      `json:"people"`
 }
 
 func newLatencyStatView(l store.Latency) latencyStatView {
@@ -161,7 +170,7 @@ func (a *API) campaignStats(w http.ResponseWriter, r *http.Request) {
 		a.storeFailure(w, r, "stats", "campaign", err)
 		return
 	}
-	view := runStatsView{GeneratedAt: a.clock.Now()}
+	view := runStatsView{GeneratedAt: a.clock.Now(), People: peopleView(got.People)}
 	if s := got.Channels[domain.ChannelSMS]; s != nil {
 		v := newChannelRunView(*s)
 		view.Channels.SMS = &v

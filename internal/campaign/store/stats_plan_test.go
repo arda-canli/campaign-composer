@@ -95,6 +95,7 @@ func TestCampaignStats_PlansAtOneHundredThousandMessages(t *testing.T) {
 		{"latencies", store.StatsLatencySQL, true, false},
 		{"series", store.StatsSeriesSQL, true, true},
 		{"peak", store.StatsPeakSQL, true, false},
+		{"people", store.StatsPeopleSQL, true, false},
 	} {
 		t.Run(q.name, func(t *testing.T) {
 			args := []any{c.ID}

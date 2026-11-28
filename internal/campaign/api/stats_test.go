@@ -44,6 +44,11 @@ type runStatsJSON struct {
 		SMS   *channelRunJSON `json:"sms"`
 		Email *channelRunJSON `json:"email"`
 	} `json:"channels"`
+	People struct {
+		Targeted  int `json:"targeted"`
+		Sent      int `json:"sent"`
+		Delivered int `json:"delivered"`
+	} `json:"people"`
 }
 
 type channelRunJSON struct {
@@ -100,7 +105,7 @@ func allStates(n map[domain.MessageState]int) map[domain.MessageState]int {
 // read: every reason carries its label.
 func TestRunStats_ShowsWhatTheStoreCountedWithLabelledReasons(t *testing.T) {
 	epoch := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
-	f := newFixture(t, withRunStats(statsOf(store.CampaignStats{Channels: map[domain.Channel]*store.ChannelStats{
+	f := newFixture(t, withRunStats(statsOf(store.CampaignStats{People: store.People{Targeted: 1000, Sent: 990, Delivered: 975}, Channels: map[domain.Channel]*store.ChannelStats{
 		domain.ChannelSMS: {
 			Total:  1210,
 			States: allStates(map[domain.MessageState]int{domain.StateDelivered: 1180, domain.StateUndelivered: 12, domain.StateFailed: 6, domain.StateSkipped: 12}),
@@ -125,10 +130,13 @@ func TestRunStats_ShowsWhatTheStoreCountedWithLabelledReasons(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; body: %s", rec.Code, rec.Body)
 	}
-	if diff := cmp.Diff(sorted("generated_at", "channels"), keysOf(t, rec.Body.Bytes())); diff != "" {
+	if diff := cmp.Diff(sorted("generated_at", "channels", "people"), keysOf(t, rec.Body.Bytes())); diff != "" {
 		t.Errorf("keys (-want +got):\n%s", diff)
 	}
 	got := decode[runStatsJSON](t, rec)
+	if got.People.Targeted != 1000 || got.People.Sent != 990 || got.People.Delivered != 975 {
+		t.Errorf("people = %+v, want 1000 targeted, 990 sent, 975 delivered", got.People)
+	}
 	if got.GeneratedAt != rfc3339(f.env.Clock.Now()) {
 		t.Errorf("generated_at = %q, want the clock's %q", got.GeneratedAt, rfc3339(f.env.Clock.Now()))
 	}
@@ -201,7 +209,8 @@ func TestRunStats_ADraftHasNullChannels(t *testing.T) {
 
 	rec := f.do(http.MethodGet, statsPath(c), nil)
 
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"channels":{"sms":null,"email":null}`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"channels":{"sms":null,"email":null}`) ||
+		!strings.Contains(rec.Body.String(), `"people":{"targeted":0,"sent":0,"delivered":0}`) {
 		t.Errorf("status = %d, body = %s; want 200 with both channels null", rec.Code, rec.Body)
 	}
 }

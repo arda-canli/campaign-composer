@@ -21,7 +21,7 @@ const (
 
 const campaignColumns = `id, name, brief, status, rule, rule_description, sms_body, email_subject, email_body,
 	audience, approved_by, approved_at, materialize_cursor, materialized_at, completed_at, failure_reason,
-	compose_lease_until, send_at, schedule_id, language, alt_copy, version, created_at, updated_at`
+	compose_lease_until, send_at, schedule_id, language, alt_copy, scheduled_audience, version, created_at, updated_at`
 
 func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	var (
@@ -32,7 +32,7 @@ func scanCampaign(row pgx.Row) (domain.Campaign, error) {
 	)
 	err := row.Scan(&c.ID, &c.Name, &c.Brief, &status, &c.Rule, &ruleDescription, &smsBody, &emailSubject, &emailBody,
 		&c.Audience, &approvedBy, &c.ApprovedAt, &c.MaterializeCursor, &c.MaterializedAt, &c.CompletedAt, &failureReason,
-		&c.ComposeLeaseUntil, &c.SendAt, &c.ScheduleID, &language, &c.AltCopy, &c.Version, &c.CreatedAt, &c.UpdatedAt)
+		&c.ComposeLeaseUntil, &c.SendAt, &c.ScheduleID, &language, &c.AltCopy, &c.ScheduledAudience, &c.Version, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return domain.Campaign{}, err
 	}

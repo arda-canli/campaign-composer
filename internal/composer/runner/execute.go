@@ -200,7 +200,7 @@ func (r *Runner) finishRecord(j *job, res composer.Result) (store.FinishRun, err
 	if p := res.Proposal; p != nil {
 		seen = store.ProposalSnapshot{
 			Name: p.Name, SMSBody: p.SMSBody, EmailSubject: p.EmailSubject, EmailBody: p.EmailBody,
-			Rule: &p.Rule, RuleDescription: p.Description,
+			Rule: &p.Rule, RuleDescription: p.Description, Language: p.Language,
 		}
 		if a := p.AltCopy; a != nil {
 			seen.AltLanguage, seen.AltSMSBody, seen.AltEmailSubject, seen.AltEmailBody = a.Language, a.SMSBody, a.EmailSubject, a.EmailBody

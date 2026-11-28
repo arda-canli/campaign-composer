@@ -69,8 +69,8 @@ func TestMigrations_DownFromTheScheduleTurnsScheduledCampaignsBackIntoDrafts(t *
 	if err != nil {
 		t.Fatalf("DownTo: %v", err)
 	}
-	if n := len(results); n != 2 || results[n-1].Source.Version != 9 {
-		t.Errorf("DownTo(8) rolled back %d migrations, want 2 ending with 9 (the schedule's)", n)
+	if n := len(results); n != 3 || results[n-1].Source.Version != 9 {
+		t.Errorf("DownTo(8) rolled back %d migrations, want 3 ending with 9 (the schedule's)", n)
 	}
 	var status string
 	if err := pool.QueryRow(t.Context(), `SELECT status FROM campaigns WHERE id = $1`, id).Scan(&status); err != nil || status != "draft" {

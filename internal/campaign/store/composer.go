@@ -57,6 +57,9 @@ type ProposalSnapshot struct {
 	SMSBody      string `json:"sms_body"`
 	EmailSubject string `json:"email_subject"`
 	EmailBody    string `json:"email_body"`
+	// Language is the language of the copy above. It is not compared for the
+	// marketer's edits; "" for a snapshot stored before it was kept.
+	Language string `json:"language,omitempty"`
 	// The alternate-language copy (D-024), empty when there is none. Kept so
 	// that a hand edit to it reaches Claude like an edit to the primary copy.
 	AltLanguage     string        `json:"alt_language,omitempty"`

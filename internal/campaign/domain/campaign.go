@@ -38,6 +38,10 @@ type Campaign struct {
 
 	// Audience is the last count shown to the marketer, nil until counted.
 	Audience *Audience
+	// ScheduledAudience is the estimate taken when the campaign was scheduled,
+	// kept beside the fresh count that replaces Audience when it starts, so
+	// the report can show both. Nil unless the campaign was scheduled.
+	ScheduledAudience *Audience
 
 	ApprovedBy string
 	ApprovedAt *time.Time

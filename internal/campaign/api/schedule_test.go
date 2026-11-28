@@ -3,6 +3,7 @@ package api_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -238,5 +239,25 @@ func TestScheduled_SendAtIsInTheViewAndTheList(t *testing.T) {
 	view := decode[campaignJSON](t, f.do(http.MethodGet, "/v1/campaigns/"+draft.ID.String(), nil))
 	if view.SendAt != nil {
 		t.Errorf("a draft's send_at = %v, want null", view.SendAt)
+	}
+}
+
+// The report shows the estimate beside the fresh count: the view carries it,
+// null for a campaign that was never scheduled.
+func TestCampaignView_ExposesTheScheduledAudience(t *testing.T) {
+	f := newFixture(t)
+	draft := f.seed(1, nil)
+	sched := f.seedScheduled(2, epoch.Add(time.Hour))
+
+	type view struct {
+		ScheduledAudience *domain.Audience `json:"scheduled_audience"`
+	}
+	raw := f.do(http.MethodGet, "/v1/campaigns/"+draft.ID.String(), nil)
+	if !strings.Contains(raw.Body.String(), `"scheduled_audience":null`) {
+		t.Errorf("draft body = %s, want an explicit null scheduled_audience", raw.Body)
+	}
+	got := decode[view](t, f.do(http.MethodGet, "/v1/campaigns/"+sched.ID.String(), nil))
+	if got.ScheduledAudience == nil || !cmp.Equal(got.ScheduledAudience, sched.ScheduledAudience) {
+		t.Errorf("scheduled view audience = %+v, want %+v", got.ScheduledAudience, sched.ScheduledAudience)
 	}
 }

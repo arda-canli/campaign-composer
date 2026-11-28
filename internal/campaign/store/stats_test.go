@@ -30,6 +30,8 @@ type row struct {
 	queued   time.Time
 	accepted *time.Time
 	finished *time.Time
+	// customer is the person the message is for; zero means a new one.
+	customer uuid.UUID
 }
 
 // ms is a moment the given milliseconds after the fake clock's start, which is
@@ -45,7 +47,11 @@ func (e env) insertRows(t *testing.T, c domain.Campaign, rows ...row) []uuid.UUI
 	t.Helper()
 	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
-		customer := uuid.New() // ids do not matter to the stats; a second batch must not collide with the first
+		customer := r.customer
+		if customer == uuid.Nil {
+			customer = uuid.New()
+		}
+		// ids do not matter to the stats; a second batch must not collide with the first
 		queued := r.queued
 		if queued.IsZero() {
 			queued = epoch
@@ -124,7 +130,7 @@ func TestCampaignStats_ACraftedCampaignGivesExactNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := store.CampaignStats{Channels: map[domain.Channel]*store.ChannelStats{
+	want := store.CampaignStats{People: store.People{Targeted: 25, Sent: 17, Delivered: 12}, Channels: map[domain.Channel]*store.ChannelStats{
 		domain.ChannelSMS: {
 			Total: 21,
 			States: map[domain.MessageState]int{
@@ -489,5 +495,47 @@ func TestCampaignStats_AMessageThatArrivesMidwayIsInNoneOfTheNumbers(t *testing.
 	}
 	if again, err := e.store.CampaignStats(t.Context(), c.ID); err != nil || again.Channels[domain.ChannelSMS].Total != 22 {
 		t.Errorf("a second read = %+v, %v; want the late message counted now (22)", again, err)
+	}
+}
+
+// People are customers, not messages: two channels for one person count once,
+// a person counts as sent or delivered if any one message of theirs did, and a
+// person with only failed or skipped messages is only targeted.
+func TestCampaignStats_PeopleAreCountedOnceAcrossChannelsAndStates(t *testing.T) {
+	e := newEnv(t)
+	c := e.createDraft(t, 1)
+	other := e.createDraft(t, 2)
+	p1, p2, p3, p4, p5, p6 := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	acc, fin := ms(100), ms(200)
+	e.insertRows(t, c,
+		// p1: delivered by SMS, accepted by email.
+		row{customer: p1, channel: domain.ChannelSMS, state: domain.StateDelivered, attempts: 1, accepted: acc, finished: fin},
+		row{customer: p1, channel: domain.ChannelEmail, state: domain.StateAccepted, attempts: 1, accepted: acc},
+		// p2: undelivered by SMS, failed by email: sent, never delivered.
+		row{customer: p2, channel: domain.ChannelSMS, state: domain.StateUndelivered, attempts: 1, code: "30003", accepted: acc, finished: fin},
+		row{customer: p2, channel: domain.ChannelEmail, state: domain.StateFailed, attempts: 3, code: "too_many_tries", finished: fin},
+		// p3: only failed and skipped.
+		row{customer: p3, channel: domain.ChannelSMS, state: domain.StateFailed, attempts: 1, code: "invalid_recipient", finished: fin},
+		row{customer: p3, channel: domain.ChannelEmail, state: domain.StateSkipped, code: "consent_revoked", finished: fin},
+		// p4: still queued; p6: sending.
+		row{customer: p4, channel: domain.ChannelSMS, state: domain.StateQueued},
+		row{customer: p6, channel: domain.ChannelEmail, state: domain.StateSending, attempts: 1},
+		// p5: delivered by both channels.
+		row{customer: p5, channel: domain.ChannelSMS, state: domain.StateDelivered, attempts: 1, accepted: acc, finished: fin},
+		row{customer: p5, channel: domain.ChannelEmail, state: domain.StateDelivered, attempts: 1, accepted: acc, finished: fin},
+	)
+	// Another campaign's messages to the same people count for nothing here.
+	e.insertRows(t, other,
+		row{customer: p3, channel: domain.ChannelSMS, state: domain.StateDelivered, attempts: 1, accepted: acc, finished: fin},
+		row{customer: p4, channel: domain.ChannelSMS, state: domain.StateDelivered, attempts: 1, accepted: acc, finished: fin},
+	)
+
+	got, err := e.store.CampaignStats(t.Context(), c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := (store.People{Targeted: 6, Sent: 3, Delivered: 2}); got.People != want {
+		t.Errorf("People = %+v, want %+v", got.People, want)
 	}
 }
