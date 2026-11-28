@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b, FE3a (merged; full suite + lint green 2026-11-28) |
-| **Running** | Nothing. Next: README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
+| **Running** | Extras B1/B3 (D-023, D-024) + UX2 business-first UI (Gate A pending). Then: re-run deploy test, README final, ai-sessions, `make smoke-clean`, push |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | Nothing from the user right now |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -207,6 +207,16 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
     - UX2 (Opus): business-first UI research + new app mocks (Gate A), landing page excluded
     - the advisor's review of the B1/B3 design draft
   - **After the fixes:** a second deploy test from a fresh clone.
+  - **Merged the same day:**
+    - **T19:** the five fixes + CI (B4). `make test`, `make test-unit` without a DB and lint all exit 0. The smoke assertion and the CI run are unverified: `make smoke` would recreate the demo stack, and there is no remote.
+    - **T21a:** the CRM count gains `languages` through `GROUPING SETS`, so the language rows add up to the totals. The 5k timing is unchanged; **100k is unmeasured** (it hit the statement timeout at load 30); re-measure on a quiet host.
+    - **T20 (B1 backend):**
+      - The advisor found 9 real defects in my draft (verified in the code and River's source). All are in D-023.
+      - My review found one more, fixed test-first: a channel whose count failed for good after the other channel had promoted would have left the campaign `approving` for ever.
+  - **A load flake fixed (orchestrator, test-only):** `TestRun_WorkerRoleMaterialisesAndSendsThroughItsServices` expected exactly 1 SMS pacer slot. The D-022 guard legitimately re-takes a late slot, so it now asserts ≥1.
+  - **Host:** the load average stays ~30 even when idle (the Docker VM, StorageManagement, Chrome), so the demo stack's 3 s healthchecks time out ("unhealthy" while serving).
+  - **UX2 mocks:** in the UX2 worktree, `docs/design/v2/` + `docs/research/02-business-ui.md`. Waiting on Gate A.
+  - **Running:** T21b-1 (language storage + helpers). Next: T22 (composer) ∥ T21b-2 (PATCH/approve/materialise/sender/stats).
 
 - **2026-11-28 — FE3a merged (sign-in); a real campaign through the stack with Claude Haiku 5.5.**
   - **FE3a:**
