@@ -18,6 +18,8 @@ A marketer writes one sentence. Claude proposes the audience and the SMS and ema
 
 ```sh
 docker compose up --build      # then open http://localhost:3000
+# or in the background, waiting until every service is healthy:
+docker compose up --build -d --wait
 ```
 
 This builds and starts everything:
@@ -86,6 +88,14 @@ curl -s -b jar $B/v1/campaigns/$ID | jq '{status, counts}'
 ```
 
 `GET /v1/campaigns/$ID/live` streams the status as it changes. Approving an old version answers 409, so an edit made after your review is never sent by accident.
+
+To schedule instead of sending now, add a send time to the approve body (1 minute to 30 days ahead), and cancel it before it starts with `POST /v1/campaigns/$ID/unschedule {"version": N}`:
+
+```sh
+curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"version\":$V,\"send_at\":\"2026-12-01T09:00:00+03:00\"}" $B/v1/campaigns/$ID/approve
+```
+
+The copy in each language is on the campaign (`language`, `alt_copy`), the audience's split is `audience.languages`, and after a send `GET /v1/campaigns/$ID/stats` has `people` and a per-channel `languages` split.
 
 
 ## Test it
