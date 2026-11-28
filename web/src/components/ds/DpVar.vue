@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { m } from './messages'
 import { KNOWN_VARIABLES } from './template'
 
 // A personalisation variable as an inline token (C2). One the server would reject is shown in
@@ -16,5 +17,5 @@ const token = computed(() => `{{${props.name}}}`)
 </script>
 
 <template>
-  <span class="dp-var" :class="{ 'dp-var--invalid': !known }" :data-value="known ? value : undefined" :title="known ? undefined : 'Unknown variable: the server rejects it'">{{ token }}</span>
+  <span class="dp-var" :class="{ 'dp-var--invalid': !known }" :data-value="known ? value : undefined" :title="known ? undefined : m().unknownVariable">{{ token }}</span>
 </template>

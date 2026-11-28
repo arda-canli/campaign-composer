@@ -1,5 +1,22 @@
-// Times as a marketer reads them: in their own zone, English month names (the chrome is English, as in the mocks).
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
+import { defineMessages } from '@/i18n'
+
+// Times as a marketer reads them: in their own zone, with the month names and phrases of the chosen language.
+const m = defineMessages(
+  {
+    months: (i: number) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i] ?? '',
+    justNow: 'just now',
+    minutesAgo: (n: number) => `${n} min ago`,
+    today: (hhmm: string) => `today ${hhmm}`,
+    yesterday: (hhmm: string) => `yesterday ${hhmm}`,
+  },
+  {
+    months: (i: number) => ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][i] ?? '',
+    justNow: 'az önce',
+    minutesAgo: (n: number) => `${n} dk önce`,
+    today: (hhmm: string) => `bugün ${hhmm}`,
+    yesterday: (hhmm: string) => `dün ${hhmm}`,
+  },
+)
 
 const two = (n: number) => String(n).padStart(2, '0')
 const asDate = (at: string | Date) => (at instanceof Date ? at : new Date(at))
@@ -32,17 +49,17 @@ export function clockTimeMs(at: string | Date): string {
 export function relativeTime(at: string | Date, now: Date): string {
   const d = asDate(at)
   const age = now.getTime() - d.getTime()
-  if (age < 60_000) return 'just now'
-  if (age < 3_600_000) return `${Math.floor(age / 60_000)} min ago`
+  if (age < 60_000) return m().justNow
+  if (age < 3_600_000) return m().minutesAgo(Math.floor(age / 60_000))
   const days = Math.round((dayOf(now) - dayOf(d)) / DAY)
-  if (days === 0) return `today ${hhmm(d)}`
-  if (days === 1) return `yesterday ${hhmm(d)}`
-  const date = `${d.getDate()} ${MONTHS[d.getMonth()]}`
+  if (days === 0) return m().today(hhmm(d))
+  if (days === 1) return m().yesterday(hhmm(d))
+  const date = `${d.getDate()} ${m().months(d.getMonth())}`
   return d.getFullYear() === now.getFullYear() ? date : `${date} ${d.getFullYear()}`
 }
 
 /** The whole moment, for a title attribute: "27 Nov 2026, 14:02:13". */
 export function absoluteTime(at: string | Date): string {
   const d = asDate(at)
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${clockTime(d)}`
+  return `${d.getDate()} ${m().months(d.getMonth())} ${d.getFullYear()}, ${clockTime(d)}`
 }

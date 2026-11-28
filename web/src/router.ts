@@ -1,12 +1,55 @@
 import type { Pinia } from 'pinia'
 import { createRouter, type RouterHistory } from 'vue-router'
 import AppShell from '@/components/AppShell.vue'
+import { defineMessages } from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+
+/** The route titles. `meta.title` is the English title, which doubles as the key into this table. */
+const titles = defineMessages(
+  {
+    Composer: 'Composer',
+    'Sign in': 'Sign in',
+    Campaigns: 'Campaigns',
+    'New campaign': 'New campaign',
+    Compose: 'Compose',
+    Review: 'Review',
+    Approve: 'Approve',
+    'Live send': 'Live send',
+    Message: 'Message',
+    Report: 'Report',
+    Health: 'Health',
+    Gallery: 'Gallery',
+    'Not found': 'Not found',
+  },
+  {
+    Composer: 'Composer',
+    'Sign in': 'Giriş yap',
+    Campaigns: 'Kampanyalar',
+    'New campaign': 'Yeni kampanya',
+    Compose: 'Oluştur',
+    Review: 'İncele',
+    Approve: 'Onayla',
+    'Live send': 'Canlı gönderim',
+    Message: 'Mesaj',
+    Report: 'Rapor',
+    Health: 'Sistem durumu',
+    Gallery: 'Galeri',
+    'Not found': 'Sayfa bulunamadı',
+  },
+)
+
+export type RouteTitle = keyof ReturnType<typeof titles>
+
+/** `<title> · Composer`, in the current language; the landing is just "Composer". */
+export function documentTitle(title: RouteTitle | undefined): string {
+  const text = title ? titles()[title] : undefined
+  return text && title !== 'Composer' ? `${text} · Composer` : 'Composer'
+}
 
 declare module 'vue-router' {
   interface RouteMeta {
-    /** Shown in the document title and the last breadcrumb. */
-    title?: string
+    /** The English title; the document title translates it (documentTitle). */
+    title?: RouteTitle
     /** Which rail item is current: the create flow keeps "New campaign" lit, the rest of a campaign's life keeps "Campaigns". */
     section?: 'campaigns' | 'new' | 'system'
     requiresAuth?: boolean
@@ -40,7 +83,7 @@ export function createAppRouter(opts: { history: RouterHistory; pinia?: Pinia })
           // production build, which drops this branch and the dynamic import, so there is no route and
           // no chunk for it (scripts/check-no-gallery.mjs checks the build output).
           ...(import.meta.env.DEV
-            ? [{ path: 'dev/gallery', name: 'gallery', component: () => import('@/views/dev/Gallery.vue'), meta: { title: 'Gallery' } }]
+            ? [{ path: 'dev/gallery', name: 'gallery', component: () => import('@/views/dev/Gallery.vue'), meta: { title: 'Gallery' as const } }]
             : []),
         ],
       },
@@ -59,8 +102,7 @@ export function createAppRouter(opts: { history: RouterHistory; pinia?: Pinia })
   })
 
   router.afterEach((to) => {
-    const title = to.meta.title
-    document.title = title && title !== 'Composer' ? `${title} · Composer` : 'Composer'
+    document.title = documentTitle(to.meta.title)
   })
 
   return router

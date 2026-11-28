@@ -4,6 +4,7 @@
 // /app, where the guard sends a visitor who is signed out to sign-in. Everything it shows is example
 // data and says so; nothing here talks to the backend.
 import { RouterLink } from 'vue-router'
+import LocaleSwitch from '@/components/LocaleSwitch.vue'
 import LandingGuarantees from '@/landing/LandingGuarantees.vue'
 import LandingHow from '@/landing/LandingHow.vue'
 import LandingStory from '@/landing/LandingStory.vue'
@@ -27,6 +28,7 @@ const { cine, settled } = useLayout()
         <a href="#guarantees">Guarantees</a>
         <a href="#how">How it works</a>
       </nav>
+      <LocaleSwitch class="lp-locale" />
     </header>
 
     <main id="main">

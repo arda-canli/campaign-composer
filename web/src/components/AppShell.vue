@@ -5,6 +5,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import DpToastHost from '@/components/ds/DpToastHost.vue'
+import LocaleSwitch from '@/components/LocaleSwitch.vue'
+import { shell as m } from '@/components/messages'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
 import { crumbsFor } from '@/utils/crumbs'
@@ -22,18 +24,19 @@ onMounted(() => {
 onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutsidePointer))
 
 // The create flow keeps "New campaign" lit, as in the mocks; see router.ts meta.section.
-const nav = [
-  { name: 'campaigns', label: 'Campaigns', icon: 'list', section: 'campaigns', extra: '' },
-  { name: 'new', label: 'New campaign', icon: 'plus', section: 'new', extra: 'dp-nav__item--new' },
-  { name: 'system', label: 'Health', icon: 'system', section: 'system', extra: '' },
-] as const
+const nav = computed(
+  () =>
+    [
+      { name: 'campaigns', label: m().nav.campaigns, icon: 'list', section: 'campaigns', extra: '' },
+      { name: 'new', label: m().nav.new, icon: 'plus', section: 'new', extra: 'dp-nav__item--new' },
+      { name: 'system', label: m().nav.system, icon: 'system', section: 'system', extra: '' },
+    ] as const,
+)
 
 const crumbs = computed(() => crumbsFor(String(route.name ?? ''), route.params))
 
 const isUat = computed(() => app.environment === 'uat')
-const envNote = computed(() =>
-  isUat.value ? 'real email to the allowlisted inbox · SMS mocked' : 'providers mocked · nothing reaches a real person',
-)
+const envNote = computed(() => (isUat.value ? m().envUat : m().envDemo))
 const mockLlm = computed(() => app.llm?.mode === 'demo')
 
 const displayName = computed(() => session.user?.display_name ?? '')
@@ -76,17 +79,17 @@ async function signOut() {
 
 <template>
   <div class="dp-grain" aria-hidden="true"></div>
-  <a class="dp-skip" href="#main">Skip to the content</a>
+  <a class="dp-skip" href="#main">{{ m().skip }}</a>
 
   <div class="dp-app">
     <div class="dp-shell">
-      <aside class="dp-rail" aria-label="App">
+      <aside class="dp-rail" :aria-label="m().rail">
         <RouterLink v-slot="{ href, navigate }" :to="{ name: 'campaigns' }" custom>
           <a class="dp-brand" :href="href" @click="navigate">
             <i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span>
           </a>
         </RouterLink>
-        <nav class="dp-nav" aria-label="Main">
+        <nav class="dp-nav" :aria-label="m().main">
           <RouterLink v-for="item in nav" :key="item.name" v-slot="{ href, navigate }" :to="{ name: item.name }" custom>
             <a
               class="dp-nav__item"
@@ -105,7 +108,7 @@ async function signOut() {
 
       <header class="dp-topbar">
         <div class="dp-topbar__lead">
-          <nav class="dp-crumbs" aria-label="Breadcrumb">
+          <nav class="dp-crumbs" :aria-label="m().breadcrumb">
             <ol>
               <li v-for="crumb in crumbs" :key="crumb.label">
                 <RouterLink v-if="crumb.to" :to="crumb.to">{{ crumb.label }}</RouterLink>
@@ -120,8 +123,9 @@ async function signOut() {
             <b>{{ isUat ? 'UAT' : 'DEMO' }}</b><span>{{ envNote }}</span>
           </span>
           <span v-if="app.llm" class="dp-llm" :class="{ 'dp-llm--mock': mockLlm }">
-            <i class="dp-ico dp-ico--spark" aria-hidden="true"></i>{{ mockLlm ? 'mock LLM' : app.llm.model }}
+            <i class="dp-ico dp-ico--spark" aria-hidden="true"></i>{{ mockLlm ? m().mockLlm : app.llm.model }}
           </span>
+          <LocaleSwitch />
           <div ref="account" class="app-account">
             <button
               ref="avatar"
@@ -129,16 +133,16 @@ async function signOut() {
               class="dp-avatar app-avatar-btn"
               aria-haspopup="menu"
               :aria-expanded="menuOpen ? 'true' : 'false'"
-              :aria-label="`Signed in as ${displayName}`"
+              :aria-label="m().signedInAs(displayName)"
               :title="displayName"
               @click="toggleMenu"
             >
               {{ letters }}
             </button>
-            <div v-if="menuOpen" class="app-menu" role="menu" aria-label="Account" @keydown.esc="closeMenu(true)">
-              <span class="app-menu__who">Signed in as <b>{{ displayName }}</b></span>
+            <div v-if="menuOpen" class="app-menu" role="menu" :aria-label="m().account" @keydown.esc="closeMenu(true)">
+              <span class="app-menu__who">{{ m().signedInLabel }} <b>{{ displayName }}</b></span>
               <button type="button" class="app-menu__item" role="menuitem" @click="signOut">
-                <i class="dp-ico dp-ico--lock dp-ico--sm" aria-hidden="true"></i>Sign out
+                <i class="dp-ico dp-ico--lock dp-ico--sm" aria-hidden="true"></i>{{ m().signOut }}
               </button>
             </div>
           </div>
@@ -150,21 +154,19 @@ async function signOut() {
         <div v-if="mockLlm" class="dp-banner dp-banner--mock app-banner">
           <i class="dp-ico dp-ico--spark" aria-hidden="true"></i>
           <div class="dp-banner__body">
-            <span class="dp-banner__title">Mock LLM</span>
-            <span class="dp-banner__text">A scripted stand-in drafts proposals; validation, sending and tracking are real.</span>
+            <span class="dp-banner__title">{{ m().mockBannerTitle }}</span>
+            <span class="dp-banner__text">{{ m().mockBannerText }}</span>
           </div>
         </div>
         <div v-if="app.error" class="dp-banner dp-banner--error app-banner" role="alert">
           <i class="dp-ico dp-ico--alert" aria-hidden="true"></i>
           <div class="dp-banner__body">
-            <span class="dp-banner__title">We could not read the environment</span>
-            <span class="dp-banner__text">
-              Composer cannot tell whether this is the demo or UAT, so check before you send anything.
-            </span>
+            <span class="dp-banner__title">{{ m().envErrorTitle }}</span>
+            <span class="dp-banner__text">{{ m().envErrorText }}</span>
           </div>
           <div class="dp-banner__actions">
             <button type="button" class="dp-btn dp-btn--secondary dp-btn--sm" @click="app.load()">
-              <i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Retry
+              <i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>{{ m().retry }}
             </button>
           </div>
         </div>

@@ -9,7 +9,9 @@
 // Variables ({{first_name}}) are tokens with a sample value; one that is still being typed is
 // plain text until its braces close.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { locale } from '@/i18n'
 import { tape, tapeStream, tearOff } from '@/motion'
+import { m } from './messages'
 import { cancelMotion, useAlive } from './motion'
 import RenderedText from './RenderedText.vue'
 import { wrapWords } from './template'
@@ -120,18 +122,18 @@ defineExpose({ play })
   <div class="dp-receipt-unit app-tape">
     <div class="dp-receipt">
       <div ref="paper" class="dp-receipt__paper" :lang="lang" :aria-busy="printing ? 'true' : undefined">
-        <span v-if="head" class="dp-receipt__row dp-receipt__head" lang="en">{{ head }}</span>
-        <span v-if="label" class="dp-receipt__row dp-receipt__lab" lang="en">{{ label }}</span>
+        <span v-if="head" class="dp-receipt__row dp-receipt__head" :lang="locale()">{{ head }}</span>
+        <span v-if="label" class="dp-receipt__row dp-receipt__lab" :lang="locale()">{{ label }}</span>
         <span v-for="(row, i) in rows" :key="i" class="dp-receipt__row"><RenderedText :template="row" :vars="vars" tokens /></span>
-        <span v-if="cut" class="dp-receipt__row dp-receipt__cut" aria-hidden="true" lang="en">cut</span>
+        <span v-if="cut" class="dp-receipt__row dp-receipt__cut" aria-hidden="true" :lang="locale()">{{ m().tape.cut }}</span>
       </div>
       <!-- The paper a repair tore off: a copy of what was printed, with its cut line, falling away over the new one. -->
       <div v-if="scrap !== null" ref="scrapEl" class="app-tape__scrap" aria-hidden="true">
         <div class="dp-receipt__paper" :lang="lang">
-          <span v-if="head" class="dp-receipt__row dp-receipt__head" lang="en">{{ head }}</span>
-          <span v-if="label" class="dp-receipt__row dp-receipt__lab" lang="en">{{ label }}</span>
+          <span v-if="head" class="dp-receipt__row dp-receipt__head" :lang="locale()">{{ head }}</span>
+          <span v-if="label" class="dp-receipt__row dp-receipt__lab" :lang="locale()">{{ label }}</span>
           <span v-for="(row, i) in scrapRows" :key="i" class="dp-receipt__row"><RenderedText :template="row" :vars="vars" tokens /></span>
-          <span class="dp-receipt__row dp-receipt__cut" lang="en">cut</span>
+          <span class="dp-receipt__row dp-receipt__cut" :lang="locale()">{{ m().tape.cut }}</span>
         </div>
       </div>
     </div>

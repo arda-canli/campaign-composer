@@ -10,8 +10,12 @@ import { safeNext } from '@/auth/next'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import DpField from '@/components/ds/DpField.vue'
+import LocaleSwitch from '@/components/LocaleSwitch.vue'
+import { shell } from '@/components/messages'
+import { locale } from '@/i18n'
 import { useAppStore } from '@/stores/app'
 import { useSessionStore } from '@/stores/session'
+import { m } from './signin/messages'
 import './signin/signin.css'
 
 /** What to wait when the server throttles us without saying for how long (it always does today). */
@@ -33,7 +37,7 @@ const missing = ref<'username' | 'password' | null>(null)
 // so on this page it is usually empty, and then the tag is left out rather than guessed.
 const environment = computed(() => app.environment)
 const isUat = computed(() => environment.value === 'uat')
-const envNote = computed(() => (isUat.value ? 'real email to the allowlisted inbox · SMS mocked' : 'providers mocked · nothing reaches a real person'))
+const envNote = computed(() => (isUat.value ? shell().envUat : shell().envDemo))
 
 const target = computed(() => safeNext(route.query.next))
 const expired = computed(() => route.query.reason === 'expired')
@@ -124,37 +128,38 @@ async function explain(e: unknown) {
 
 <template>
   <div class="dp-grain" aria-hidden="true"></div>
+  <LocaleSwitch class="app-locale--corner" />
   <main class="si-wrap">
     <section class="si-story dp-stage" aria-labelledby="si-title">
       <div>
         <RouterLink class="dp-brand" :to="{ name: 'landing' }"><i class="dp-brand__dot" aria-hidden="true"></i><span class="dp-brand__word">Composer</span></RouterLink>
-        <p class="dp-eyebrow" style="margin-top: 28px">Write one sentence. Approve one proposal.</p>
-        <h2 id="si-title" class="dp-display">The press is ready when you are.</h2>
+        <p class="dp-eyebrow" style="margin-top: 28px">{{ m().eyebrow }}</p>
+        <h2 id="si-title" class="dp-display">{{ m().title }}</h2>
       </div>
       <blockquote class="si-quote dp-voice-text" lang="tr">
         “Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder.”
-        <small lang="en">A brief like this becomes an audience, an SMS and an email. You check every word before anything goes out.</small>
+        <small :lang="locale()">{{ m().gloss }}</small>
       </blockquote>
       <div class="si-facts">
         <span v-if="environment" class="dp-env" :class="{ 'dp-env--uat': isUat }"><b>{{ environment.toUpperCase() }}</b><span>{{ envNote }}</span></span>
-        <span class="dp-tag">example data</span>
+        <span class="dp-tag">{{ m().exampleTag }}</span>
       </div>
     </section>
 
     <section class="si-side">
       <div class="dp-card si-card">
-        <p class="dp-eyebrow">Sign in</p>
-        <h1>Welcome back</h1>
+        <p class="dp-eyebrow">{{ m().signIn }}</p>
+        <h1>{{ m().welcome }}</h1>
 
         <div v-if="expired || failure || locked" class="si-banners">
-          <DpBanner v-if="expired" role="status" title="Your session ended">Sessions last 12 hours. Sign in again to pick up where you left off.</DpBanner>
-          <DpBanner v-if="failure === 'mismatch'" tone="error" role="alert" title="That didn't match">Check the username and password and try again.</DpBanner>
-          <DpBanner v-if="failure === 'unreachable'" tone="error" role="alert" title="Couldn't sign you in">Could not reach the server. Try again.</DpBanner>
+          <DpBanner v-if="expired" role="status" :title="m().expiredTitle">{{ m().expiredText }}</DpBanner>
+          <DpBanner v-if="failure === 'mismatch'" tone="error" role="alert" :title="m().mismatchTitle">{{ m().mismatchText }}</DpBanner>
+          <DpBanner v-if="failure === 'unreachable'" tone="error" role="alert" :title="m().unreachableTitle">{{ m().unreachableText }}</DpBanner>
           <!-- Announced once, with the length of the wait in words; the number that ticks is hidden from
                assistive tech, which would otherwise read every second. -->
-          <DpBanner v-if="locked" tone="warning" role="alert" title="Too many attempts">
-            <span class="dp-sr">Wait about {{ waitedSeconds }} seconds before trying again.</span>
-            <span aria-hidden="true">Wait <b data-testid="countdown">{{ secondsLeft }} s</b> before trying again.</span>
+          <DpBanner v-if="locked" tone="warning" role="alert" :title="m().throttledTitle">
+            <span class="dp-sr">{{ m().waitSpoken(waitedSeconds) }}</span>
+            <span aria-hidden="true">{{ m().waitShown }} <b data-testid="countdown">{{ m().seconds(secondsLeft) }}</b> {{ m().waitShownAfter }}</span>
           </DpBanner>
         </div>
 
@@ -162,28 +167,28 @@ async function explain(e: unknown) {
           <DpField
             ref="usernameField"
             v-model="username"
-            label="Username"
+            :label="m().username"
             name="username"
             autocomplete="username"
             autocapitalize="none"
             spellcheck="false"
             required
-            :error="missing === 'username' && username === '' ? 'Enter your username' : undefined"
+            :error="missing === 'username' && username === '' ? m().needUsername : undefined"
           />
           <DpField
             ref="passwordField"
             v-model="password"
-            label="Password"
+            :label="m().password"
             name="password"
             type="password"
             autocomplete="current-password"
             required
-            :error="missing === 'password' && password === '' ? 'Enter your password' : undefined"
-            help="The demo account is set in .env (DEMO_USERNAME, DEMO_PASSWORD)."
+            :error="missing === 'password' && password === '' ? m().needPassword : undefined"
+            :help="m().help"
           />
-          <DpButton type="submit" variant="primary" block :loading="pending" :disabled="locked">Sign in<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></DpButton>
+          <DpButton type="submit" variant="primary" block :loading="pending" :disabled="locked">{{ m().signIn }}<i class="dp-ico dp-ico--arrow" aria-hidden="true"></i></DpButton>
         </form>
-        <p class="si-note">One demo account, a signed session cookie, no tracking. Approvals are recorded under your name.</p>
+        <p class="si-note">{{ m().note }}</p>
       </div>
     </section>
   </main>

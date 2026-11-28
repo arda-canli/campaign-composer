@@ -25,6 +25,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
+    // Every test starts in English (the suite predates the Turkish default); see src/test/setup.ts.
+    setupFiles: ['src/test/setup.ts'],
     // Every test stubs fetch/EventSource itself; nothing may reach a network.
     restoreMocks: true,
     unstubGlobals: true,

@@ -3,6 +3,7 @@
 // three (the system's chip is SYS), staggers the first punch-in, and passes up which chip was
 // removed, put back or refused, by position.
 import DpDie from './DpDie.vue'
+import { m } from './messages'
 
 interface ChipSpec {
   key: string
@@ -22,7 +23,7 @@ const props = withDefaults(
     /** Seconds between one chip's punch and the next, on the first showing. */
     stagger?: number
   }>(),
-  { label: 'Segment rule', removable: true, enter: 'punch', stagger: 0.28 },
+  { removable: true, enter: 'punch', stagger: 0.28 },
 )
 const emit = defineEmits<{ remove: [index: number]; restore: [index: number]; locked: [index: number] }>()
 
@@ -46,7 +47,7 @@ defineExpose({
 </script>
 
 <template>
-  <ul class="dp-dies" :aria-label="label">
+  <ul class="dp-dies" :aria-label="label ?? m().die.segmentRule">
     <DpDie
       v-for="(c, i) in chips"
       :key="c.key"

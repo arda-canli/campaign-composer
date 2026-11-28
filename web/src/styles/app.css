@@ -63,3 +63,20 @@
 /* The plane has an aspect ratio, and a grid item with one is not stretched across its cell: it is sized
    from its height, which overflows a narrow cell. Stretch it, and let it shrink. */
 .dp-constellation { justify-self: stretch; min-width: 0; }
+
+/* The language switch (TR | EN): the top bar's chip look, two toggles in one pill. */
+.app-locale {
+  display: inline-flex; flex: none; padding: 2px; border-radius: var(--dp-radius-pill);
+  border: 1px solid var(--dp-line-ctl); background: #FFFFFF;
+}
+.app-locale__btn {
+  appearance: none; border: 0; cursor: pointer; padding: 3px 9px; border-radius: var(--dp-radius-pill);
+  background: transparent; color: var(--dp-ink-2);
+  font-family: var(--dp-font-mono); font-size: var(--dp-text-xs); font-weight: 600; letter-spacing: .06em; line-height: 1.3;
+}
+.app-locale__btn:hover { color: var(--dp-ink); }
+.app-locale__btn[aria-pressed='true'] { background: var(--dp-ink); color: #FFFFFF; }
+/* The sign-in page has no top bar: the switch sits in its top-right corner. */
+.app-locale--corner { position: fixed; top: 14px; right: 16px; z-index: var(--dp-z-tip); }
+/* In the landing's header the switch is the last item, after the open-the-app button (landing.css orders those 1 to 3). */
+.lp-top .lp-locale { order: 4; }

@@ -1,4 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
+import { defineMessages } from '@/i18n'
 
 export interface Crumb {
   label: string
@@ -11,36 +12,44 @@ export interface Crumb {
 // Until a screen knows the campaign's name, the id's first group stands in for it.
 const short = (id: unknown) => String(id ?? '').slice(0, 8)
 
-const LABEL: Record<string, string> = {
-  new: 'New campaign',
-  compose: 'Compose',
-  review: 'Review',
-  approve: 'Approve',
-  live: 'Live send',
-  report: 'Report',
-}
+const m = defineMessages(
+  {
+    campaigns: 'Campaigns',
+    health: 'Health',
+    campaign: (id: string) => `Campaign ${id}`,
+    message: (id: string) => `Message ${id}`,
+    label: { new: 'New campaign', compose: 'Compose', review: 'Review', approve: 'Approve', live: 'Live send', report: 'Report' },
+  },
+  {
+    campaigns: 'Kampanyalar',
+    health: 'Sistem durumu',
+    campaign: (id: string) => `Kampanya ${id}`,
+    message: (id: string) => `Mesaj ${id}`,
+    label: { new: 'Yeni kampanya', compose: 'Oluştur', review: 'İncele', approve: 'Onayla', live: 'Canlı gönderim', report: 'Rapor' },
+  },
+)
 
 /** The breadcrumb trail of a route in the app shell. Unknown routes have none. */
 export function crumbsFor(name: string, params: Record<string, unknown>): Crumb[] {
-  const list: Crumb = { label: 'Campaigns', to: { name: 'campaigns' } }
+  const list: Crumb = { label: m().campaigns, to: { name: 'campaigns' } }
   switch (name) {
     case 'campaigns':
-      return [{ label: 'Campaigns', current: true }]
+      return [{ label: m().campaigns, current: true }]
     case 'system':
-      return [{ label: 'Health', current: true }]
+      return [{ label: m().health, current: true }]
     case 'new':
-      return [list, { label: LABEL.new as string, current: true }]
+      return [list, { label: m().label.new, current: true }]
     case 'compose':
     case 'review':
     case 'approve':
     case 'live':
     case 'report':
-      return [list, { label: `Campaign ${short(params.id)}` }, { label: LABEL[name] as string, current: true }]
+      return [list, { label: m().campaign(short(params.id)) }, { label: m().label[name], current: true }]
     case 'message':
       return [
         list,
-        { label: `Campaign ${short(params.id)}`, to: { name: 'live', params: { id: String(params.id) } } },
-        { label: `Message ${short(params.mid)}`, current: true },
+        { label: m().campaign(short(params.id)), to: { name: 'live', params: { id: String(params.id) } } },
+        { label: m().message(short(params.mid)), current: true },
       ]
     default:
       return []

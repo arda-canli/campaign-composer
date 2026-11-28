@@ -8,6 +8,7 @@
 // Vue class, so a re-render can never wipe a frame of the animation.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { punch, unpunch } from '@/motion'
+import { m } from './messages'
 import { cancelMotion, useAlive } from './motion'
 
 const props = withDefaults(
@@ -40,8 +41,8 @@ const out = ref(!!props.removed)
 const TILTS = [-1.5, 1.2, -0.8, 1.6]
 const tilt = computed(() => `${TILTS[props.index % TILTS.length]}deg`)
 const number = computed(() => props.no ?? (props.system ? 'SYS' : props.index + 1))
-const removeLabel = computed(() => `${out.value ? 'Add rule back' : 'Remove rule'}: ${props.label}`)
-const lockedLabel = computed(() => `${props.label} (locked: added by the system)`)
+const removeLabel = computed(() => (out.value ? m().die.restore(props.label) : m().die.remove(props.label)))
+const lockedLabel = computed(() => m().die.locked(props.label))
 
 onMounted(() => {
   if (!chip.value) return
