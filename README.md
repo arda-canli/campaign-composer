@@ -1,20 +1,27 @@
 # Composer
 
-A marketer writes one sentence. Claude proposes the audience and the SMS and email copy, the marketer reviews and approves, and the messages go out through a paced, idempotent queue to our own SMS and email services, with live delivery status.
+Composer, yapay zekâ destekli bir pazarlama ajanıdır. Pazarlamacı kampanyada ne istediğini tek bir cümleyle yazar; Claude, Messages API üzerinden bir araç döngüsü (tool loop) çalıştırarak hedef kitleyi (doğrulanmış bir segment kuralı) ve SMS ile e-posta metinlerini önerir. Son kararı her zaman bir insan verir: metni inceler, gerekirse düzenler ve onaylar. Mesajlar hız sınırlı, idempotent bir kuyruk üzerinden kendi SMS ve e-posta servislerimize gider ve teslim durumu canlı izlenir.
 
-> **Status (2026-11-28): the core flow works end to end, and the send path is load-tested at the cap.**
-> - **Built:**
->   - **The backend, brief to delivered:** CRM, composer (Claude's tool loop with validation and repair), campaign API, approval, the paced idempotent send worker with a per-attempt record, the mock providers, delivery callbacks, the reconciler and live status.
->   - **The Vue app:** landing, sign-in, campaigns, compose, review and edit, sign-off, live send, message inspector, campaign report and system.
->   - `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
-> - **Load proof:** 15 full-size runs (about 1.5 million messages) through the real compose stack, with crashes and faults injected; see [Under load](#under-load).
-> - **The real Claude client** runs when `ANTHROPIC_API_KEY` is set, and is verified against the live API (`make eval`: 5 of 5 briefs on Haiku 5.5, every hygiene check green). Without a key, the composer uses a scripted demo LLM, and the UI says so.
+Temel akış:
+- **Brief:** pazarlamacı isteğini doğal dille yazar.
+- **Hedef kitle:** Claude brief'i bir segment kuralına çevirir; arayüz bu kuralın kaç kişiye ulaştığını gösterir.
+- **Metin:** SMS ve e-posta metni yazılırken ekrana akar; karakter sınırları sunucuda denetlenir.
+- **Onay:** pazarlamacı önizler, düzenler ve onaylar.
+- **Canlı gönderim:** mesajlar kuyruktan, kanal başına hız sınırıyla gönderilir; durum canlı izlenir ve sonunda bir rapor çıkar.
+
+> **Durum (2026-11-28): temel akış uçtan uca çalışıyor ve gönderim yolu üst sınırda yük testinden geçti.**
+> - **Yapılanlar:**
+>   - **Backend, brief'ten teslime kadar:** CRM, composer (Claude'un doğrulama ve onarım içeren araç döngüsü), kampanya API'si, onay, deneme başına kayıt tutan hız sınırlı ve idempotent gönderim worker'ı, mock sağlayıcılar, teslim geri çağrıları (callback), uzlaştırıcı (reconciler) ve canlı durum.
+>   - **Vue uygulaması:** tanıtım sayfası, giriş, kampanyalar, oluşturma, inceleme ve düzenleme, onay, canlı gönderim, mesaj inceleyici, kampanya raporu ve sistem durumu.
+>   - `docker compose up` hepsini çalıştırır; `make smoke` bir kampanyayı baştan sona ön kapıdan (nginx) geçirir.
+> - **Yük kanıtı:** gerçek compose yığını üzerinden, çökme ve hatalar enjekte edilerek 15 tam boyutlu koşu (yaklaşık 1,5 milyon mesaj); bkz. [Yük altında](#yük-altında).
+> - **Gerçek Claude istemcisi** `ANTHROPIC_API_KEY` tanımlıyken çalışır ve canlı API'ye karşı doğrulanmıştır (`make eval`: Haiku 5.5 üzerinde 5 brief'in 5'i, tüm hijyen denetimleri yeşil). Anahtar yoksa composer senaryolu bir demo LLM kullanır ve arayüz bunu açıkça belirtir.
 >
-> See [Not done yet](#not-done-yet). This file is updated as each part lands.
+> Bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar).
 
 ---
 
-## Run it
+## Çalıştırma
 
 ```sh
 docker compose up --build      # then open http://localhost:3000
@@ -22,55 +29,55 @@ docker compose up --build      # then open http://localhost:3000
 docker compose up --build -d --wait
 ```
 
-This builds and starts everything:
+Bu komut her şeyi derler ve başlatır:
 - Postgres
-- the CRM, seeded once with 5,000 fake customers and left alone on later starts
-- the SMS and email mock services
-- the campaign API and the worker
-- the web app behind nginx
+- CRM: ilk açılışta 5.000 sahte müşteriyle bir kez doldurulur, sonraki açılışlarda dokunulmaz
+- SMS ve e-posta mock servisleri
+- kampanya API'si ve worker
+- nginx arkasındaki web uygulaması
 
-Nothing else is needed. `cp .env.example .env` is optional, since every value has a demo default. If port 3000 is taken, set `WEB_PORT` in `.env`.
+Başka bir şey gerekmez. `cp .env.example .env` isteğe bağlıdır, çünkü her değerin bir demo varsayılanı vardır. 3000 portu doluysa `.env` içinde `WEB_PORT` değerini ayarlayın.
 
-**Docker needs about 3 GB of memory to build.** The Anthropic Go SDK is one very large package, and compiling it peaks at about 1.5 GB even with the limits the Dockerfile sets. A Docker VM below 3 GB can kill the compiler; raise it in Docker Desktop's Resources settings.
+**Docker'ın derleme için yaklaşık 3 GB belleğe ihtiyacı vardır.** Anthropic Go SDK tek ve çok büyük bir pakettir; Dockerfile'daki sınırlarla bile derlenmesi yaklaşık 1,5 GB'ta tepe yapar. 3 GB'ın altındaki bir Docker VM derleyiciyi sonlandırabilir; bu durumda Docker Desktop'ın Resources ayarlarından belleği artırın.
 
-- **Nothing reaches a real person.** Every service runs in mock mode, the recipients are generated fake customers, and emails use the reserved `example.com` domain (F6).
-- **No API key is needed.** Without `ANTHROPIC_API_KEY`, the composer uses a scripted demo LLM, and the UI says so with a banner (D-010).
-- **With a key,** set `ANTHROPIC_API_KEY` in `.env` and the composer calls Claude. `LLM_MODEL` picks the model: the default is `claude-opus-5-5`, and `claude-haiku-5-5` is a cheap choice for trying it out.
-- **Signing in:** open http://localhost:3000/app and use the demo account below.
+- **Hiçbir mesaj gerçek bir kişiye ulaşmaz.** Tüm servisler mock modda çalışır, alıcılar üretilmiş sahte müşterilerdir ve e-postalar ayrılmış `example.com` alan adını kullanır (F6).
+- **API anahtarı gerekmez.** `ANTHROPIC_API_KEY` yoksa composer senaryolu bir demo LLM kullanır ve arayüz bunu bir bantla belirtir (D-010).
+- **Anahtarla:** `.env` içinde `ANTHROPIC_API_KEY` değerini ayarlayın; composer Claude'u çağırır. Modeli `LLM_MODEL` seçer: varsayılan `claude-opus-5-5`'tir, denemek için ucuz bir seçenek `claude-haiku-5-5`'tir.
+- **Giriş:** http://localhost:3000/app adresini açın ve aşağıdaki demo hesabını kullanın.
 
 ```sh
 make smoke        # starts the stack and runs one campaign from brief to delivered through nginx; leaves the stack running
 make down         # stops it (make smoke-clean also deletes its data)
 ```
 
-`make smoke` checks every step: the stream, the counts, masking, health and per-client login throttling. It ends by checking that the mock providers saw **no recipient twice**. A run takes about 25 s on a laptop: compose ≈ 4 s, then about 1,150 recipients on two channels at 90/s.
+`make smoke` her adımı denetler: akış, sayılar, maskeleme, sağlık ve istemci başına giriş kısıtlaması. Son olarak mock sağlayıcıların **hiçbir alıcıyı iki kez görmediğini** doğrular. Bir koşu dizüstü bilgisayarda yaklaşık 25 sn sürer: oluşturma ≈ 4 sn, ardından iki kanalda 90/s hızla yaklaşık 1.150 alıcı.
 
-| What | Where | Credentials |
+| Ne | Nerede | Kimlik bilgileri |
 |---|---|---|
-| The app (nginx, the only published port, loopback only) | http://localhost:3000 | user `zeynep`, password `demo-password` (`DEMO_USERNAME`, `DEMO_PASSWORD`); in the demo the sign-in form comes pre-filled (`DEMO_SIGNIN_PREFILL`) |
-| The API | through the app, at `/v1/...` | the session cookie from sign-in |
-| `api` :8080, `worker` :8081, `crm` :8070, `sms-service` / `email-service` :8090, Postgres | internal networks only | demo tokens from `.env.example` (demo only) |
-| The test database for `make test` | localhost:55432 | `postgres` / `postgres` |
+| Uygulama (nginx; yayımlanan tek port, yalnızca loopback) | http://localhost:3000 | kullanıcı `zeynep`, şifre `demo-password` (`DEMO_USERNAME`, `DEMO_PASSWORD`); demoda giriş formu önceden doldurulmuş gelir (`DEMO_SIGNIN_PREFILL`) |
+| API | uygulama üzerinden, `/v1/...` altında | girişte alınan oturum çerezi |
+| `api` :8080, `worker` :8081, `crm` :8070, `sms-service` / `email-service` :8090, Postgres | yalnızca iç ağlar | `.env.example` içindeki demo token'ları (yalnızca demo) |
+| `make test` için test veritabanı | localhost:55432 | `postgres` / `postgres` |
 
-Every service has `/healthz`, `/readyz` and `/metrics`, but on its internal port only. nginx proxies just `/v1/`; `/metrics`, `/readyz` and the `/internal/` delivery callbacks answer 404 on http://localhost:3000. To read the api's metrics from a running stack, go through the web container, which sits on the same network (swap `api:8080` for `worker:8081`, `crm:8070`, `sms-service:8090` or `email-service:8090` for the others):
+Her servisin `/healthz`, `/readyz` ve `/metrics` uç noktası vardır, ancak yalnızca kendi iç portunda. nginx sadece `/v1/` yolunu yönlendirir; `/metrics`, `/readyz` ve `/internal/` teslim geri çağrıları http://localhost:3000 üzerinde 404 döner. Çalışan bir yığında api'nin metriklerini okumak için aynı ağdaki web konteyneri üzerinden gidin (diğerleri için `api:8080` yerine `worker:8081`, `crm:8070`, `sms-service:8090` veya `email-service:8090` yazın):
 
 ```sh
 docker compose exec -T web wget -qO- http://api:8080/metrics | head
 ```
 
-## Use it
+## Kullanım
 
-In the app:
-1. Open http://localhost:3000/app. In the demo the sign-in form is already filled in with `zeynep` / `demo-password`: press **Giriş yap** (Sign in).
-2. Start a new campaign and paste the spec's brief: *Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.*
-3. Watch Claude's steps. The audience rule and the customer count appear, then the SMS and email copy streams in.
-4. Review the copy and the rule. Edit anything you like; the server re-checks the limits as you type.
-5. Sign off and approve. The campaign is queued.
-6. Watch it on the Live screen, then open the campaign report and any message in the inspector.
+Uygulamada:
+1. http://localhost:3000/app adresini açın. Demoda giriş formu `zeynep` / `demo-password` ile zaten doludur: **Giriş yap** düğmesine basın.
+2. Yeni bir kampanya başlatın ve örnek brief'i yapıştırın: *Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.*
+3. Claude'un adımlarını izleyin. Önce hedef kitle kuralı ve müşteri sayısı görünür, ardından SMS ve e-posta metni akarak gelir.
+4. Metni ve kuralı inceleyin. İstediğiniz yeri düzenleyin; sunucu siz yazarken sınırları yeniden denetler.
+5. İmzalayıp onaylayın. Kampanya kuyruğa alınır.
+6. Canlı gönderim ekranında izleyin, ardından kampanya raporunu ve mesaj inceleyicide herhangi bir mesajı açın.
 
-The UI is in **Turkish by default**. The **TR | EN** switch in the top bar (also on the sign-in page and the landing header) changes every screen to English at once, with no reload; the choice is kept in the browser (`localStorage`, key `composer.locale`). Only the UI's own words change: the brief, Claude's proposal, the copy and customer data stay as written.
+Arayüz **varsayılan olarak Türkçedir**. Üst çubuktaki **TR | EN** düğmesi (giriş sayfasında ve tanıtım sayfasının başlığında da vardır) sayfayı yeniden yüklemeden tüm ekranları bir anda İngilizceye çevirir; seçim tarayıcıda saklanır (`localStorage`, anahtar `composer.locale`). Yalnızca arayüzün kendi sözcükleri değişir: brief, Claude'un önerisi, metinler ve müşteri verileri yazıldığı gibi kalır.
 
-The same flow over the API. State-changing calls need an `Origin` header that matches the app's address:
+Aynı akış API üzerinden. Durum değiştiren çağrılar, uygulamanın adresiyle eşleşen bir `Origin` başlığı ister:
 
 ```sh
 B=http://localhost:3000; H='Content-Type: application/json'
@@ -89,19 +96,19 @@ curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"version\":$V}" $B/v1/campaigns/$ID
 curl -s -b jar $B/v1/campaigns/$ID | jq '{status, counts}'
 ```
 
-`GET /v1/campaigns/$ID/live` streams the status as it changes. Approving an old version answers 409, so an edit made after your review is never sent by accident.
+`GET /v1/campaigns/$ID/live` durumu değiştikçe akış olarak gönderir. Eski bir sürümü onaylamak 409 döner; böylece incelemenizden sonra yapılmış bir düzenleme yanlışlıkla gönderilmez.
 
-To schedule instead of sending now, add a send time to the approve body (1 minute to 30 days ahead), and cancel it before it starts with `POST /v1/campaigns/$ID/unschedule {"version": N}`:
+Hemen göndermek yerine zamanlamak için onay gövdesine bir gönderim zamanı ekleyin (1 dakika ile 30 gün sonrası arası); başlamadan önce `POST /v1/campaigns/$ID/unschedule {"version": N}` ile iptal edebilirsiniz:
 
 ```sh
 AT=2026-12-01T09:00:00+03:00   # any RFC 3339 time from 1 minute to 30 days from now
 curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"version\":$V,\"send_at\":\"$AT\"}" $B/v1/campaigns/$ID/approve
 ```
 
-The copy in each language is on the campaign (`language`, `alt_copy`), the audience's split is `audience.languages`, and after a send `GET /v1/campaigns/$ID/stats` has `people` and a per-channel `languages` split.
+Her dildeki metin kampanyanın üzerindedir (`language`, `alt_copy`), hedef kitlenin dil dağılımı `audience.languages` alanındadır; gönderimden sonra `GET /v1/campaigns/$ID/stats` yanıtında `people` ve kanal başına `languages` dağılımı bulunur.
 
 
-## Test it
+## Test
 
 ```sh
 make test       # starts a test Postgres in Docker, runs every Go test with the race detector, and the web app's tests
@@ -109,21 +116,21 @@ make test-unit  # the same without Docker: the tests that need Postgres skip
 make lint       # golangci-lint, eslint and the TypeScript type check
 ```
 
-What the host needs:
-- **Docker**, for `make test` (the test Postgres) and for the web tests when there is no Node 22 on the host.
-- **Go 1.27.4** (the `go` line in `go.mod`).
-- **Node 22.12 or newer** for the web tests, or nothing: `make web-test` falls back to a `node:22-alpine` container.
-- **golangci-lint 2.15** for `make lint`.
+Makinede gerekenler:
+- **Docker:** `make test` (test Postgres'i) için ve makinede Node 22 yoksa web testleri için.
+- **Go 1.27.4** (`go.mod` içindeki `go` satırı).
+- **Node 22.12 veya üzeri** web testleri için; ya da hiçbir şey: `make web-test` gerekirse bir `node:22-alpine` konteynerine düşer.
+- **golangci-lint 2.15**, `make lint` için.
 
-The test Postgres listens on localhost:55432. If something else has that port, run `make test TEST_DB_PORT=55433`. There is one test database (compose project `campaign-composer-test`), so a new port moves it rather than starting a second one.
+Test Postgres'i localhost:55432 üzerinde dinler. Bu port başka bir şey tarafından kullanılıyorsa `make test TEST_DB_PORT=55433` çalıştırın. Tek bir test veritabanı vardır (compose projesi `campaign-composer-test`); yeni bir port ikinci bir veritabanı başlatmaz, mevcut olanı taşır.
 
-CI (`.github/workflows/ci.yml`) runs on every push and pull request: Go lint and tests against the test Postgres, the web lint, type check, tests and build, and `make smoke`, which builds the whole stack with `docker compose` and drives one campaign through nginx.
+CI (`.github/workflows/ci.yml`) her push ve pull request'te çalışır: test Postgres'ine karşı Go lint ve testleri; web lint, tip denetimi, testler ve derleme; ve tüm yığını `docker compose` ile derleyip bir kampanyayı nginx üzerinden geçiren `make smoke`.
 
-`make test` needs no API keys and makes no network calls beyond localhost. Tests use real Postgres, real River, `httptest` servers, injected clocks and seeded randomness. No test sleeps; the one exception, an SSE write-deadline test, is documented in it.
+`make test` hiçbir API anahtarı istemez ve localhost dışında ağ çağrısı yapmaz. Testler gerçek Postgres, gerçek River, `httptest` sunucuları, enjekte edilmiş saatler ve tohumlanmış (seeded) rastgelelik kullanır. Hiçbir test uyumaz (sleep); tek istisna olan SSE yazma süresi (write deadline) testi, gerekçesini içinde belgeler.
 
 ---
 
-## Architecture
+## Mimari
 
 ```
  browser ──REST/SSE──▶ api ──────────────┐            ┌──▶ sms-service  ──(mock: simulated delivery)──┐
@@ -135,103 +142,106 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request: Go lint and
                    crm (own database) ◀── audience count / export / consent check
 ```
 
-- **Three binaries:** `app` (roles `api` and `worker`), `crm` and `provider` (one image, run as sms-service and as email-service). See D-005.
-- **The queue is River on Postgres** (D-006). Rows and the jobs that act on them commit in one transaction.
-- **Our SMS and email services** each have a `mock` mode and a `prod` mode behind one contract (D-002, D-007). Prod drivers are on the roadmap: Resend for UAT email, a thin Twilio driver.
-- **The CRM is a separate service with its own database** (U4). The app calls it like an external system: the audience DSL, counts, a masked sample, the export, consent checks.
+- **Üç binary:** `app` (`api` ve `worker` rolleri), `crm` ve `provider` (tek imaj; sms-service ve email-service olarak çalışır). Bkz. D-005.
+- **Kuyruk, Postgres üzerinde River'dır** (D-006). Satırlar ve onlar üzerinde çalışan işler tek bir transaction içinde commit edilir.
+- **Kendi SMS ve e-posta servislerimizin** her birinin, tek bir sözleşme arkasında bir `mock` ve bir `prod` modu vardır (D-002, D-007). Prod sürücüleri yol haritasındadır: UAT e-postası için Resend ve ince bir Twilio sürücüsü.
+- **CRM, kendi veritabanı olan ayrı bir servistir** (U4). Uygulama onu harici bir sistem gibi çağırır: hedef kitle DSL'i, sayımlar, maskelenmiş bir örneklem, dışa aktarım, izin denetimleri.
 
-## How the requirements are met
+## Gereksinimler nasıl karşılanıyor
 
-| Requirement | How | Where it is proved |
+| Gereksinim | Nasıl | Nerede kanıtlanıyor |
 |---|---|---|
-| **A1** — the rule is never run as SQL | Claude's rule is a flat, allow-listed DSL (typed condition variants with catalog enums), validated in Go, then compiled by the CRM into parameterised SQL. It is always ANDed with the channel-consent filter. | `internal/segment`, `internal/crm/segmentsql` tests |
-| **A2** — consent per channel | Filtered when the audience is built, **and re-checked by the worker before it waits for its send slot**, micro-batched to ≤100 IDs or 20 ms. If the check can't be made, the message isn't sent. A withdrawal therefore takes effect within about 1.5 s at worst (measured: at most 0.53 s in 9 full-size runs, 0.91 s in one more); İYS allows 3 business days. | `internal/campaign/sender` (consent batcher, worker tests) |
-| **C1** — SMS ≤160, subject ≤80, *after personalisation* | Approval checks the copy against the **longest real first name** in the audience. Each recipient's render is checked again while materialising and again before sending. The worst case also accounts for **names with letters outside GSM-7** (ş, ğ, ı, İ), which make a GSM template go out as UCS-2. SMS parts are counted the way a handset bills them. A golden file written by Go is checked by the browser's counter, so the two always agree. | `internal/content`, `approval`, `sender` tests |
-| **C2** — variables | An allow-list (`{{first_name}}`, with a fallback). Unknown variables are rejected with their position. | `internal/content` |
-| **S1** — ≤100 msg/s per channel | A GCRA pacer on one Postgres row per channel, so it holds across any number of workers. It targets 90/s for the 100/s cap. **A send-time guard** (D-022): right before the HTTP call, the sender checks how late it is against its slot, on its own monotonic clock with no query, and gives up a slot more than 30 ms old. So by construction **at most 94 requests start per channel in any sliding second**, whatever the database or the scheduler does. **An outage breaker:** a connect that fails within 300 ms pauses the channel (1 s doubling to 10 s, then one probe request), so a provider coming back gets no burst, and the retries use no attempts. A 429 pauses the whole channel for `Retry-After`. | `internal/campaign/pacer` (the bound is pinned and property-tested), `sender` (guard and breaker tests), an end-to-end test through River. **Measured end to end** ([Under load](#under-load)): 0 sliding seconds over 100 at the provider in 15 full-size runs; busiest 97. On the final code, the sender's busiest second was 93 against the bound of 94 in all 6 runs. |
-| **S2** — never twice | **Message ID** = uuid5(campaign, customer, channel), which is also the `Idempotency-Key`. The provider stores sends by key and answers a repeat with the original response. **Retries:** backoff with jitter. 4xx is final, 429 snoozes, and a lost ack is replayed safely. **Callbacks:** applied exactly once. **Every attempt is recorded** (D-020), in the same statement as the message's state change: its outcome, status, timing and whether the provider replayed it. That record gives the inspector's receipts and the retries by cause. | `sender` (lost-ack, crash-recovery tests), `provider` (replays), `callbacks` (50 concurrent copies of one event, applied once). The mock counts what each *recipient* actually received. |
-| **T1** — status, metrics, health | Delivery callbacks are signed (HMAC) and applied forward-only. A Postgres NOTIFY feeds an SSE stream, debounced to 4/s per campaign. A leader-only reconciler asks the provider about messages whose callback never came; a message still unaccounted for after 24 h ends `undelivered` / `status_unknown`, so its campaign can complete. Every service exposes Prometheus metrics and health/readiness. | `internal/campaign/callbacks`, `internal/campaign/live`, `internal/campaign/reconciler` |
-| **RS3** — a realistic mock | Its own rate limit (120/s), seeded latency, 5xx errors, random 429s, "accepted but the ack was lost", magic recipients (`+90500…0000` refused, `+90500…0001` undelivered, `invalid@` / `bounce@`), and per-recipient delivery counters (`GET /v1/stats`). | `internal/provider` |
-| **AI1** — structured, validated output | Claude proposes only through a strict `propose_campaign` tool. Go decodes its input strictly and validates the rule against the catalog, then re-counts the audience fresh. It checks each channel's copy against that channel's longest real first name, after rendering. Invalid proposals go back to Claude with every issue listed, at most 2 repairs, and invalid JSON has its own budget of 1. Every stop reason (`max_tokens`, `refusal`, …) and every budget (turns, time, tokens) ends the run with a clear reason. | `internal/composer/proposal`, `internal/composer` (engine tests: repair, refusal, cut-off input, budgets) |
-| **AI2** — tests without a key | The loop talks to one small `llm.LLM` interface. A scripted mock replays canned turns and records every request, and the tests check the rules the real API enforces: every tool call answered in order, the system prompt and tools frozen, history append-only and replayed byte for byte, system-message placement. A stateless demo LLM lets `docker compose up` compose with no key. | `internal/composer/llm` (`CheckInvariants`), `internal/composer/llm/demo` |
-| **F2** — streamed copy | The compose endpoint is SSE. The proposal's string fields stream as Claude writes the tool input, read by an incremental JSON scanner. Validation runs on the final, complete input. | `internal/composer/jsonscan` (fuzzed), `internal/composer/runner`, `test/smoke` |
-| **F1, F2, F3** — audience, streamed copy, preview and approve, in the UI | **Compose:** the routing slip, the audience counted before any copy, the copy printing as it is written, and the validated proposal. **Review:** every counter is the server's check (debounced), and edits are saved by version. **Sign-off:** approval is recorded under the signed-in user. Every number on screen is the server's; the few estimates are labelled. | `web/src/views/{Compose,Review,Approve}.vue` and their tests (Vitest), with real-stack screenshots in each task's report |
-| **F4, F5** — queue and live status, in the UI | **Live:** one SSE stream per campaign; per-channel conveyors that never show more sent than the server reported (asserted on every frame); throughput against the cap; an event log built only from observed changes. **Inspector:** one message's receipt, attempt by attempt, with the same key. | `web/src/views/{Live,MessageInspector}.vue`, `web/src/motion/conveyor.ts` |
-| **DL2** — one command | `docker compose up --build`: a run-once seed, healthchecks and dependency order, nginx as the only published port. | `test/smoke` (brief → delivered through nginx, run with `make smoke`) |
-| **B1** (extra) — scheduled sending | Approve takes an optional `send_at`, from 1 minute to 30 days ahead. The campaign waits as `scheduled`, with River jobs set for that time and nothing materialised yet. **When the time comes the audience is counted again and consent is judged then (A2)**, not at sign-off. A schedule can be cancelled until it starts. One that can't start (nobody reachable, the CRM down through every attempt) goes back to a draft with the reason, so the work isn't lost. Cancel and start race on one row lock and one version, so exactly one wins (D-023). | `internal/campaign/approval/schedule_test.go` (multi-page start, audience changed between schedule and start, cancel vs start under a held lock, stale jobs after a re-schedule), `api/schedule_test.go`; the UI in `web/src/views/approve`, `campaigns`, `live` |
-| **B3** (extra) — content in the user's language | Every seeded customer has a language (tr/en). The count tool shows Claude the audience's split, and `propose_campaign` carries an alternate copy (`alt_*`). **The copy languages follow the audience:** Turkish is primary whenever Turkish speakers are reached, English is the alternate. The validator sends a proposal back to Claude if a language the audience speaks has no copy, or if the primary is the wrong one. Each message is rendered in its recipient's language, falling back to the primary, and both copies are limit-checked after personalisation (D-024). | `internal/composer/proposal/alt_test.go`; the send path's per-recipient test in `internal/campaign/sender`; live eval 5/5 (`docs/evals/2026-11-28-haiku-5-5-languages.txt`) |
-| **B4** (extra) — CI | `.github/workflows/ci.yml`: Go lint and tests against the test Postgres, the web lint, type check, tests and build, and `make smoke` (the whole stack built with `docker compose`, one campaign driven through nginx). | the workflow |
+| **A1** — kural asla SQL olarak çalıştırılmaz | Claude'un kuralı düz, izin listesine dayalı bir DSL'dir (katalog enum'larıyla tipli koşul varyantları). Go'da doğrulanır, ardından CRM tarafından parametreli SQL'e derlenir. Her zaman kanal izni filtresiyle VE'lenir. | `internal/segment`, `internal/crm/segmentsql` testleri |
+| **A2** — kanal başına izin | Hedef kitle oluşturulurken filtrelenir **ve worker gönderim slotunu beklemeden önce yeniden denetlenir**; denetimler ≤100 ID veya 20 ms'lik mikro gruplar halinde yapılır. Denetim yapılamazsa mesaj gönderilmez. Böylece izin geri çekme en kötü durumda yaklaşık 1,5 sn içinde etkili olur (ölçülen: 9 tam boyutlu koşuda en fazla 0,53 sn, bir koşuda daha 0,91 sn); İYS 3 iş günü tanır. | `internal/campaign/sender` (izin gruplayıcı, worker testleri) |
+| **C1** — SMS ≤160, konu ≤80, *kişiselleştirmeden sonra* | Onay, metni hedef kitledeki **en uzun gerçek ada** göre denetler. Her alıcının işlenmiş metni, kuyruk satırları oluşturulurken (materialise) ve göndermeden önce yeniden denetlenir. En kötü durum, GSM şablonunun UCS-2 olarak gitmesine yol açan **GSM-7 dışı harfler içeren adları** (ş, ğ, ı, İ) da hesaba katar. SMS parçaları bir telefonun faturaladığı şekilde sayılır. Go'nun yazdığı bir golden dosya tarayıcının sayacıyla da denetlenir; böylece ikisi her zaman uyuşur. | `internal/content`, `approval`, `sender` testleri |
+| **C2** — değişkenler | Bir izin listesi (`{{first_name}}`, yedek değerli). Bilinmeyen değişkenler konumlarıyla birlikte reddedilir. | `internal/content` |
+| **S1** — kanal başına ≤100 mesaj/sn | Kanal başına tek bir Postgres satırı üzerinde çalışan bir GCRA hız ayarlayıcı (pacer); bu sayede worker sayısı ne olursa olsun geçerlidir. 100/s üst sınır için 90/s hedefler. **Gönderim anı koruması** (D-022): HTTP çağrısından hemen önce gönderici, sorgu yapmadan kendi monoton saatiyle slotuna göre ne kadar geciktiğini denetler ve 30 ms'den eski bir slotu bırakır. Böylece yapı gereği, veritabanı ya da zamanlayıcı ne yaparsa yapsın, **herhangi bir kayan saniyede kanal başına en fazla 94 istek başlar**. **Kesinti devre kesicisi:** 300 ms içinde başarısız olan bir bağlantı kanalı duraklatır (1 sn'den başlayıp 10 sn'ye kadar ikiye katlanarak, ardından tek bir deneme isteği); böylece geri dönen bir sağlayıcı ani bir yükle karşılaşmaz ve yeniden denemeler deneme hakkı harcamaz. Bir 429 tüm kanalı `Retry-After` süresince duraklatır. | `internal/campaign/pacer` (sınır sabitlenmiş ve özellik tabanlı test edilmiş), `sender` (koruma ve devre kesici testleri), River üzerinden uçtan uca bir test. **Uçtan uca ölçüldü** ([Yük altında](#yük-altında)): 15 tam boyutlu koşuda sağlayıcıda 100'ü aşan kayan saniye sayısı 0; en yoğun 97. Son kodda göndericinin en yoğun saniyesi, 6 koşunun hepsinde 94 sınırına karşı 93 oldu. |
+| **S2** — asla iki kez | **Mesaj ID'si** = uuid5(kampanya, müşteri, kanal); aynı zamanda `Idempotency-Key` olarak kullanılır. Sağlayıcı gönderimleri anahtara göre saklar ve tekrarlanan bir isteğe özgün yanıtla karşılık verir. **Yeniden denemeler:** jitter'lı geri çekilme (backoff). 4xx kesindir, 429 erteler, kaybolan bir onay (ack) güvenle yeniden oynatılır. **Geri çağrılar:** tam olarak bir kez uygulanır. **Her deneme kaydedilir** (D-020), mesajın durum değişikliğiyle aynı ifadede: sonucu, durumu, zamanlaması ve sağlayıcının onu yeniden oynatıp oynatmadığı. Bu kayıt, inceleyicideki makbuzları ve nedene göre yeniden denemeleri sağlar. | `sender` (kaybolan ack, çökme sonrası kurtarma testleri), `provider` (yeniden oynatmalar), `callbacks` (bir olayın 50 eşzamanlı kopyası, bir kez uygulanır). Mock, her *alıcının* gerçekte ne aldığını sayar. |
+| **T1** — durum, metrikler, sağlık | Teslim geri çağrıları imzalıdır (HMAC) ve yalnızca ileri yönde uygulanır. Bir Postgres NOTIFY, kampanya başına 4/s'ye seyreltilmiş (debounce) bir SSE akışını besler. Yalnızca lider düğümde çalışan bir uzlaştırıcı, geri çağrısı hiç gelmeyen mesajları sağlayıcıya sorar; 24 saat sonra hâlâ durumu belirsiz olan bir mesaj `undelivered` / `status_unknown` olarak biter, böylece kampanyası tamamlanabilir. Her servis Prometheus metrikleri ve sağlık/hazırlık uç noktaları sunar. | `internal/campaign/callbacks`, `internal/campaign/live`, `internal/campaign/reconciler` |
+| **RS3** — gerçekçi bir mock | Kendi hız sınırı (120/s), tohumlanmış gecikme, 5xx hataları, rastgele 429'lar, "kabul edildi ama ack kayboldu", sihirli alıcılar (`+90500…0000` reddedilir, `+90500…0001` teslim edilemez, `invalid@` / `bounce@`) ve alıcı başına teslim sayaçları (`GET /v1/stats`). | `internal/provider` |
+| **AI1** — yapılandırılmış, doğrulanmış çıktı | Claude yalnızca katı (strict) bir `propose_campaign` aracıyla öneride bulunur. Go, girdiyi katı biçimde çözer ve kuralı kataloğa göre doğrular, ardından hedef kitleyi baştan yeniden sayar. Her kanalın metnini, işlendikten sonra, o kanalın en uzun gerçek adına göre denetler. Geçersiz öneriler tüm sorunlar listelenerek Claude'a geri gönderilir; en fazla 2 onarım yapılır, geçersiz JSON'un da kendi 1'lik bütçesi vardır. Her durma nedeni (`max_tokens`, `refusal`, …) ve her bütçe (tur, süre, token) koşuyu açık bir gerekçeyle sonlandırır. | `internal/composer/proposal`, `internal/composer` (motor testleri: onarım, reddetme, kesilmiş girdi, bütçeler) |
+| **AI2** — anahtarsız testler | Döngü tek ve küçük bir `llm.LLM` arayüzüyle konuşur. Senaryolu bir mock hazır turları oynatır ve her isteği kaydeder; testler gerçek API'nin uyguladığı kuralları denetler: her araç çağrısı sırayla yanıtlanır, sistem istemi ve araçlar sabit kalır, geçmiş yalnızca sona eklenir ve bayt bayt aynı yeniden gönderilir, sistem mesajının konumu doğrudur. Durumsuz bir demo LLM, `docker compose up`'ın anahtar olmadan da metin oluşturmasını sağlar. | `internal/composer/llm` (`CheckInvariants`), `internal/composer/llm/demo` |
+| **F2** — akan metin | Oluşturma uç noktası SSE'dir. Önerinin metin alanları, Claude araç girdisini yazarken artımlı bir JSON tarayıcıyla okunarak akar. Doğrulama, nihai ve tam girdi üzerinde çalışır. | `internal/composer/jsonscan` (fuzz testli), `internal/composer/runner`, `test/smoke` |
+| **F1, F2, F3** — arayüzde hedef kitle, akan metin, önizleme ve onay | **Oluştur:** yönlendirme fişi (routing slip), herhangi bir metinden önce sayılan hedef kitle, yazılırken basılan metin ve doğrulanmış öneri. **İncele:** her sayaç sunucunun denetimidir (debounce'lu), düzenlemeler sürüme göre kaydedilir. **Onay:** onay, giriş yapmış kullanıcı adına kaydedilir. Ekrandaki her sayı sunucudan gelir; birkaç tahmin açıkça etiketlenmiştir. | `web/src/views/{Compose,Review,Approve}.vue` ve testleri (Vitest); her görevin raporunda gerçek yığından ekran görüntüleri |
+| **F4, F5** — arayüzde kuyruk ve canlı durum | **Canlı gönderim:** kampanya başına bir SSE akışı; sunucunun bildirdiğinden fazla gönderim göstermeyen kanal başına konveyörler (her karede doğrulanır); üst sınıra karşı gönderim hızı; yalnızca gözlenen değişikliklerden oluşan bir olay günlüğü. **İnceleyici:** tek bir mesajın, aynı anahtarla, deneme deneme makbuzu. | `web/src/views/{Live,MessageInspector}.vue`, `web/src/motion/conveyor.ts` |
+| **DL2** — tek komut | `docker compose up --build`: bir kez çalışan seed, sağlık denetimleri ve bağımlılık sırası, yayımlanan tek port olarak nginx. | `test/smoke` (brief → teslim, nginx üzerinden; `make smoke` ile çalışır) |
+| **B1** (ek özellik) — zamanlanmış gönderim | Onay isteğe bağlı bir `send_at` alır (1 dakika ile 30 gün sonrası arası). Kampanya, o zamana kurulmuş River işleriyle ve henüz hiçbir şey oluşturulmadan `scheduled` olarak bekler. **Zamanı geldiğinde hedef kitle yeniden sayılır ve izin o anda değerlendirilir (A2)**, onay anında değil. Bir zamanlama başlayana kadar iptal edilebilir. Başlayamayan bir zamanlama (ulaşılabilir kimse yok ya da CRM tüm denemeler boyunca kapalı) gerekçesiyle birlikte taslağa döner, böylece emek kaybolmaz. İptal ve başlatma tek bir satır kilidi ve tek bir sürüm üzerinde yarışır; tam olarak biri kazanır (D-023). | `internal/campaign/approval/schedule_test.go` (çok sayfalı başlatma, zamanlama ile başlatma arasında değişen hedef kitle, tutulan kilit altında iptal ve başlatma, yeniden zamanlamadan sonra eski işler), `api/schedule_test.go`; arayüz `web/src/views/approve`, `campaigns`, `live` içinde |
+| **B3** (ek özellik) — kullanıcının dilinde içerik | Seed'deki her müşterinin bir dili vardır (tr/en). Sayım aracı Claude'a hedef kitlenin dil dağılımını gösterir ve `propose_campaign` alternatif bir metin taşır (`alt_*`). **Metin dilleri hedef kitleyi izler:** Türkçe konuşanlara ulaşılıyorsa birincil metin Türkçedir, İngilizce alternatiftir. Hedef kitlenin konuştuğu bir dilin metni yoksa ya da birincil dil yanlışsa doğrulayıcı öneriyi Claude'a geri gönderir. Her mesaj alıcısının dilinde işlenir, yoksa birincil metne düşer; iki metin de kişiselleştirmeden sonra sınırlara göre denetlenir (D-024). | `internal/composer/proposal/alt_test.go`; gönderim yolunun `internal/campaign/sender` içindeki alıcı başına testi; canlı değerlendirme 5/5 (`docs/evals/2026-11-28-haiku-5-5-languages.txt`) |
+| **B4** (ek özellik) — CI | `.github/workflows/ci.yml`: test Postgres'ine karşı Go lint ve testleri; web lint, tip denetimi, testler ve derleme; ve `make smoke` (tüm yığın `docker compose` ile derlenir, bir kampanya nginx üzerinden geçirilir). | iş akışının kendisi |
 
-The full list, with each requirement's ID, is in `rules.md` §1. The decisions and their reasons are in [`DECISIONS.md`](DECISIONS.md).
+Kimlikleriyle birlikte tam liste `rules.md` §1'dedir. Kararlar ve gerekçeleri [`DECISIONS.md`](DECISIONS.md) dosyasındadır.
 
-## Under load
+## Yük altında
 
-[`docs/load-testing.md`](docs/load-testing.md) is the load proof. The harness is `test/load` (`make load-*`, not part of `make test`). It drives the real `docker compose` stack through nginx with a 100,000-customer seed, about 110,000 messages per campaign at the cap. Every assertion is code that exits non-zero, and each detector was shown to trip on a deliberate breach, a hand-posted duplicate and a wrong campaign id.
+[`docs/load-testing.md`](docs/load-testing.md) yük kanıtıdır. Test düzeneği `test/load`'dur (`make load-*`; `make test`'in parçası değildir). Gerçek `docker compose` yığınını nginx üzerinden, 100.000 müşterilik bir seed ile, üst sınırda kampanya başına yaklaşık 110.000 mesajla sürer. Her doğrulama sıfırdan farklı bir çıkış koduyla sonlanan koddur ve her dedektörün kasıtlı bir ihlalde, elle gönderilmiş bir mükerrer mesajda ve yanlış bir kampanya kimliğinde tetiklendiği gösterilmiştir.
 
-- **What the first runs found:**
-  - Short whole-system stalls pushed **101–102 sends into one second** in 2 of 3 clean runs.
-  - A 10 s SMS-service outage released **141 in one second** when it came back.
-- **The fix (T18, D-022):** the send-time guard and the outage breaker above.
-- **What the re-run then found:** the guard measured lateness from when the database *answered*, so a starved worker could still start 98 requests in a second (F1). It now measures from when it *asked*, so the estimate can only err late.
-- **On the fixed code:**
-  - **The cap:** 0 sliding seconds over 100 at the provider in any run (busiest 97); the sender's busiest was 93 against its bound of 94.
-  - **Duplicates and failures:** 0 duplicates and 0 failed messages in every run. That includes SIGKILL of the worker, the SMS service and the api mid-send. The provider's busiest second after the SMS outage was 93, and email kept its rate meanwhile.
-  - **Consent:** withdrawn for 1% of the audience mid-send, and honoured with 0 violations.
-  - **Live viewers:** 990 watched one campaign, and every one received the final snapshot (p95 85 ms).
-- **The costs:**
-  - The guard gives up a few hundred late slots per run, about 2–3% of throughput.
-  - The attempt record (D-020) adds about 0.08 ms per message.
-- **The limits:** everything ran on one laptop's Docker VM at load average 9–22, and the clean runs number 5, so the result is "0 of N windows", not "never".
+- **İlk koşuların bulduğu:**
+  - Kısa, tüm sistemi etkileyen duraklamalar, 3 temiz koşunun 2'sinde **tek bir saniyeye 101–102 gönderim** yığdı.
+  - 10 sn'lik bir SMS servisi kesintisi, servis geri döndüğünde **tek saniyede 141** gönderim saldı.
+- **Düzeltme (T18, D-022):** yukarıdaki gönderim anı koruması ve kesinti devre kesicisi.
+- **Yeniden koşunun ardından bulunan:** koruma, gecikmeyi veritabanının *yanıt verdiği* andan ölçüyordu; bu yüzden CPU bulamayan bir worker yine de bir saniyede 98 istek başlatabiliyordu (F1). Artık *sorduğu* andan ölçüyor; böylece tahmin yalnızca geç tarafa yanılabilir.
+- **Düzeltilmiş kodda:**
+  - **Üst sınır:** hiçbir koşuda sağlayıcıda 100'ü aşan kayan saniye yok (en yoğun 97); göndericinin en yoğun saniyesi 94 sınırına karşı 93.
+  - **Mükerrer ve başarısız mesajlar:** her koşuda 0 mükerrer ve 0 başarısız mesaj. Buna gönderim ortasında worker'ın, SMS servisinin ve api'nin SIGKILL ile öldürülmesi de dahildir. SMS kesintisinden sonra sağlayıcının en yoğun saniyesi 93'tü; e-posta bu sırada hızını korudu.
+  - **İzin:** gönderim ortasında hedef kitlenin %1'i için geri çekildi ve 0 ihlalle uygulandı.
+  - **Canlı izleyiciler:** 990 kişi tek bir kampanyayı izledi ve hepsi son durumu aldı (p95 85 ms).
+- **Maliyetler:**
+  - Koruma her koşuda birkaç yüz gecikmiş slotu bırakır; bu, gönderim hızının yaklaşık %2–3'üdür.
+  - Deneme kaydı (D-020) mesaj başına yaklaşık 0,08 ms ekler.
+- **Sınırlar:** her şey tek bir dizüstü bilgisayarın Docker VM'inde, 9–22 yük ortalamasında çalıştı ve temiz koşu sayısı 5'tir; yani sonuç "asla" değil, "N pencerenin 0'ı"dır.
 
-**Beyond the cap** (Part C of the same doc; indicative only, on 4 shared vCPUs). The cap is configurable, so we also measured where the design stops scaling:
-- **The SMS service on its own** sustains 2,000 requests/s at p99 84 ms, 20× the spec's cap, measured with k6 open-loop and replayed keys mixed in.
-- **The send path's first limit is the pacer's single row per channel,** at about **135 messages/s per channel**. Above it throughput collapses rather than levelling off: refused and late slots queue on the same row lock.
-- **S1 and S2 held at every step,** including the collapsed ones.
-- **What would fix it:** a throwaway prototype of group slot reservation took a 300/s cap from 8% to 89% of target. Behind it are the per-event NOTIFY and Postgres's commit path: about 18 commits per message today, and about 7 of them flush WAL.
-- **At 10× and 50×:** what the next steps would be is in the doc. 50× needs the send path partitioned and a job broker; more worker replicas did not help.
+**Üst sınırın ötesi** (aynı belgenin C bölümü; yalnızca fikir vermek içindir, paylaşılan 4 vCPU üzerinde). Üst sınır yapılandırılabilir olduğundan, tasarımın nerede ölçeklenmeyi bıraktığını da ölçtük:
+- **SMS servisi tek başına** p99 84 ms ile saniyede 2.000 isteği kaldırır; bu, üst sınırın 20 katıdır. k6 ile açık döngü (open-loop) olarak, yeniden oynatılan anahtarlar da karıştırılarak ölçüldü.
+- **Gönderim yolunun ilk sınırı, kanal başına tek satırlık hız ayarlayıcıdır;** kanal başına yaklaşık **135 mesaj/sn** civarında. Bunun üzerinde gönderim hızı düzleşmek yerine çöker: reddedilen ve gecikmiş slotlar aynı satır kilidinde sıraya girer.
+- **S1 ve S2 her adımda korundu,** çöken adımlar da dahil.
+- **Düzeltecek olan:** grup halinde slot ayırmanın atılabilir bir prototipi, 300/s'lik bir üst sınırı hedefin %8'inden %89'una çıkardı. Bunun arkasında olay başına NOTIFY ve Postgres'in commit yolu bekliyor: bugün mesaj başına yaklaşık 18 commit var ve bunların yaklaşık 7'si WAL'ı diske yazar.
+- **10 ve 50 katında:** sonraki adımların ne olacağı belgededir. 50 kat, gönderim yolunun bölümlenmesini ve bir iş aracısını (job broker) gerektirir; daha fazla worker kopyası işe yaramadı.
 
-## How AI was used, and how its output was verified
+## Yapay zekâ nasıl kullanıldı ve çıktısı nasıl doğrulandı
 
-- **Roles:**
-  - A planning model wrote every spec and reviewed every diff.
-  - Implementer models built one task each, test-first. They had to show a failing test before writing code, and mutation-checked the risky behaviours.
-  - An advisor model reviewed the plans, the risky designs and the API usage against the documentation.
-- **Reviews.** The reviewer re-ran the full suite on the merged tree for every task. Reports were treated as claims, not evidence.
-- **Defects found this way:**
-  - a stale-snapshot bug in the pacer's SQL
-  - a River shutdown case that would have stranded a message
-  - a seed/magic-number collision
-  - a failed campaign that kept sending
-  - River puts the attempt number back on a snooze, which would have dropped attempt rows
-  - SMS part counts that differed between Go and the browser
-  - an audience overlap that was a lower bound, shown as a count
-  - a compile that ran out of memory in the Docker build
-  - two breaches of the 100/s cap under load, and then a bound that held only while the worker wasn't starved (the load proof)
-- **The advisor's reviews changed designs before any code was written:**
-  - **Preserved thinking:** a refine would have returned a 400 once thinking signatures bound the prompt.
-  - **SDK behaviour:** the SDK re-escapes JSON and its accumulator silently rewrites cut-off tool input; both would have broken the byte-exact replay.
-  - **Load-test assertions:** several could have passed while the property they test was violated. They now have negative controls.
-- **The first live run found what offline tests could not.** With all five tools strict, the API refused every request on every model ("the compiled grammar is too large"). Live probes showed which tools fit. Only the proposal tool (and two small ones) stay strict; every rule is still validated in Go. The eval then passed 5 of 5, with a byte-identical stored history and cache reads on every later turn. A real 3-turn stream is recorded as a cassette that the decoder is tested on (`make record-cassette`).
-- **Gates are judged by exit code.** Once, the browser tests passed but the runner exited non-zero. That was caught and fixed, and the rule is now in place.
-- **Sessions:** every session will be exported to `ai-sessions/` at submission, with API keys and personal data removed (DL6).
+- **Roller:**
+  - Bir planlama modeli her spesifikasyonu yazdı ve her diff'i inceledi.
+  - Uygulayıcı modeller her biri tek bir görevi test-önce (test-first) yöntemiyle geliştirdi. Kod yazmadan önce başarısız olan bir testi göstermeleri gerekiyordu ve riskli davranışları mutasyon testiyle denetlediler.
+  - Bir danışman model planları, riskli tasarımları ve API kullanımını belgelere göre gözden geçirdi.
+- **İncelemeler.** İnceleyen model her görevde, birleştirilmiş kod ağacında tüm test takımını yeniden çalıştırdı. Raporlar kanıt değil, iddia olarak ele alındı.
+- **Bu yolla bulunan hatalar:**
+  - hız ayarlayıcının SQL'inde eski bir anlık görüntüyü (snapshot) okuyan bir hata
+  - bir mesajı ortada bırakabilecek bir River kapanma durumu
+  - seed ile sihirli numaralar arasında bir çakışma
+  - göndermeye devam eden başarısız bir kampanya
+  - River'ın bir ertelemede (snooze) deneme numarasını geri alması; bu, deneme satırlarının düşmesine yol açacaktı
+  - Go ile tarayıcı arasında farklı çıkan SMS parça sayıları
+  - sayı olarak gösterilen ama aslında bir alt sınır olan hedef kitle kesişimi
+  - Docker derlemesinde belleği tüketen bir derleme
+  - yük altında 100/s üst sınırının iki kez aşılması ve ardından yalnızca worker CPU'suz kalmadığında geçerli olan bir sınır (yük kanıtı)
+- **Danışmanın incelemeleri, daha hiç kod yazılmadan tasarımları değiştirdi:**
+  - **Korunan düşünme (preserved thinking):** düşünme imzaları istemi bağladığında bir iyileştirme (refine) isteği 400 dönecekti.
+  - **SDK davranışı:** SDK JSON'u yeniden kaçışlıyor (escape) ve biriktiricisi (accumulator) kesilmiş araç girdisini sessizce yeniden yazıyordu; ikisi de bayt bayt aynı yeniden gönderimi bozacaktı.
+  - **Yük testi doğrulamaları:** birkaçı, sınadıkları özellik ihlal edilirken bile geçebilirdi. Artık negatif kontrolleri var.
+- **İlk canlı koşu, çevrimdışı testlerin bulamayacağını buldu.** Beş aracın hepsi katı (strict) iken API, her modelde her isteği reddetti ("the compiled grammar is too large"). Canlı denemeler hangi araçların sığdığını gösterdi. Yalnızca öneri aracı (ve iki küçük araç) katı kaldı; her kural yine Go'da doğrulanıyor. Ardından değerlendirme 5'te 5 geçti; saklanan geçmiş bayt bayt aynıydı ve sonraki her turda önbellekten okuma yapıldı. Gerçek bir 3 turluk akış, çözücünün üzerinde test edildiği bir kaset olarak kaydedildi (`make record-cassette`).
+- **Kapılar (gate) çıkış koduna göre değerlendirilir.** Bir kez tarayıcı testleri geçti ama test çalıştırıcı sıfırdan farklı bir kodla çıktı. Bu yakalandı ve düzeltildi; kural artık yürürlükte.
 
-## Not done yet
+## Yapay zekâ oturumları
 
-- **A/B variants (extra B2), skipped by decision (D-025).** The mock provider has no opens or clicks, so a variant split could compare delivery only, which says nothing about which copy works better.
-- **Scaling past ~135 messages/s per channel** needs group slot reservation in the pacer (prototyped and measured, not merged) and fewer commits per message. See [Under load](#under-load).
-- **The live eval ran on Haiku 5.5 only**, to keep test spend low (`docs/evals/2026-11-28-haiku-5-5.txt`: 5 of 5 briefs, $0.007; after the language extra, `docs/evals/2026-11-28-haiku-5-5-languages.txt`: 5 of 5). The product default is `claude-opus-5-5` (`LLM_MODEL`), and it was not evaluated at length.
-- **UAT mode, deferred by decision (D-021):** real email through Resend to an allowlisted inbox, with SMS still mocked. The plan:
-  - a Resend driver behind the same messaging contract (every service already has a `prod` mode slot)
-  - a `compose.uat.yml` override that gives only `email-service` a route out
-  - the allowlist enforced inside the service
-  - Resend's signed webhooks mapped onto our delivery callbacks
-- **One-click unsubscribe** (RFC 8058 `List-Unsubscribe` headers and an opt-out route): Gmail's and Outlook's bulk-sender rules ask for it, and İYS requires an opt-out on the same channel. It is not built.
-- **A few server-written sentences stay English in the Turkish UI.** The UI translates the server's messages by their stable code (problem codes, proposal issues and warnings, delivery failure reasons). Sentences it has no Turkish for are shown as the server wrote them: segment-rule validation errors, a failed campaign's `failure_reason`, and any new code. The Go API itself is English-only. The dev-only component gallery is English.
-- **Stopping a compose run** works only in the api process that runs it. That holds for the single api process in compose, but a multi-process deployment would need the cancel routed to the lease holder.
-- **Known limits, to be documented as they are measured:**
-  - **Rare state mismatch.** A lost ack followed by a consent revocation before the retry records the message as skipped, though the provider may already have delivered it. Nobody is messaged twice.
-  - **A hard crash of the worker** brings throughput back within about 13 s of the kill. The few jobs that were running when it died (10 at full size) wait one rescue window (`RESCUE_STUCK_AFTER`, 60 s), then complete with no duplicates. A graceful restart costs nothing.
-  - **A message hit by a provider outage is retried behind the backlog:** a snoozed job is queued after everything already waiting (about 400 s at full size). That is fine for a campaign, but would not be for latency-sensitive traffic.
-  - **Sustained database overload uses up retries.** If Postgres stays saturated, the pacer's state read times out and the message is retried with an attempt used. After 6 attempts it would end `failed` (`pacer_unavailable`) instead of waiting. This was seen only when the cap was raised far above 100/s; at the spec's cap the database is far from saturated.
-  - **The mock's own rate limiter** refuses one request after a backward clock step of 100 ms or more. Seen once in a load run, as one 429 per channel; the product handled it as a normal 429.
-  - **`delivery_events` has no retention job.**
+`ai-sessions/` klasörü, projeyi geliştirmek için kullanılan Claude Code oturumlarının dışa aktarımlarını içerir (DL6). API anahtarları ve kişisel veriler bu dışa aktarımlardan çıkarılmıştır.
+
+## Henüz yapılmayanlar
+
+- **A/B varyantları (ek özellik B2), bilinçli olarak yapılmadı (D-025).** Mock sağlayıcıda açılma ve tıklama yoktur; bu yüzden bir varyant bölmesi yalnızca teslimi karşılaştırabilirdi, bu da hangi metnin daha iyi çalıştığı hakkında hiçbir şey söylemez.
+- **Kanal başına ~135 mesaj/sn'nin ötesine ölçeklemek,** hız ayarlayıcıda grup halinde slot ayırmayı (prototiplendi ve ölçüldü, birleştirilmedi) ve mesaj başına daha az commit'i gerektirir. Bkz. [Yük altında](#yük-altında).
+- **Canlı değerlendirme yalnızca Haiku 5.5 üzerinde koşuldu**, test harcamasını düşük tutmak için (`docs/evals/2026-11-28-haiku-5-5.txt`: 5 brief'in 5'i, $0.007; dil özelliğinden sonra `docs/evals/2026-11-28-haiku-5-5-languages.txt`: 5'te 5). Ürünün varsayılanı `claude-opus-5-5`'tir (`LLM_MODEL`) ve kapsamlı biçimde değerlendirilmedi.
+- **UAT modu, bilinçli olarak ertelendi (D-021):** izin listesindeki bir gelen kutusuna Resend üzerinden gerçek e-posta, SMS ise yine mock. Plan:
+  - aynı mesajlaşma sözleşmesi arkasında bir Resend sürücüsü (her serviste bir `prod` modu yeri zaten var)
+  - yalnızca `email-service`'e dışarıya bir yol açan bir `compose.uat.yml` katmanı
+  - izin listesinin servisin içinde uygulanması
+  - Resend'in imzalı webhook'larının bizim teslim geri çağrılarımıza eşlenmesi
+- **Tek tıkla abonelikten çıkma** (RFC 8058 `List-Unsubscribe` başlıkları ve bir izin geri çekme yolu): Gmail'in ve Outlook'un toplu gönderici kuralları bunu ister, İYS de aynı kanalda izin geri çekme imkânı şart koşar. Henüz yapılmadı.
+- **Sunucunun yazdığı birkaç cümle Türkçe arayüzde İngilizce kalır.** Arayüz, sunucunun mesajlarını değişmeyen kodlarına göre çevirir (problem kodları, öneri sorunları ve uyarıları, teslim hatası nedenleri). Türkçesi olmayan cümleler sunucunun yazdığı gibi gösterilir: segment kuralı doğrulama hataları, başarısız bir kampanyanın `failure_reason` alanı ve her yeni kod. Go API'sinin kendisi yalnızca İngilizcedir. Yalnızca geliştirmede kullanılan bileşen galerisi İngilizcedir.
+- **Bir oluşturma koşusunu durdurmak** yalnızca onu çalıştıran api sürecinde işe yarar. Compose'daki tek api süreci için bu geçerlidir, ancak çok süreçli bir dağıtımda iptal isteğinin kilidi (lease) tutan sürece yönlendirilmesi gerekir.
+- **Bilinen sınırlar (ölçüldükçe belgelenecek):**
+  - **Nadir durum uyuşmazlığı.** Kaybolan bir ack'in ardından, yeniden denemeden önce izin geri çekilirse mesaj atlandı (skipped) olarak kaydedilir; oysa sağlayıcı onu çoktan teslim etmiş olabilir. Kimse iki kez mesaj almaz.
+  - **Worker'ın sert bir çöküşünden** sonra gönderim hızı, öldürülmesinden yaklaşık 13 sn sonra geri gelir. Öldüğü anda çalışan birkaç iş (tam boyutta 10) bir kurtarma penceresi (`RESCUE_STUCK_AFTER`, 60 sn) bekler, sonra mükerrer olmadan tamamlanır. Düzgün bir yeniden başlatmanın maliyeti yoktur.
+  - **Bir sağlayıcı kesintisinden etkilenen mesaj, birikmiş işlerin arkasında yeniden denenir:** ertelenen bir iş, zaten bekleyen her şeyin arkasına sıralanır (tam boyutta yaklaşık 400 sn). Bir kampanya için sorun değildir, ama gecikmeye duyarlı trafik için olurdu.
+  - **Süregelen veritabanı aşırı yükü yeniden deneme haklarını tüketir.** Postgres doygun kalırsa hız ayarlayıcının durum okuması zaman aşımına uğrar ve mesaj bir deneme hakkı harcanarak yeniden denenir. 6 denemeden sonra beklemek yerine `failed` (`pacer_unavailable`) olarak biter. Bu yalnızca üst sınır 100/s'nin çok üzerine çıkarıldığında görüldü; 100/s'lik üst sınırda veritabanı doygunluktan çok uzaktır.
+  - **Mock'un kendi hız sınırlayıcısı,** saatin 100 ms veya daha fazla geri atlamasından sonra bir isteği reddeder. Bir yük koşusunda bir kez, kanal başına bir 429 olarak görüldü; ürün bunu normal bir 429 gibi ele aldı.
+  - **`delivery_events` için bir saklama süresi (retention) işi yoktur.**
