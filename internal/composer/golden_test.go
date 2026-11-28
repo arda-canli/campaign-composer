@@ -215,15 +215,36 @@ func TestTools_ProposeSerialisesItsPropertiesInStreamingOrder(t *testing.T) {
 	}
 }
 
-func TestTools_StrictEverywhere(t *testing.T) {
+// The API compiles every strict schema of a request into one grammar and
+// refuses the request when it is too large (a 400 on Opus, Sonnet and Haiku 5.5
+// alike, found by the first live eval, 2026-11-28). The audience rule's schema
+// is the large part and appears in three tools; the live probes showed
+// propose_campaign strict with the small tools fits, and propose_campaign plus
+// either rule tool does not. So the proposal, which the system acts on, keeps
+// strict decoding; count_audience and sample_audience do not, which costs
+// nothing in safety: every rule Claude sends is validated in Go and an invalid
+// one goes back to Claude as a tool error (D-015, amended).
+var strictTools = map[string]bool{
+	"count_audience":   false,
+	"sample_audience":  false,
+	"find_customer":    true,
+	"ask_marketer":     true,
+	"propose_campaign": true,
+}
+
+func TestTools_StrictOnlyWhereTheGrammarFits(t *testing.T) {
 	all := engine(t).Tools()
 	if len(all) != 5 {
 		t.Fatalf("%d tools, want 5", len(all))
 	}
 	for _, tool := range all {
 		t.Run(tool.Name, func(t *testing.T) {
-			if !tool.Strict {
-				t.Error("every tool is strict")
+			want, known := strictTools[tool.Name]
+			if !known {
+				t.Fatalf("tool %q is not in strictTools: decide whether its schema fits the strict grammar", tool.Name)
+			}
+			if tool.Strict != want {
+				t.Errorf("Strict = %t, want %t", tool.Strict, want)
 			}
 			if want := tool.Name == "propose_campaign"; tool.EagerInputStreaming != want {
 				t.Errorf("EagerInputStreaming = %t, want %t: only propose_campaign streams its input", tool.EagerInputStreaming, want)

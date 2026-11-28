@@ -9,7 +9,7 @@ A marketer writes one sentence. Claude proposes the audience and the SMS and ema
 >   - `docker compose up` runs it, and `make smoke` drives a whole campaign through the front door.
 > - **Load proof:** 15 full-size runs (about 1.5 million messages) through the real compose stack, with crashes and faults injected; see [Under load](#under-load).
 > - **Waiting on a design review:** the sign-in screen. Until it lands, the app's screens are reachable only with a session cookie from `POST /v1/session`; see [Run it](#run-it).
-> - **The real Claude client** is built and runs when `ANTHROPIC_API_KEY` is set. Without a key, the composer uses a scripted demo LLM, and the UI says so.
+> - **The real Claude client** runs when `ANTHROPIC_API_KEY` is set, and is verified against the live API (`make eval`: 5 of 5 briefs on Haiku 5.5, every hygiene check green). Without a key, the composer uses a scripted demo LLM, and the UI says so.
 >
 > See [Not done yet](#not-done-yet). This file is updated as each part lands.
 
@@ -152,6 +152,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
   - **Preserved thinking:** a refine would have returned a 400 once thinking signatures bound the prompt.
   - **SDK behaviour:** the SDK re-escapes JSON and its accumulator silently rewrites cut-off tool input; both would have broken the byte-exact replay.
   - **Load-test assertions:** several could have passed while the property they test was violated. They now have negative controls.
+- **The first live run found what offline tests could not.** With all five tools strict, the API refused every request on every model ("the compiled grammar is too large"). Live probes showed which tools fit. Only the proposal tool (and two small ones) stay strict; every rule is still validated in Go. The eval then passed 5 of 5, with a byte-identical stored history and cache reads on every later turn. A real 3-turn stream is recorded as a cassette that the decoder is tested on (`make record-cassette`).
 - **Gates are judged by exit code.** Once, the browser tests passed but the runner exited non-zero. That was caught and fixed, and the rule is now in place.
 - **Sessions:** every session will be exported to `ai-sessions/` at submission, with API keys and personal data removed (DL6).
 
@@ -159,7 +160,7 @@ The full list, with each requirement's ID, is in `rules.md` §1. The decisions a
 
 - **The sign-in screen** is designed and waiting on a design review. Meanwhile, sign in as shown in [Run it](#run-it).
 - **Scaling past ~135 messages/s per channel** needs group slot reservation in the pacer (prototyped and measured, not merged) and fewer commits per message. See [Under load](#under-load).
-- **The real Claude client is built but not yet measured against the live API.** It is tested offline against a fake server with hand-written streams. `make eval` (5 briefs and a refine, with the API set to fail on any history edit) and `make record-cassette` need an `ANTHROPIC_API_KEY` and cost a little, so they have not been run.
+- **The live eval ran on Haiku 5.5 only**, to keep test spend low (`docs/evals/2026-11-28-haiku-5-5.txt`: 5 of 5 briefs, $0.007). The product default is `claude-opus-5-5` (`LLM_MODEL`), and it was not evaluated at length.
 - **UAT mode, deferred by decision (D-021):** real email through Resend to an allowlisted inbox, with SMS still mocked. The plan:
   - a Resend driver behind the same messaging contract (every service already has a `prod` mode slot)
   - a `compose.uat.yml` override that gives only `email-service` a route out

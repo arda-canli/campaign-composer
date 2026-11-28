@@ -17,9 +17,9 @@ Conventions:
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b (merged; full suite + lint green 2026-11-28) |
-| **Running** | Nothing. Next: FE3a sign-in (after approval), README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
+| **Running** | FE3a sign-in. Next: README final, ai-sessions (user `/export` + scrub), `make smoke-clean` |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
-| **Waiting on** | User: review of the sign-in mock ("later"); an `ANTHROPIC_API_KEY` in `.env` ("later") for `make eval` / `make record-cassette` |
+| **Waiting on** | Nothing from the user right now |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
 
 ---
@@ -183,6 +183,23 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 ---
 
 ## Log
+
+- **2026-11-28 — The live Claude eval ran: the first run found a real defect, fixed; 5/5 on Haiku 5.5. FE3a started.**
+  - **The user:**
+    - put the key in `.env.example` (tracked). It was moved to `.env` (gitignored, 600) and `.env.example` restored; the key was never committed or printed.
+    - Tests use `claude-haiku-5-5`, and Sonnet 5.5 only for semantic or reasoning checks. `.env` sets `LLM_MODEL=claude-haiku-5-5` locally; the product default stays Opus.
+    - The sign-in mock is approved ("I will change it later").
+  - **The defect:** with all 5 tools strict, every request got a 400, "The compiled grammar is too large", on Opus, Sonnet and Haiku alike. The rule schema appears in 3 tools.
+    - Probes (400s cost nothing): propose (+ find, ask) strict fits; count+sample fits; propose+count doesn't.
+    - The user chose "strict on propose only". It is test-first, pinned by `TestTools_StrictOnlyWhereTheGrammarFits`, with the tools golden updated. D-015 amended.
+  - **`make eval` (Haiku 5.5, `LLM_THINKING_MISMATCH=error`):**
+    - 5/5 briefs, 1 repair in all.
+    - Hygiene all ok: no input transformations, cache reads from turn 2, the stored history byte-identical.
+    - $0.007. Saved in `docs/evals/2026-11-28-haiku-5-5.txt`.
+  - **`make record-cassette` (Haiku):** a 3-turn real stream ending in a proposal. Scrubbed (no key; message ids replaced). Its cassette test passes.
+  - **Verified (exit codes):** Go suite `-race` 0, lint 0.
+  - **Resolved from the T9b "unverified" list:** system content as an array; strict + eager + effort together; the 1h cache. All accepted by the live API (the zero-argument tool input was not exercised).
+  - **Lesson:** the API's grammar limit for strict tools isn't in the skill docs. Only a live request found it, so run the live path early, even for a few cents.
 
 - **2026-11-28 — T12b merged (load proof Part C: beyond the cap). Harness and docs only.**
   - **R1:** k6 0.58.0, open-loop, on the compose network. The SMS service alone sustained 2,000 req/s (p99 84 ms; 3,000 with a pool of 40). The limit is its 10-connection pool. Replays cost more statements than first sends (G9).

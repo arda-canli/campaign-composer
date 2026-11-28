@@ -212,7 +212,7 @@
       ],
       "type": "object"
     },
-    "Strict": true,
+    "Strict": false,
     "EagerInputStreaming": false
   },
   {
@@ -433,7 +433,7 @@
       ],
       "type": "object"
     },
-    "Strict": true,
+    "Strict": false,
     "EagerInputStreaming": false
   },
   {

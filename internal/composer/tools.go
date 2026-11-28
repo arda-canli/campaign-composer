@@ -126,11 +126,17 @@ func enumOf(description string, values ...string) map[string]any {
 func buildTools(cat segment.Catalog) []llm.Tool {
 	return []llm.Tool{
 		{
-			Name: toolCount, Description: descCount, Strict: true,
+			// Not strict: the API compiles all strict schemas of a request into
+			// one grammar, and three copies of the rule schema are too large
+			// for it (a 400 on every model). The proposal keeps strict; a rule
+			// sent here is validated in Go like every input, and an invalid one
+			// goes back to Claude as a tool error (D-015, amended 2026-11-28).
+			Name: toolCount, Description: descCount,
 			Schema: object(property{"rule", segment.ToolSchema(cat)}),
 		},
 		{
-			Name: toolSample, Description: descSample, Strict: true,
+			// Not strict, for the same reason as count_audience.
+			Name: toolSample, Description: descSample,
 			Schema: object(
 				property{"rule", segment.ToolSchema(cat)},
 				property{"limit", map[string]any{"type": "integer", "description": "How many customers to show, 1 to 5."}},

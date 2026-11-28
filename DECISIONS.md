@@ -302,6 +302,15 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 - **The marketer's answer.** It now arrives as a **user text block after a neutral `ask_marketer` result** (`{"status":"answered"}`), not inside the tool result. The migration guide says user text inside a `tool_result` may be read as untrusted (stated for Sonnet/Haiku 5.5; for Opus 5.5 unverified, and following it costs nothing).
 - **The context and the date.** The run's context (date, customer count, catalog summary) and a later day's "Today is …" are `role: system` messages placed **after** the user message. The API requires a mid-conversation system message to follow a user message and be last or be followed by an assistant turn.
 
+**Amendment (2026-11-28, user; found by the first live eval).**
+- **The problem:** with all five tools `strict: true`, the API refused every request, on Opus, Sonnet and Haiku 5.5 alike: "The compiled grammar is too large … reduce the number of strict tools". The audience rule's schema appears in three tools.
+- **What the live probes found:** `propose_campaign` strict with `find_customer` and `ask_marketer` fits. `count_audience` + `sample_audience` strict fits. The proposal plus either rule tool does not.
+- **Decision:** only `propose_campaign`, `find_customer` and `ask_marketer` are strict.
+- **Why:** the proposal, which the system acts on, keeps grammar-guaranteed JSON. A rule sent to the count or sample tools was already validated in Go, and an invalid one goes back to Claude as a tool error, so A1 is unchanged.
+- **How it's pinned:** `TestTools_StrictOnlyWhereTheGrammarFits`.
+- **After the fix:** `make eval` on Haiku 5.5 passed 5 of 5 briefs with every hygiene check green (`docs/evals/2026-11-28-haiku-5-5.txt`).
+- **Testing model (user):** live tests use `claude-haiku-5-5`, and Sonnet 5.5 only where semantic judgement is needed. The product default stays `claude-opus-5-5` (`LLM_MODEL`).
+
 ---
 
 ## D-016 — A `customer` condition in the segment DSL (2026-11-27)

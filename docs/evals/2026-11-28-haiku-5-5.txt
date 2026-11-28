@@ -1,0 +1,31 @@
+# make eval, 2026-11-28, LLM_MODEL=claude-haiku-5-5, LLM_EFFORT=medium, LLM_THINKING_MISMATCH=error
+# prices: Haiku 5.5 ($0.10 / $0.50 per MTok; cache read 0.1x, 1-hour write 2x)
+
+case                       result    turns repairs    input   output  cache-rd  cache-wr     cost
+example brief (tr)            PASS          3       0        8     2461     15338      9252   $0.003
+thanks by SMS (tr)         PASS          3       1        6     1506     22326      1545   $0.001
+new season by email (tr)   PASS          2       0        4     1266     14547       879   $0.001
+cart reminder (en)         PASS          2       0        4     1014     14526       698   $0.001
+thank-you email (en)       PASS          2       0        4      838     14501       685   $0.001
+
+hygiene (every turn, no model to blame):
+  ok      example brief (tr): input_transformations empty on every turn
+  ok      example brief (tr): cache reads from the second turn on: turns without a cache read: [] (of 3)
+  ok      example brief (tr): the stored conversation is byte-identical to the model's turns: 3 stored assistant turns, 3 turns from the model
+  ok      thanks by SMS (tr): input_transformations empty on every turn
+  ok      thanks by SMS (tr): cache reads from the second turn on: turns without a cache read: [] (of 3)
+  ok      thanks by SMS (tr): the stored conversation is byte-identical to the model's turns: 3 stored assistant turns, 3 turns from the model
+  ok      new season by email (tr): input_transformations empty on every turn
+  ok      new season by email (tr): cache reads from the second turn on: turns without a cache read: [] (of 2)
+  ok      new season by email (tr): the stored conversation is byte-identical to the model's turns: 2 stored assistant turns, 2 turns from the model
+  ok      cart reminder (en): input_transformations empty on every turn
+  ok      cart reminder (en): cache reads from the second turn on: turns without a cache read: [] (of 2)
+  ok      cart reminder (en): the stored conversation is byte-identical to the model's turns: 2 stored assistant turns, 2 turns from the model
+  ok      thank-you email (en): input_transformations empty on every turn
+  ok      thank-you email (en): cache reads from the second turn on: turns without a cache read: [] (of 2)
+  ok      thank-you email (en): the stored conversation is byte-identical to the model's turns: 2 stored assistant turns, 2 turns from the model
+
+briefs passed 5 of 5; estimated cost $0.007 (input $0.10/MTok, output $0.50/MTok, cache read x0.10, write x2.00)
+
+--- PASS: TestLive_MiniEval (55.04s)
+ok  	github.com/arda-canli/campaign-composer/internal/composer/eval	55.710s
