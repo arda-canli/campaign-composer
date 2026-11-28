@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-label="R1 replay50: latency of every answered request by offered rate (clipped at 1000 ms)" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, sans-serif" font-size="12">
+<rect width="960" height="380" fill="#ffffff"/>
+<text x="64" y="22" font-size="15" font-weight="600" fill="#1f2328">R1 replay50: latency of every answered request by offered rate (clipped at 1000 ms)</text>
+<line x1="64" y1="328.0" x2="936" y2="328.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="332.0" text-anchor="end" fill="#1f2328">0</text>
+<line x1="64" y1="271.2" x2="936" y2="271.2" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="275.2" text-anchor="end" fill="#1f2328">200</text>
+<line x1="64" y1="214.4" x2="936" y2="214.4" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="218.4" text-anchor="end" fill="#1f2328">400</text>
+<line x1="64" y1="157.6" x2="936" y2="157.6" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="161.6" text-anchor="end" fill="#1f2328">600</text>
+<line x1="64" y1="100.8" x2="936" y2="100.8" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="104.8" text-anchor="end" fill="#1f2328">800</text>
+<line x1="64" y1="44.0" x2="936" y2="44.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="48.0" text-anchor="end" fill="#1f2328">1000</text>
+<text x="64.0" y="346" text-anchor="middle" fill="#1f2328">100</text>
+<text x="209.3" y="346" text-anchor="middle" fill="#1f2328">583</text>
+<text x="354.7" y="346" text-anchor="middle" fill="#1f2328">1067</text>
+<text x="500.0" y="346" text-anchor="middle" fill="#1f2328">1550</text>
+<text x="645.3" y="346" text-anchor="middle" fill="#1f2328">2033</text>
+<text x="790.7" y="346" text-anchor="middle" fill="#1f2328">2517</text>
+<text x="936.0" y="346" text-anchor="middle" fill="#1f2328">3000</text>
+<text x="500" y="370" text-anchor="middle" fill="#1f2328">offered requests per second</text>
+<text transform="translate(16 186) rotate(-90)" text-anchor="middle" fill="#1f2328">milliseconds</text>
+<line x1="64" y1="257.0" x2="936" y2="257.0" stroke="#cf222e" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="932" y="252.0" text-anchor="end" fill="#cf222e">SLO p99 250 ms</text>
+<polyline fill="none" stroke="#1f6feb" stroke-width="1.6" stroke-linejoin="round" points="64.0,327.6 94.1,327.7 154.2,327.7 244.4,327.7 334.6,327.7 485.0,327.7 635.3,327.4 936.0,233.1"/>
+<polyline fill="none" stroke="#d9730d" stroke-width="1.6" stroke-linejoin="round" points="64.0,327.3 94.1,327.4 154.2,327.5 244.4,326.9 334.6,325.5 485.0,325.7 635.3,310.8 936.0,112.1"/>
+<polyline fill="none" stroke="#1a9e6b" stroke-width="1.6" stroke-linejoin="round" points="64.0,326.8 94.1,327.0 154.2,326.9 244.4,325.0 334.6,314.9 485.0,318.9 635.3,286.7 936.0,92.3"/>
+<line x1="64" y1="40" x2="82" y2="40" stroke="#1f6feb" stroke-width="3"/>
+<text x="88" y="44" fill="#1f2328">p50</text>
+<line x1="125" y1="40" x2="143" y2="40" stroke="#d9730d" stroke-width="3"/>
+<text x="149" y="44" fill="#1f2328">p95</text>
+<line x1="186" y1="40" x2="204" y2="40" stroke="#1a9e6b" stroke-width="3"/>
+<text x="210" y="44" fill="#1f2328">p99</text>
+</svg>

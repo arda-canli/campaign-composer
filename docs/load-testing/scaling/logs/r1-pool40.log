@@ -1,0 +1,7 @@
+07:44:11 reset: down -v, up -d --wait [] [sms-service] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 MOCK_DELAY_MIN=24h MOCK_DELAY_MAX=24h PROVIDER_DB_MAX_CONNS=40])
+07:44:22 reset: up in 10s
+07:44:24 clock: VM minus host = 70ms (best round trip 161ms)
+07:44:28 r1 unique: k6 ramp [2000 3000 4000 5000], 30 s each, 0% repeats
+07:46:42 r1 unique: ramp done in 2m14s
+07:46:45 r1 replay50: k6 ramp [2000 3000 4000 5000], 30 s each, 50% repeats
+07:48:59 r1 replay50: ramp done in 2m14s

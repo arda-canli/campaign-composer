@@ -1,0 +1,4 @@
+syncoff200 exit 0
+500 exit 0
+1000 exit 1
+5000 exit 1

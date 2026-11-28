@@ -1,0 +1,41 @@
+# snapshot of the stuck stack after the 8-minute deadline (cap 5000, 1,185 SMS + 1,041 email, collapse)
+Sat Nov 28 08:31:24 +03 2026
+datname|calls|total_ms|mean_ms|q
+campaign|346319|98635012|284.8|WITH clk AS (SELECT clock_timestamp() AS t), cfg AS (SELECT $2::bigint * interval $4 AS step, $3::bigint * int
+campaign|176032|333385|1.9|SELECT id, campaign_id, customer_id, channel, address, vars, language, state, attempts, provider_message_id, e
+campaign|345653|84678|0.2|WITH clk AS (SELECT clock_timestamp() AS t) SELECT GREATEST(c.paused_until, clk.t), GREATEST(c.next_slot, clk.
+campaign|253|83466|329.9|SELECT json_build_object( $1, extract($2 from clock_timestamp()), $3, (SELECT coalesce(json_object_agg(k, n), 
+campaign|1036|65228|63.0|WITH locked_jobs AS ( SELECT id, args, attempt, attempted_at, attempted_by, created_at, errors, finalized_at, 
+campaign|741|42853|57.8|WITH job_input AS ( SELECT unnest($1::bigint[]) AS id, unnest($2::boolean[]) AS attempt_do_update, unnest($3::
+messaging|4799|38432|8.0|WITH due AS ( SELECT id FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight
+messaging|5103|31980|6.3|WITH due AS ( SELECT id, next_transition_at FROM provider_messages WHERE channel = $1 AND status = 'accepted' 
+(8 rows)
+datname|w|state|count
+campaign|Client:ClientRead|idle|324
+messaging|Client:ClientRead|idle|16
+campaign|cpu|active|1
+(3 rows)
+pacer_late_seconds_sum{channel="email"} 23184.07204300007
+pacer_late_seconds_count{channel="email"} 96231
+pacer_late_seconds_sum{channel="sms"} 21842.02133199992
+pacer_late_seconds_count{channel="sms"} 94725
+pacer_late_slots_total{channel="email"} 94883
+pacer_late_slots_total{channel="sms"} 93054
+pacer_slots_total{channel="email"} 96250
+pacer_slots_total{channel="sms"} 94778
+pacer_snoozes_total{channel="email",reason="horizon"} 68110
+pacer_snoozes_total{channel="email",reason="paused"} 0
+pacer_snoozes_total{channel="sms",reason="horizon"} 86652
+pacer_snoozes_total{channel="sms",reason="paused"} 0
+sender_not_sent_total{channel="email"} 0
+sender_not_sent_total{channel="sms"} 0
+sender_post_commit_late_total{channel="email"} 722
+sender_post_commit_late_total{channel="sms"} 868
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.937526302Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"0a1b838e-8eb7-592b-beef-6fe42187825d","channel":"email","
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.925249094Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"de489f96-5599-58de-bf13-d2eb7154c826","channel":"sms","to
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.910634802Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"d2b90330-d806-5db9-9326-546d3acb6f55","channel":"sms","to
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.910619927Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"055d9c3b-d5ab-56da-b1ea-40aa6059ea8a","channel":"email","
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.910606052Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"7c24ce0b-698f-595a-a598-4707c71a5363","channel":"email","
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.910586885Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"fd406293-511b-5591-87c8-298969115df3","channel":"email","
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.910567302Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"4c23268c-39bf-5a16-90bd-37fc9eb423be","channel":"email","
+   1 campaign-composer-worker-1  | {"time":"2026-11-28T05:31:11.91050801Z","level":"WARN","msg":"will retry the message","service":"worker","campaign_id":"01a2209a-dcce-7678-aa41-5f8c299d83da","message_id":"fda412e3-4b29-518c-b3f3-9c07a39e63f6","channel":"email","t

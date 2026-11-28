@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-label="R4 cap 200/s x1 replica(s), synchronous_commit=on run 1: messages the provider accepted per second" font-family="system-ui, -apple-system, &#39;Segoe UI&#39;, sans-serif" font-size="12">
+<rect width="960" height="380" fill="#ffffff"/>
+<text x="64" y="22" font-size="15" font-weight="600" fill="#1f2328">R4 cap 200/s x1 replica(s), synchronous_commit=on run 1: messages the provider accepted per second</text>
+<line x1="64" y1="328.0" x2="936" y2="328.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="332.0" text-anchor="end" fill="#1f2328">0</text>
+<line x1="64" y1="271.2" x2="936" y2="271.2" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="275.2" text-anchor="end" fill="#1f2328">50</text>
+<line x1="64" y1="214.4" x2="936" y2="214.4" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="218.4" text-anchor="end" fill="#1f2328">100</text>
+<line x1="64" y1="157.6" x2="936" y2="157.6" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="161.6" text-anchor="end" fill="#1f2328">150</text>
+<line x1="64" y1="100.8" x2="936" y2="100.8" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="104.8" text-anchor="end" fill="#1f2328">200</text>
+<line x1="64" y1="44.0" x2="936" y2="44.0" stroke="#d8dee4" stroke-width="1"/>
+<text x="56" y="48.0" text-anchor="end" fill="#1f2328">250</text>
+<text x="64.0" y="346" text-anchor="middle" fill="#1f2328">0</text>
+<text x="209.3" y="346" text-anchor="middle" fill="#1f2328">10</text>
+<text x="354.7" y="346" text-anchor="middle" fill="#1f2328">19</text>
+<text x="500.0" y="346" text-anchor="middle" fill="#1f2328">29</text>
+<text x="645.3" y="346" text-anchor="middle" fill="#1f2328">39</text>
+<text x="790.7" y="346" text-anchor="middle" fill="#1f2328">48</text>
+<text x="936.0" y="346" text-anchor="middle" fill="#1f2328">58</text>
+<text x="500" y="370" text-anchor="middle" fill="#1f2328">seconds since approval</text>
+<text transform="translate(16 186) rotate(-90)" text-anchor="middle" fill="#1f2328">messages per second</text>
+<line x1="64" y1="100.8" x2="936" y2="100.8" stroke="#cf222e" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="932" y="95.8" text-anchor="end" fill="#cf222e">cap 200/s (S1)</text>
+<polyline fill="none" stroke="#1f6feb" stroke-width="1.6" stroke-linejoin="round" points="64.0,312.1 79.0,243.9 94.1,237.1 109.1,265.5 124.1,250.8 139.2,283.7 154.2,167.8 169.2,153.1 184.3,140.6 199.3,183.7 214.3,191.7 229.4,212.1 244.4,184.9 259.4,163.3 274.5,154.2 289.5,224.6 304.6,145.1 319.6,164.4 334.6,158.7 349.7,154.2 364.7,159.9 379.7,182.6 394.8,162.1 409.8,181.5 424.8,150.8 439.9,250.8 454.9,213.3 469.9,167.8 485.0,131.5 500.0,154.2 515.0,161.0 530.1,150.8 545.1,191.7 560.1,178.0 575.2,139.4 590.2,158.7 605.2,205.3 620.3,153.1 635.3,132.6 650.3,171.2 665.4,218.9 680.4,236.0 695.4,249.6 710.5,201.9 725.5,141.7 740.6,220.1 755.6,264.4 770.6,178.0 785.7,140.6 800.7,140.6 815.7,169.0 830.8,181.5 845.8,137.2 860.8,130.3 875.9,132.6 890.9,129.2 905.9,163.3 921.0,280.3 936.0,247.3"/>
+<polyline fill="none" stroke="#d9730d" stroke-width="1.6" stroke-linejoin="round" points="64.0,328.0 79.0,295.1 94.1,250.8 109.1,238.3 124.1,280.3 139.2,282.6 154.2,171.2 169.2,133.7 184.3,130.3 199.3,156.5 214.3,172.4 229.4,207.6 244.4,181.5 259.4,191.7 274.5,157.6 289.5,232.6 304.6,148.5 319.6,142.8 334.6,169.0 349.7,157.6 364.7,183.7 379.7,158.7 394.8,153.1 409.8,173.5 424.8,159.9 439.9,241.7 454.9,215.5 469.9,158.7 485.0,138.3 500.0,162.1 515.0,164.4 530.1,174.6 545.1,149.6 560.1,183.7 575.2,151.9 590.2,156.5 605.2,196.2 620.3,155.3 635.3,150.8 650.3,153.1 665.4,232.6 680.4,255.3 695.4,224.6 710.5,178.0 725.5,158.7 740.6,214.4 755.6,274.6 770.6,190.5 785.7,147.4 800.7,144.0 815.7,170.1 830.8,214.4 845.8,293.9 860.8,328.0 875.9,328.0 890.9,328.0 905.9,328.0 921.0,328.0 936.0,328.0"/>
+<line x1="64" y1="40" x2="82" y2="40" stroke="#1f6feb" stroke-width="3"/>
+<text x="88" y="44" fill="#1f2328">SMS (provider accepted_at)</text>
+<line x1="286" y1="40" x2="304" y2="40" stroke="#d9730d" stroke-width="3"/>
+<text x="310" y="44" fill="#1f2328">email (provider accepted_at)</text>
+</svg>

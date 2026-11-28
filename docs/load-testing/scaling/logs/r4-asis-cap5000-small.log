@@ -1,0 +1,6 @@
+08:39:34 reset: down -v, up -d --wait [] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=5000 EMAIL_RATE_PER_SEC=5000 SMS_WORKERS=975 EMAIL_WORKERS=975 PACER_HORIZON=100ms WORKER_DB_MAX_CONNS=300 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=450 PG_SYNC_COMMIT=on PROVIDER_DB_MAX_CONNS=10])
+08:41:01 reset: up in 1m15s
+08:41:02 clock: VM minus host = 73ms (best round trip 165ms)
+08:41:07 asis-cap5000-small run 1: campaign 01a220ab-ea52-74c5-abed-18d916e1cf6c, audience 1473 customers, 1185 by SMS, 1041 by email
+08:41:08 asis-cap5000-small run 1: approved
+load: the campaign did not finish: campaign 01a220ab-ea52-74c5-abed-18d916e1cf6c: still "sending" after 4m0s

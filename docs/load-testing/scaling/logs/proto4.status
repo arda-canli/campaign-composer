@@ -1,0 +1,4 @@
+500 exit 0
+500off exit 0
+500x2 exit 1
+1000off exit 0

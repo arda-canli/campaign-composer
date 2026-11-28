@@ -1,0 +1,939 @@
+{
+ "phase": "unique",
+ "replay_percent": 0,
+ "rates": [
+  100,
+  200,
+  400,
+  700,
+  1000,
+  1500,
+  2000,
+  3000
+ ],
+ "steps": [
+  {
+   "phase": "unique",
+   "offered_per_s": 100,
+   "stat": {
+    "Rate": 100,
+    "Seconds": 30,
+    "Started": 3001,
+    "OK": 3001,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 1.006208,
+    "P95": 1.813334,
+    "P99": 3.011958
+   },
+   "k6": {
+    "rate": 100,
+    "started": 3001,
+    "ok": 3001,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 3001,
+     "min": 0.563709,
+     "p50": 1.006208,
+     "p90": 1.54675,
+     "p95": 1.813334,
+     "p99": 3.011958,
+     "p999": 5.434292000000023,
+     "max": 13.439208,
+     "avg": 1.1135616204598424
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 3001,
+     "min": 0.563709,
+     "p50": 1.006208,
+     "p90": 1.54675,
+     "p95": 1.813334,
+     "p99": 3.011958,
+     "p999": 5.434292000000023,
+     "max": 13.439208,
+     "avg": 1.1135616204598424
+    },
+    "first_start_ms": 1795840193733,
+    "last_start_ms": 1795840223731
+   },
+   "window_s": 28.998,
+   "container_cpu_percent_mean": {
+    "load-k6": 10.491551724137931,
+    "postgres": 6.148275862068967,
+    "sms-service": 7.030862068965517
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 104.44,
+    "postgres": 11.21,
+    "sms-service": 9.13
+   },
+   "postgres_mem_mib_max": 80.69,
+   "messaging_commits_per_s": 219.9695646635797,
+   "messaging_commits_per_request": 2.1989626590827696,
+   "wal_mb_per_s": 0.10937568293494906,
+   "wal_fsyncs_per_s": 100.0810928757381,
+   "wal_fsync_mean_ms": 0.26359785544696995,
+   "pg_active_backends_mean": 0,
+   "pg_connections_max": 4,
+   "pg_wait_profile_messaging": null,
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 200,
+   "stat": {
+    "Rate": 200,
+    "Seconds": 30,
+    "Started": 6001,
+    "OK": 6001,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 0.830375,
+    "P95": 1.500625,
+    "P99": 2.950917
+   },
+   "k6": {
+    "rate": 200,
+    "started": 6001,
+    "ok": 6001,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 6001,
+     "min": 0.545792,
+     "p50": 0.830375,
+     "p90": 1.247209,
+     "p95": 1.500625,
+     "p99": 2.950917,
+     "p999": 43.53237500000424,
+     "max": 81.801167,
+     "avg": 1.0416795870688178
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 6001,
+     "min": 0.545792,
+     "p50": 0.830375,
+     "p90": 1.247209,
+     "p95": 1.500625,
+     "p99": 2.950917,
+     "p999": 43.53237500000424,
+     "max": 81.801167,
+     "avg": 1.0416795870688178
+    },
+    "first_start_ms": 1795840226739,
+    "last_start_ms": 1795840256731
+   },
+   "window_s": 28.992,
+   "container_cpu_percent_mean": {
+    "load-k6": 11.593275862068962,
+    "postgres": 9.30948275862069,
+    "sms-service": 10.78362068965517
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 33.37,
+    "postgres": 20.21,
+    "sms-service": 13.62
+   },
+   "postgres_mem_mib_max": 101,
+   "messaging_commits_per_s": 417.7271718729209,
+   "messaging_commits_per_request": 2.0882878113960386,
+   "wal_mb_per_s": 0.20131862501748846,
+   "wal_fsyncs_per_s": 197.9768025156326,
+   "wal_fsync_mean_ms": 0.23850629285243186,
+   "pg_active_backends_mean": 0.06896551724137931,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": null,
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 400,
+   "stat": {
+    "Rate": 400,
+    "Seconds": 30,
+    "Started": 12001,
+    "OK": 12001,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 0.770958,
+    "P95": 1.742291,
+    "P99": 5.612041
+   },
+   "k6": {
+    "rate": 400,
+    "started": 12001,
+    "ok": 12001,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 12001,
+     "min": 0.509,
+     "p50": 0.770958,
+     "p90": 1.261333,
+     "p95": 1.742291,
+     "p99": 5.612041,
+     "p999": 23.756416000000527,
+     "max": 38.980292,
+     "avg": 1.0136792531455652
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 12001,
+     "min": 0.509,
+     "p50": 0.770958,
+     "p90": 1.261333,
+     "p95": 1.742291,
+     "p99": 5.612041,
+     "p999": 23.756416000000527,
+     "max": 38.980292,
+     "avg": 1.0136792531455652
+    },
+    "first_start_ms": 1795840259740,
+    "last_start_ms": 1795840289734
+   },
+   "window_s": 28.994,
+   "container_cpu_percent_mean": {
+    "load-k6": 20.172241379310346,
+    "postgres": 16.460517241379314,
+    "sms-service": 19.791379310344826
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 40.32,
+    "postgres": 40.99,
+    "sms-service": 28.03
+   },
+   "postgres_mem_mib_max": 111.6,
+   "messaging_commits_per_s": 816.1589086153056,
+   "messaging_commits_per_request": 2.040227252600547,
+   "wal_mb_per_s": 0.3999501500907496,
+   "wal_fsyncs_per_s": 395.2549106442666,
+   "wal_fsync_mean_ms": 0.24123733057023042,
+   "pg_active_backends_mean": 0.27586206896551724,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": [
+    {
+     "wait": "messaging|Client:ClientRead",
+     "mean_active_backends": 0.10344827586206896
+    },
+    {
+     "wait": "messaging|cpu",
+     "mean_active_backends": 0.10344827586206896
+    },
+    {
+     "wait": "messaging|IO:WalSync",
+     "mean_active_backends": 0.06896551724137931
+    }
+   ],
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 700,
+   "stat": {
+    "Rate": 700,
+    "Seconds": 30,
+    "Started": 21001,
+    "OK": 21001,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 0.8075,
+    "P95": 3.153875,
+    "P99": 10.077833
+   },
+   "k6": {
+    "rate": 700,
+    "started": 21001,
+    "ok": 21001,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 21001,
+     "min": 0.490958,
+     "p50": 0.8075,
+     "p90": 1.706208,
+     "p95": 3.153875,
+     "p99": 10.077833,
+     "p999": 28.096375000000233,
+     "max": 46.785083,
+     "avg": 1.2653293875053575
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 21001,
+     "min": 0.490958,
+     "p50": 0.8075,
+     "p90": 1.706208,
+     "p95": 3.153875,
+     "p99": 10.077833,
+     "p999": 28.096375000000233,
+     "max": 46.785083,
+     "avg": 1.2653293875053575
+    },
+    "first_start_ms": 1795840292737,
+    "last_start_ms": 1795840322731
+   },
+   "window_s": 28.994,
+   "container_cpu_percent_mean": {
+    "load-k6": 31.430862068965517,
+    "postgres": 26.480862068965514,
+    "sms-service": 32.670517241379315
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 55.25,
+    "postgres": 37.18,
+    "sms-service": 37.75
+   },
+   "postgres_mem_mib_max": 129.5,
+   "messaging_commits_per_s": 1406.3344974223992,
+   "messaging_commits_per_request": 2.008953617574019,
+   "wal_mb_per_s": 0.687121565658901,
+   "wal_fsyncs_per_s": 674.5386016860656,
+   "wal_fsync_mean_ms": 0.25786214147131514,
+   "pg_active_backends_mean": 0.41379310344827586,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": [
+    {
+     "wait": "messaging|cpu",
+     "mean_active_backends": 0.20689655172413793
+    },
+    {
+     "wait": "messaging|IO:WalSync",
+     "mean_active_backends": 0.1724137931034483
+    }
+   ],
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 1000,
+   "stat": {
+    "Rate": 1000,
+    "Seconds": 30,
+    "Started": 30001,
+    "OK": 30001,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 0.89125,
+    "P95": 3.907709,
+    "P99": 12.203958
+   },
+   "k6": {
+    "rate": 1000,
+    "started": 30001,
+    "ok": 30001,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 30001,
+     "min": 0.508834,
+     "p50": 0.89125,
+     "p90": 2.290875,
+     "p95": 3.907709,
+     "p99": 12.203958,
+     "p999": 37.83516700000039,
+     "max": 52.600667,
+     "avg": 1.4745366323789186
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 30001,
+     "min": 0.508834,
+     "p50": 0.89125,
+     "p90": 2.290875,
+     "p95": 3.907709,
+     "p99": 12.203958,
+     "p999": 37.83516700000039,
+     "max": 52.600667,
+     "avg": 1.4745366323789186
+    },
+    "first_start_ms": 1795840325738,
+    "last_start_ms": 1795840355730
+   },
+   "window_s": 28.992,
+   "container_cpu_percent_mean": {
+    "load-k6": 36.53637931034484,
+    "postgres": 36.62879310344829,
+    "sms-service": 40.46482758620691
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 60.67,
+    "postgres": 78.99,
+    "sms-service": 47.57
+   },
+   "postgres_mem_mib_max": 154.5,
+   "messaging_commits_per_s": 1998.8742739739564,
+   "messaging_commits_per_request": 1.9988076470523881,
+   "wal_mb_per_s": 0.9899201887064079,
+   "wal_fsyncs_per_s": 945.0457433750045,
+   "wal_fsync_mean_ms": 0.2664868295127163,
+   "pg_active_backends_mean": 0.5862068965517241,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": [
+    {
+     "wait": "messaging|LWLock:WALWrite",
+     "mean_active_backends": 0.2413793103448276
+    },
+    {
+     "wait": "messaging|IO:WalSync",
+     "mean_active_backends": 0.1724137931034483
+    },
+    {
+     "wait": "messaging|cpu",
+     "mean_active_backends": 0.10344827586206896
+    }
+   ],
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 1500,
+   "stat": {
+    "Rate": 1500,
+    "Seconds": 30,
+    "Started": 45000,
+    "OK": 45000,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 1.0075,
+    "P95": 11.445247899999991,
+    "P99": 58.53650683999997
+   },
+   "k6": {
+    "rate": 1500,
+    "started": 45000,
+    "ok": 45000,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 45000,
+     "min": 0.430209,
+     "p50": 1.0075,
+     "p90": 4.658720800000002,
+     "p95": 11.445247899999991,
+     "p99": 58.53650683999997,
+     "p999": 84.20651091700108,
+     "max": 96.553125,
+     "avg": 3.2457889010000054
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 45000,
+     "min": 0.430209,
+     "p50": 1.0075,
+     "p90": 4.658720800000002,
+     "p95": 11.445247899999991,
+     "p99": 58.53650683999997,
+     "p999": 84.20651091700108,
+     "max": 96.553125,
+     "avg": 3.2457889010000054
+    },
+    "first_start_ms": 1795840358750,
+    "last_start_ms": 1795840388733
+   },
+   "window_s": 28.983,
+   "container_cpu_percent_mean": {
+    "load-k6": 47.08206896551722,
+    "postgres": 51.62568965517241,
+    "sms-service": 54.54568965517244
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 68.85,
+    "postgres": 61.63,
+    "sms-service": 59.87
+   },
+   "postgres_mem_mib_max": 192.5,
+   "messaging_commits_per_s": 2992.951712759507,
+   "messaging_commits_per_request": 1.995301141839671,
+   "wal_mb_per_s": 1.4837651206018034,
+   "wal_fsyncs_per_s": 1341.3651801500068,
+   "wal_fsync_mean_ms": 0.2799379385129883,
+   "pg_active_backends_mean": 2.206896551724138,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": [
+    {
+     "wait": "messaging|LWLock:WALWrite",
+     "mean_active_backends": 1.0689655172413792
+    },
+    {
+     "wait": "messaging|IO:WalSync",
+     "mean_active_backends": 0.5862068965517241
+    },
+    {
+     "wait": "messaging|cpu",
+     "mean_active_backends": 0.3103448275862069
+    },
+    {
+     "wait": "messaging|LWLock:BufferContent",
+     "mean_active_backends": 0.1724137931034483
+    },
+    {
+     "wait": "messaging|Client:ClientRead",
+     "mean_active_backends": 0.06896551724137931
+    }
+   ],
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 2000,
+   "stat": {
+    "Rate": 2000,
+    "Seconds": 30,
+    "Started": 60001,
+    "OK": 60001,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 0,
+    "P50": 1.963458,
+    "P95": 53.346917,
+    "P99": 84.216959
+   },
+   "k6": {
+    "rate": 2000,
+    "started": 60001,
+    "ok": 60001,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 0,
+    "first_ms": {
+     "count": 60001,
+     "min": 0.493792,
+     "p50": 1.963458,
+     "p90": 31.94475,
+     "p95": 53.346917,
+     "p99": 84.216959,
+     "p999": 114.58466700000012,
+     "max": 154.893042,
+     "avg": 9.726174085731891
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 60001,
+     "min": 0.493792,
+     "p50": 1.963458,
+     "p90": 31.94475,
+     "p95": 53.346917,
+     "p99": 84.216959,
+     "p999": 114.58466700000012,
+     "max": 154.893042,
+     "avg": 9.726174085731891
+    },
+    "first_start_ms": 1795840391781,
+    "last_start_ms": 1795840421729
+   },
+   "window_s": 28.948,
+   "container_cpu_percent_mean": {
+    "load-k6": 57.741379310344804,
+    "postgres": 69.87206896551726,
+    "sms-service": 60.08448275862069
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 80.42,
+    "postgres": 109.72,
+    "sms-service": 67.34
+   },
+   "postgres_mem_mib_max": 223.7,
+   "messaging_commits_per_s": 3988.5919668527895,
+   "messaging_commits_per_request": 1.9942627457139661,
+   "wal_mb_per_s": 2.008894154466324,
+   "wal_fsyncs_per_s": 1398.4193286368604,
+   "wal_fsync_mean_ms": 0.4073255373368683,
+   "pg_active_backends_mean": 3.2413793103448274,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": [
+    {
+     "wait": "messaging|LWLock:WALWrite",
+     "mean_active_backends": 1.9655172413793103
+    },
+    {
+     "wait": "messaging|IO:WalSync",
+     "mean_active_backends": 0.5172413793103449
+    },
+    {
+     "wait": "messaging|LWLock:BufferContent",
+     "mean_active_backends": 0.3103448275862069
+    },
+    {
+     "wait": "messaging|cpu",
+     "mean_active_backends": 0.3103448275862069
+    },
+    {
+     "wait": "messaging|Client:ClientRead",
+     "mean_active_backends": 0.10344827586206896
+    }
+   ],
+   "slo_met": true
+  },
+  {
+   "phase": "unique",
+   "offered_per_s": 3000,
+   "stat": {
+    "Rate": 3000,
+    "Seconds": 30,
+    "Started": 82044,
+    "OK": 82044,
+    "Replayed": 0,
+    "Limited": 0,
+    "Unavailable": 0,
+    "Other": 0,
+    "Failed": 0,
+    "Dropped": 7959,
+    "P50": 293.7609165,
+    "P95": 498.4761001,
+    "P99": 564.48675181
+   },
+   "k6": {
+    "rate": 3000,
+    "started": 82044,
+    "ok": 82044,
+    "replayed": 0,
+    "replay_missed": 0,
+    "http429": 0,
+    "http5xx": 0,
+    "other": 0,
+    "failed": 0,
+    "dropped": 7959,
+    "first_ms": {
+     "count": 82044,
+     "min": 0.750334,
+     "p50": 293.7609165,
+     "p90": 474.0202044,
+     "p95": 498.4761001,
+     "p99": 564.48675181,
+     "p999": 576.975479487,
+     "max": 602.640417,
+     "avg": 293.12247239047485
+    },
+    "replay_ms": {
+     "count": 0,
+     "min": 0,
+     "p50": 0,
+     "p90": 0,
+     "p95": 0,
+     "p99": 0,
+     "p999": 0,
+     "max": 0,
+     "avg": 0
+    },
+    "all_ms": {
+     "count": 82044,
+     "min": 0.750334,
+     "p50": 293.7609165,
+     "p90": 474.0202044,
+     "p95": 498.4761001,
+     "p99": 564.48675181,
+     "p999": 576.975479487,
+     "max": 602.640417,
+     "avg": 293.12247239047485
+    },
+    "first_start_ms": 1795840424746,
+    "last_start_ms": 1795840454732
+   },
+   "window_s": 28.986,
+   "container_cpu_percent_mean": {
+    "load-k6": 72.13965517241381,
+    "postgres": 79.06706896551725,
+    "sms-service": 65.89603448275862
+   },
+   "container_cpu_percent_max": {
+    "load-k6": 118.83,
+    "postgres": 91.07,
+    "sms-service": 74.23
+   },
+   "postgres_mem_mib_max": 223.8,
+   "messaging_commits_per_s": 5430.2119804144695,
+   "messaging_commits_per_request": 1.9855974771151343,
+   "wal_mb_per_s": 2.7256292008254293,
+   "wal_fsyncs_per_s": 1002.4304331798716,
+   "wal_fsync_mean_ms": 0.724247974554823,
+   "pg_active_backends_mean": 5.620689655172414,
+   "pg_connections_max": 11,
+   "pg_wait_profile_messaging": [
+    {
+     "wait": "messaging|LWLock:WALWrite",
+     "mean_active_backends": 3.6551724137931036
+    },
+    {
+     "wait": "messaging|cpu",
+     "mean_active_backends": 1
+    },
+    {
+     "wait": "messaging|IO:WalSync",
+     "mean_active_backends": 0.6551724137931034
+    },
+    {
+     "wait": "messaging|Client:ClientRead",
+     "mean_active_backends": 0.2413793103448276
+    }
+   ],
+   "slo_broken": [
+    "p99 564.5 ms over 250 ms",
+    "achieved 2735/s of 3000/s offered, under 95%",
+    "generator: 7959 arrivals dropped for lack of a free virtual user"
+   ],
+   "slo_met": false
+  }
+ ],
+ "first_breaking_step_index": 7,
+ "saturation": "first break at 3000/s: p99 564.5 ms over 250 ms; achieved 2735/s of 3000/s offered, under 95%; generator: 7959 arrivals dropped for lack of a free virtual user; the highest sustained step was 2000/s",
+ "highest_sustained_rate": 2000,
+ "provider_stats_for_the_phase": {
+  "accepted": 259050,
+  "replays": {
+   "idempotent": 0,
+   "after_ack_lost": 0
+  },
+  "rejected": {},
+  "rate_limited": {
+   "limiter": 0,
+   "random": 0
+  },
+  "faults": {
+   "5xx": 0,
+   "ack_lost": 0
+  },
+  "duplicate_recipients": 0,
+  "max_per_recipient": 1,
+  "max_in_any_second": 3301
+ },
+ "checks": [
+  {
+   "id": "R1.stored",
+   "claim": "the provider stored exactly the first sends the generator saw acknowledged (a message the provider answered 5xx or not at all would show here as a difference, not be lost)",
+   "pass": true,
+   "detail": "provider stored 259050; generator saw 259050 first-send 202s and 0 answers that were not a success"
+  },
+  {
+   "id": "R1.no-duplicates",
+   "claim": "no recipient was stored twice: a repeated key is answered from the stored message",
+   "pass": true,
+   "detail": "duplicate_recipients 0, max_per_recipient 1 over 259050 stored"
+  },
+  {
+   "id": "R1.clean",
+   "claim": "the mock's own limiter and random faults stayed out of the way, so every error is the service's",
+   "pass": true,
+   "detail": "rate_limited {Limiter:0 Random:0}, faults {FiveXX:0 AckLost:0} (since the stack started)"
+  }
+ ],
+ "pg_stat_statements_top": [
+  {
+   "database": "messaging",
+   "kind": "provider.insert",
+   "calls": 259050,
+   "total_exec_ms": 37945.140160000105,
+   "mean_exec_ms": 0.1464780550472863,
+   "stddev_exec_ms": 0.34160537011186465,
+   "rows": 259050,
+   "wal_bytes": 263222205,
+   "shared_blks_hit": 3101569,
+   "query": "INSERT INTO provider_messages (id, channel, idempotency_key, request_hash, recipient, payload, campaign_ref, status, error_code, response, accepted_at, updated_..."
+  },
+  {
+   "database": "messaging",
+   "kind": "provider.haskey",
+   "calls": 259050,
+   "total_exec_ms": 9565.187327999924,
+   "mean_exec_ms": 0.03692409700057921,
+   "stddev_exec_ms": 0.14481233026388013,
+   "rows": 259050,
+   "wal_bytes": 0,
+   "shared_blks_hit": 725995,
+   "query": "SELECT EXISTS (SELECT $3 FROM provider_messages WHERE channel = $1 AND idempotency_key = $2)"
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 1,
+   "total_exec_ms": 564.858876,
+   "mean_exec_ms": 564.858876,
+   "stddev_exec_ms": 0,
+   "rows": 1,
+   "wal_bytes": 0,
+   "shared_blks_hit": 134449,
+   "query": "WITH m AS (SELECT count(*) AS messages, COALESCE(sum(replay_count), $3)::bigint AS replays, count(*) FILTER (WHERE ack_lost) AS ack_lost, count(*) FILTER (WHERE..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 2,
+   "total_exec_ms": 371.55716600000005,
+   "mean_exec_ms": 185.778583,
+   "stddev_exec_ms": 185.722417,
+   "rows": 2,
+   "wal_bytes": 0,
+   "shared_blks_hit": 136151,
+   "query": "WITH m AS (SELECT count(*) AS messages, COALESCE(sum(replay_count), $2)::bigint AS replays, count(*) FILTER (WHERE ack_lost) AS ack_lost, count(*) FILTER (WHERE..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 2469,
+   "total_exec_ms": 96.34508500000011,
+   "mean_exec_ms": 0.03902190562980964,
+   "stddev_exec_ms": 0.12165556687623354,
+   "rows": 0,
+   "wal_bytes": 0,
+   "shared_blks_hit": 2475,
+   "query": "WITH due AS ( SELECT id FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight') AND callback_due_at \u003c= $2 ORDER BY callback_due..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 2467,
+   "total_exec_ms": 49.1757330000001,
+   "mean_exec_ms": 0.01993341426834218,
+   "stddev_exec_ms": 0.027214898069203804,
+   "rows": 0,
+   "wal_bytes": 0,
+   "shared_blks_hit": 5242,
+   "query": "WITH due AS ( SELECT id, next_transition_at FROM provider_messages WHERE channel = $1 AND status = 'accepted' AND planned_status IS NOT NULL AND next_transition..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 53,
+   "total_exec_ms": 0.8818710000000002,
+   "mean_exec_ms": 0.016639075471698118,
+   "stddev_exec_ms": 0.02609492129713631,
+   "rows": 53,
+   "wal_bytes": 0,
+   "shared_blks_hit": 75,
+   "query": "SELECT count(*) FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight')"
+  }
+ ]
+}

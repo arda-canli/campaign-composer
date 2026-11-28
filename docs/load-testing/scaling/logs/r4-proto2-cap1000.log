@@ -1,0 +1,6 @@
+09:15:43 reset: down -v, up -d --wait [] [] (env [MOCK_FAULTS=off MOCK_RATE_LIMIT=100000 MOCK_FAULT_SEED=1 SMS_RATE_PER_SEC=1000 EMAIL_RATE_PER_SEC=1000 SMS_WORKERS=390 EMAIL_WORKERS=390 PACER_HORIZON=250ms WORKER_DB_MAX_CONNS=300 WORKER_DB_MIN_CONNS=64 PG_MAX_CONNECTIONS=450 PG_SYNC_COMMIT=on PROVIDER_DB_MAX_CONNS=10 WORKER_IMAGE=campaign-composer/app:proto2 API_IMAGE=campaign-composer/app:proto2])
+09:17:12 reset: up in 1m16s
+09:17:13 clock: VM minus host = 74ms (best round trip 166ms)
+09:17:18 proto2-cap1000 run 1: campaign 01a220cd-099f-7817-bd7a-dd0743bfa115, audience 73359 customers, 59119 by SMS, 51762 by email
+09:17:19 proto2-cap1000 run 1: approved
+load: the campaign did not finish: campaign 01a220cd-099f-7817-bd7a-dd0743bfa115: still "approving" after 4m5s

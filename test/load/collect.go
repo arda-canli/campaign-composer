@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -271,11 +272,59 @@ func (h *harness) scrape(ctx context.Context) map[string]metrics {
 	}
 	out := map[string]metrics{}
 	for name, url := range targets {
+		if name == "worker" && h.workerReplicas > 1 {
+			if m, ok := h.scrapeWorkers(ctx); ok {
+				out[name] = m
+				continue
+			}
+		}
 		if b, err := h.stack.httpGet(ctx, url, ""); err == nil {
 			out[name] = parseMetrics(b)
 		}
 	}
 	return out
+}
+
+// scrapeWorkers reads /metrics of every worker replica and adds the series up.
+// The service name resolves to every replica's address and a plain request
+// would reach one of them, so the addresses are asked for first. Counters add
+// up to the system's total; the gauges add up to a total too, which is what the
+// goroutine and memory series mean here.
+func (h *harness) scrapeWorkers(ctx context.Context) (metrics, bool) {
+	out, _, err := h.stack.exec(ctx, nil, toolbox, "nslookup", "worker")
+	if err != nil {
+		return nil, false
+	}
+	var addrs []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		// busybox: "Address 1: 172.18.0.5 campaign-composer-worker-1.campaign-composer_backend"
+		if i := strings.Index(line, "Address"); i >= 0 {
+			for _, f := range strings.Fields(line[i:]) {
+				if net.ParseIP(f) != nil && !seen[f] && !strings.HasPrefix(f, "127.") {
+					seen[f] = true
+					addrs = append(addrs, f)
+				}
+			}
+		}
+	}
+	if len(addrs) < h.workerReplicas {
+		h.log.Printf("scrape: %d worker addresses found for %d replicas (%v)", len(addrs), h.workerReplicas, addrs)
+	}
+	if len(addrs) == 0 {
+		return nil, false
+	}
+	sum := metrics{}
+	for _, a := range addrs {
+		b, err := h.stack.httpGet(ctx, "http://"+a+":8081/metrics", "")
+		if err != nil {
+			continue
+		}
+		for k, v := range parseMetrics(b) {
+			sum[k] += v
+		}
+	}
+	return sum, true
 }
 
 // diffMetrics is after - before for each series; a series that fell (a process

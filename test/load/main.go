@@ -71,11 +71,27 @@ type cli struct {
 	headroom string
 	viewers  int
 	logger   *log.Logger
+	// The scaling runs (T12b) use compose.scaling.yml and, for R4, more than one
+	// worker replica.
+	scaling  bool
+	noWarm   bool
+	replicas int
+	r1       r1Flags
+	r4       r4Flags
+}
+
+// newStack is the stack the command drives: the load proof's, or the scaling
+// runs' with the sizing variables.
+func (c *cli) newStack() *stack {
+	if c.scaling {
+		return newScalingStack(c.dir, c.logger)
+	}
+	return newStack(c.dir, c.logger)
 }
 
 func run() error {
 	if len(os.Args) < 2 {
-		return errors.New("usage: load <r2|r3|r5|r6|ctl-breach|ctl-dup|env> [flags]")
+		return errors.New("usage: load <r1|r2|r3|r4|r5|r6|ctl-breach|ctl-dup|env> [flags]")
 	}
 	cmd := os.Args[1]
 	c := &cli{logger: log.New(os.Stderr, "", log.Ltime)}
@@ -94,6 +110,10 @@ func run() error {
 	fs.IntVar(&c.first, "first-run", 1, "number of the first run, for adding runs to a series already written")
 	fs.StringVar(&c.headroom, "headroom", "", "r2: set PACER_HEADROOM (an experiment; the default 0.10 is what the demo runs)")
 	fs.IntVar(&c.viewers, "viewers", 990, "r6: live viewers")
+	fs.BoolVar(&c.noWarm, "skip-warmup", false, "skip the warm-up campaign (r4: a step that collapses would spend minutes on it)")
+	fs.IntVar(&c.replicas, "replicas", 1, "r4: worker replicas (docker compose up --scale worker=N)")
+	c.r1.register(fs)
+	c.r4.register(fs)
 	if err := fs.Parse(os.Args[2:]); err != nil {
 		return fmt.Errorf("flags: %w", err)
 	}
@@ -121,6 +141,14 @@ func run() error {
 		return c.r5(ctx)
 	case "r6":
 		return c.r6(ctx)
+	case "r1":
+		c.scaling = true
+		return c.runR1(ctx)
+	case "r4":
+		c.scaling = true
+		return c.runR4(ctx)
+	case "tables":
+		return c.tables(os.Stdout)
 	case "ctl-breach":
 		return c.ctlBreach(ctx)
 	case "ctl-dup":
@@ -146,7 +174,7 @@ func run() error {
 
 // attach connects to a stack that is already up.
 func (c *cli) attach(ctx context.Context) (*harness, error) {
-	h := &harness{stack: newStack(c.dir, c.logger), log: c.logger, out: c.out, toolPath: c.tool}
+	h := &harness{stack: c.newStack(), log: c.logger, out: c.out, toolPath: c.tool, workerReplicas: max(c.replicas, 1)}
 	a, err := newAPI(c.base)
 	if err != nil {
 		return nil, err
@@ -165,9 +193,18 @@ func (c *cli) attach(ctx context.Context) (*harness, error) {
 // the environment record. It then runs a small warm-up campaign, so the first
 // measured run does not pay for cold connection pools and caches.
 func (c *cli) fresh(ctx context.Context, name string, env []string) (*harness, error) {
-	h := &harness{stack: newStack(c.dir, c.logger), log: c.logger, out: c.out, toolPath: c.tool}
+	h := &harness{stack: c.newStack(), log: c.logger, out: c.out, toolPath: c.tool, workerReplicas: max(c.replicas, 1)}
 	if c.reset {
-		if err := h.stack.reset(ctx, env); err != nil {
+		var scale []string
+		if c.replicas > 1 {
+			scale = []string{"--scale", fmt.Sprintf("worker=%d", c.replicas)}
+		}
+		if err := h.stack.resetWith(ctx, env, nil, scale); err != nil {
+			return nil, err
+		}
+	}
+	if c.scaling {
+		if err := h.enablePGStatStatements(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -184,6 +221,9 @@ func (c *cli) fresh(ctx context.Context, name string, env []string) (*harness, e
 	}
 	if err := h.captureEnvironment(ctx, name, env); err != nil {
 		return nil, err
+	}
+	if c.noWarm {
+		return h, nil
 	}
 	warm := &scenario{
 		Name: "warmup-" + name, Label: "warm-up", Cities: smallCities, Cap: c.cap, G: time.Second,

@@ -1,0 +1,568 @@
+{
+ "config": {
+  "cap_per_channel_per_s": 500,
+  "pacer_target_per_s": 449.84255510571296,
+  "worker_replicas": 1,
+  "workers_per_queue_per_replica": 358,
+  "workers_per_queue_total": 358,
+  "pacer_horizon": "500ms",
+  "job_time_assumed_in_the_formula": "50ms",
+  "worker_db_max_conns_per_replica": 300,
+  "worker_db_min_conns_per_replica": 64,
+  "postgres_max_connections": 450,
+  "messaging_service_db_max_conns": 10,
+  "postgres_synchronous_commit": "on",
+  "formula": "workers per queue (total) = ceil(cap x (horizon + job time) x 1.3); pool per replica = min(300, ceil(2.5 x workers per queue per replica)); max_connections = ceil((replicas x pool + 40 api + 2 x messaging pool + 10 crm + 40 harness) / 50) x 50, at least 300"
+ },
+ "sending_window_s": 118.573233,
+ "channels": {
+  "email": {
+   "pacer_target_per_s": 449.84255510571296,
+   "accepted_per_s_10th_to_90th_percentile": 247.4015952188338,
+   "accepted_per_s_over_the_drain": 111.29326949391536,
+   "sustained_share_of_target": 0.5499737461714675,
+   "provider_busiest_1s_window": 405,
+   "sender_busiest_1s_window": 375,
+   "sender_bound": 465,
+   "cap": 500,
+   "provider_within_cap": true,
+   "sender_within_bound": true,
+   "provider_call_ms_p50": 27,
+   "provider_call_ms_p99": 515,
+   "workers_configured_total": 358,
+   "river_running_max": 901,
+   "river_running_mean_while_sending": 142.78571428571428,
+   "river_available_max": 4334,
+   "pacer_slots_total": 12982,
+   "pacer_late_slots_total": 3900,
+   "late_slots_share_of_slots": 0.30041596056077646,
+   "sender_post_commit_late_total": 2677,
+   "pacer_snoozes_horizon_total": 7801,
+   "pacer_snoozes_per_message": 1.2179547228727556,
+   "pacer_wait_seconds_p50_upper_bound": 0.5,
+   "pacer_wait_seconds_p99_upper_bound": 0.5,
+   "pacer_late_seconds_p50_upper_bound": 0.02,
+   "pacer_late_seconds_p99_upper_bound": 1,
+   "attempt_rows_not_accepted": 0
+  },
+  "sms": {
+   "pacer_target_per_s": 449.84255510571296,
+   "accepted_per_s_10th_to_90th_percentile": 110.69196021615693,
+   "accepted_per_s_over_the_drain": 62.518410640667305,
+   "sustained_share_of_target": 0.24606822756051688,
+   "provider_busiest_1s_window": 414,
+   "sender_busiest_1s_window": 416,
+   "sender_bound": 465,
+   "cap": 500,
+   "provider_within_cap": true,
+   "sender_within_bound": true,
+   "provider_call_ms_p50": 26,
+   "provider_call_ms_p99": 457,
+   "workers_configured_total": 358,
+   "river_running_max": 730,
+   "river_running_mean_while_sending": 299.8673469387755,
+   "river_available_max": 5360,
+   "pacer_slots_total": 15308,
+   "pacer_late_slots_total": 4716,
+   "late_slots_share_of_slots": 0.30807420956362686,
+   "sender_post_commit_late_total": 3195,
+   "pacer_snoozes_horizon_total": 9312,
+   "pacer_snoozes_per_message": 1.2590589507842076,
+   "pacer_wait_seconds_p50_upper_bound": 0.5,
+   "pacer_wait_seconds_p99_upper_bound": 0.5,
+   "pacer_late_seconds_p50_upper_bound": 0.02,
+   "pacer_late_seconds_p99_upper_bound": 1000000000,
+   "attempt_rows_not_accepted": 1
+  }
+ },
+ "postgres": {
+  "cpu_percent_mean_while_sending": 56.24423076923082,
+  "cpu_percent_max": 231.27,
+  "mem_mib_max": 1336.32,
+  "active_backends_mean": 16.125,
+  "active_backends_max": 107,
+  "connections_max": 367,
+  "idle_in_transaction_max": 11,
+  "backends_on_channel_throttle_mean": 1.53125,
+  "backends_on_channel_throttle_max": 18,
+  "backends_on_channel_throttle_waiting_for_a_lock_mean": 0,
+  "backends_on_channel_throttle_waiting_for_a_lock_max": 0,
+  "ungranted_locks_max": 1,
+  "commits_per_s_both_databases": 1450.9261447259878,
+  "commits_per_message_both_databases": 12.465836086108707,
+  "wal_mb_per_s": 1.5287652544930423,
+  "wal_fsyncs_per_s": 150.43427669357675,
+  "wal_fsync_mean_ms": 1.5118722193832985,
+  "wait_profile_mean_active_backends": [
+   {
+    "wait": "campaign|LWLock:WALWrite",
+    "mean_active_backends": 6.052083333333333
+   },
+   {
+    "wait": "campaign|cpu",
+    "mean_active_backends": 2.8020833333333335
+   },
+   {
+    "wait": "messaging|LWLock:WALWrite",
+    "mean_active_backends": 2.3854166666666665
+   },
+   {
+    "wait": "campaign|Client:ClientRead",
+    "mean_active_backends": 2.1145833333333335
+   },
+   {
+    "wait": "messaging|cpu",
+    "mean_active_backends": 0.7395833333333334
+   },
+   {
+    "wait": "messaging|Client:ClientRead",
+    "mean_active_backends": 0.4270833333333333
+   },
+   {
+    "wait": "campaign|LWLock:BufferContent",
+    "mean_active_backends": 0.34375
+   },
+   {
+    "wait": "campaign|LWLock:LockManager",
+    "mean_active_backends": 0.2604166666666667
+   },
+   {
+    "wait": "campaign|LWLock:WALInsert",
+    "mean_active_backends": 0.19791666666666666
+   },
+   {
+    "wait": "messaging|IO:WalSync",
+    "mean_active_backends": 0.14583333333333334
+   },
+   {
+    "wait": "messaging|LWLock:BufferContent",
+    "mean_active_backends": 0.11458333333333333
+   },
+   {
+    "wait": "messaging|LWLock:LockManager",
+    "mean_active_backends": 0.11458333333333333
+   },
+   {
+    "wait": "messaging|LWLock:WALInsert",
+    "mean_active_backends": 0.09375
+   },
+   {
+    "wait": "campaign|IO:WalSync",
+    "mean_active_backends": 0.0625
+   },
+   {
+    "wait": "campaign|IPC:ProcarrayGroupUpdate",
+    "mean_active_backends": 0.0625
+   },
+   {
+    "wait": "campaign|Lock:transactionid",
+    "mean_active_backends": 0.052083333333333336
+   }
+  ]
+ },
+ "container_cpu_percent_mean_while_sending": {
+  "api": 5.169401709401708,
+  "crm": 2.3876923076923076,
+  "email-service": 4.990299145299141,
+  "postgres": 56.24423076923082,
+  "sms-service": 5.168119658119662,
+  "web": 0.34982905982905976,
+  "worker": 11.926282051282037
+ },
+ "container_cpu_percent_max": {
+  "api": 49.74,
+  "crm": 14.6,
+  "email-service": 17.49,
+  "postgres": 231.27,
+  "sms-service": 22.38,
+  "web": 4.49,
+  "worker": 51.33
+ },
+ "our_containers_cpu_percent_sum_mean": 86.23585470085484,
+ "other_projects_cpu_percent_mean": 21.076153846153844,
+ "container_mem_mib_max": {
+  "api": 25.02,
+  "crm": 16.14,
+  "email-service": 22.57,
+  "postgres": 1336.32,
+  "sms-service": 18.12,
+  "web": 7.898,
+  "worker": 115.9
+ },
+ "pg_stat_statements_top": [
+  {
+   "database": "campaign",
+   "kind": "message.transition+attempt",
+   "calls": 30123,
+   "total_exec_ms": 218222.35558400006,
+   "mean_exec_ms": 7.244376575507104,
+   "stddev_exec_ms": 103.02668992337072,
+   "rows": 30123,
+   "wal_bytes": 22036799,
+   "shared_blks_hit": 761791,
+   "query": "WITH target AS (SELECT campaign_id, channel FROM messages WHERE id = $1), att AS ( INSERT INTO message_attempts (campaign_id, message_id, channel, attempt, outc..."
+  },
+  {
+   "database": "campaign",
+   "kind": "pacer.state",
+   "calls": 45403,
+   "total_exec_ms": 61614.39394399999,
+   "mean_exec_ms": 1.3570555677818696,
+   "stddev_exec_ms": 17.882946780944234,
+   "rows": 45403,
+   "wal_bytes": 6134,
+   "shared_blks_hit": 62401,
+   "query": "WITH clk AS (SELECT clock_timestamp() AS t) SELECT GREATEST(c.paused_until, clk.t), GREATEST(c.next_slot, clk.t), clk.t FROM channel_throttle c, clk WHERE c.cha..."
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 13821,
+   "total_exec_ms": 60439.0228810003,
+   "mean_exec_ms": 4.372984797120331,
+   "stddev_exec_ms": 97.10173586020449,
+   "rows": 13816,
+   "wal_bytes": 6271685,
+   "shared_blks_hit": 214063,
+   "query": "UPDATE messages SET state = $3::text, provider_message_id = COALESCE($4::text, provider_message_id), error_code = COALESCE($5::text, error_code), finished_at = ..."
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 31647,
+   "total_exec_ms": 54411.23408200019,
+   "mean_exec_ms": 1.7193172838499704,
+   "stddev_exec_ms": 22.6318795573483,
+   "rows": 31647,
+   "wal_bytes": 36220,
+   "shared_blks_hit": 96410,
+   "query": "SELECT id, campaign_id, customer_id, channel, address, vars, language, state, attempts, provider_message_id, error_code, error_detail, queued_at, accepted_at, f..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 13833,
+   "total_exec_ms": 39612.533884000215,
+   "mean_exec_ms": 2.8636256693414257,
+   "stddev_exec_ms": 41.227312450305696,
+   "rows": 13833,
+   "wal_bytes": 9465188,
+   "shared_blks_hit": 279297,
+   "query": "UPDATE provider_messages SET callback_state = $2, callback_attempts = $3, callback_due_at = $4, callback_last_error = COALESCE($5, callback_last_error) WHERE id..."
+  },
+  {
+   "database": "messaging",
+   "kind": "provider.insert",
+   "calls": 13802,
+   "total_exec_ms": 23700.345035000002,
+   "mean_exec_ms": 1.7171674420373821,
+   "stddev_exec_ms": 15.27164366492685,
+   "rows": 13801,
+   "wal_bytes": 18402461,
+   "shared_blks_hit": 191117,
+   "query": "INSERT INTO provider_messages (id, channel, idempotency_key, request_hash, recipient, payload, campaign_ref, status, error_code, response, accepted_at, updated_..."
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 746,
+   "total_exec_ms": 20534.00868800001,
+   "mean_exec_ms": 27.52548081501344,
+   "stddev_exec_ms": 139.98562316423255,
+   "rows": 31923,
+   "wal_bytes": 39765653,
+   "shared_blks_hit": 739340,
+   "query": "WITH locked_jobs AS ( SELECT id, args, attempt, attempted_at, attempted_by, created_at, errors, finalized_at, kind, max_attempts, metadata, priority, queue, sta..."
+  },
+  {
+   "database": "campaign",
+   "kind": "pacer.state",
+   "calls": 108,
+   "total_exec_ms": 18012.78610299999,
+   "mean_exec_ms": 166.78505650925925,
+   "stddev_exec_ms": 1207.3032076275306,
+   "rows": 108,
+   "wal_bytes": 191188,
+   "shared_blks_hit": 92440,
+   "query": "SELECT json_build_object( $1, extract($2 from clock_timestamp()), $3, (SELECT coalesce(json_object_agg(k, n), $4::json) FROM (SELECT channel||$5||state AS k, co..."
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 13809,
+   "total_exec_ms": 14109.173338000075,
+   "mean_exec_ms": 1.0217375145195156,
+   "stddev_exec_ms": 16.65013315680462,
+   "rows": 13804,
+   "wal_bytes": 6740991,
+   "shared_blks_hit": 114045,
+   "query": "INSERT INTO delivery_events (event_id, message_id, channel, status, provider_message_id, error_code, occurred_at, received_at, outcome) VALUES ($1, $2, $3, $4, ..."
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 208,
+   "total_exec_ms": 13182.520929000002,
+   "mean_exec_ms": 63.37750446634609,
+   "stddev_exec_ms": 141.01797614861718,
+   "rows": 31720,
+   "wal_bytes": 34273630,
+   "shared_blks_hit": 694444,
+   "query": "WITH job_input AS ( SELECT unnest($1::bigint[]) AS id, unnest($2::boolean[]) AS attempt_do_update, unnest($3::int[]) AS attempt, unnest($4::boolean[]) AS errors..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 1842,
+   "total_exec_ms": 10441.29078900001,
+   "mean_exec_ms": 5.668453197068423,
+   "stddev_exec_ms": 42.37083462165576,
+   "rows": 13801,
+   "wal_bytes": 14353141,
+   "shared_blks_hit": 332947,
+   "query": "WITH due AS ( SELECT id, next_transition_at FROM provider_messages WHERE channel = $1 AND status = 'accepted' AND planned_status IS NOT NULL AND next_transition..."
+  },
+  {
+   "database": "messaging",
+   "kind": "provider.haskey",
+   "calls": 13802,
+   "total_exec_ms": 8739.913595000044,
+   "mean_exec_ms": 0.6332352988697288,
+   "stddev_exec_ms": 9.228502677371516,
+   "rows": 13802,
+   "wal_bytes": 0,
+   "shared_blks_hit": 33040,
+   "query": "SELECT EXISTS (SELECT $3 FROM provider_messages WHERE channel = $1 AND idempotency_key = $2)"
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 17,
+   "total_exec_ms": 6239.883084000001,
+   "mean_exec_ms": 367.0519461176471,
+   "stddev_exec_ms": 436.6405733183128,
+   "rows": 17,
+   "wal_bytes": 2096,
+   "shared_blks_hit": 54,
+   "query": "SELECT id, name, brief, status, rule, rule_description, sms_body, email_subject, email_body, audience, approved_by, approved_at, materialize_cursor, materialize..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 1851,
+   "total_exec_ms": 5833.124983999996,
+   "mean_exec_ms": 3.1513371064289526,
+   "stddev_exec_ms": 18.30205515931686,
+   "rows": 13833,
+   "wal_bytes": 11492691,
+   "shared_blks_hit": 394888,
+   "query": "WITH due AS ( SELECT id FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight') AND callback_due_at \u003c= $2 ORDER BY callback_due..."
+  },
+  {
+   "database": "campaign",
+   "kind": "pacer.acquire",
+   "calls": 2104,
+   "total_exec_ms": 5376.331744999992,
+   "mean_exec_ms": 2.5552907533269935,
+   "stddev_exec_ms": 37.605437935308835,
+   "rows": 2104,
+   "wal_bytes": 152524,
+   "shared_blks_hit": 7254,
+   "query": "WITH clk AS (SELECT clock_timestamp() AS t), cfg AS (SELECT $2::bigint AS step_us, $3::bigint * interval $5 AS horizon, $4::int AS want), upd AS ( UPDATE channe..."
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 15,
+   "total_exec_ms": 5164.300835,
+   "mean_exec_ms": 344.28672233333333,
+   "stddev_exec_ms": 248.53165728985962,
+   "rows": 13801,
+   "wal_bytes": 7607308,
+   "shared_blks_hit": 193024,
+   "query": "INSERT INTO messages (id, campaign_id, customer_id, channel, address, vars, language, state, error_code, error_detail, queued_at, finished_at, updated_at) SELEC..."
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 71,
+   "total_exec_ms": 4255.029537000002,
+   "mean_exec_ms": 59.92999347887323,
+   "stddev_exec_ms": 395.05966740414226,
+   "rows": 76,
+   "wal_bytes": 80921,
+   "shared_blks_hit": 2016,
+   "query": "WITH raw_job_data AS ( SELECT unnest($1::bigint[]) AS id, unnest($2::jsonb[]) AS args, unnest($3::timestamptz[]) AS created_at, unnest($4::text[]) AS kind, unne..."
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 51,
+   "total_exec_ms": 2231.3892069999993,
+   "mean_exec_ms": 43.752729549019605,
+   "stddev_exec_ms": 234.3108309818879,
+   "rows": 333,
+   "wal_bytes": 54550,
+   "shared_blks_hit": 14458,
+   "query": "SELECT channel, state, count(*) FROM messages WHERE campaign_id = $1 GROUP BY channel, state"
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 15,
+   "total_exec_ms": 1987.497587,
+   "mean_exec_ms": 132.49983913333332,
+   "stddev_exec_ms": 230.67909143647452,
+   "rows": 13801,
+   "wal_bytes": 12070791,
+   "shared_blks_hit": 161304,
+   "query": "copy \"river_job\" ( \"args\", \"created_at\", \"kind\", \"max_attempts\", \"metadata\", \"priority\", \"queue\", \"scheduled_at\", \"state\", \"tags\", \"unique_key\", \"unique_states\"..."
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 5,
+   "total_exec_ms": 1214.0114160000003,
+   "mean_exec_ms": 242.80228319999998,
+   "stddev_exec_ms": 390.35882036666266,
+   "rows": 203,
+   "wal_bytes": 10540,
+   "shared_blks_hit": 3464,
+   "query": "SELECT id, args, attempt, attempted_at, attempted_by, created_at, errors, finalized_at, kind, max_attempts, metadata, priority, queue, state, scheduled_at, tags..."
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 22,
+   "total_exec_ms": 1068.153127,
+   "mean_exec_ms": 48.552414863636365,
+   "stddev_exec_ms": 188.34674596065537,
+   "rows": 203,
+   "wal_bytes": 184385,
+   "shared_blks_hit": 10138,
+   "query": "WITH jobs_to_schedule AS ( SELECT id, unique_key, unique_states, priority, scheduled_at FROM river_job WHERE state IN ($1 /*, ... */) AND priority \u003e= $2 AND que..."
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 54,
+   "total_exec_ms": 868.2075379999999,
+   "mean_exec_ms": 16.077917370370365,
+   "stddev_exec_ms": 57.87510365473118,
+   "rows": 1,
+   "wal_bytes": 28826,
+   "shared_blks_hit": 10059,
+   "query": "WITH done AS ( UPDATE campaigns c SET status = 'completed', completed_at = $1::timestamptz, version = version + 1, updated_at = $1::timestamptz WHERE c.status =..."
+  },
+  {
+   "database": "messaging",
+   "kind": "other",
+   "calls": 45,
+   "total_exec_ms": 810.1170820000001,
+   "mean_exec_ms": 18.002601822222218,
+   "stddev_exec_ms": 57.84992811715849,
+   "rows": 45,
+   "wal_bytes": 44492,
+   "shared_blks_hit": 36759,
+   "query": "SELECT count(*) FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight')"
+  },
+  {
+   "database": "campaign",
+   "kind": "other",
+   "calls": 138,
+   "total_exec_ms": 450.66348699999986,
+   "mean_exec_ms": 3.2656774420289865,
+   "stddev_exec_ms": 24.41342074588186,
+   "rows": 138,
+   "wal_bytes": 0,
+   "shared_blks_hit": 0,
+   "query": "SELECT pg_notify($1, $2)"
+  },
+  {
+   "database": "campaign",
+   "kind": "river",
+   "calls": 3,
+   "total_exec_ms": 210.136123,
+   "mean_exec_ms": 70.04537433333333,
+   "stddev_exec_ms": 63.86891307585911,
+   "rows": 0,
+   "wal_bytes": 302,
+   "shared_blks_hit": 728,
+   "query": "SELECT id FROM river_job WHERE id = any($1::bigint[]) AND metadata ? $2 AND state = $3 ORDER BY id"
+  }
+ ],
+ "pg_stat_statements_isolated": {
+  "message.transition+attempt@campaign": {
+   "database": "campaign",
+   "kind": "message.transition+attempt",
+   "calls": 30123,
+   "total_exec_ms": 218222.35558400006,
+   "mean_exec_ms": 7.244376575507104,
+   "stddev_exec_ms": 103.02668992337072,
+   "rows": 30123,
+   "wal_bytes": 22036799,
+   "shared_blks_hit": 761791,
+   "query": "WITH target AS (SELECT campaign_id, channel FROM messages WHERE id = $1), att AS ( INSERT INTO message_attempts (campaign_id, message_id, channel, attempt, outc..."
+  },
+  "pacer.acquire@campaign": {
+   "database": "campaign",
+   "kind": "pacer.acquire",
+   "calls": 2104,
+   "total_exec_ms": 5376.331744999992,
+   "mean_exec_ms": 2.5552907533269935,
+   "stddev_exec_ms": 37.605437935308835,
+   "rows": 2104,
+   "wal_bytes": 152524,
+   "shared_blks_hit": 7254,
+   "query": "WITH clk AS (SELECT clock_timestamp() AS t), cfg AS (SELECT $2::bigint AS step_us, $3::bigint * interval $5 AS horizon, $4::int AS want), upd AS ( UPDATE channe..."
+  },
+  "pacer.state@campaign": {
+   "database": "campaign",
+   "kind": "pacer.state",
+   "calls": 45403,
+   "total_exec_ms": 61614.39394399999,
+   "mean_exec_ms": 1.3570555677818696,
+   "stddev_exec_ms": 17.882946780944234,
+   "rows": 45403,
+   "wal_bytes": 6134,
+   "shared_blks_hit": 62401,
+   "query": "WITH clk AS (SELECT clock_timestamp() AS t) SELECT GREATEST(c.paused_until, clk.t), GREATEST(c.next_slot, clk.t), clk.t FROM channel_throttle c, clk WHERE c.cha..."
+  },
+  "provider.haskey@messaging": {
+   "database": "messaging",
+   "kind": "provider.haskey",
+   "calls": 13802,
+   "total_exec_ms": 8739.913595000044,
+   "mean_exec_ms": 0.6332352988697288,
+   "stddev_exec_ms": 9.228502677371516,
+   "rows": 13802,
+   "wal_bytes": 0,
+   "shared_blks_hit": 33040,
+   "query": "SELECT EXISTS (SELECT $3 FROM provider_messages WHERE channel = $1 AND idempotency_key = $2)"
+  },
+  "provider.insert@messaging": {
+   "database": "messaging",
+   "kind": "provider.insert",
+   "calls": 13802,
+   "total_exec_ms": 23700.345035000002,
+   "mean_exec_ms": 1.7171674420373821,
+   "stddev_exec_ms": 15.27164366492685,
+   "rows": 13801,
+   "wal_bytes": 18402461,
+   "shared_blks_hit": 191117,
+   "query": "INSERT INTO provider_messages (id, channel, idempotency_key, request_hash, recipient, payload, campaign_ref, status, error_code, response, accepted_at, updated_..."
+  }
+ },
+ "api_callback_counters": {
+  "callback_apply_seconds_count{channel=\"email\"}": 6418,
+  "callback_apply_seconds_count{channel=\"sms\"}": 7415,
+  "callback_apply_seconds_sum{channel=\"email\"}": 279.2130000860004,
+  "callback_apply_seconds_sum{channel=\"sms\"}": 210.9762876070001,
+  "callbacks_total{channel=\"email\",result=\"applied\"}": 6404,
+  "callbacks_total{channel=\"email\",result=\"duplicate\"}": 3,
+  "callbacks_total{channel=\"email\",result=\"error\"}": 11,
+  "callbacks_total{channel=\"sms\",result=\"applied\"}": 7395,
+  "callbacks_total{channel=\"sms\",result=\"duplicate\"}": 2,
+  "callbacks_total{channel=\"sms\",result=\"error\"}": 18
+ }
+}

@@ -1,0 +1,8 @@
+database,kind,calls,total_exec_ms,mean_exec_ms,stddev_exec_ms,rows,wal_bytes,query
+messaging,provider.insert,259050,37945.140,0.146,0.342,259050,263222205,"INSERT INTO provider_messages (id, channel, idempotency_key, request_hash, recipient, payload, campaign_ref, status, error_code, response, accepted_at, updated_..."
+messaging,provider.haskey,259050,9565.187,0.037,0.145,259050,0,SELECT EXISTS (SELECT $3 FROM provider_messages WHERE channel = $1 AND idempotency_key = $2)
+messaging,other,1,564.859,564.859,0.000,1,0,"WITH m AS (SELECT count(*) AS messages, COALESCE(sum(replay_count), $3)::bigint AS replays, count(*) FILTER (WHERE ack_lost) AS ack_lost, count(*) FILTER (WHERE..."
+messaging,other,2,371.557,185.779,185.722,2,0,"WITH m AS (SELECT count(*) AS messages, COALESCE(sum(replay_count), $2)::bigint AS replays, count(*) FILTER (WHERE ack_lost) AS ack_lost, count(*) FILTER (WHERE..."
+messaging,other,2469,96.345,0.039,0.122,0,0,"WITH due AS ( SELECT id FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight') AND callback_due_at <= $2 ORDER BY callback_due..."
+messaging,other,2467,49.176,0.020,0.027,0,0,"WITH due AS ( SELECT id, next_transition_at FROM provider_messages WHERE channel = $1 AND status = 'accepted' AND planned_status IS NOT NULL AND next_transition..."
+messaging,other,53,0.882,0.017,0.026,53,0,"SELECT count(*) FROM provider_messages WHERE channel = $1 AND callback_state IN ('pending', 'in_flight')"
