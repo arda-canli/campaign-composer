@@ -623,3 +623,16 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
 - Bricolage Grotesque, Instrument Sans and Instrument Serif are removed; nothing in the UI is set in italics. The marketer's own words keep a distinct voice through the upright serif and a signal-coloured rule, not through slant.
 - The display face has no width axis, so the condensed `font-stretch` styling goes; headings get their character from the optical serif instead.
 - Inside the app the `{{first_name}}` chips stay: marketers edit templates there.
+
+## D-029: The demo account is Zeynep, and the demo sign-in is pre-filled (2026-11-28)
+
+**Context.** The user: rename the demo and landing names from Elif to Zeynep (the signature too), and in the demo docker the sign-in should open with the demo account filled in.
+
+**Decision (orchestrator, inside the user's direct request).**
+- `DEMO_USERNAME` defaults to `zeynep`, `DEMO_DISPLAY_NAME` to `Zeynep K.`; the landing's example marketer and recipient are Zeynep. The Approve signature uses the session's display name, so it follows.
+- A public `GET /v1/session/demo` returns the demo username and password only when `DEMO_SIGNIN_PREFILL=true` (compose's demo default); otherwise the route does not exist (404). The api refuses to start with the flag on and `APP_ENV=uat`.
+- The sign-in screen asks once and fills both fields only while they are empty.
+
+**Why.** The sign-in page cannot know the environment before a session exists (`/v1/app` needs one), and baking credentials into the static bundle would ship them in every environment. A runtime flag keeps the web image the same everywhere.
+
+**Consequences.** In the demo, anyone who can reach the page can read the demo password, which the README already publishes; the endpoint exists only there.

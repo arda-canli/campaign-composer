@@ -47,7 +47,7 @@ make down         # stops it (make smoke-clean also deletes its data)
 
 | What | Where | Credentials |
 |---|---|---|
-| The app (nginx, the only published port, loopback only) | http://localhost:3000 | user `elif`, password `demo-password` (`DEMO_USERNAME`, `DEMO_PASSWORD`) |
+| The app (nginx, the only published port, loopback only) | http://localhost:3000 | user `zeynep`, password `demo-password` (`DEMO_USERNAME`, `DEMO_PASSWORD`); in the demo the sign-in form comes pre-filled (`DEMO_SIGNIN_PREFILL`) |
 | The API | through the app, at `/v1/...` | the session cookie from sign-in |
 | `api` :8080, `worker` :8081, `crm` :8070, `sms-service` / `email-service` :8090, Postgres | internal networks only | demo tokens from `.env.example` (demo only) |
 | The test database for `make test` | localhost:55432 | `postgres` / `postgres` |
@@ -61,7 +61,7 @@ docker compose exec -T web wget -qO- http://api:8080/metrics | head
 ## Use it
 
 In the app:
-1. Open http://localhost:3000/app and sign in with `elif` / `demo-password`.
+1. Open http://localhost:3000/app. In the demo the sign-in form is already filled in with `zeynep` / `demo-password`: press **Giriş yap** (Sign in).
 2. Start a new campaign and paste the spec's brief: *Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.*
 3. Watch Claude's steps. The audience rule and the customer count appear, then the SMS and email copy streams in.
 4. Review the copy and the rule. Edit anything you like; the server re-checks the limits as you type.
@@ -77,7 +77,7 @@ B=http://localhost:3000; H='Content-Type: application/json'
 BRIEF="Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
 # sign in (the cookie goes to the jar), then create a draft
-curl -s -c jar -H "Origin: $B" -H "$H" -d '{"username":"elif","password":"demo-password"}' $B/v1/session
+curl -s -c jar -H "Origin: $B" -H "$H" -d '{"username":"zeynep","password":"demo-password"}' $B/v1/session
 ID=$(curl -s -b jar -H "Origin: $B" -H "$H" -d "{\"brief\":\"$BRIEF\"}" $B/v1/campaigns | jq -r .id)
 
 # compose: an SSE stream (audience, draft, validation, proposal, done)
