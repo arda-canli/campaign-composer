@@ -17,7 +17,7 @@ Conventions:
 | **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
 | **Deadline** | Tracked by the user, not in this file |
 | **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b, FE3a (merged; full suite + lint green 2026-11-28) |
-| **Running** | Extras B1/B3 (D-023, D-024) + UX2 business-first UI (Gate A pending). Then: re-run deploy test, README final, ai-sessions, `make smoke-clean`, push |
+| **Running** | Deploy test #2. Then: README final, ai-sessions (user `/export` + scrub), `make smoke-clean`, push (needs the user's OK) |
 | **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
 | **Waiting on** | Nothing from the user right now |
 | **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
@@ -226,6 +226,22 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
   - **The cassette** was re-recorded (2 turns). A stale `cassette-turn-3.sse` had to be deleted by hand, because the recorder doesn't remove old turns (small follow-up).
   - **Seen once under load:** `TestWalkingSkeleton` ("the reconciler had to recover messages"). Callbacks arrived after the reconciler; 2/2 on re-run on both the branch and main.
   - **Open:** `GET …/proposal` (Reset to Claude's draft) doesn't return the alt fields yet; goes into the FE task.
+  - **Gate A (D-026):** the user kept the current UI. The v2 mocks and research are kept as a record. "System" was renamed "Health". Extras: people reached + estimated vs actual only.
+  - **T23 merged:**
+    - stats `people` (distinct targeted/sent/delivered; 65 ms on 100k)
+    - `scheduled_audience`
+    - `/proposal` returns the alt fields (closes the open item above)
+    - the recorder removes stale cassette turns
+  - **FE9 merged (scheduling UI + Health):**
+    - 2,766 web tests; 28/33 hand mutants killed, the rest equivalent or redundant
+    - real stack: a schedule started on its own and completed with 0 duplicates; a cancel returned a draft
+    - the list summary has no `version`, so cancel reads the campaign first (two requests; accepted)
+  - **FE10 merged (language UI + people + estimate):**
+    - 2,886 web tests; 23/23 mutants killed
+    - real stack on Haiku: split 1,041 tr / 105 en; the English person previewed the English copy; the report showed 1,045 people and a language split that sums to the channel totals
+    - Nit: the main SMS counter counts the previewed person even when they get the English copy.
+  - **Verified on main (exit codes):** `make test` 0 (Go `-race` + 2,886 web), `make lint` 0. `web/node_modules` on main had been emptied (the FE worktrees used symlinks); `make web-install` restored it.
+  - **Running:** deploy test #2 from a fresh clone of `ef3fe69` (the demo stack was stopped, its volume kept).
 
 - **2026-11-28 — FE3a merged (sign-in); a real campaign through the stack with Claude Haiku 5.5.**
   - **FE3a:**
