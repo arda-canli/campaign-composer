@@ -36,10 +36,11 @@ type summaryJSON struct {
 	FailureReason *string  `json:"failure_reason"`
 	Channels      []string `json:"channels"`
 	HasRule       bool     `json:"has_rule"`
+	SendAt        *string  `json:"send_at"`
 }
 
 var summaryKeys = sorted("id", "name", "status", "audience", "created_at", "updated_at", "totals", "composing",
-	"failure_reason", "channels", "has_rule")
+	"failure_reason", "channels", "has_rule", "send_at")
 
 // seedMessages gives campaign c n messages on ch in state, for customers
 // numbered from first.

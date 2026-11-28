@@ -58,6 +58,12 @@ type MaterializeArgs struct {
 	// After is the keyset cursor into the CRM's export, the Next of the
 	// previous page; nil means the first page.
 	After *uuid.UUID `json:"after,omitempty"`
+	// ScheduleID is the scheduling this chain belongs to (D-023); nil for a
+	// campaign sent at once. Every page carries it, the continuations too: it
+	// is what a job that fires after an unschedule recognises itself as stale
+	// by, and it makes a re-schedule's jobs differ from the old ones under
+	// River's unique-by-args.
+	ScheduleID *uuid.UUID `json:"schedule_id,omitempty"`
 }
 
 // Kind implements river.JobArgs.

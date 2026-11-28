@@ -389,6 +389,7 @@ func (e *env) campaignWithCopyIn(n uint, status domain.CampaignStatus, channels 
 	e.t.Helper()
 	path := map[domain.CampaignStatus][]domain.CampaignStatus{
 		domain.StatusDraft:     {},
+		domain.StatusScheduled: {domain.StatusScheduled},
 		domain.StatusApproving: {domain.StatusApproving},
 		domain.StatusSending:   {domain.StatusApproving, domain.StatusSending},
 		domain.StatusCompleted: {domain.StatusApproving, domain.StatusSending, domain.StatusCompleted},

@@ -161,7 +161,7 @@ func TestAllowedFrom_MatchesCanTransition(t *testing.T) {
 func TestCampaignStatus_CanBecome(t *testing.T) {
 	statuses := []domain.CampaignStatus{
 		domain.StatusDraft, domain.StatusApproving, domain.StatusSending, domain.StatusCompleted, domain.StatusFailed,
-		"", "bogus",
+		domain.StatusScheduled, "", "bogus",
 	}
 	allowed := map[[2]domain.CampaignStatus]bool{
 		{domain.StatusDraft, domain.StatusApproving}:   true,
@@ -171,6 +171,11 @@ func TestCampaignStatus_CanBecome(t *testing.T) {
 		// A campaign that ends up with nothing to send (everyone opted out
 		// since approval) has no sending phase: materialisation completes it.
 		{domain.StatusApproving, domain.StatusCompleted}: true,
+		// Scheduled sending (D-023): a send time promotes it, the marketer
+		// can take it back, and nothing else leaves it.
+		{domain.StatusDraft, domain.StatusScheduled}:     true,
+		{domain.StatusScheduled, domain.StatusApproving}: true,
+		{domain.StatusScheduled, domain.StatusDraft}:     true,
 	}
 	for _, from := range statuses {
 		for _, to := range statuses {

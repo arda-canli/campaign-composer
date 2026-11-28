@@ -517,7 +517,7 @@ func (f *fixture) runInline(t *testing.T, w *approval.Worker) int {
 // approve approves the draft with the service and returns the campaign.
 func (f *fixture) approve(t *testing.T, c domain.Campaign) domain.Campaign {
 	t.Helper()
-	got, err := f.service(t).Approve(t.Context(), c.ID, marketer, c.Version)
+	got, err := f.service(t).Approve(t.Context(), c.ID, marketer, c.Version, nil)
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
 	}

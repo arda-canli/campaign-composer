@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/arda-canli/campaign-composer/internal/auth"
 	"github.com/arda-canli/campaign-composer/internal/campaign/approval"
@@ -11,10 +12,12 @@ import (
 )
 
 // approveRequest is the body of POST /v1/campaigns/{id}/approve. It carries
-// only the version: who approves is the signed-in user, and a body that tries
-// to say otherwise is refused as an unknown field.
+// the version, and optionally when to send: who approves is the signed-in user,
+// and a body that tries to say otherwise is refused as an unknown field.
 type approveRequest struct {
 	Version *int `json:"version"`
+	// SendAt is an RFC 3339 time with an offset; absent or null sends now.
+	SendAt *string `json:"send_at"`
 }
 
 // approvalProblem is the 422 of a campaign that cannot be approved as it
@@ -60,8 +63,20 @@ func (a *API) approve(w http.ResponseWriter, r *http.Request) {
 	if fe.reject(w, r) {
 		return
 	}
+	var sendAt *time.Time
+	if req.SendAt != nil {
+		// Strict RFC 3339: the offset is required, so a time can never be read
+		// in the server's zone by accident. A malformed one is a bad request,
+		// not a problem with the campaign.
+		at, err := time.Parse(time.RFC3339, *req.SendAt)
+		if err != nil {
+			problem(w, r, http.StatusBadRequest, CodeInvalidRequest, "send_at must be an RFC 3339 time with an offset, for example 2026-12-01T09:00:00+03:00")
+			return
+		}
+		sendAt = &at
+	}
 
-	c, err := a.approver.Approve(r.Context(), id, user.DisplayName, *req.Version)
+	c, err := a.approver.Approve(r.Context(), id, user.DisplayName, *req.Version, sendAt)
 	var (
 		refused *approval.ValidationError
 		down    *approval.DependencyError
@@ -69,9 +84,18 @@ func (a *API) approve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		a.metrics.approval(resultApproved)
+		if sendAt != nil {
+			a.metrics.scheduled.Inc()
+		}
 		// Counts are zero: the campaign has just been approved and nothing is
 		// materialised yet. The live stream carries the numbers from here.
 		httpx.WriteJSON(w, http.StatusAccepted, newCampaignView(c, domain.NewCounts(), a.clock.Now()))
+	case errors.As(err, &refused) && refused.Code == approval.SendAtOutOfRange:
+		a.metrics.approval(resultNotApprovable)
+		httpx.WriteProblem(w, r, httpx.Problem{
+			Status: http.StatusUnprocessableEntity, Code: approval.SendAtOutOfRange, Detail: refused.Reason,
+			Errors: []httpx.FieldError{{Field: "send_at", Code: approval.SendAtOutOfRange, Message: refused.Reason}},
+		})
 	case errors.As(err, &refused):
 		a.metrics.approval(resultNotApprovable)
 		writeExtended(w, r, approvalProblem{
@@ -101,4 +125,42 @@ func ruleIssues(e *approval.ValidationError) []issueView {
 		out = append(out, issueView{Field: "rule." + fe.Path, Code: fe.Code, Message: fe.Message})
 	}
 	return out
+}
+
+// unscheduleRequest is the body of POST /v1/campaigns/{id}/unschedule: the
+// version of the scheduled campaign the marketer was looking at.
+type unscheduleRequest struct {
+	Version *int `json:"version"`
+}
+
+// unschedule takes a scheduled campaign back to an unapproved draft. It is
+// refused with 409 unless the campaign is scheduled at that very version, which
+// is how it loses, cleanly, to a campaign that has just started.
+func (a *API) unschedule(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r.PathValue("id"))
+	if !ok {
+		notFound(w, r, "campaign")
+		return
+	}
+	var req unscheduleRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	var fe fieldErrors
+	switch {
+	case req.Version == nil:
+		fe.add("version", fieldRequired, "send the version of the scheduled campaign you saw")
+	case *req.Version < 1:
+		fe.add("version", fieldOutOfRange, "version must be at least 1, got %d", *req.Version)
+	}
+	if fe.reject(w, r) {
+		return
+	}
+	c, err := a.store.Unschedule(r.Context(), id, *req.Version)
+	if err != nil {
+		a.storeFailure(w, r, "unschedule", "campaign", err)
+		return
+	}
+	a.metrics.unscheduled.Inc()
+	httpx.WriteJSON(w, http.StatusOK, newCampaignView(c, domain.NewCounts(), a.clock.Now()))
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/arda-canli/campaign-composer/internal/campaign/domain"
@@ -115,6 +116,21 @@ func TestCompose_RefusesAThirtyFirstRunAndACampaignThatIsNotADraft(t *testing.T)
 		r := e.post(c.ID.String(), body)
 		if r.status != http.StatusConflict || r.problem(t) != "not_draft" {
 			t.Errorf("%d %s, want 409 not_draft", r.status, r.body)
+		}
+	})
+	t.Run("scheduled", func(t *testing.T) {
+		c := e.draft(3)
+		err := e.Store.InTx(t.Context(), func(tx pgx.Tx) error {
+			return e.Store.ScheduleCampaign(t.Context(), tx, c.ID, c.Version, store.Schedule{
+				ApprovedBy: "marketer", ApprovedAt: c.CreatedAt, SendAt: c.CreatedAt.Add(time.Hour), ScheduleID: uuid.New(),
+			})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := e.post(c.ID.String(), body)
+		if r.status != http.StatusConflict || r.problem(t) != "scheduled" {
+			t.Errorf("%d %s, want 409 scheduled (D-023: unschedule it first)", r.status, r.body)
 		}
 	})
 	if got := e.Script.Requests(); len(got) != 0 {

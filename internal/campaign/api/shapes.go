@@ -30,16 +30,18 @@ type campaignView struct {
 	EmailSubject    string                `json:"email_subject"`
 	EmailBody       string                `json:"email_body"`
 	// Channels are the channels whose copy is non-empty.
-	Channels       []domain.Channel `json:"channels"`
-	Audience       *domain.Audience `json:"audience"`
-	ApprovedBy     *string          `json:"approved_by"`
-	ApprovedAt     *time.Time       `json:"approved_at"`
-	MaterializedAt *time.Time       `json:"materialized_at"`
-	CompletedAt    *time.Time       `json:"completed_at"`
-	FailureReason  *string          `json:"failure_reason"`
-	CreatedAt      time.Time        `json:"created_at"`
-	UpdatedAt      time.Time        `json:"updated_at"`
-	Counts         domain.Counts    `json:"counts"`
+	Channels   []domain.Channel `json:"channels"`
+	Audience   *domain.Audience `json:"audience"`
+	ApprovedBy *string          `json:"approved_by"`
+	ApprovedAt *time.Time       `json:"approved_at"`
+	// SendAt is when a scheduled campaign starts; null for any other.
+	SendAt         *time.Time    `json:"send_at"`
+	MaterializedAt *time.Time    `json:"materialized_at"`
+	CompletedAt    *time.Time    `json:"completed_at"`
+	FailureReason  *string       `json:"failure_reason"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
+	Counts         domain.Counts `json:"counts"`
 	// Composing says that a compose run holds the draft right now: the editor
 	// and the approve button are off until it ends.
 	Composing bool `json:"composing"`
@@ -60,7 +62,7 @@ func newCampaignView(c domain.Campaign, counts domain.Counts, now time.Time) cam
 		SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
 		Channels:   domain.EnabledChannels(c.SMSBody, c.EmailSubject, c.EmailBody),
 		Audience:   c.Audience,
-		ApprovedBy: textPtr(c.ApprovedBy), ApprovedAt: c.ApprovedAt, MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt,
+		ApprovedBy: textPtr(c.ApprovedBy), ApprovedAt: c.ApprovedAt, SendAt: c.SendAt, MaterializedAt: c.MaterializedAt, CompletedAt: c.CompletedAt,
 		FailureReason: textPtr(c.FailureReason),
 		CreatedAt:     c.CreatedAt, UpdatedAt: c.UpdatedAt, Counts: counts, Composing: c.Composing(now),
 	}
@@ -92,6 +94,8 @@ type summaryView struct {
 	FailureReason *string          `json:"failure_reason"`
 	Channels      []domain.Channel `json:"channels"`
 	HasRule       bool             `json:"has_rule"`
+	// SendAt is as on campaignView.
+	SendAt *time.Time `json:"send_at"`
 }
 
 func newSummaryView(s domain.CampaignSummary, counts domain.Counts, now time.Time) summaryView {
@@ -104,7 +108,7 @@ func newSummaryView(s domain.CampaignSummary, counts domain.Counts, now time.Tim
 	return summaryView{
 		ID: s.ID, Name: s.Name, Status: s.Status, Audience: s.Audience, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 		Totals: totals, Composing: s.Composing(now),
-		FailureReason: textPtr(s.FailureReason), Channels: s.Channels, HasRule: s.HasRule,
+		FailureReason: textPtr(s.FailureReason), Channels: s.Channels, HasRule: s.HasRule, SendAt: s.SendAt,
 	}
 }
 

@@ -214,6 +214,9 @@ func TestHub_TheHeartbeatRereadsOnlyCampaignsThatCanStillChange(t *testing.T) {
 		reread bool
 	}{
 		{domain.StatusDraft, false},
+		// Scheduled (D-023): nothing about it can change silently; the
+		// promotion is announced by a notification of its own.
+		{domain.StatusScheduled, false},
 		{domain.StatusApproving, true},
 		{domain.StatusSending, true},
 		{domain.StatusCompleted, false},

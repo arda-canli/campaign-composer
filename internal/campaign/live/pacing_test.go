@@ -115,6 +115,7 @@ func TestSnapshot_PacingIsReadOnlyWhileApprovingOrSending(t *testing.T) {
 		has    bool
 	}{
 		{domain.StatusDraft, false},
+		{domain.StatusScheduled, false},
 		{domain.StatusApproving, true},
 		{domain.StatusSending, true},
 		{domain.StatusCompleted, false},

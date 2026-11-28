@@ -130,3 +130,30 @@ func TestDepths_AFailedReadIsAnError(t *testing.T) {
 		t.Error("a cancelled context gave no error")
 	}
 }
+
+// D-023: a scheduled campaign's materialise jobs wait on the default queue for
+// up to 30 days. They are counted as scheduled, not as waiting work.
+func TestDepths_AScheduledMaterialiseJobIsCountedAsScheduled(t *testing.T) {
+	pool := migrated(t)
+	client, err := queue.NewClient(pool, queue.Options{Role: queue.RoleAPI}, discard())
+	if err != nil {
+		t.Fatal(err)
+	}
+	schedule := uuid.New()
+	for _, ch := range []domain.Channel{domain.ChannelSMS, domain.ChannelEmail} {
+		_, err := client.Insert(t.Context(), queue.MaterializeArgs{CampaignID: uuid.New(), Channel: ch, ScheduleID: &schedule},
+			&river.InsertOpts{ScheduledAt: time.Now().Add(48 * time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := queue.NewDepthReader(pool).Depths(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := (queue.Depth{Name: "default", Scheduled: 2}); got[2] != want {
+		t.Errorf("default queue = %+v, want %+v", got[2], want)
+	}
+}

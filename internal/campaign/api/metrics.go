@@ -27,9 +27,11 @@ const (
 )
 
 type metrics struct {
-	edits     *prometheus.CounterVec
-	approvals *prometheus.CounterVec
-	funnels   *prometheus.HistogramVec
+	scheduled   prometheus.Counter
+	unscheduled prometheus.Counter
+	edits       *prometheus.CounterVec
+	approvals   *prometheus.CounterVec
+	funnels     *prometheus.HistogramVec
 }
 
 // newMetrics registers the API's metrics on reg (nothing is registered when
@@ -42,6 +44,14 @@ type metrics struct {
 // what a request means for the marketer.
 func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 	m := &metrics{
+		scheduled: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "campaigns_scheduled_total",
+			Help: "Campaigns approved for a later send time.",
+		}),
+		unscheduled: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "campaigns_unscheduled_total",
+			Help: "Scheduled campaigns the marketer took back to a draft.",
+		}),
 		edits: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "campaign_api_draft_edits_total",
 			Help: "Draft edits and dry-run checks, by op (patch or check) and result: ok, invalid (the marketer has something to fix), conflict, not_found, unavailable (the CRM could not answer) or error.",
@@ -72,7 +82,7 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 		return m, nil
 	}
 	var registered []prometheus.Collector
-	for _, c := range []prometheus.Collector{m.edits, m.approvals, m.funnels} {
+	for _, c := range []prometheus.Collector{m.edits, m.approvals, m.funnels, m.scheduled, m.unscheduled} {
 		if err := reg.Register(c); err != nil {
 			for _, done := range registered {
 				reg.Unregister(done)

@@ -62,7 +62,7 @@ const insertCampaign = `INSERT INTO campaigns (id, name, brief, status, created_
 func TestMigrations_CampaignStatusIsConstrained(t *testing.T) {
 	pool := migrated(t)
 
-	for _, status := range []string{"draft", "approving", "sending", "completed", "failed"} {
+	for _, status := range []string{"draft", "approving", "sending", "completed", "failed", "scheduled"} {
 		if _, err := pool.Exec(t.Context(), insertCampaign, uuid.New(), status); err != nil {
 			t.Errorf("status %q rejected: %v", status, err)
 		}

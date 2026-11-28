@@ -70,6 +70,7 @@ func TestAuth_ACrossSitePostIsRefusedBeforeAnythingHappens(t *testing.T) {
 		{http.MethodPatch, "/v1/campaigns/" + c.ID.String(), map[string]any{"version": 1, "name": "x"}},
 		{http.MethodPost, "/v1/campaigns/" + c.ID.String() + "/check", map[string]any{}},
 		{http.MethodPost, "/v1/campaigns/" + c.ID.String() + "/approve", map[string]any{"version": 1}},
+		{http.MethodPost, "/v1/campaigns/" + c.ID.String() + "/unschedule", map[string]any{"version": 1}},
 	} {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			wantProblem(t, f.do(tt.method, tt.path, tt.body, crossSite), http.StatusForbidden, auth.CodeCrossSite)

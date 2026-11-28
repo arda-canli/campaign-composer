@@ -108,3 +108,26 @@ func TestMaterializeArgs_JSONShape(t *testing.T) {
 		t.Errorf("next page JSON = %s, want %s", next, want)
 	}
 }
+
+// D-023: a send-now campaign's jobs have no schedule id, and the key is
+// absent, so their args (and River's unique key over them) are what they were
+// before scheduling existed.
+func TestMaterializeArgs_ScheduleIDIsOmittedWhenNilAndDistinguishesJobs(t *testing.T) {
+	campaignID := uuid.MustParse("01900000-0000-7000-8000-000000000001")
+	schedule := uuid.MustParse("01900000-0000-7000-8000-0000000000aa")
+
+	now, err := json.Marshal(queue.MaterializeArgs{CampaignID: campaignID, Channel: domain.ChannelSMS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"campaign_id":"01900000-0000-7000-8000-000000000001","channel":"sms"}`; string(now) != want {
+		t.Errorf("send-now JSON = %s, want %s", now, want)
+	}
+	later, err := json.Marshal(queue.MaterializeArgs{CampaignID: campaignID, Channel: domain.ChannelSMS, ScheduleID: &schedule})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"campaign_id":"01900000-0000-7000-8000-000000000001","channel":"sms","schedule_id":"01900000-0000-7000-8000-0000000000aa"}`; string(later) != want {
+		t.Errorf("scheduled JSON = %s, want %s", later, want)
+	}
+}
