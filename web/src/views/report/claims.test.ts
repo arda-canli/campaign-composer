@@ -6,7 +6,7 @@ import { emailRun, finishedStats, providerOf, smsRun } from '@/test/reportFixtur
 import { claimsOf, type Claim, type ClaimsInput } from './claims'
 
 // FE7 row 1: the claims strip. Each claim is green only when a number the server sent proves it, and otherwise amber
-// with that number; each carries its source, so a reviewer can see where the number came from.
+// with that number; each carries its source, so a reader can see where the number came from.
 
 const CAPS = { sms: 100, email: 100 }
 const input = (over: Partial<ClaimsInput> = {}): ClaimsInput => ({

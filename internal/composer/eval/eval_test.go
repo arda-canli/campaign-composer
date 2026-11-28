@@ -18,7 +18,7 @@ import (
 // engine are the real ones, and the conversation is stored in and reloaded
 // from Postgres.
 
-const caseRuleJSON = `{"conditions":[` +
+const briefRuleJSON = `{"conditions":[` +
 	`{"type":"attribute","field":"city","op":"in","values":["İstanbul"]},` +
 	`{"type":"event","event":"cart_add","op":"occurred_within_days","days":30,"min_count":1},` +
 	`{"type":"event","event":"purchase","op":"not_occurred_within_days","days":30,"min_count":1}]}`
@@ -35,7 +35,7 @@ func rule(t *testing.T, s string) segment.Rule {
 func proposeCall(t *testing.T, id string, mod func(*proposal.Input)) llm.Call {
 	t.Helper()
 	in := proposal.Input{
-		Name: "Sepet hatırlatma %30", Rule: rule(t, caseRuleJSON),
+		Name: "Sepet hatırlatma %30", Rule: rule(t, briefRuleJSON),
 		AudienceSummary: "Son 30 günde sepete ürün ekleyip almayan İstanbul'daki müşteriler.",
 		Channels:        []string{"sms", "email"}, Language: "tr",
 		SMSBody:      "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim, kaçırma.",
@@ -63,7 +63,7 @@ func proposeCall(t *testing.T, id string, mod func(*proposal.Input)) llm.Call {
 }
 
 func countCall(id string) llm.Call {
-	return llm.Call{ID: id, Name: "count_audience", Input: `{"rule":` + caseRuleJSON + `}`}
+	return llm.Call{ID: id, Name: "count_audience", Input: `{"rule":` + briefRuleJSON + `}`}
 }
 
 // cached gives a turn the usage of one that read the cache.
@@ -164,7 +164,7 @@ func TestRun_AMixedAudienceNeedsTheOtherLanguage(t *testing.T) {
 func withoutAlt(t *testing.T) string {
 	t.Helper()
 	in := proposal.Input{
-		Name: "Sepet hatırlatma %30", Rule: rule(t, caseRuleJSON),
+		Name: "Sepet hatırlatma %30", Rule: rule(t, briefRuleJSON),
 		AudienceSummary: "Son 30 günde sepete ürün ekleyip almayan İstanbul'daki müşteriler.",
 		Channels:        []string{"sms", "email"}, Language: "tr",
 		SMSBody:      "Selam {{first_name}}, sepetin seni bekliyor! %30 indirim, kaçırma.",
@@ -254,7 +254,7 @@ func TestRun_HygieneFlagsDroppedThinkingAndAColdCache(t *testing.T) {
 // A rule that asks for the wrong window of days is a wrong answer even though
 // it is a valid rule: the validator cannot know what the brief meant.
 func TestRun_AWrongWindowOfDaysFailsTheBrief(t *testing.T) {
-	week := strings.ReplaceAll(caseRuleJSON, `"days":30`, `"days":7`)
+	week := strings.ReplaceAll(briefRuleJSON, `"days":30`, `"days":7`)
 	script := llm.NewScript(llm.Reply(cached(llm.ToolUseTurn(proposeCall(t, "toolu_1", func(in *proposal.Input) { in.Rule = rule(t, week) })), 0)))
 	one := []eval.Case{eval.DefaultCases()[0]}
 	one[0].Refine = ""
@@ -302,7 +302,7 @@ func TestDefaultCases_AreFiveBriefsThreeTurkishAndTwoEnglish(t *testing.T) {
 		t.Errorf("%d cases, %d Turkish, %d English; want 5, 3, 2", len(cases), tr, en)
 	}
 	if !strings.Contains(cases[0].Brief, "Son 30 günde sepetine ürün ekleyip") || cases[0].Refine == "" {
-		t.Errorf("the first case must be the spec's own brief, with a refine: %+v", cases[0])
+		t.Errorf("the first case must be the example brief, with a refine: %+v", cases[0])
 	}
 }
 

@@ -59,7 +59,7 @@ func jsonNormalised(t *testing.T, v any) any {
 func TestCount(t *testing.T) {
 	srv := standard(t)
 
-	got := decode[contract.Count](t, expect(t, post(t, srv, "/v1/audience/count", contract.RuleRequest{Rule: caseRule()}), http.StatusOK))
+	got := decode[contract.Count](t, expect(t, post(t, srv, "/v1/audience/count", contract.RuleRequest{Rule: exampleRule()}), http.StatusOK))
 
 	want := contract.Count{
 		Rule: segment.Rule{Conditions: []segment.Condition{
@@ -164,7 +164,7 @@ func TestInvalidRules_AMissingRuleIsAnEmptyOne(t *testing.T) {
 func TestSample(t *testing.T) {
 	srv := standard(t)
 
-	r := expect(t, post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: caseRule(), Limit: 10, Seed: "s1"}), http.StatusOK)
+	r := expect(t, post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: exampleRule(), Limit: 10, Seed: "s1"}), http.StatusOK)
 	got := decode[contract.Customers](t, r).Customers
 
 	if len(got) != 4 {
@@ -201,7 +201,7 @@ func TestSample(t *testing.T) {
 func TestSample_SameSeedSameCustomers(t *testing.T) {
 	srv := standard(t)
 	ask := func(seed string) string {
-		return string(expect(t, post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: caseRule(), Limit: 2, Seed: seed}), http.StatusOK).Body)
+		return string(expect(t, post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: exampleRule(), Limit: 2, Seed: seed}), http.StatusOK).Body)
 	}
 
 	if a, b := ask("alpha"), ask("alpha"); a != b {
@@ -212,7 +212,7 @@ func TestSample_SameSeedSameCustomers(t *testing.T) {
 func TestSample_BoundsAndSeed(t *testing.T) {
 	srv := standard(t)
 	req := func(limit int, seed string) response {
-		return post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: caseRule(), Limit: limit, Seed: seed})
+		return post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: exampleRule(), Limit: limit, Seed: seed})
 	}
 
 	for _, limit := range []int{1, 10} {
@@ -232,7 +232,7 @@ func TestExport_PagesThroughConsentedRecipients(t *testing.T) {
 	srv := standard(t)
 	page := func(channel string, after *string, limit int) contract.ExportPage {
 		t.Helper()
-		body := `{"rule":` + mustJSON(t, caseRule()) + `,"channel":"` + channel + `","limit":` + strconv.Itoa(limit)
+		body := `{"rule":` + mustJSON(t, exampleRule()) + `,"channel":"` + channel + `","limit":` + strconv.Itoa(limit)
 		if after != nil {
 			body += `,"after":"` + *after + `"`
 		}
@@ -305,7 +305,7 @@ func TestExport_PagesThroughConsentedRecipients(t *testing.T) {
 
 func TestExport_RejectsBadRequests(t *testing.T) {
 	srv := standard(t)
-	rule := mustJSON(t, caseRule())
+	rule := mustJSON(t, exampleRule())
 
 	tests := []struct {
 		name, body string

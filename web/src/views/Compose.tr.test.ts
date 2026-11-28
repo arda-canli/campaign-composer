@@ -97,7 +97,7 @@ describe('Compose in Turkish: the empty brief', () => {
     expect(w.get('section.cp-brief').attributes('aria-label')).toBe('Brief\'iniz')
     expect(w.text()).toContain('Taslağı hazırla')
     expect(w.text()).toContain('Örnekle başlayın')
-    expect(w.findAll('.cp-starter__k').map((k) => k.text())).toEqual(['Sepet hatırlatma · vaka brief\'i', 'Sadık müşterilere teşekkür', 'Doğum günü hediye çeki'])
+    expect(w.findAll('.cp-starter__k').map((k) => k.text())).toEqual(['Sepet hatırlatma · Ã¶rnek brief', 'Sadık müşterilere teşekkür', 'Doğum günü hediye çeki'])
     expect(squash(hook(w, 'brief-count').text())).toBe('0 / 1.000')
     clean(w, ["Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."])
   })

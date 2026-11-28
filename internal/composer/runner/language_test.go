@@ -34,7 +34,7 @@ func TestCompose_ThePersistedDraftCarriesTheLanguageAndTheAlternate(t *testing.T
 	}, func(o *envOptions) { o.languages = langs })
 	c := e.draft(1)
 
-	frames := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	frames := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	if got := eventData(t, frames, "done")["end"]; got != "proposed" {
 		t.Fatalf("done = %v (%v)", got, keys(frames))
 	}
@@ -72,7 +72,7 @@ func TestCompose_ARefineWithoutAnAlternateClearsIt(t *testing.T) {
 		llm.Reply(tools(proposeCall("toolu_2"))),
 	}, func(o *envOptions) { o.languages = langs })
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	if e.campaign(c.ID).AltCopy == nil {
 		t.Fatal("the first run saved no alternate")
 	}
@@ -103,7 +103,7 @@ func composedWithAlt(t *testing.T) (*env, domain.Campaign) {
 		llm.Reply(oddly(tools(proposeCall("toolu_2", englishAlt)))),
 	}, func(o *envOptions) { o.languages = langs })
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	return e, e.campaign(c.ID)
 }
 

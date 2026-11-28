@@ -22,11 +22,11 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
-const caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+const exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
-// caseRuleJSON is the example brief's rule, the way a strict tool schema makes
+// briefRuleJSON is the example brief's rule, the way a strict tool schema makes
 // Claude write it: every property of a variant present.
-const caseRuleJSON = `{"conditions":[` +
+const briefRuleJSON = `{"conditions":[` +
 	`{"type":"attribute","field":"city","op":"in","values":["İstanbul"]},` +
 	`{"type":"event","event":"cart_add","op":"occurred_within_days","days":30,"min_count":1},` +
 	`{"type":"event","event":"purchase","op":"not_occurred_within_days","days":30,"min_count":1}]}`
@@ -354,7 +354,7 @@ func briefInput(text string) composer.RunInput {
 func follow(prev composer.Result, history []llm.Message, kind composer.InputKind, text string) composer.RunInput {
 	return composer.RunInput{
 		History: append(history, prev.Appended...), Owed: prev.Owed, Kind: kind, Text: text,
-		Brief:     caseBrief,
+		Brief:     exampleBrief,
 		Today:     day(2026, time.November, 27),
 		LastToday: day(2026, time.November, 27), CustomerCount: 5000,
 	}
@@ -366,7 +366,7 @@ func follow(prev composer.Result, history []llm.Message, kind composer.InputKind
 func validProposal() proposal.Input {
 	return proposal.Input{
 		Name: "Sepet hatırlatma %30",
-		Rule: mustRule(caseRuleJSON),
+		Rule: mustRule(briefRuleJSON),
 		AudienceSummary: "Son 30 günde sepete ürün ekleyip alışveriş yapmayan İstanbul'daki müşteriler; " +
 			"SMS ve e-posta, yalnızca izin verenler.",
 		Channels:     []string{"sms", "email"},
@@ -403,11 +403,11 @@ func tooLongSMS(in *proposal.Input) {
 }
 
 func countCall(id string) llm.Call {
-	return llm.Call{ID: id, Name: "count_audience", Input: `{"rule":` + caseRuleJSON + `}`}
+	return llm.Call{ID: id, Name: "count_audience", Input: `{"rule":` + briefRuleJSON + `}`}
 }
 
 func sampleCall(id string, limit int) llm.Call {
-	return llm.Call{ID: id, Name: "sample_audience", Input: fmt.Sprintf(`{"rule":%s,"limit":%d}`, caseRuleJSON, limit)}
+	return llm.Call{ID: id, Name: "sample_audience", Input: fmt.Sprintf(`{"rule":%s,"limit":%d}`, briefRuleJSON, limit)}
 }
 
 func proposeCall(id string, mods ...func(*proposal.Input)) llm.Call {

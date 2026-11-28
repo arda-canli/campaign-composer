@@ -132,7 +132,7 @@ export const m = defineMessages(
     envs: {
       demo: { start: 'docker compose up', who: 'Nobody. Only Claude is called, or nothing at all with the mock LLM.' },
       uat: { start: 'the UAT compose file (not in this build yet)', who: 'Only allowlisted inboxes. Without a domain, Resend delivers to the account owner alone.' },
-      prod: { start: 'not set up', who: 'Consenting customers. Needs a sending domain and a registered SMS sender ID; not built for the project.' },
+      prod: { start: 'not set up', who: 'Consenting customers. Needs a sending domain and a registered SMS sender ID; not built yet.' },
       demoCopy: {
         note: 'providers mocked · nothing reaches a real person',
         title: 'Everything mocked. Nothing reaches a person.',

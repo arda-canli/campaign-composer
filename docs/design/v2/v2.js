@@ -25,7 +25,7 @@
   }
 
   function initSwitch() {
-    // ?tech=1 / ?tech=0 sets the preference from a link (handy for sharing the reviewer's view).
+    // ?tech=1 / ?tech=0 sets the preference from a link (handy for sharing the technical view).
     var m = /[?&]tech=([01])/.exec(window.location.search);
     if (m) write(m[1] === '1');
     apply(read() || (m !== null && m[1] === '1'), false);

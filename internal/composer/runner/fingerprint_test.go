@@ -29,7 +29,7 @@ func TestCompose_AChangedFingerprintStartsAFreshConversationSeededWithTheDraft(t
 	old := tools(proposeCall("toolu_1"))
 	e := newEnv(t, []llm.Step{llm.Reply(oddly(old)), llm.Reply(tools(proposeCall("toolu_2")))})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	first := e.campaign(c.ID)
 	makeStale(e, c)
 
@@ -53,7 +53,7 @@ func TestCompose_AChangedFingerprintStartsAFreshConversationSeededWithTheDraft(t
 	}
 	text := msgs[0].Blocks[0].Text
 	for _, want := range []string{
-		"The marketer's brief:\n" + caseBrief,
+		"The marketer's brief:\n" + exampleBrief,
 		"The current draft (made earlier, before a system update):",
 		first.Name, first.SMSBody, first.EmailSubject,
 		"The marketer now says: Daha kısa yap",
@@ -100,7 +100,7 @@ func TestCompose_AFailedRunOnAStaleConversationLeavesItAsItWas(t *testing.T) {
 		llm.Fail(&llm.APIError{Kind: llm.ErrOverloaded, Status: 529, Message: "overloaded"}),
 	})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	makeStale(e, c)
 	before, _, err := e.Store.LoadConversation(t.Context(), c.ID)
 	if err != nil {
@@ -128,8 +128,8 @@ func TestBuildSeed(t *testing.T) {
 	draft := runner.SeedDraft{Name: "Sepet %30", Description: "İstanbul, sepete ekledi", SMS: "Selam {{first_name}}", Subject: "Merhaba", Body: "Gövde"}
 
 	t.Run("everything fits", func(t *testing.T) {
-		got := runner.BuildSeed(caseBrief, draft, "Daha kısa yap")
-		want := caseBrief + "\n\n" +
+		got := runner.BuildSeed(exampleBrief, draft, "Daha kısa yap")
+		want := exampleBrief + "\n\n" +
 			"The current draft (made earlier, before a system update):\n" +
 			"- name: Sepet %30\n- audience: İstanbul, sepete ekledi\n- sms: Selam {{first_name}}\n- email subject: Merhaba\n- email body: Gövde\n\n" +
 			"The marketer now says: Daha kısa yap"
@@ -140,8 +140,8 @@ func TestBuildSeed(t *testing.T) {
 	t.Run("the alternate copy is listed after the primary", func(t *testing.T) {
 		d := draft
 		d.AltLanguage, d.AltSMS, d.AltSubject, d.AltBody = "en", "Hi {{first_name}}", "Hello", "Body"
-		got := runner.BuildSeed(caseBrief, d, "Daha kısa yap")
-		want := caseBrief + "\n\n" +
+		got := runner.BuildSeed(exampleBrief, d, "Daha kısa yap")
+		want := exampleBrief + "\n\n" +
 			"The current draft (made earlier, before a system update):\n" +
 			"- name: Sepet %30\n- audience: İstanbul, sepete ekledi\n- sms: Selam {{first_name}}\n- email subject: Merhaba\n- email body: Gövde\n" +
 			"- alt language: en\n- alt sms: Hi {{first_name}}\n- alt email subject: Hello\n- alt email body: Body\n\n" +
@@ -151,8 +151,8 @@ func TestBuildSeed(t *testing.T) {
 		}
 	})
 	t.Run("an empty draft says only what was asked", func(t *testing.T) {
-		got := runner.BuildSeed(caseBrief, runner.SeedDraft{}, "Avrupa yakası")
-		want := caseBrief + "\n\nThe marketer now says: Avrupa yakası"
+		got := runner.BuildSeed(exampleBrief, runner.SeedDraft{}, "Avrupa yakası")
+		want := exampleBrief + "\n\nThe marketer now says: Avrupa yakası"
 		if got != want {
 			t.Errorf("seed (-want +got):\n%s", cmp.Diff(want, got))
 		}
@@ -179,7 +179,7 @@ func TestBuildSeed(t *testing.T) {
 	})
 	t.Run("a message that leaves no room is sent alone", func(t *testing.T) {
 		text := strings.Repeat("m", 990)
-		if got := runner.BuildSeed(caseBrief, draft, text); got != text {
+		if got := runner.BuildSeed(exampleBrief, draft, text); got != text {
 			t.Errorf("seed = %d runes, want the message alone", utf8.RuneCountInString(got))
 		}
 	})

@@ -13,7 +13,7 @@ export interface Claim {
   /** The number proves it. */
   ok: boolean
   text: string
-  /** Where the number comes from, for the reviewer. */
+  /** Where the number comes from, for the reader. */
   source: string
 }
 

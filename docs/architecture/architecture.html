@@ -538,7 +538,7 @@ X-Signature: t=1795366991,v1=9c1f…
       <li><b>Auth:</b> a bearer token per service for calls in, and HMAC-signed callbacks out. mTLS is the production upgrade. <span class="rec">Recommended</span></li>
       <li><b>Data:</b> one Postgres server with one database per owner: campaign, crm and messaging. <span class="rec">Recommended</span></li>
       <li><b>Twilio driver.</b> You want prod mode to call Twilio, but UAT SMS stays in mock mode, so the driver would only ever run against a fake Twilio in tests. The advisor suggests a stub to save time. I suggest building it thin, after the core works.</li>
-      <li><b>Demo without an API key:</b> fall back to the mock LLM and show a visible "mock LLM" banner, so <code>docker compose up</code> always works for reviewers. <span class="rec">Recommended</span></li>
+      <li><b>Demo without an API key:</b> fall back to the mock LLM and show a visible "mock LLM" banner, so <code>docker compose up</code> always works for everyone. <span class="rec">Recommended</span></li>
       <li><b>Delivery status in UAT:</b> Resend's webhooks can't reach a laptop without a tunnel, so in prod mode email-service polls Resend for status instead. <span class="rec">Recommended</span></li>
       <li><b>Mailpit:</b> left out. Mock emails show up in the service's log and in the dashboard preview.</li>
     </ol>

@@ -48,7 +48,7 @@ func TestLoad_FillsTheTablesAndMatchesTheCalibration(t *testing.T) {
 
 	// The example brief must have an audience worth composing for, and the
 	// consent split must leave both channels with a realistic share of it.
-	got, err := store.New(pool).Count(t.Context(), seed.CaseRule(), now)
+	got, err := store.New(pool).Count(t.Context(), seed.ExampleRule(), now)
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}

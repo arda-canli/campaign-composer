@@ -37,7 +37,7 @@ func TestPerf_CaseRuleCountAt100k(t *testing.T) {
 	count := func() time.Duration {
 		t.Helper()
 		begin := time.Now()
-		if _, err := s.Count(t.Context(), seed.CaseRule(), now); err != nil {
+		if _, err := s.Count(t.Context(), seed.ExampleRule(), now); err != nil {
 			t.Fatalf("Count: %v", err)
 		}
 		return time.Since(begin)
@@ -57,7 +57,7 @@ func TestPerf_CaseRuleCountAt100k(t *testing.T) {
 	}
 
 	// The query Count runs, explained, for the record.
-	q, a, err := countQuery(seed.CaseRule(), now)
+	q, a, err := countQuery(seed.ExampleRule(), now)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,7 @@
 3. **Makefile:**
    - `make up`: `docker compose up -d --build --wait`
    - `make down`: `docker compose down`
-   - `make smoke`: `make up`, then `go test -tags smoke -count=1 -v ./test/smoke/`. It leaves the stack running so the reviewer can open the UI; the help text says so.
+   - `make smoke`: `make up`, then `go test -tags smoke -count=1 -v ./test/smoke/`. It leaves the stack running so the person running it can open the UI; the help text says so.
    - `make smoke-clean`: `down -v`
 4. **Smoke test** (`test/smoke/smoke_test.go`, build tag `smoke`; excluded from `make test` because it needs the running stack):
    - **Settings:** `BASE_URL` (default `http://localhost:3000`) and demo credentials from env with the compose defaults. Wait for readiness with a deadline (poll `/healthz` and `GET /v1/app` returning 401, not 502).

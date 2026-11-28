@@ -75,7 +75,7 @@ func TestEngine_RunsAWholeConversationThroughTheAnthropicClient(t *testing.T) {
 	rec := &recordingLLM{inner: client}
 	e := newEnv(t, llm.NewScript(), func(o *composer.Options) { o.LLM = rec })
 
-	r1 := e.run(briefInput(caseBrief))
+	r1 := e.run(briefInput(exampleBrief))
 
 	p := proposalOf(t, r1)
 	if r1.End != composer.EndProposed || p.Name != validProposal().Name || p.Count.Total != 1284 {
@@ -111,7 +111,7 @@ func TestEngine_RunsAWholeConversationThroughTheAnthropicClient(t *testing.T) {
 	owed[0].Content = "saved as draft v1, 1,284 people"
 	r2 := e.run(composer.RunInput{
 		History: r1.Appended, Owed: owed, Kind: composer.KindMessage, Text: "Daha kısa yap",
-		Brief: caseBrief, Today: day(2026, time.November, 27), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
+		Brief: exampleBrief, Today: day(2026, time.November, 27), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
 	})
 	if r2.End != composer.EndProposed {
 		t.Fatalf("run 2: End = %q (%+v)", r2.End, r2.Failure)

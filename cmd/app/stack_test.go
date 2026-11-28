@@ -49,7 +49,7 @@ const (
 	// healthy run of the whole flow takes a few seconds.
 	waitBudget = 90 * time.Second
 
-	caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+	exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 )
 
 // cartAbandoner is a customer the example brief reaches: in İstanbul, a cart add

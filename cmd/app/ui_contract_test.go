@@ -37,8 +37,8 @@ func TestUIContract_TheCampaignListCarriesChannelsRuleAndFailureReason(t *testin
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe")}, bystanders()...)})
 	s.login()
 	fresh := s.createCampaign("a fresh brief that is never composed")
-	composed := s.createCampaign(caseBrief)
-	run := s.open(http.MethodPost, "/v1/campaigns/"+composed.ID+"/compose", map[string]string{"brief": caseBrief})
+	composed := s.createCampaign(exampleBrief)
+	run := s.open(http.MethodPost, "/v1/campaigns/"+composed.ID+"/compose", map[string]string{"brief": exampleBrief})
 	run.until(t, "the end of the compose run", func(f frame) bool { return f.event == "done" })
 
 	list := getJSON[struct {
@@ -74,9 +74,9 @@ func TestUIContract_TheCampaignListCarriesChannelsRuleAndFailureReason(t *testin
 func TestUIContract_ComposeStepEventsCarryASeqSharedByAStartAndItsEnd(t *testing.T) {
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe")}, bystanders()...)})
 	s.login()
-	c := s.createCampaign(caseBrief)
+	c := s.createCampaign(exampleBrief)
 
-	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	frames := run.until(t, "the end of the compose run", func(f frame) bool { return f.event == "done" })
 
 	type step struct {
@@ -135,8 +135,8 @@ type liveSnapshot struct {
 func TestUIContract_TheLiveSnapshotOfAnApprovingCampaignCarriesThePacingOfItsChannels(t *testing.T) {
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe")}, bystanders()...)})
 	s.login()
-	c := s.createCampaign(caseBrief)
-	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	c := s.createCampaign(exampleBrief)
+	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	run.until(t, "the end of the compose run", func(f frame) bool { return f.event == "done" })
 	draft := getJSON[campaignView](s, "/v1/campaigns/"+c.ID)
 
@@ -198,8 +198,8 @@ func TestUIContract_CancelStopsALiveComposeRunAndFreesTheCampaign(t *testing.T) 
 	gate := newGatedLLM(t, demo.New(demo.Options{}))
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe")}, bystanders()...), llm: gate})
 	s.login()
-	c := s.createCampaign(caseBrief)
-	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	c := s.createCampaign(exampleBrief)
+	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	run.next(t, "the run's first event")
 	gate.waitEntered(t)
 
@@ -234,7 +234,7 @@ func TestUIContract_CancelStopsALiveComposeRunAndFreesTheCampaign(t *testing.T) 
 		t.Errorf("cancel of an idle campaign = %d: %s, want 409", status, body)
 	}
 	gate.open()
-	again := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	again := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	frames = again.until(t, "the end of the next run", func(f frame) bool { return f.event == "done" })
 	if err := json.Unmarshal([]byte(frames[len(frames)-1].data), &done); err != nil || done.End != "proposed" {
 		t.Errorf("the next run ended %q (err %v), want proposed", done.End, err)

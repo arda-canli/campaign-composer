@@ -38,7 +38,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
-const caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+const exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
 func main() {
 	out := flag.String("out", "internal/composer/llm/anthropic/testdata", "where the cassettes are written")
@@ -85,7 +85,7 @@ func run(outDir, model, effort string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	res := engine.Run(ctx, composer.RunInput{
-		Kind: composer.KindBrief, Text: caseBrief, Brief: caseBrief,
+		Kind: composer.KindBrief, Text: exampleBrief, Brief: exampleBrief,
 		Today: time.Now(), CustomerCount: 5000,
 	}, nil)
 	fmt.Printf("the run ended %q after %d turns (%d input, %d output, %d cache read tokens)\n",

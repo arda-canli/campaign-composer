@@ -50,7 +50,7 @@ func TestLogs_OneLinePerTurnAndOnePerRunAndNothingPrivate(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 	if res.End != composer.EndProposed {
 		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
 	}
@@ -89,7 +89,7 @@ func TestLogs_OneLinePerTurnAndOnePerRunAndNothingPrivate(t *testing.T) {
 	// An unknown tool name is model text: it must not be logged as is.
 	script2 := llm.NewScript(llm.Reply(tools(call("toolu_1", "Zeynep-send-everything", `{}`))), llm.Reply(tools(proposeCall("toolu_2"))))
 	e2 := newEnv(t, script2)
-	e2.run(briefInput(caseBrief))
+	e2.run(briefInput(exampleBrief))
 	if strings.Contains(e2.logs.String(), "Zeynep-send-everything") {
 		t.Errorf("a tool name chosen by the model was logged:\n%s", e2.logs.String())
 	}
@@ -103,7 +103,7 @@ func TestLogs_FailuresAreLoggedWithoutTheirContent(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	e.run(briefInput(caseBrief))
+	e.run(briefInput(exampleBrief))
 
 	ends := lines(logLines(t, e), "composer run ended")
 	if len(ends) != 1 || ends[0]["end"] != "failed" || ends[0]["code"] != composer.CodeInvalidAfterRepairs {
@@ -129,7 +129,7 @@ func TestMetrics(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 	if res.End != composer.EndProposed {
 		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
 	}
@@ -180,7 +180,7 @@ func TestMetrics(t *testing.T) {
 func TestMetrics_AFailedRunIsCounted(t *testing.T) {
 	e := newEnv(t, llm.NewScript(llm.Reply(llm.WithStop(llm.TextTurn("x"), llm.StopRefusal, "policy"))))
 
-	e.run(briefInput(caseBrief))
+	e.run(briefInput(exampleBrief))
 
 	if got := metric(t, e.reg, "composer_runs_total", map[string]string{"end": "failed"}); got != 1 {
 		t.Errorf("composer_runs_total{end=failed} = %v, want 1", got)
@@ -193,7 +193,7 @@ func TestMetrics_AFailedRunIsCounted(t *testing.T) {
 func TestMetrics_UnknownStopReasonsDoNotCreateSeries(t *testing.T) {
 	e := newEnv(t, llm.NewScript(llm.Reply(llm.WithStop(llm.TextTurn("x"), "a_reason_nobody_knows", ""))))
 
-	e.run(briefInput(caseBrief))
+	e.run(briefInput(exampleBrief))
 
 	if got := metric(t, e.reg, "llm_requests_total", map[string]string{"stop_reason": "a_reason_nobody_knows"}); got != 0 {
 		t.Errorf("a provider-chosen string became a label value")

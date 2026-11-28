@@ -97,7 +97,7 @@ func Describe(r Rule, c Catalog) string
 
 | # | Behaviour |
 |---|---|
-| 1 | The spec's example rule (city in İstanbul; cart_add within 30 days; purchase not within 30 days) is valid, and `Describe` gives "city is İstanbul and added to cart in the last 30 days and no purchase in the last 30 days". |
+| 1 | The example rule (city in İstanbul; cart_add within 30 days; purchase not within 30 days) is valid, and `Describe` gives "city is İstanbul and added to cart in the last 30 days and no purchase in the last 30 days". |
 | 2 | "istanbul", "ISTANBUL" and " Istanbul " all normalise to "İstanbul". "Istanbull" → `unknown_value` with the suggestion "İstanbul". |
 | 3 | Each error code is produced by at least one table row, with the exact path. |
 | 4 | Several errors in one rule are all returned, ordered by path. |

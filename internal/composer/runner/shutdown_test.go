@@ -20,7 +20,7 @@ func TestClose_CancelsAHangingRunAfterTheGracePeriodAndPersistsCanceled(t *testi
 	other := e.draft(2)
 	listener := campaigntest.Listen(t, e.Pool)
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 
 	// The grace period is over before Close starts.
@@ -72,7 +72,7 @@ func TestClose_LetsARunFinishInsideTheGracePeriod(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 
 	closed := make(chan error, 1)

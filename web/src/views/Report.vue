@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The campaign report (FE7, the approved app-report.html): the page a reviewer reads to check S1, S2, A2 and F5 for
+// The campaign report (FE7, the approved app-report.html): the page a reader reads to check S1, S2, A2 and F5 for
 // one campaign. Every claim on it is a number the server sent, with its source named: never above the cap (measured
 // at the provider), every message one final state, no duplicates across the retries, consent re-checked, delivery
 // reports applied. A campaign that has not finished shows its partial numbers, labelled. Nothing here is simulated.

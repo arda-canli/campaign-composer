@@ -16,7 +16,7 @@ import (
 func TestRun_RejectsBadInputBeforeAnyModelCall(t *testing.T) {
 	// A finished conversation to build the follow-up inputs from.
 	base := newEnv(t, llm.NewScript(llm.Reply(tools(proposeCall("toolu_1")))))
-	first := base.run(briefInput(caseBrief))
+	first := base.run(briefInput(exampleBrief))
 	if first.End != composer.EndProposed {
 		t.Fatalf("End = %q", first.End)
 	}
@@ -30,8 +30,8 @@ func TestRun_RejectsBadInputBeforeAnyModelCall(t *testing.T) {
 	}{
 		{"a brief of 1001 characters", briefInput(strings.Repeat("ş", 1001)), composer.CodeInputTooLong},
 		{"a brief of nothing", briefInput("  \n "), composer.CodeInvalidInput},
-		{"a brief with a history", func() composer.RunInput { in := briefInput(caseBrief); in.History = first.Appended; return in }(), composer.CodeInvalidInput},
-		{"a brief with results owed", func() composer.RunInput { in := briefInput(caseBrief); in.Owed = filled; return in }(), composer.CodeInvalidInput},
+		{"a brief with a history", func() composer.RunInput { in := briefInput(exampleBrief); in.History = first.Appended; return in }(), composer.CodeInvalidInput},
+		{"a brief with results owed", func() composer.RunInput { in := briefInput(exampleBrief); in.Owed = filled; return in }(), composer.CodeInvalidInput},
 		{"a message without a history", composer.RunInput{Kind: composer.KindMessage, Text: "x", Today: day(2026, 11, 27)}, composer.CodeInvalidInput},
 		{"a message of 1001 characters", composer.RunInput{History: first.Appended, Owed: filled, Kind: composer.KindMessage, Text: strings.Repeat("ş", 1001)}, composer.CodeInputTooLong},
 		{"an unknown kind", composer.RunInput{Kind: 0, Text: "x"}, composer.CodeInvalidInput},
@@ -78,7 +78,7 @@ func TestRun_TheBriefDefaultsToTheText(t *testing.T) {
 		in.Rule.Conditions = in.Rule.Conditions[1:]
 	}
 	e := newEnv(t, llm.NewScript(llm.Reply(tools(proposeCall("toolu_1", only)))))
-	in := briefInput(caseBrief)
+	in := briefInput(exampleBrief)
 	in.Brief = ""
 
 	res := e.run(in)

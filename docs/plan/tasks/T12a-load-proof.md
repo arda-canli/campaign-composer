@@ -1,12 +1,12 @@
 ## Task T12a: Load proof end to end: clean, with faults, chaos, and many live viewers
 
-**Goal:** the evidence the user said reviewers care about most. Run the real stack (`docker compose`) at scale and **prove S1 and S2 under load**:
+**Goal:** the evidence that matters most. Run the real stack (`docker compose`) at scale and **prove S1 and S2 under load**:
 - no 1-second window above 100 sends per channel, measured **at the provider**
 - no recipient messaged twice
 - every message ends in one final state
 - no consent violation
 
-These must hold clean, with injected faults, and through crashes. Measure what it costs. Publish everything a skeptical reviewer would ask for.
+These must hold clean, with injected faults, and through crashes. Measure what it costs. Publish everything a skeptical reader would ask for.
 
 **Read §"Amendments after the advisor's review" at the end first: it overrides the table above it.**
 

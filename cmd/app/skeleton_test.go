@@ -112,11 +112,11 @@ func TestWalkingSkeleton_BriefToDeliveredWithNobodyMessagedTwice(t *testing.T) {
 	}
 
 	// F1/F2: the brief becomes a validated audience and streamed copy.
-	created := s.createCampaign(caseBrief)
+	created := s.createCampaign(exampleBrief)
 	if created.Status != "draft" {
 		t.Fatalf("a new campaign is %q, want draft", created.Status)
 	}
-	run := s.open(http.MethodPost, "/v1/campaigns/"+created.ID+"/compose", map[string]string{"brief": caseBrief})
+	run := s.open(http.MethodPost, "/v1/campaigns/"+created.ID+"/compose", map[string]string{"brief": exampleBrief})
 	frames := run.until(t, "the end of the compose run", func(f frame) bool { return f.event == "done" })
 	names := events(frames)
 	proposal, done := slices.Index(names, "proposal"), slices.Index(names, "done")
@@ -133,7 +133,7 @@ func TestWalkingSkeleton_BriefToDeliveredWithNobodyMessagedTwice(t *testing.T) {
 	// F3: the draft is saved, valid, and sized.
 	draft := getJSON[campaignView](s, "/v1/campaigns/"+created.ID)
 	if draft.Status != "draft" || draft.Composing || draft.Rule == nil || len(draft.Rule.Conditions) != 3 {
-		t.Fatalf("draft = %+v, want a finished draft with the spec's three-condition rule", draft)
+		t.Fatalf("draft = %+v, want a finished draft with the example's three-condition rule", draft)
 	}
 	if draft.SMSBody == "" || draft.EmailSubject == "" || draft.EmailBody == "" || !slices.Equal(draft.Channels, []string{"sms", "email"}) {
 		t.Fatalf("draft copy = sms %q, subject %q, channels %v; want both channels written", draft.SMSBody, draft.EmailSubject, draft.Channels)
@@ -213,7 +213,7 @@ func TestWalkingSkeleton_BriefToDeliveredWithNobodyMessagedTwice(t *testing.T) {
 		fun := getJSON[funnelAnswer](s, "/v1/campaigns/"+created.ID+"/funnel")
 		last := fun.Steps[len(fun.Steps)-1]
 		if fun.RuleVersion != final.Version || len(fun.Steps) != 4 || len(fun.Without) != 3 {
-			t.Fatalf("funnel = %+v, want 4 steps and 3 leave-one-outs for the spec's three conditions", fun)
+			t.Fatalf("funnel = %+v, want 4 steps and 3 leave-one-outs for the example's three conditions", fun)
 		}
 		if last.Total != 3 || last.SMS == nil || *last.SMS != 3 || last.Email == nil || *last.Email != 3 {
 			t.Errorf("the funnel's last step = %+v, want the audience: 3 customers, 3 on each channel", last)

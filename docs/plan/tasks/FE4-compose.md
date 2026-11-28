@@ -7,7 +7,7 @@
 4. sees the SMS and email print as Claude writes them
 5. gets a validated proposal, then refines it by chat or answers Claude's question
 
-Every failure says what happened, what was kept and what to do next. This screen is where the spec's "LLM integration" weight becomes visible, so it must show **what the backend verified**, not what the model claimed.
+Every failure says what happened, what was kept and what to do next. This screen is where the example's "LLM integration" weight becomes visible, so it must show **what the backend verified**, not what the model claimed.
 
 **Requirements:** F1, F2, F3 (entry to review), AI1 (validation and repair made visible), AI2 (the mock LLM made unmistakable), U7, A1 and A2 (the rule and consent shown), C1 and C2 (live counters), D-015, D-018.
 

@@ -112,7 +112,7 @@ type Case struct {
 	Refine string
 }
 
-// DefaultCases are the five briefs of the live eval: three Turkish, the spec's
+// DefaultCases are the five briefs of the live eval: three Turkish, the example's
 // own among them, and two English.
 func DefaultCases() []Case {
 	cartNoBuy := []EventExpect{
@@ -295,7 +295,7 @@ type Tap struct {
 // TappedTurn is one model turn seen by a [Tap].
 type TappedTurn struct {
 	Case string
-	// N counts the turns of the spec's conversation, from 1.
+	// N counts the turns of the example's conversation, from 1.
 	N    int
 	Turn llm.Turn
 }

@@ -34,8 +34,8 @@ func event(name, op string, days int) segment.Condition {
 	return segment.Condition{Type: segment.TypeEvent, Event: name, Op: op, Days: ptr(days)}
 }
 
-// caseRule is the brief from the case: İstanbul, cart_add and no purchase in 30 days.
-func caseRule() segment.Rule {
+// exampleRule is the brief from the spec: İstanbul, cart_add and no purchase in 30 days.
+func exampleRule() segment.Rule {
 	return rule(city("İstanbul"),
 		event("cart_add", segment.OpOccurredWithinDays, 30),
 		event("purchase", segment.OpNotOccurredWithinDays, 30))
@@ -70,7 +70,7 @@ func TestCount(t *testing.T) {
 			want: counts(11, 7, 5, 4, 8, 9, 2, 3),
 		},
 		{"istanbul", rule(city("İstanbul")), counts(5, 5, 3, 3, 5, 5, 2, 2)},
-		{"the example rule", caseRule(), counts(4, 4, 2, 2, 5, 5, 2, 2)},
+		{"the example rule", exampleRule(), counts(4, 4, 2, 2, 5, 5, 2, 2)},
 		{"nobody", rule(city("Mars")), counts(0, 0, 0, 0, 0, 0, 0, 0)},
 		{"nobody consented", rule(city("Bursa")), counts(1, 0, 0, 0, 0, 0, 0, 0)},
 	}

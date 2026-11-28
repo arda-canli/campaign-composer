@@ -49,7 +49,7 @@ func TestCompose_AQuestionBeforeAnyProposalIsKeptAndProposesNothing(t *testing.T
 	e := newEnv(t, []llm.Step{llm.Reply(tools(askCall("toolu_1", question))), llm.Reply(tools(proposeCall("toolu_2")))})
 	c := e.draft(1)
 
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	if got := e.pendingQuestion(c); got != question {
 		t.Errorf("pending question = %q, want %q", got, question)
@@ -77,7 +77,7 @@ func TestCompose_AQuestionAfterTheMarketersEditsKeepsClaudesProposalAndWaitsForT
 		llm.Reply(tools(proposeCall("toolu_3"))),
 	})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	first := e.campaign(c.ID)
 	claudes := snapshotOfDraft(first)
 	if got := e.lastProposal(c); !cmp.Equal(claudes, got) {
@@ -118,7 +118,7 @@ func TestCompose_AFailedAnswerRunLeavesTheQuestionPending(t *testing.T) {
 		llm.Fail(&llm.APIError{Kind: llm.ErrOverloaded, Status: 529, Message: "overloaded"}),
 	})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	e.open(c.ID, `{"answer":"Cuma"}`).all(t)
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// "Duplicates 0": the one number reviewers look for, with a hand-drawn ring drawn around it in
+// "Duplicates 0": the one number readers look for, with a hand-drawn ring drawn around it in
 // one stroke (motion.circle). The ring is only ever drawn around a zero, and only once the run
 // is over (`play`): a duplicate count that is not zero must never look circled and fine, and is
 // shown in the alarm colour instead.

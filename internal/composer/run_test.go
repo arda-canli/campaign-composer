@@ -34,7 +34,7 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 	script := llm.NewScript(llm.Reply(t1), llm.Reply(t2), llm.Reply(t3))
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	proposalOf(t, res)
 	if res.End != composer.EndProposed || res.Failure != nil {
@@ -113,7 +113,7 @@ func TestRun_HappyPathCaseBrief(t *testing.T) {
 	if diff := cmp.Diff([]llm.Role{"user", "system", "assistant", "user", "assistant", "user", "assistant"}, roles(res.Appended)); diff != "" {
 		t.Fatalf("Appended roles (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff([]llm.Block{{Type: llm.BlockText, Text: "The marketer's brief:\n" + caseBrief}}, res.Appended[0].Blocks); diff != "" {
+	if diff := cmp.Diff([]llm.Block{{Type: llm.BlockText, Text: "The marketer's brief:\n" + exampleBrief}}, res.Appended[0].Blocks); diff != "" {
 		t.Errorf("the brief message (-want +got):\n%s", diff)
 	}
 	if diff := cmp.Diff([]llm.Block{{Type: llm.BlockText, Text: wantContext}}, res.Appended[1].Blocks); diff != "" {
@@ -185,7 +185,7 @@ func TestRun_ParallelCallsRunInOrderAndAnswerInOneMessage(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndProposed {
 		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -216,7 +216,7 @@ func TestRun_RepairsAnInvalidProposal(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndProposed || res.Repairs != 1 || res.Turns != 2 {
 		t.Fatalf("End = %q, Repairs = %d, Turns = %d; want proposed, 1, 2 (%+v)", res.End, res.Repairs, res.Turns, res.Failure)
@@ -264,7 +264,7 @@ func TestRun_FailsAfterThreeInvalidProposals(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndFailed || failure(res).Code != composer.CodeInvalidAfterRepairs {
 		t.Fatalf("End = %q, Failure = %+v; want failed invalid_after_repairs", res.End, res.Failure)
@@ -298,7 +298,7 @@ func TestRun_InvalidJSONIsNotAppendedAndGetsItsOwnBudget(t *testing.T) {
 		script := llm.NewScript(llm.Reply(tools(cut)), llm.Reply(tools(proposeCall("toolu_2"))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed || res.Repairs != 0 || res.Turns != 2 {
 			t.Fatalf("End = %q, Repairs = %d, Turns = %d; want proposed, 0, 2 (%+v)", res.End, res.Repairs, res.Turns, res.Failure)
@@ -319,7 +319,7 @@ func TestRun_InvalidJSONIsNotAppendedAndGetsItsOwnBudget(t *testing.T) {
 		script := llm.NewScript(llm.Reply(tools(cut)), llm.Reply(tools(call("toolu_2", "propose_campaign", `{"name":`))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeInvalidJSON || res.Turns != 2 {
 			t.Fatalf("End = %q, Failure = %+v, Turns = %d; want failed invalid_json after 2 turns", res.End, res.Failure, res.Turns)
@@ -337,7 +337,7 @@ func TestRun_InvalidJSONIsNotAppendedAndGetsItsOwnBudget(t *testing.T) {
 		)
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed || res.Repairs != 1 {
 			t.Fatalf("End = %q, Repairs = %d (%+v)", res.End, res.Repairs, res.Failure)
@@ -354,7 +354,7 @@ func TestRun_NudgesOnceWhenClaudeAnswersInText(t *testing.T) {
 		script := llm.NewScript(llm.Reply(text), llm.Reply(tools(proposeCall("toolu_1"))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed || res.Nudges != 1 {
 			t.Fatalf("End = %q, Nudges = %d (%+v)", res.End, res.Nudges, res.Failure)
@@ -374,7 +374,7 @@ func TestRun_NudgesOnceWhenClaudeAnswersInText(t *testing.T) {
 		script := llm.NewScript(llm.Reply(text), llm.Reply(text))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeNoProposal || res.Turns != 2 {
 			t.Fatalf("End = %q, Failure = %+v, Turns = %d", res.End, res.Failure, res.Turns)
@@ -392,7 +392,7 @@ func TestRun_StopReasons(t *testing.T) {
 		script := llm.NewScript(llm.Reply(cutOff), llm.Reply(tools(proposeCall("toolu_1"))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed || res.Turns != 2 {
 			t.Fatalf("End = %q, Turns = %d (%+v)", res.End, res.Turns, res.Failure)
@@ -414,7 +414,7 @@ func TestRun_StopReasons(t *testing.T) {
 		script := llm.NewScript(llm.Reply(cutOff), llm.Reply(tools(proposeCall("toolu_1"))))
 		e := newEnv(t, script, withBudgets(func(b *composer.Budgets) { b.MaxTokens = 20000 }))
 
-		e.run(briefInput(caseBrief))
+		e.run(briefInput(exampleBrief))
 
 		reqs := requests(t, script, 2)
 		if reqs[0].MaxTokens != 20000 || reqs[1].MaxTokens != 32000 {
@@ -427,7 +427,7 @@ func TestRun_StopReasons(t *testing.T) {
 		script := llm.NewScript(llm.Reply(cutOff), llm.Reply(cutOff))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeOutputLimit || res.Turns != 2 {
 			t.Fatalf("End = %q, Failure = %+v, Turns = %d", res.End, res.Failure, res.Turns)
@@ -442,7 +442,7 @@ func TestRun_StopReasons(t *testing.T) {
 		script := llm.NewScript(llm.Reply(refused))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeDeclined {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -465,7 +465,7 @@ func TestRun_StopReasons(t *testing.T) {
 			script := llm.NewScript(llm.Reply(llm.WithStop(llm.TextTurn("x"), stop, "")))
 			e := newEnv(t, script)
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if res.End != composer.EndFailed || failure(res).Code != composer.CodeUnexpectedStop {
 				t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -480,7 +480,7 @@ func TestRun_StopReasons(t *testing.T) {
 		bad := llm.WithStop(llm.TextTurn("x"), llm.StopToolUse, "")
 		e := newEnv(t, llm.NewScript(llm.Reply(bad)))
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeUnexpectedStop {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -491,7 +491,7 @@ func TestRun_StopReasons(t *testing.T) {
 		bad := llm.WithStop(tools(countCall("toolu_1")), llm.StopEndTurn, "")
 		e := newEnv(t, llm.NewScript(llm.Reply(bad)))
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeUnexpectedStop {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -508,7 +508,7 @@ func TestRun_AskMarketerEndsTheRunAndTheAnswerComesAsUserText(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	first := e.run(briefInput(caseBrief))
+	first := e.run(briefInput(exampleBrief))
 
 	if first.End != composer.EndQuestion || first.Question != "Avrupa yakası mı, tüm İstanbul mu?" {
 		t.Fatalf("End = %q, Question = %q (%+v)", first.End, first.Question, first.Failure)
@@ -577,7 +577,7 @@ func TestRun_RefineKeepsThePrefixAndPutsTheDateAfterTheUserMessage(t *testing.T)
 	)
 	e := newEnv(t, script)
 
-	r1 := e.run(briefInput(caseBrief))
+	r1 := e.run(briefInput(exampleBrief))
 	if r1.End != composer.EndProposed {
 		t.Fatalf("run 1: End = %q (%+v)", r1.End, r1.Failure)
 	}
@@ -593,7 +593,7 @@ func TestRun_RefineKeepsThePrefixAndPutsTheDateAfterTheUserMessage(t *testing.T)
 			{Field: "sms_body", Before: "Selam {{first_name}}", After: "Merhaba {{first_name}}"},
 			{Field: "email_subject", Before: "Merhaba", After: `Selam "dostum"`},
 		},
-		Brief: caseBrief, Today: day(2026, time.November, 27), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
+		Brief: exampleBrief, Today: day(2026, time.November, 27), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
 	}
 	r2 := e.run(in2)
 	if r2.End != composer.EndProposed {
@@ -625,7 +625,7 @@ func TestRun_RefineKeepsThePrefixAndPutsTheDateAfterTheUserMessage(t *testing.T)
 	owed[0].Content = "saved as draft v4, 1,284 people"
 	in3 := composer.RunInput{
 		History: history, Owed: owed, Kind: composer.KindMessage, Text: "Yarın için güncelle",
-		Brief: caseBrief, Today: day(2026, time.November, 28), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
+		Brief: exampleBrief, Today: day(2026, time.November, 28), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
 	}
 	r3 := e.run(in3)
 	if r3.End != composer.EndProposed {
@@ -650,7 +650,7 @@ func TestRun_RefineKeepsThePrefixAndPutsTheDateAfterTheUserMessage(t *testing.T)
 	owed[0].Content = "saved as draft v5, 1,284 people"
 	r4 := e.run(composer.RunInput{
 		History: history, Owed: owed, Kind: composer.KindMessage, Text: "Tamam, son hali",
-		Brief: caseBrief, Today: day(2026, time.November, 28), LastToday: day(2026, time.November, 28), CustomerCount: 5000,
+		Brief: exampleBrief, Today: day(2026, time.November, 28), LastToday: day(2026, time.November, 28), CustomerCount: 5000,
 	})
 	if r4.End != composer.EndProposed {
 		t.Fatalf("run 4: End = %q (%+v)", r4.End, r4.Failure)
@@ -675,12 +675,12 @@ func TestRun_RefineKeepsThePrefixAndPutsTheDateAfterTheUserMessage(t *testing.T)
 // and the owed results it had, and can ask again from them.
 func TestRun_AFailedRefineLeavesTheConversationAsItWas(t *testing.T) {
 	first := newEnv(t, llm.NewScript(llm.Reply(tools(proposeCall("toolu_1")))))
-	r1 := first.run(briefInput(caseBrief))
+	r1 := first.run(briefInput(exampleBrief))
 	owed := slices.Clone(r1.Owed)
 	owed[0].Content = "saved as draft v1, 1,284 people"
 	refine := composer.RunInput{
 		History: r1.Appended, Owed: owed, Kind: composer.KindMessage, Text: "Daha kısa yap",
-		Brief: caseBrief, Today: day(2026, time.November, 27), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
+		Brief: exampleBrief, Today: day(2026, time.November, 27), LastToday: day(2026, time.November, 27), CustomerCount: 5000,
 	}
 
 	down := newEnv(t, llm.NewScript(llm.Fail(&llm.APIError{Kind: llm.ErrOverloaded, Status: 529})))
@@ -705,7 +705,7 @@ func TestRun_AFailedRefineLeavesTheConversationAsItWas(t *testing.T) {
 func TestRun_AnAnswerCarriesTheEditsToo(t *testing.T) {
 	script := llm.NewScript(llm.Reply(tools(askCall("toolu_1", "Hangi yaka?"))), llm.Reply(tools(proposeCall("toolu_2"))))
 	e := newEnv(t, script)
-	first := e.run(briefInput(caseBrief))
+	first := e.run(briefInput(exampleBrief))
 	in := follow(first, nil, composer.KindAnswer, "Avrupa")
 	in.Edits = []composer.Edit{{Field: "name", Before: "A", After: "B"}}
 

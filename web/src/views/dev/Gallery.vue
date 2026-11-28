@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The component gallery: every design-system component in each state the approved gallery mock
 // shows, with a Replay button for each motion. A dev-only route (see router.ts); it is how a
-// reviewer of the screens checks a component on its own.
+// developer of the screens checks a component on its own.
 // The production-build check (scripts/check-no-gallery.mjs) looks for this page's data-testid and route path.
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import {
@@ -505,7 +505,7 @@ const sections = [
 
     <!-- CIRCLE -->
     <section id="gal-circle" class="gal-sec" aria-labelledby="h-circle">
-      <header class="gal-sec__head"><p class="dp-eyebrow">DpCircledZero</p><h2 id="h-circle">Circled zero</h2><p>The one number reviewers look for: a loose hand-drawn ring around Duplicates 0, drawn only around a zero and only when the run is over. Any other number is shown in the alarm colour, never circled.</p></header>
+      <header class="gal-sec__head"><p class="dp-eyebrow">DpCircledZero</p><h2 id="h-circle">Circled zero</h2><p>The one number a reader looks for: a loose hand-drawn ring around Duplicates 0, drawn only around a zero and only when the run is over. Any other number is shown in the alarm colour, never circled.</p></header>
       <div class="dp-card gal-demo">
         <div class="gal-bar"><h3>Duplicates</h3><div class="gal-push"><DpButton variant="secondary" size="sm" data-replay="circle" @click="replayCircle"><i class="dp-ico dp-ico--replay dp-ico--sm" aria-hidden="true"></i>Replay</DpButton></div></div>
         <p class="gal-dup"><span class="gal-label">Duplicates, all channels</span><DpCircledZero :value="0" :play="circlePlay" size="xl" /><span class="gal-note">Same message to the same person, ever. Never moves.</span></p>

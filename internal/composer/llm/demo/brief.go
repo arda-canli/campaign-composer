@@ -44,7 +44,7 @@ type interpretation struct {
 	cart        bool // customers who added to the cart
 	notBought   bool // customers who did not buy
 	// behaviourAssumed marks a brief that named neither a cart nor a missing
-	// purchase and no city: the demo then plays the spec's own audience.
+	// purchase and no city: the demo then plays the example audience.
 	behaviourAssumed bool
 	discount         int // a percentage, 0 when the brief gave none
 	lang             language

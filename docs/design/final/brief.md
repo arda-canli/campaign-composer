@@ -3,7 +3,7 @@
 Gate A, round 2. On 2026-11-25 the user chose:
 - **C "Daylight Signal" for the look:** palette, type, light, depth, frosted glass.
 - **A "Work Order" for animation and visualisation:** die-cut chips, split-flap counters, receipt-tape printing, the routing slip, the rubber stamp, ticket conveyors, the circled zero.
-- **The whole app, end to end,** not just a landing page, covering every functional requirement of the case. It must be creative, even revolutionary, in its animations and flows.
+- **The whole app, end to end,** not just a landing page, covering every functional requirement. It must be creative, even revolutionary, in its animations and flows.
 
 Light only (rules U10). No dark theme and no theme toggle.
 
@@ -101,7 +101,7 @@ Reuse every exact string and number in `docs/design/mock-brief.md` (brief, steps
   - Callbacks: 2,067 verified, 0 rejected.
   - crm: 5,000 customers.
 
-Content clearly marked as example data. No Composer branding; the product is "Composer". Copy in plain English; briefs and messages stay Turkish.
+Content clearly marked as example data. No third-party branding; the product is "Composer". Copy in plain English; briefs and messages stay Turkish.
 
 ---
 

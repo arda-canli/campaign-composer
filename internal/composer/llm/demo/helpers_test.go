@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	caseBrief    = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+	exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 	englishBrief = "Remind Ankara customers who added to cart in the last 14 days but didn't buy; only SMS"
 )
 

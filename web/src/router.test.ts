@@ -125,7 +125,7 @@ describe('router and auth guard (row 5)', () => {
     expect(document.title).toBe('Health · Composer')
   })
 
-  // FE2b row 6: the component gallery is a reviewer's tool, so it exists in development only.
+  // FE2b row 6: the component gallery is a developer's tool, so it exists in development only.
   describe('the dev gallery (FE2b row 6)', () => {
     it('is at /app/dev/gallery in development, behind the same sign-in as every app screen', async () => {
       stubFetch(problemResponse(401, { code: 'unauthenticated' }))

@@ -98,7 +98,7 @@ func TestUpdateConsents(t *testing.T) {
 		if got := checkConsents(t, postTo, "sms", crmtest.ID("ayse")); len(got) != 0 {
 			t.Errorf("ayse still consents to sms: %v", got)
 		}
-		export := expect(t, post(t, srv, "/v1/audience/export", contract.ExportRequest{Rule: caseRule(), Channel: "sms", Limit: 10}), http.StatusOK)
+		export := expect(t, post(t, srv, "/v1/audience/export", contract.ExportRequest{Rule: exampleRule(), Channel: "sms", Limit: 10}), http.StatusOK)
 		if diff := cmp.Diff(idsOf("bora", "ece", "ilker"), idsFromRecipients(decode[contract.ExportPage](t, export))); diff != "" {
 			t.Errorf("export after the withdrawal (-want +got):\n%s", diff)
 		}

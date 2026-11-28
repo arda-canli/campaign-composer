@@ -1,6 +1,6 @@
 /**
  * The three example briefs of the first-run empty state, the same three as the approved mock.
- * They are Turkish on purpose: the spec's own example is, and the product writes in the
+ * They are Turkish on purpose: the example is, and the product writes in the
  * marketer's language (B3) while the interface stays English.
  */
 export const EXAMPLE_BRIEFS: readonly string[] = [

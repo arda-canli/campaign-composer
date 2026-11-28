@@ -56,7 +56,7 @@ Each component renders **the gallery's markup and classes exactly**, so `system.
 
 - `/app/dev/gallery`, registered **only when `import.meta.env.DEV`**. The production build has no route and no chunk for it; verify with a build-output check in a test or script.
 - It shows every component in each state the gallery mock shows, with Replay buttons for motion.
-- It's how a reviewer of FE3+ checks a component in isolation.
+- It's how a developer of FE3+ checks a component in isolation.
 
 ### Go ↔ browser SMS counter parity (C1)
 
