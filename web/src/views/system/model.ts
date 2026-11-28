@@ -3,6 +3,7 @@
 // the API could not.
 import type { AppInfo, Environment, PacerState, ServiceStatus, SystemStatus } from '@/api'
 import type { NodeId } from './edges'
+import { m } from './messages'
 
 export interface Pill {
   /** The word before the value: "health", "mode". Empty for a pill that is only a value. */
@@ -36,16 +37,17 @@ export interface Station {
   links: string
 }
 
-const NOT_REPORTED = 'not reported'
+const notReported = () => m().station.notReported
 
 const healthPill = (svc: ServiceStatus | undefined): Pill => {
-  if (!svc) return { prefix: 'health', value: NOT_REPORTED, cls: '' }
-  return svc.status === 'up' ? { prefix: 'health', value: 'up', cls: 'dp-health--up' } : { prefix: 'health', value: 'down', cls: 'dp-health--down' }
+  const t = m().station
+  if (!svc) return { prefix: t.health, value: notReported(), cls: '' }
+  return svc.status === 'up' ? { prefix: t.health, value: t.up, cls: 'dp-health--up' } : { prefix: t.health, value: t.down, cls: 'dp-health--down' }
 }
 
-const modePill = (mode: string): Pill => ({ prefix: 'mode', value: mode, cls: mode === 'prod' ? 'dp-health--prod' : mode === 'mock' ? 'dp-health--mock' : '' })
+const modePill = (mode: string): Pill => ({ prefix: m().station.mode, value: mode, cls: mode === 'prod' ? 'dp-health--prod' : mode === 'mock' ? 'dp-health--mock' : '' })
 
-const latency = (svc: ServiceStatus): Fact => ({ label: 'latency', text: `${svc.latency_ms} ms` })
+const latency = (svc: ServiceStatus): Fact => ({ label: m().station.latency, text: `${svc.latency_ms} ms` })
 
 const rate = (n: number): Pick<Fact, 'flap' | 'text' | 'suffix'> => (Number.isInteger(n) ? { flap: n, suffix: '/s' } : { text: `${n}/s` })
 
@@ -53,12 +55,12 @@ function sendFacts(svc: ServiceStatus | undefined, pacer: PacerState | undefined
   const facts: Fact[] = svc ? [latency(svc)] : []
   if (!pacerKnown || !pacer) {
     // The pacer's rows could not be read: say so rather than leave a gap that looks like zero.
-    facts.push({ label: 'target rate', text: NOT_REPORTED })
+    facts.push({ label: m().station.targetRate, text: notReported() })
     return facts
   }
-  facts.push({ label: 'target rate', ...rate(pacer.target_per_sec) })
-  if (cap !== undefined) facts.push({ label: 'cap', text: `${cap}/s` })
-  facts.push({ label: 'booked ahead', text: `${pacer.reserved_ahead_ms} ms` })
+  facts.push({ label: m().station.targetRate, ...rate(pacer.target_per_sec) })
+  if (cap !== undefined) facts.push({ label: m().station.cap, text: `${cap}/s` })
+  facts.push({ label: m().station.bookedAhead, text: `${pacer.reserved_ahead_ms} ms` })
   return facts
 }
 
@@ -76,15 +78,15 @@ export function buildStations(app: AppInfo | null, status: SystemStatus): Statio
 
   const pgFacts: Fact[] = pg ? [latency(pg)] : []
   if (queues) {
-    pgFacts.push({ label: 'jobs available', flap: queues.reduce((n, q) => n + q.available, 0) })
-    pgFacts.push({ label: 'jobs retrying', flap: queues.reduce((n, q) => n + q.retryable, 0) })
+    pgFacts.push({ label: m().station.jobsAvailable, flap: queues.reduce((n, q) => n + q.available, 0) })
+    pgFacts.push({ label: m().station.jobsRetrying, flap: queues.reduce((n, q) => n + q.retryable, 0) })
   }
 
   const providerRole = (service: ServiceStatus | undefined, provider: 'Twilio' | 'Resend'): { role: string; active: boolean | null } => {
-    if (!service) return { role: NOT_REPORTED, active: null }
-    if (service.mode !== 'prod') return { role: 'not used: mock mode', active: false }
-    const allow = provider === 'Resend' && app?.environment === 'uat' ? ' Allowlisted inbox only.' : ''
-    return { role: `Called in prod mode.${allow}`, active: true }
+    if (!service) return { role: notReported(), active: null }
+    if (service.mode !== 'prod') return { role: m().station.notUsed, active: false }
+    const allow = provider === 'Resend' && app?.environment === 'uat' ? m().station.allowlisted : ''
+    return { role: `${m().station.calledInProd}${allow}`, active: true }
   }
   const twilio = providerRole(sms, 'Twilio')
   const resend = providerRole(email, 'Resend')
@@ -94,13 +96,13 @@ export function buildStations(app: AppInfo | null, status: SystemStatus): Statio
     id: 'claude',
     title: 'Claude',
     external: false,
-    pills: app ? [modePill(app.llm.mode)] : [{ prefix: 'mode', value: NOT_REPORTED, cls: '' }],
-    role: !app ? 'The LLM mode was not reported.' : real ? `Messages API · ${app.llm.model}, the only call that leaves the machine.` : 'Demo LLM (scripted); nothing leaves the machine',
+    pills: app ? [modePill(app.llm.mode)] : [{ prefix: m().station.mode, value: notReported(), cls: '' }],
+    role: !app ? m().station.llmUnknown : real ? m().station.llmReal(app.llm.model) : m().station.llmDemo,
     facts: [],
     pausedUntil: null,
     active: null,
     llm: app ? (real ? 'real' : 'mock') : null,
-    links: 'Called by api only. Never touches data directly: it asks for tools, api runs them.',
+    links: m().station.claudeLinks,
   }
 
   const station = (s: Partial<Station> & Pick<Station, 'id' | 'title' | 'role'>): Station => ({
@@ -118,61 +120,61 @@ export function buildStations(app: AppInfo | null, status: SystemStatus): Statio
     station({
       id: 'web',
       title: 'web',
-      pills: [{ prefix: '', value: "you're here", cls: 'dp-health--up' }],
-      role: 'Vue 3 app, served by nginx. Live status arrives over SSE.',
-      facts: app ? [{ label: 'version', text: app.version }] : [],
-      links: 'Talks to api only; receives live updates over SSE.',
+      pills: [{ prefix: '', value: m().station.youreHere, cls: 'dp-health--up' }],
+      role: m().station.webRole,
+      facts: app ? [{ label: m().station.version, text: app.version }] : [],
+      links: m().station.webLinks,
     }),
     station({
       id: 'api',
       title: 'api',
       pills: [healthPill(api)],
-      role: "Campaigns, Claude's tool loop, approval, and the door for delivery reports.",
-      facts: [{ label: 'mode', text: api?.mode || app?.environment || NOT_REPORTED }],
-      links: "Calls Claude (Messages API, tool use), crm (count, sample, find) and postgres (message rows and their jobs in one transaction). Receives HMAC-signed delivery reports from both services.",
+      role: m().station.apiRole,
+      facts: [{ label: m().station.mode, text: api?.mode || app?.environment || notReported() }],
+      links: m().station.apiLinks,
     }),
     claude,
     station({
       id: 'crm',
       title: 'crm',
       pills: [healthPill(crm)],
-      role: 'Customers, events and consent, in its own database. Called like an outside system.',
-      facts: crm ? [{ label: 'mode', text: crm.mode || 'mock' }, latency(crm)] : [],
-      links: 'Called by api (audience tools) and worker (consent right before sending).',
+      role: m().station.crmRole,
+      facts: crm ? [{ label: m().station.mode, text: crm.mode || 'mock' }, latency(crm)] : [],
+      links: m().station.crmLinks,
     }),
     station({
       id: 'postgres',
       title: 'postgres',
       pills: [healthPill(pg)],
-      role: 'Three databases, one per owner: campaign (with the River queue), crm, messaging.',
+      role: m().station.pgRole,
       facts: pgFacts,
-      links: 'api writes message rows and jobs together; worker claims jobs from River.',
+      links: m().station.pgLinks,
     }),
     station({
       id: 'worker',
       title: 'worker',
       pills: [healthPill(worker)],
-      role: 'Paces each channel, re-checks consent, retries with backoff, pauses a channel on 429.',
+      role: m().station.workerRole,
       facts: worker ? [latency(worker)] : [],
-      links: 'Claims jobs from postgres, asks crm about consent, sends to sms-service and email-service with a bearer token and an Idempotency-Key.',
+      links: m().station.workerLinks,
     }),
     station({
       id: 'sms',
       title: 'sms-service',
       pills: [healthPill(sms), ...(sms?.mode ? [modePill(sms.mode)] : [])],
-      role: sms?.mode === 'prod' ? 'Sends through Twilio and verifies its signed webhooks. Same contract as mock.' : 'Imitates Twilio: latency, 5xx, 429 with Retry-After, delivery reports.',
+      role: sms?.mode === 'prod' ? m().station.smsRoleProd : m().station.smsRoleMock,
       facts: sendFacts(sms, pacer('sms'), status.pacer !== null, app?.pacing.sms_per_sec),
       pausedUntil: pacer('sms')?.paused ? (pacer('sms')?.paused_until ?? null) : null,
-      links: 'Called by worker. Sends signed delivery reports to api. In prod mode it calls Twilio.',
+      links: m().station.smsLinks,
     }),
     station({
       id: 'email',
       title: 'email-service',
       pills: [healthPill(email), ...(email?.mode ? [modePill(email.mode)] : [])],
-      role: email?.mode === 'prod' ? 'Sends through Resend. Polls status and forwards it as signed callbacks.' : 'Imitates Resend: latency, 5xx, 429, bounces, a real Idempotency-Key.',
+      role: email?.mode === 'prod' ? m().station.emailRoleProd : m().station.emailRoleMock,
       facts: sendFacts(email, pacer('email'), status.pacer !== null, app?.pacing.email_per_sec),
       pausedUntil: pacer('email')?.paused ? (pacer('email')?.paused_until ?? null) : null,
-      links: 'Called by worker. Sends signed delivery reports to api. In prod mode it calls Resend.',
+      links: m().station.emailLinks,
     }),
     station({ id: 'twilio', title: 'Twilio', external: true, role: twilio.role, active: twilio.active }),
     station({ id: 'resend', title: 'Resend', external: true, role: resend.role, active: resend.active }),
@@ -225,52 +227,43 @@ export interface EnvironmentRow {
 }
 
 /** What each environment means. The page shows it; it cannot switch between them: the environment is fixed when the stack starts. */
-export const ENVIRONMENTS: readonly EnvironmentRow[] = [
-  {
-    key: 'demo',
-    label: 'DEMO',
-    start: 'docker compose up',
-    sms: { mode: 'mock', provider: 'Twilio' },
-    email: { mode: 'mock', provider: 'Resend' },
-    who: 'Nobody. Only Claude is called, or nothing at all with the mock LLM.',
-  },
-  {
-    key: 'uat',
-    label: 'UAT',
-    start: 'the UAT compose file (not in this build yet)',
-    sms: { mode: 'mock', provider: 'Twilio' },
-    email: { mode: 'prod', provider: 'Resend' },
-    who: 'Only allowlisted inboxes. Without a domain, Resend delivers to the account owner alone.',
-  },
-  {
-    key: 'prod',
-    label: 'prod',
-    start: 'not set up',
-    sms: { mode: 'prod', provider: 'Twilio' },
-    email: { mode: 'prod', provider: 'Resend' },
-    who: 'Consenting customers. Needs a sending domain and a registered SMS sender ID; not built for the project.',
-  },
-]
+export function environments(): readonly EnvironmentRow[] {
+  const t = m().envs
+  return [
+    {
+      key: 'demo',
+      label: 'DEMO',
+      start: t.demo.start,
+      sms: { mode: 'mock', provider: 'Twilio' },
+      email: { mode: 'mock', provider: 'Resend' },
+      who: t.demo.who,
+    },
+    {
+      key: 'uat',
+      label: 'UAT',
+      start: t.uat.start,
+      sms: { mode: 'mock', provider: 'Twilio' },
+      email: { mode: 'prod', provider: 'Resend' },
+      who: t.uat.who,
+    },
+    {
+      key: 'prod',
+      label: 'prod',
+      start: t.prod.start,
+      sms: { mode: 'prod', provider: 'Twilio' },
+      email: { mode: 'prod', provider: 'Resend' },
+      who: t.prod.who,
+    },
+  ]
+}
 
-export const ENV_COPY: Record<Environment, { badge: string; note: string; title: string; text: string }> = {
-  demo: {
-    badge: 'DEMO',
-    note: 'providers mocked · nothing reaches a real person',
-    title: 'Everything mocked. Nothing reaches a person.',
-    text: 'Both services run in mock mode. They log each send, answer the way Twilio and Resend would (latency, 5xx, 429 with Retry-After) and report delivery back with signed callbacks. Seed contacts use example.com and fake numbers.',
-  },
-  uat: {
-    badge: 'UAT',
-    note: 'real email to the allowlisted inbox · SMS mocked',
-    title: 'Real email, to one allowlisted inbox.',
-    text: "email-service switches to prod and sends through Resend. With no domain, Resend only delivers to the account owner, and the service itself refuses any recipient that isn't on its allowlist. SMS stays mock. The app does not change: same contract, same retries, same keys.",
-  },
+export function envCopy(env: Environment): { badge: string; note: string; title: string; text: string } {
+  const t = m().envs
+  return env === 'uat' ? { badge: 'UAT', ...t.uatCopy } : { badge: 'DEMO', ...t.demoCopy }
 }
 
 export function llmSentence(app: AppInfo): string {
-  return app.llm.mode === 'anthropic'
-    ? 'Claude drafts the proposals through the Messages API: only the calls to Claude leave the machine.'
-    : 'The mock LLM drafts the proposals (D-010), so no call leaves the machine; validation, sending and tracking are unchanged.'
+  return app.llm.mode === 'anthropic' ? m().envs.llmReal : m().envs.llmDemo
 }
 
 const EXPECTED: Record<Environment, { 'sms-service': string; 'email-service': string }> = {
@@ -283,12 +276,12 @@ const EXPECTED: Record<Environment, { 'sms-service': string; 'email-service': st
  * service is the one mistake that could reach a person (F6), so the page says it out loud.
  */
 export function modeMismatches(env: Environment, services: readonly ServiceStatus[]): string[] {
-  const label = env === 'uat' ? 'UAT' : 'demo'
+  const label = env === 'uat' ? 'UAT' : m().envs.demoName
   const out: string[] = []
   for (const name of ['sms-service', 'email-service'] as const) {
     const svc = services.find((s) => s.name === name)
     const expected = EXPECTED[env][name]
-    if (svc && svc.mode && svc.mode !== expected) out.push(`${name} is in ${svc.mode} mode, but a ${label} stack runs it in ${expected} mode. Check before you send anything.`)
+    if (svc && svc.mode && svc.mode !== expected) out.push(m().envs.mismatch(name, svc.mode, label, expected))
   }
   return out
 }
