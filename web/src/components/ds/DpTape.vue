@@ -43,6 +43,8 @@ const props = withDefaults(
     cols?: number
     /** Replay: print once when mounted. */
     autoplay?: boolean
+    /** Show a known variable's value, marked, instead of its token (the landing: the copy as a person gets it). */
+    names?: boolean
   }>(),
   { mode: 'stream', final: false, cols: 30 },
 )
@@ -127,7 +129,7 @@ defineExpose({ play })
       <div ref="paper" class="dp-receipt__paper" :lang="lang" :aria-busy="printing ? 'true' : undefined">
         <span v-if="head" class="dp-receipt__row dp-receipt__head" :lang="locale()">{{ head }}</span>
         <span v-if="label" class="dp-receipt__row dp-receipt__lab" :lang="locale()">{{ label }}</span>
-        <span v-for="(row, i) in rows" :key="i" class="dp-receipt__row"><RenderedText :template="row" :vars="vars" tokens /></span>
+        <span v-for="(row, i) in rows" :key="i" class="dp-receipt__row"><RenderedText :template="row" :vars="vars" :tokens="!names" :marked="names" /></span>
         <span v-if="cut" class="dp-receipt__row dp-receipt__cut" aria-hidden="true" :lang="locale()">{{ m().tape.cut }}</span>
       </div>
       <!-- The paper a repair tore off: a copy of what was printed, with its cut line, falling away over the new one. -->
@@ -135,7 +137,7 @@ defineExpose({ play })
         <div class="dp-receipt__paper" :lang="lang">
           <span v-if="head" class="dp-receipt__row dp-receipt__head" :lang="locale()">{{ head }}</span>
           <span v-if="label" class="dp-receipt__row dp-receipt__lab" :lang="locale()">{{ label }}</span>
-          <span v-for="(row, i) in scrapRows" :key="i" class="dp-receipt__row"><RenderedText :template="row" :vars="vars" tokens /></span>
+          <span v-for="(row, i) in scrapRows" :key="i" class="dp-receipt__row"><RenderedText :template="row" :vars="vars" :tokens="!names" :marked="names" /></span>
           <span class="dp-receipt__row dp-receipt__cut" :lang="locale()">{{ m().tape.cut }}</span>
         </div>
       </div>

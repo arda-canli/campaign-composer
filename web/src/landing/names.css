@@ -1,0 +1,15 @@
+/* LN1: the one word that changes per recipient, marked on the landing's tapes (the mock's .nm-live):
+   semibold ink over a soft signal band. Weight and band together, so colour is never the only cue. */
+.dp-receipt .dp-name {
+  font-weight: 600;
+  color: var(--dp-ink);
+  background: linear-gradient(transparent 62%, rgba(242, 90, 29, 0.22) 62%);
+  padding: 0 1px;
+}
+
+.lp-names-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--dp-ink-3);
+}

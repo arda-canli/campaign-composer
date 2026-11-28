@@ -5,7 +5,7 @@
 // person's side of the sign-off moves smoothly, the system's moves mechanically. While it happens
 // the audience is ringed on the stage, and flashes when the stamp lands; this reports both.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { DpSignature, DpStamp, DpVar } from '@/components/ds'
+import { DpSignature, DpStamp } from '@/components/ds'
 import { ease } from '@/motion/ease'
 import { format } from '@/motion'
 import { EXAMPLE } from './example'
@@ -108,7 +108,7 @@ const log = computed(() =>
           <div class="dp-signoff__row"><dt>{{ m().sign.audience }}</dt><dd>{{ m().sign.people(n(a.people)) }}<small>{{ m().sign.ruleChecked }}</small></dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
           <div class="dp-signoff__row"><dt>{{ m().sign.sms }}</dt><dd>{{ m().sign.recipients(n(a.sms)) }} · {{ c.smsChars }} / 160<small>{{ m().sign.worst(c.smsWorst, c.longestName, c.smsParts) }}</small></dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
           <div class="dp-signoff__row"><dt>{{ m().sign.email }}</dt><dd>{{ m().sign.recipients(n(a.email)) }} · {{ m().sign.subjectLine(c.subjectChars) }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
-          <div class="dp-signoff__row"><dt>{{ m().sign.variables }}</dt><dd><DpVar name="first_name" />{{ m().sign.only }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
+          <div class="dp-signoff__row"><dt>{{ m().sign.variables }}</dt><dd>{{ m().sign.only }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
           <div class="dp-signoff__row"><dt>{{ m().sign.consent }}</dt><dd>{{ m().sign.consentBody }}</dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
           <div class="dp-signoff__row"><dt>{{ m().sign.pacing }}</dt><dd>{{ m().sign.pacingSms(n(a.sms), EXAMPLE.rate, seconds(a.sms)) }}<small>{{ m().sign.pacingEmail(n(a.email), EXAMPLE.rate, seconds(a.email)) }}</small></dd><span class="dp-check" role="img" :aria-label="m().sign.checked"></span></div>
         </dl>
