@@ -214,7 +214,7 @@ Kaynak: `claude-api` skill'i, model tablosu 2026-10-06'da önbelleğe alınmış
 
 - **2026-11-28 — Bir okuyucu simülasyonu ve gereksinim denetimi; ek özellikler B1, B3 ve B4 onaylandı, B2 atlandı; iş odaklı bir arayüz yeniden tasarımı başladı.**
   - **Gereksinim denetimi** (Sonnet, statik, yüzeysel: 6 araç çağrısı): tüm çekirdek gereksinimler karşılanıyor. Engelleyici maddeler: git remote yok (DL1); `ai-sessions/` yok (DL6); demo verisi sıfırlanmamış; README ek özellikler hakkında hiçbir şey söylemiyor.
-  - **Temiz bir klondan, `.env` olmadan dağıtım testi** (Sonnet, yalnızca README ve compose, proje `reviewer-sim`):
+  - **Temiz bir klondan, `.env` olmadan dağıtım testi** (Sonnet, yalnızca README ve compose, ayrı bir compose projesiyle):
     - Soğuk build OOM olmadan 2dk16sn sürdü ve yığın 25 sn sonra tamamen sağlıklıydı.
     - Örnek brief API üzerinden tamamlandı durumuna kadar ilerledi: 1.148 kitle, 0 mükerrer, en yoğun saniye 95.
     - Yeniden başlatmada seed idempotent kaldı.
@@ -389,7 +389,7 @@ Kaynak: `claude-api` skill'i, model tablosu 2026-10-06'da önbelleğe alınmış
     - ardından kullanıcının kararı, bir uygulayıcı ve tam matrisin yeniden çalıştırılması.
 
 - **2026-11-27 — Kullanıcının yanıtları: UAT atlandı (D-021); oturum dışa aktarımları `/export` ile; T12a çalışıyor.**
-  - **UAT:** "Skip UAT, document it". D-021 olarak kaydedildi; README'deki "Not done" planı içeriyor. T11 düşürüldü.
+  - **UAT:** "Skip UAT, document it". D-021 olarak kaydedildi; README'deki "Henüz yapılmayanlar" planı içeriyor. T11 düşürüldü.
   - **ai-sessions (DL6):** kullanıcı sonunda `/export`'u (bu oturum ve diğerleri) `ai-sessions/` içine çalıştırıyor. Orkestratör anahtarları, e-postaları ve telefonları tarayıp temizliyor ve commit'ten önce değişiklikleri gösteriyor.
   - **T12a** makineyi tek başına kullanıyor. Ana makinenin taban yükü: Docker VM ~%96 CPU'da (diğer projenin container'ları + test Postgres'i) ve macOS StorageManagement ~%80'de. Bu her çalıştırma için kaydediliyor.
 
@@ -822,7 +822,7 @@ Kaynak: `claude-api` skill'i, model tablosu 2026-10-06'da önbelleğe alınmış
   - **Hâlâ yapılacak:** kampanya HTTP API'si (T6b), composer (T9a/T9b), canlı hub ve callback'lerin `cmd/app`'te mount edilmesi, Vue frontend'i, walking skeleton (T10), UAT (T11), yük testleri (T12). T12 dışındakilerin hepsi Gate A/B yanıtlarını bekliyor.
 
 - **2026-11-27 — README taslağı yazıldı; T8c (kayıp callback reconciler'ı) başladı.**
-  - `README.md` çalıştırma, test, mimari, bir gereksinim → mekanizma → kanıt tablosu, yapay zekâ çıktısının nasıl doğrulandığı ve "Not done yet" bölümlerini kapsıyor. Yalnızca bugün doğru olanı söylüyor ve her parça geldikçe güncelleniyor (DL4).
+  - `README.md` çalıştırma, test, mimari, bir gereksinim → mekanizma → kanıt tablosu, yapay zekâ çıktısının nasıl doğrulandığı ve "Henüz yapılmayanlar" bölümlerini kapsıyor. Yalnızca bugün doğru olanı söylüyor ve her parça geldikçe güncelleniyor (DL4).
   - **T8c:** yalnızca lider üzerinde çalışan periyodik bir job, `accepted` durumunda takılı kalan mesajlar için sağlayıcıyı yokluyor ve yanıtı `reconcile:<id>:<status>` sentetik olay kimlikleriyle tam olarak bir kez uyguluyor. Bu olmadan kaybolan tek bir callback, bir kampanyayı sonsuza dek `sending` durumunda tutar.
 
 - **2026-11-27 — T8b birleştirildi (canlı durum hub'ı + SSE).** Birleştirilmiş ağaçta tam paket (`-race`, `goleak`) ve lint yeşildi.
