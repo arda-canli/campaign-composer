@@ -184,6 +184,30 @@ Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against 
 
 ## Log
 
+- **2026-11-28 — A reviewer simulation and a requirements audit; extras B1, B3 and B4 approved, B2 skipped; a business-first UI redesign started.**
+  - **Requirements audit** (Sonnet, static, shallow: 6 tool calls): every core requirement met. Blocking items: no git remote (DL1); no `ai-sessions/` (DL6); demo data not reset; README silent on the extra items.
+  - **Deploy test from a fresh clone, no `.env`** (Sonnet, README and compose only, project `reviewer-sim`):
+    - The cold build took 2m16s with no OOM, and the stack was all healthy 25 s later.
+    - The example brief ran through the API to completed: 1,148 audience, 0 duplicates, busiest second 95.
+    - A restart kept the seed idempotent.
+    - Findings:
+      1. the test DB port 55432 is hard-coded (it collided with ours, so `make test` from the clone was not run)
+      2. `make test-unit` exits 2 without a DB
+      3. the README doesn't list what `make test` needs on the host
+      4. `localhost:3000/metrics` returns the SPA with 200
+      5. there is no API or UI walkthrough
+  - **Process note:** the demo stack had to be stopped for the deploy test (fixed project name, port and subnet). Its volume was kept and the stack restarted afterwards.
+  - **The user, Gate B on the extras:**
+    - B1 "schedule at approve" (fresh audience and consent at send time)
+    - B3 "copy per recipient language" (tr + en, fallback to the primary)
+    - B2 skipped
+    - B4 CI goes with T19
+  - **Running:**
+    - T19: the five fixes + `.github/workflows/ci.yml`
+    - UX2 (Opus): business-first UI research + new app mocks (Gate A), landing page excluded
+    - the advisor's review of the B1/B3 design draft
+  - **After the fixes:** a second deploy test from a fresh clone.
+
 - **2026-11-28 — FE3a merged (sign-in); a real campaign through the stack with Claude Haiku 5.5.**
   - **FE3a:**
     - `safeNext` (no open redirect; 28 cases plus browser checks)

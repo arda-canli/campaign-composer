@@ -491,3 +491,67 @@ Logging uses `log/slog` (JSON), and config is read from environment variables by
   - the sender window ≤ the derived bound
   - the guard counters > 0 when stalls happen
   - R5's provider window ≤ 100 with 0 failed messages
+
+## D-023: Scheduled sending (extra B1) (2026-11-28)
+
+**Context.** The case lists scheduled sending as an optional extra. The core flow is done, so the user asked for the cheap extras.
+
+**Options.**
+1. Schedule at approve: build the audience at send time.
+2. Build the audience at approval and hold the sends until the time.
+3. Skip.
+
+**Decision (user).** Option 1. Option 2 would send to a stale audience with stale consent, which goes against A2's intent. The detailed design was amended after the advisor's review.
+- **New status `scheduled`.** Migration 00009 adds `send_at` and `schedule_id`.
+- **Scheduling.** Approve takes an optional `send_at`, from 60 s (a configurable minimum) to 30 days ahead. It runs today's checks as an estimate, then moves draft → scheduled with a fresh `schedule_id`, clears the compose lease, and inserts the materialise jobs with `ScheduledAt` and the `ScheduleID`.
+- **The `ScheduleID`** is carried on every page's args. It stops a re-schedule from being swallowed by River's unique-by-args. A send-now campaign has no `ScheduleID`.
+- **Promotion** happens in the materialise worker's first page, under the row lock:
+  - It requires `scheduled`, the same `schedule_id` and an unchanged version.
+  - It counts the audience again, and only an empty audience stops it. The copy can't change while scheduled, and the per-recipient render guard already covers new long names.
+  - Then scheduled → approving.
+  - Other channels' jobs continue only on `approving` with the same id. Everything else is a stale job: cancelled and counted.
+- **A schedule that can't start** (an empty audience, or the CRM down through every attempt) goes back to `draft` with a reason, not to the terminal `failed`. The marketer keeps the work and can re-schedule.
+- **Unschedule** is its own guarded UPDATE (`status='scheduled' AND version=$v`). It clears `send_at`, `schedule_id` and the approval, and the stale jobs cancel themselves when they fire.
+
+**Why.**
+- The audience and consent are judged when the message goes out.
+- Cancel vs promotion is decided by one row lock and one version.
+- Nothing a scheduled campaign holds can be lost to a CRM blip at send time.
+
+**Consequences.**
+- A campaign starts up to about 6 s after `send_at` (River's scheduler runs every 5 s), or later if the worker is down at that moment.
+- Scheduled jobs show in queue depth until they fire; they are labelled.
+- The count at scheduling is an estimate, refreshed at send time.
+
+## D-024: Copy in each recipient's language (extra B3) (2026-11-28)
+
+**Context.** The CRM already gives every customer a `language` (tr/en), and materialise already stores it on each message. Until now Claude wrote one copy, in the brief's language.
+
+**Options.**
+1. Copy per recipient language.
+2. Keep one copy and claim the extra as partial.
+
+**Decision (user).** Option 1, amended after the advisor's review.
+- **The CRM count** gains `languages: [{language, total, sms, email}]`, counting only consented customers per channel. It appears in the count tool's result and the stored audience.
+- **`propose_campaign` gains four flat fields** (flat because the stream scanner and the strict grammar both favour top-level fields):
+  - `alt_language`, right after `language`: `""`, `tr` or `en`
+  - `alt_sms_body`, `alt_email_subject` and `alt_email_body`, after `email_body`
+  - They are empty when unused.
+- **Validation:**
+  - The alternate copy is checked like the primary (copy-mismatch, C1, C2).
+  - An audience with consented customers on an enabled channel whose language isn't the primary one, and no alternate for that language → issue `missing_language_copy`, sent back to Claude in the repair loop.
+  - At PATCH and approve it is a warning only. The marketer may clear the alternate, and everyone then gets the primary copy.
+- **Storage.** Migration 00010 adds `campaigns.language` (nullable, meaning unknown for older rows) and `alt_copy` jsonb.
+- **Selection.** One pure function, `CopyFor(campaign, messageLanguage, channel)`, picks the whole channel copy (never a mix of fields). It is used by both the materialise render guard and the sender. `EnabledChannels` stays primary-only.
+- **The report** shows counts by channel, language and state.
+- **The grammar limit.** The live strict-grammar probe is a merge gate for the composer change, and the cassette and eval are re-run on Haiku 5.5.
+
+**Why.** It uses data that already exists, keeps every message whole and limit-checked, and AI1's repair loop makes Claude cover every language the audience contains.
+
+**Consequences.**
+- The tool and prompt change resets stored conversations (the D-015 fingerprint).
+- C1 uses audience-wide longest names for both languages, which is conservative.
+
+## D-025: Extra B2 (A/B variants) not built (2026-11-28)
+
+**Decision (user).** Skip. The mock provider has no opens or clicks, so a variant split could report delivery only. It is listed in the README under "Not done".
