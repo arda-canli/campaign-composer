@@ -81,6 +81,11 @@ func TestAgainstTheRealCRM_Audience(t *testing.T) {
 		if err != nil || len(sample) != 4 {
 			t.Fatalf("Sample = %d customers, %v; want 4", len(sample), err)
 		}
+		for _, cust := range sample {
+			if cust.Language != "tr" && cust.Language != "en" {
+				t.Errorf("sample customer %s has language %q, want tr or en", cust.FirstName, cust.Language)
+			}
+		}
 		found, err := c.FindCustomers(t.Context(), "ayse@example.com", 1)
 		if err != nil || len(found) != 1 || found[0].FirstName != "Ayşe" {
 			t.Fatalf("FindCustomers = %+v, %v", found, err)

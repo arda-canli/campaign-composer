@@ -285,7 +285,7 @@ func customers(in []store.SampleCustomer) []contract.Customer {
 	for _, c := range in {
 		out = append(out, contract.Customer{
 			ID: c.ID, FirstName: c.FirstName, LastInitial: c.LastInitial, City: c.City, District: c.District,
-			Email: c.Email, Phone: c.Phone, SMSConsent: c.SMSConsent, EmailConsent: c.EmailConsent,
+			Email: c.Email, Phone: c.Phone, SMSConsent: c.SMSConsent, EmailConsent: c.EmailConsent, Language: c.Language,
 			LastCartAdd: utc(c.LastCartAdd), LastPurchase: utc(c.LastPurchase),
 		})
 	}

@@ -260,3 +260,77 @@ func TestRunStats_SplitsEachChannelByLanguage(t *testing.T) {
 		t.Errorf("sms languages (-want +got):\n%s", diff)
 	}
 }
+
+// D-024: the sample's preview is rendered with the copy each person would be
+// sent, and says which language's copy that is.
+func TestSample_PreviewsTheCopyOfEachPersonsLanguage(t *testing.T) {
+	people := []crmclient.Customer{
+		{FirstName: "Ayşe", City: "İstanbul", SMSConsent: true, EmailConsent: true, Language: "tr"},
+		{FirstName: "Bob", City: "İstanbul", SMSConsent: true, EmailConsent: true, Language: "en"},
+		{FirstName: "Chris", City: "İstanbul", SMSConsent: true, EmailConsent: true},
+	}
+	type rendered = map[string]struct {
+		CopyLanguage *string `json:"copy_language"`
+		SMSBody      *string `json:"sms_body"`
+		EmailSubject *string `json:"email_subject"`
+		EmailBody    *string `json:"email_body"`
+	}
+	type sampled struct {
+		Customers []struct {
+			Language *string  `json:"language"`
+			Rendered rendered `json:"rendered"`
+		} `json:"customers"`
+	}
+	for _, tc := range []struct {
+		name string
+		alt  *domain.AltCopy
+		// wantSMS and wantSubject per person: Ayşe, Bob, Chris.
+		wantSMS, wantSubject, wantSMSLang, wantEmailLang [3]string
+	}{
+		{
+			name: "full alternate", alt: &domain.AltCopy{Language: "en", SMSBody: enSMS, EmailSubject: enSubject, EmailBody: enBody},
+			wantSMS:       [3]string{"Merhaba Ayşe, sepetin seni bekliyor! %30 indirim.", "Hi Bob, your cart is waiting: 30% off!", "Merhaba Chris, sepetin seni bekliyor! %30 indirim."},
+			wantSubject:   [3]string{"Sepetindeki ürünler seni bekliyor, Ayşe", "Bob, 30% off your cart", "Sepetindeki ürünler seni bekliyor, Chris"},
+			wantSMSLang:   [3]string{"tr", "en", "tr"},
+			wantEmailLang: [3]string{"tr", "en", "tr"},
+		},
+		{
+			name: "alternate without email: the whole primary email", alt: &domain.AltCopy{Language: "en", SMSBody: enSMS},
+			wantSMS:       [3]string{"Merhaba Ayşe, sepetin seni bekliyor! %30 indirim.", "Hi Bob, your cart is waiting: 30% off!", "Merhaba Chris, sepetin seni bekliyor! %30 indirim."},
+			wantSubject:   [3]string{"Sepetindeki ürünler seni bekliyor, Ayşe", "Sepetindeki ürünler seni bekliyor, Bob", "Sepetindeki ürünler seni bekliyor, Chris"},
+			wantSMSLang:   [3]string{"tr", "en", "tr"},
+			wantEmailLang: [3]string{"tr", "tr", "tr"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, withSampler(samplerOf(people...)))
+			// Seeded in the store: an alternate without the email channel is one the
+			// API refuses to save while email is on, but the preview must still be
+			// right for a campaign that holds one.
+			r := funnelRule()
+			c := f.seed(1, func(c *domain.Campaign) {
+				c.Rule, c.RuleDescription = &r, segment.Describe(r, catalog)
+				c.Language, c.AltCopy = "tr", tc.alt
+				c.SMSBody, c.EmailSubject, c.EmailBody = goodSMS, goodSubject, goodBody
+			})
+
+			got := decode[sampled](t, f.do(http.MethodGet, samplePath(c, ""), nil))
+
+			if len(got.Customers) != 3 {
+				t.Fatalf("customers = %d", len(got.Customers))
+			}
+			for i, cust := range got.Customers {
+				sms, email := cust.Rendered["sms"], cust.Rendered["email"]
+				if sms.SMSBody == nil || *sms.SMSBody != tc.wantSMS[i] || sms.CopyLanguage == nil || *sms.CopyLanguage != tc.wantSMSLang[i] {
+					t.Errorf("person %d sms = %+v, want %q in %s", i, sms, tc.wantSMS[i], tc.wantSMSLang[i])
+				}
+				if email.EmailSubject == nil || *email.EmailSubject != tc.wantSubject[i] || email.CopyLanguage == nil || *email.CopyLanguage != tc.wantEmailLang[i] {
+					t.Errorf("person %d email = %+v, want subject %q in %s", i, email, tc.wantSubject[i], tc.wantEmailLang[i])
+				}
+			}
+			if got.Customers[2].Language != nil {
+				t.Errorf("an unknown language must be null, got %v", *got.Customers[2].Language)
+			}
+		})
+	}
+}
