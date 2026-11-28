@@ -448,7 +448,7 @@ Loglama `log/slog` (JSON) ile yapılır; yapılandırma, küçük ve tipli bir y
 
 **Sonuçlar.**
 - **Demo tamamen mock olarak kalır.** `PROVIDER_MODE=prod` hâlâ bir uyarıyla başlar ve mock gibi davranır.
-- **README**, UAT'yi "Not done" bölümünde şu planla listeler: mesajlaşma sözleşmesinin arkasında bir Resend sürücüsü, `email-service`'e dış ağ erişimi (egress) veren bir `compose.uat.yml` katmanı, serviste uygulanan bir izin listesi ve bizim geri çağrılarımıza eşlenen imzalı Resend webhook'ları.
+- **README**, UAT'yi "Henüz yapılmayanlar" bölümünde şu planla listeler: mesajlaşma sözleşmesinin arkasında bir Resend sürücüsü, `email-service`'e dış ağ erişimi (egress) veren bir `compose.uat.yml` katmanı, serviste uygulanan bir izin listesi ve bizim geri çağrılarımıza eşlenen imzalı Resend webhook'ları.
 
 ## D-022: Gönderim anı koruması ve kesinti devre kesicisi (2026-11-28)
 
@@ -552,7 +552,7 @@ Loglama `log/slog` (JSON) ile yapılır; yapılandırma, küçük ve tipli bir y
 
 ## D-025: Ek özellik B2 (A/B varyantları) yapılmadı (2026-11-28)
 
-**Karar (ürün sahibi).** Atlanır. Mock sağlayıcıda açılma veya tıklama verisi yoktur; bu yüzden bir varyant bölünmesi yalnızca teslimi raporlayabilirdi. README'de "Not done" bölümünde listelenir.
+**Karar (ürün sahibi).** Atlanır. Mock sağlayıcıda açılma veya tıklama verisi yoktur; bu yüzden bir varyant bölünmesi yalnızca teslimi raporlayabilirdi. README'de "Henüz yapılmayanlar" bölümünde listelenir.
 - **2026-11-28'de T22'nin ilk canlı değerlendirmesinden sonra değiştirildi.**
   - **Değerlendirmenin gösterdiği:** İngilizce brief'lerde Claude (Haiku 5.5), hedef kitle yaklaşık %90 Türkçe olduğu için Türkçe metni birincil, İngilizce metni alternatif olarak yazdı. Bu, ürün sahibinin belirttiği geri düşme kuralına ("tr'ye geri düşerek") taslaktaki kuraldan (birincil = brief'in dili) daha iyi uyuyor.
   - **Artık geçerli kural:** metin dilleri hedef kitleyi izler.
@@ -598,7 +598,7 @@ Loglama `log/slog` (JSON) ile yapılır; yapılandırma, küçük ve tipli bir y
 
 **Sonuçlar.**
 - İçerik çevrilmez: brief, Claude'un çıktısı, metinler ve müşteri verileri.
-- Sunucunun yazdığı cümleler arayüzde kararlı `code` değerleriyle çevrilir; bilinmeyen kodlar, kural doğrulama hataları ve `failure_reason` sunucunun İngilizce metnini gösterir (README, "Not done").
+- Sunucunun yazdığı cümleler arayüzde kararlı `code` değerleriyle çevrilir; bilinmeyen kodlar, kural doğrulama hataları ve `failure_reason` sunucunun İngilizce metnini gösterir (README, "Henüz yapılmayanlar").
 - Daha önce var olan her web testi İngilizce çalışır (`src/test/setup.ts`) ve değiştirilmeden geçti. Türkçenin kendi testleri vardır; bunlar arasında Türkçe ekranlarda kalmış İngilizceyi bulan bir dedektör de bulunur. Her ekranın iki dilde de headless Chrome ile gezilmesi, testlerin göremediklerini (CSS ile çizilen etiketler, yerleşim) kontrol etti.
 - Sayılar ve tarihler dile uyar (`1.284`, `%30`, `23 Kas`).
 
