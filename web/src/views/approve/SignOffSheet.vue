@@ -67,6 +67,7 @@ defineExpose({
         <span class="dp-check" :class="{ 'dp-check--bad': r.ok === false, 'dp-check--pending': r.ok === null }" role="img" :aria-label="MARK[String(r.ok) as 'true' | 'false' | 'null']"></span>
       </div>
     </dl>
+    <slot name="when" />
     <div class="dp-signoff__foot">
       <div class="dp-signoff__sign">
         <SignaturePad ref="pad" :locked="busy || signed" :name="signAs" @ink="onInk" />

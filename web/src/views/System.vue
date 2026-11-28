@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The System screen (the approved mock app-system.html) on live data. It shows the stack as the
+// The Health screen (the approved mock app-system.html; named System in the mock) on live data. It shows the stack as the
 // API reports it every 3 s while the page is visible: each service's health, mode and latency,
 // the pacer, the queues, and which environment this is. Figures the API does not carry (the
 // mock's throughput, percentiles and counters) are not here; a station shows what it was told.
@@ -56,7 +56,7 @@ const flowList = computed(() => [
 <template>
   <div class="dp-pagehead">
     <div>
-      <p class="dp-eyebrow">System</p>
+      <p class="dp-eyebrow">Health</p>
       <h1 class="dp-pagehead__title" style="margin-top: 6px">Every service, its health and its mode</h1>
       <p class="dp-pagehead__sub">The stack as it runs right now. The numbers are live: they are read again every 3 seconds while this page is open and visible.</p>
     </div>

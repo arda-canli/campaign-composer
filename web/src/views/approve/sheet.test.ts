@@ -78,7 +78,7 @@ describe('the sheet', () => {
   }
   const base = { campaign: savedCampaign(), check: checkOf(), app: appInfo() }
 
-  it('has the rows of the approved sheet in order, and no row for what was left out (the schedule, the A/B variants)', () => {
+  it('has the rows of the approved sheet in order, and no row for what was left out (the A/B variants)', () => {
     expect(sheetRows(base).map((r) => r.key)).toEqual(['audience', 'sms', 'email', 'variables', 'consent', 'pacing', 'delivery', 'when', 'mode'])
   })
 
@@ -172,5 +172,50 @@ describe('the sheet', () => {
   it('a copy with no variable says so', () => {
     const r = rows({ ...base, campaign: savedCampaign({ sms_body: 'Selam!', email_subject: 'Konu', email_body: 'Gövde' }) })
     expect(r.variables!.vars).toEqual([])
+  })
+
+  describe('scheduled (D-023)', () => {
+    const now = new Date(2026, 10, 28, 12, 0, 0)
+    const at = new Date(2026, 11, 1, 9, 5, 0).toISOString()
+    const sched = { ...base, schedule: { at, now } }
+
+    it('the When row says when it starts, in the viewer\'s clock, and that the audience is counted again then', () => {
+      const row = rows(sched).when!
+      expect(row.main).toBe('Scheduled for 1 Dec 09:05 (in 3 days)')
+      expect(row.small).toBe('Signing now does not queue anything. When the time comes the audience is counted again and each person\'s consent is checked at that moment.')
+      expect(row.ok).toBe(true)
+    })
+
+    it('Schedule chosen but no usable time yet: the row asks for one instead of claiming a time, and the numbers are still an estimate', () => {
+      const r = rows({ ...base, schedule: { at: null, now } })
+      expect(r.when!.main).toBe('Choose a time')
+      expect(r.when!.ok).toBeNull()
+      expect(r.audience!.main).toContain('· estimate')
+    })
+
+    it('send now keeps its row exactly as it was', () => {
+      expect(rows(base).when!.main).toBe('Right after you sign')
+      expect(rows({ ...base, schedule: null }).when!.main).toBe('Right after you sign')
+    })
+
+    it('the audience and the channels are labelled an estimate, counted again at start; send now has no such label', () => {
+      const r = rows(sched)
+      expect(r.audience!.main).toBe('1,284 people of 5,000 · estimate')
+      expect(r.audience!.small.startsWith('An estimate, counted again when it starts. ')).toBe(true)
+      expect(r.sms!.main).toBe('1,102 recipients (estimate) · worst case 121 / 160')
+      expect(r.email!.main).toBe('968 recipients (estimate) · subject worst case 53 / 80')
+      expect(rows(base).audience!.main).not.toMatch(/estimate/)
+      expect(rows(base).sms!.main).not.toMatch(/estimate/)
+    })
+
+    it('the pacing says it is worked out from the estimate', () => {
+      expect(rows(sched).pacing!.small.endsWith(' Worked out from the estimate of the audience.')).toBe(true)
+      expect(rows(base).pacing!.small).not.toMatch(/Worked out/)
+    })
+
+    it('a channel that is not in the campaign is not called an estimate', () => {
+      const r = rows({ ...sched, campaign: savedCampaign({ channels: ['sms'], email_subject: '', email_body: '' }) })
+      expect(r.email!.main).toBe('Not in this campaign')
+    })
   })
 })

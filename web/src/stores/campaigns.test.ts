@@ -359,3 +359,90 @@ describe('live rows (FE3b row 2)', () => {
     expect(store.liveState[id(5)]).toBe('lost')
   })
 })
+
+describe('scheduled campaigns (FE9)', () => {
+  const sched = (n: number, over: Partial<CampaignSummary> = {}) => camp(n, { status: 'scheduled', audience: audience(100), send_at: '2026-11-27T12:30:00Z', ...over })
+  const asCampaign = (n: number, over: Record<string, unknown> = {}) => ({ id: id(n), status: 'scheduled', version: 5, send_at: '2026-11-27T12:30:00Z', ...over })
+
+  it('a draft keeps the reason its schedule could not start, which the list itself carries', async () => {
+    serve({ '': { campaigns: [camp(1, { status: 'draft', failure_reason: 'schedule_audience_empty' })], next: null } })
+    const store = useCampaignsStore()
+    await store.load()
+    expect(store.rows[0]!.failure_reason).toBe('schedule_audience_empty')
+  })
+
+  it('cancelling reads the campaign for its version, sends it, and the row is a draft at once, with no schedule', async () => {
+    const calls: Array<[string, unknown]> = []
+    stubFetch((input, init) => {
+      const u = new URL(String(input), 'http://x')
+      if (u.pathname === '/v1/campaigns') return jsonResponse({ campaigns: [sched(1)], next: null })
+      if (u.pathname === `/v1/campaigns/${id(1)}` && init?.method !== 'POST') return jsonResponse(asCampaign(1, { version: 7 }))
+      if (u.pathname === `/v1/campaigns/${id(1)}/unschedule`) {
+        calls.push([u.pathname, JSON.parse(String(init?.body))])
+        return jsonResponse(asCampaign(1, { status: 'draft', version: 8, send_at: null }))
+      }
+      throw new Error(`unexpected ${u.pathname}`)
+    })
+    const store = useCampaignsStore()
+    await store.load()
+    await store.cancelSchedule(id(1))
+    expect(calls).toEqual([[`/v1/campaigns/${id(1)}/unschedule`, { version: 7 }]])
+    expect(store.rows[0]!.status).toBe('draft')
+    expect(store.rows[0]!.send_at).toBeNull()
+    expect(store.cancelling[id(1)]).toBeUndefined()
+    expect(store.notes[id(1)]).toBeUndefined()
+  })
+
+  it('while the cancel is out the row says so, and a second press does nothing', async () => {
+    let release: (r: Response) => void = () => undefined
+    let posts = 0
+    stubFetch((input, init) => {
+      const u = new URL(String(input), 'http://x')
+      if (u.pathname === '/v1/campaigns') return jsonResponse({ campaigns: [sched(1)], next: null })
+      if (init?.method === 'POST') {
+        posts++
+        return new Promise<Response>((r) => (release = r)) as unknown as Response
+      }
+      return jsonResponse(asCampaign(1))
+    })
+    const store = useCampaignsStore()
+    await store.load()
+    const first = store.cancelSchedule(id(1))
+    await vi.waitFor(() => expect(posts).toBe(1))
+    expect(store.cancelling[id(1)]).toBe(true)
+    await store.cancelSchedule(id(1))
+    expect(posts).toBe(1)
+    release(jsonResponse(asCampaign(1, { status: 'draft', send_at: null })))
+    await first
+    expect(store.cancelling[id(1)]).toBeUndefined()
+  })
+
+  it('a 409 refreshes the list, says it changed, and does not pretend it was cancelled', async () => {
+    let listed = 0
+    stubFetch((input, init) => {
+      const u = new URL(String(input), 'http://x')
+      if (u.pathname === '/v1/campaigns') return jsonResponse({ campaigns: [++listed === 1 ? sched(1) : sched(1, { status: 'sending', send_at: null })], next: null })
+      if (init?.method === 'POST') return problemResponse(409, { code: 'conflict' })
+      return jsonResponse(asCampaign(1, listed > 1 ? { status: 'sending', send_at: null } : {}))
+    })
+    const store = useCampaignsStore()
+    await store.load()
+    await store.cancelSchedule(id(1))
+    expect(store.notes[id(1)]).toBe('It changed while you were looking: the list is up to date now.')
+    expect(store.rows[0]!.status).toBe('sending')
+  })
+
+  it('any other failure leaves the row scheduled and says what went wrong', async () => {
+    stubFetch((input, init) => {
+      const u = new URL(String(input), 'http://x')
+      if (u.pathname === '/v1/campaigns') return jsonResponse({ campaigns: [sched(1)], next: null })
+      if (init?.method === 'POST') return problemResponse(503, { code: 'unavailable', detail: 'The database is busy.' })
+      return jsonResponse(asCampaign(1))
+    })
+    const store = useCampaignsStore()
+    await store.load()
+    await store.cancelSchedule(id(1))
+    expect(store.rows[0]!.status).toBe('scheduled')
+    expect(store.notes[id(1)]).toBe('The schedule was not cancelled. The database is busy.')
+  })
+})

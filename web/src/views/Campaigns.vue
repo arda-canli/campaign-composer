@@ -103,7 +103,7 @@ const loading = computed(() => (store.status === 'idle' || store.status === 'loa
 
 const servicesDown = computed(() => system.status?.services.filter((s) => s.status === 'down').length ?? 0)
 const lede = computed(() => {
-  if (empty.value) return servicesDown.value > 0 ? 'Nothing sent yet. A service is down: check System before your first send.' : system.status ? 'Nothing sent yet. Services are up.' : 'Nothing sent yet.'
+  if (empty.value) return servicesDown.value > 0 ? 'Nothing sent yet. A service is down: check Health before your first send.' : system.status ? 'Nothing sent yet. Services are up.' : 'Nothing sent yet.'
   const n = inFlightRows.value.length
   if (n === 0) return 'Nothing is sending right now.'
   if (n === 1) return 'One campaign is sending right now. Its row updates live.'
@@ -162,7 +162,16 @@ const announcement = computed(() => (store.status === 'ready' ? `${visible.value
       </div>
     </div>
 
-    <CampaignTable :rows="visible" :now="now" :streams="store.liveState" :has-more="store.next !== null" @show-all="showAll" />
+    <CampaignTable
+      :rows="visible"
+      :now="now"
+      :streams="store.liveState"
+      :has-more="store.next !== null"
+      :cancelling="store.cancelling"
+      :notes="store.notes"
+      @show-all="showAll"
+      @cancel-schedule="store.cancelSchedule"
+    />
 
     <div v-if="store.next !== null" class="pg-more">
       <span v-if="store.moreError" class="pg-more__err" role="alert">{{ problemText(store.moreError) }}</span>

@@ -6,6 +6,7 @@
 // campaign's own live stream. Nothing is queued until the signature, and every refusal is said in words.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ScheduledBanner from '@/components/ScheduledBanner.vue'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
 import DpStatusPill from '@/components/ds/DpStatusPill.vue'
@@ -14,13 +15,17 @@ import { useAppStore } from '@/stores/app'
 import { useApprovalStore } from '@/stores/approval'
 import { useSessionStore } from '@/stores/session'
 import { problemText } from '@/utils/errors'
+import { useNow } from '@/utils/now'
 import { createPoller } from '@/utils/polling'
+import { checkSendAt, defaultSendAt, inputValue, scheduledAtText, timeZoneName, untilText } from '@/utils/schedule'
 import { clockMinutes } from '@/utils/time'
 import { whoOf } from './compose/voice'
 import './approve/approve.css'
 import PressCard from './approve/PressCard.vue'
 import { sheetRows } from './approve/sheet'
+import ScheduledCard from './approve/ScheduledCard.vue'
 import SignOffSheet from './approve/SignOffSheet.vue'
+import WhenChoice from './approve/WhenChoice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,9 +51,32 @@ watch(
 const lease = createPoller({ intervalMs: 3000, run: () => store.refresh() })
 watch(() => store.composing, (on) => (on ? lease.start({ immediate: false }) : lease.stop()), { immediate: true })
 
+// --- when: now, or at a time of the marketer's choosing (D-023) --------------------------------------------------------
+const clock = useNow(10_000)
+const mode = ref<'now' | 'later'>('now')
+const local = ref('')
+const zone = timeZoneName()
+// What the server said about the time (422/400), kept until the marketer changes it.
+const serverTimeError = ref<string | null>(null)
+function chooseMode(next: 'now' | 'later') {
+  mode.value = next
+  // The first look at the field is a time that works, not an empty box.
+  if (next === 'later' && local.value === '') local.value = inputValue(defaultSendAt(clock.refresh()))
+}
+watch(local, () => (serverTimeError.value = null))
+const sendCheck = computed(() => (mode.value === 'later' ? checkSendAt(local.value, clock.value) : null))
+const timeError = computed(() => (sendCheck.value && !sendCheck.value.ok ? sendCheck.value.message : serverTimeError.value))
+const timePreview = computed(() => {
+  const c = sendCheck.value
+  return c?.ok ? `Starts ${scheduledAtText(c.iso, clock.value)} (${untilText(c.iso, clock.value)})` : null
+})
+const scheduling = computed(() => mode.value === 'later')
+const timeOk = computed(() => !scheduling.value || sendCheck.value?.ok === true)
+
 // --- the sheet -----------------------------------------------------------------------------------------------
 const campaign = computed(() => store.campaign)
-const rows = computed(() => (campaign.value ? sheetRows({ campaign: campaign.value, check: store.check, app: app.info }) : []))
+const schedule = computed(() => (scheduling.value ? { at: sendCheck.value?.ok ? sendCheck.value.iso : null, now: clock.value } : null))
+const rows = computed(() => (campaign.value ? sheetRows({ campaign: campaign.value, check: store.check, app: app.info, schedule: schedule.value }) : []))
 const audience = computed(() => store.check?.audience ?? campaign.value?.audience ?? null)
 // The sheet shows itself as approved when the stamp has landed, not the moment the server answers: the
 // signature is still being drawn until then, and what is stamped is the server's word on it.
@@ -62,6 +90,7 @@ const queued = computed(() => {
 const sheetState = computed(() => {
   if (!stamped.value) return 'awaiting signature'
   const head = `approved ${approvedAt.value ?? ''}`.trim()
+  if (store.scheduledHere) return store.sendAt ? `${head} · scheduled for ${scheduledAtText(store.sendAt, clock.value)}` : head
   return store.snapshot?.materialized_at && queued.value > 0 ? `${head} · ${format(queued.value)} messages queued` : head
 })
 // The pill is the server's word: the campaign's own status, then the live stream's.
@@ -71,12 +100,19 @@ const status = computed(() => (stamped.value ? (store.snapshot?.status ?? campai
 const sheet = useTemplateRef<InstanceType<typeof SignOffSheet>>('sheet')
 const ink = ref(false)
 const problem = computed(() => store.problem)
-const locked = computed(() => !store.canSign)
+const locked = computed(() => !store.canSign || !timeOk.value)
 // From the press of the button until the stamp lands: the request is out and the pen is on the line.
 const working = ref(false)
-const label = computed(() => (stamped.value ? 'Approved' : working.value ? 'Signing…' : ink.value ? 'Approve with my signature' : 'Sign and approve'))
+const label = computed(() => {
+  if (stamped.value) return store.scheduledHere ? 'Scheduled' : 'Approved'
+  if (working.value) return 'Signing…'
+  if (scheduling.value) return ink.value ? 'Schedule with my signature' : 'Sign and schedule'
+  return ink.value ? 'Approve with my signature' : 'Sign and approve'
+})
 const help = computed(() => {
-  if (stamped.value) return 'Approved. The send is running.'
+  if (stamped.value) return store.scheduledHere ? 'Scheduled. Nothing is queued until its time.' : 'Approved. The send is running.'
+  if (store.scheduled) return 'Cancel the schedule to sign again.'
+  if (scheduling.value && !timeOk.value) return 'Signing is locked until the time is one the server will take.'
   if (store.composing) return `Signing is locked while ${who.value} is drafting this campaign.`
   if (store.blockers.length > 0) return 'Signing is locked until every check in Review passes.'
   if (store.check === null) return 'Signing is locked until the sheet has been filled in.'
@@ -86,6 +122,8 @@ const help = computed(() => {
 })
 const tip = computed(() => {
   if (store.approvedHere || working.value) return 'Already approved'
+  if (store.scheduled) return 'It is scheduled: cancel the schedule first'
+  if (!timeOk.value) return 'Choose a time from 1 minute to 30 days ahead'
   if (store.composing) return `${who.value} is still drafting`
   if (store.check === null) return 'The sheet is not filled in yet'
   return 'Fix what is marked in Review first'
@@ -99,17 +137,22 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 async function sign() {
   if (!store.canSign || working.value) return
+  // The time is judged as it is now, not as it was at the last tick of the clock: a time typed a minute
+  // ago may have slipped under the server's lead.
+  const at = scheduling.value ? checkSendAt(local.value, clock.refresh()) : null
+  if (at && !at.ok) return
   working.value = true
   // The signature draws while the request is in flight: the stamp waits for both, because it is the
   // server's word (who, when) that is stamped, and a refusal takes the signature off the line again.
   const drawing = sheet.value?.sign() ?? Promise.resolve(true)
-  const [accepted] = await Promise.all([store.approve(), drawing])
+  const [accepted] = await Promise.all([store.approve(at?.ok ? at.iso : undefined), drawing])
   working.value = false
   if (!accepted) {
     sheet.value?.reset()
     return
   }
   stamped.value = true
+  // A schedule has no press to follow (the store opens no stream for it): nothing is queued until its time.
   store.follow()
 }
 
@@ -129,6 +172,7 @@ function tick() {
 // The stamp has landed: the press is running, and the way on is a countdown, or, with reduced motion,
 // nothing moves by itself and the button is where the keyboard is.
 async function onStamped() {
+  if (store.scheduledHere) return
   started.value = true
   if (reduced()) {
     await nextTick()
@@ -185,9 +229,19 @@ interface Notice {
   text: string
   action?: { label: string; hook: string; run: () => void }
 }
+// The server refused the time of a schedule: it is said beside the field, not in a banner.
+watch(
+  () => store.problem,
+  (p) => {
+    if (p?.kind === 'send_at') serverTimeError.value = p.message
+  },
+)
+// A cancel that did not go through is said by the banner that has the button.
+const cancelError = computed(() => (store.scheduled && problem.value?.kind === 'unavailable' ? problem.value.message : null))
 const notice = computed<Notice | null>(() => {
   const p = problem.value
   if (p) {
+    if (p.kind === 'send_at' || cancelError.value) return null
     switch (p.kind) {
       case 'conflict':
         return {
@@ -251,6 +305,15 @@ const notice = computed<Notice | null>(() => {
       <template #actions><DpButton size="sm" data-ap="check-retry" @click="store.retryCheck()">Try again</DpButton></template>
     </DpBanner>
 
+    <ScheduledBanner
+      v-if="store.scheduled && !store.scheduledHere"
+      class="ap-notice"
+      :send-at="store.sendAt"
+      :busy="store.cancelling"
+      :error="cancelError"
+      @cancel="store.cancelSchedule()"
+    />
+
     <DpBanner v-if="notice" class="ap-notice" :tone="notice.tone" :title="notice.title" :role="notice.tone === 'error' ? 'alert' : 'status'" data-ap="problem">
       {{ notice.text }}
       <template v-if="notice.action" #actions><DpButton size="sm" :data-ap="notice.action.hook" @click="notice.action.run()">{{ notice.action.label }}</DpButton></template>
@@ -276,10 +339,33 @@ const notice = computed<Notice | null>(() => {
           @ink="ink = $event"
           @sign="sign"
           @stamped="onStamped"
-        />
+        >
+          <template v-if="!store.scheduled && !stamped" #when>
+            <WhenChoice
+              :mode="mode"
+              :local="local"
+              :error="timeError"
+              :preview="timePreview"
+              :now="clock"
+              :zone="zone"
+              :disabled="working"
+              @update:mode="chooseMode"
+              @update:local="local = $event"
+            />
+          </template>
+        </SignOffSheet>
       </div>
 
+      <ScheduledCard
+        v-if="store.scheduledHere"
+        :id="id"
+        :send-at="store.sendAt"
+        :busy="store.cancelling"
+        :error="cancelError"
+        @cancel="store.cancelSchedule()"
+      />
       <PressCard
+        v-else-if="!store.scheduled"
         :environment="app.environment"
         :state="pressState"
         :lede="lede"

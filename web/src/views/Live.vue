@@ -17,6 +17,8 @@ import { format, type FollowTicketInfo } from '@/motion'
 import { useAppStore } from '@/stores/app'
 import { useLiveStore } from '@/stores/live'
 import { problemText } from '@/utils/errors'
+import { useNow } from '@/utils/now'
+import { scheduleFailureLabel, scheduledAtText, untilText } from '@/utils/schedule'
 import { clockTime } from '@/utils/time'
 import ServicesStrip from './campaigns/ServicesStrip.vue'
 import './live/live.css'
@@ -50,9 +52,19 @@ const queued = computed(() => {
   return c ? totalOf(c.sms) + totalOf(c.email) : 0
 })
 const materialized = computed(() => store.snapshot?.materialized_at ?? campaign.value?.materialized_at ?? null)
+// --- a campaign waiting for its time (D-023) ----------------------------------------------------------------------------
+const clock = useNow()
+const startsAt = computed(() => {
+  const at = store.sendAt
+  return at ? `Starts at ${scheduledAtText(at, clock.value)} (${untilText(at, clock.value)})` : 'Scheduled'
+})
+// A draft that had a schedule which could not start says why: the work is kept, and it can be scheduled again.
+const didNotStart = computed(() => scheduleFailureLabel(store.snapshot?.failure_reason ?? campaign.value?.failure_reason))
+
 const approval = computed(() => {
   const c = campaign.value
   if (!c) return ''
+  if (store.scheduled) return c.approved_by ? `Signed by ${c.approved_by}` : 'Signed'
   const who = c.approved_by ? `Approved by ${c.approved_by}` : 'Approved'
   const when = c.approved_at ? ` at ${clockTime(c.approved_at)}` : ''
   const messages = materialized.value ? ` · ${format(queued.value)} messages queued` : ' · queueing the messages'
@@ -144,7 +156,17 @@ const ringed = (item: LiveTally) => !item.unknown && item.missing?.length === 0 
       </div>
     </div>
 
-    <DpBanner v-if="status === 'draft'" tone="info" title="This campaign has not been sent" data-lv="draft">
+    <DpBanner v-if="status === 'scheduled'" tone="info" :title="startsAt" role="status" data-lv="scheduled">
+      Nothing has been queued. When the time comes the audience is counted again and each person's consent is checked at that moment, then this page becomes the live send by itself.
+      <span v-if="store.cancelError" class="lv-cancel-error" role="alert" data-lv="cancel-error">{{ store.cancelError }}</span>
+      <template #actions>
+        <DpButton size="sm" :to="{ name: 'campaigns' }" data-lv="to-campaigns-scheduled">Campaigns</DpButton>
+        <DpButton size="sm" variant="danger" :loading="store.cancelling" data-lv="cancel-schedule" @click="store.cancelSchedule()">Cancel schedule</DpButton>
+      </template>
+    </DpBanner>
+
+    <DpBanner v-else-if="status === 'draft'" tone="info" title="This campaign has not been sent" data-lv="draft">
+      <template v-if="didNotStart">{{ didNotStart }}. Your draft is kept: open it to schedule again. </template>
       It is still a draft, so nothing is on the press. The press starts when it is signed off.
       <template #actions><DpButton size="sm" :to="{ name: 'review', params: { id } }" data-lv="to-draft">Back to the draft</DpButton></template>
     </DpBanner>

@@ -138,6 +138,7 @@ export function campaignOf(over: Partial<Campaign> = {}): Campaign {
     pending_question: null,
     approved_by: null,
     approved_at: null,
+    send_at: null,
     materialized_at: null,
     completed_at: null,
     failure_reason: null,

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import type { MessageRow, Snapshot } from '@/api'
-import { campaignOf } from '@/test/composeFixtures'
+import { campaignOf, savedCampaign } from '@/test/composeFixtures'
+import { scheduledCampaign } from '@/test/draftFixtures'
 import DpConveyor from '@/components/ds/DpConveyor.vue'
 import { useDialogStub } from '@/test/dialog'
 import { channelCounts } from '@/test/fixtures'
@@ -901,5 +902,75 @@ describe('FE6 row 7: a campaign that failed', () => {
     mounted?.unmount()
     const done = await open({ campaign: completedCampaign() })
     expect(has(done.w, 'failed')).toBe(false)
+  })
+})
+
+// ================================================================== FE9
+describe('Live: a campaign waiting for its time (FE9, D-023)', () => {
+  // NOW is 14:02:20Z; two hours on.
+  const SEND_AT = '2026-11-27T16:02:20Z'
+  const waiting = (over = {}) => scheduledCampaign({ send_at: SEND_AT, counts: channelCounts(), ...over })
+  const UNSCHEDULE = `POST ${PATH}/unschedule`
+
+  it('says when it starts and how far off that is, in a state of its own: no tallies, no press', async () => {
+    const be = await open({ campaign: waiting() })
+    expect(textOf(be.w, 'scheduled')).toMatch(/^Starts at 27 Nov \d{2}:\d{2} \(in 2 h\)/)
+    expect(textOf(be.w, 'scheduled')).toContain('Nothing has been queued')
+    expect(hook(be.w, 'pill').text()).toBe('scheduled')
+    expect(has(be.w, 'tallies')).toBe(false)
+    expect(be.w.findAllComponents(DpConveyor)).toHaveLength(0)
+    expect(be.served.to(STATS)).toHaveLength(0)
+    expect(be.served.to(PROVIDER)).toHaveLength(0)
+  })
+
+  it('"in 2 h" moves with the clock of a page left open', async () => {
+    const be = await open({ campaign: waiting() })
+    vi.setSystemTime(new Date('2026-11-27T15:42:20Z'))
+    await vi.advanceTimersByTimeAsync(15_000)
+    await settle()
+    expect(textOf(be.w, 'scheduled')).toContain('(in 20 min)')
+  })
+
+  it('switches to the live view on its own when the stream reports the campaign approving', async () => {
+    const be = await open({ campaign: waiting() })
+    await push(liveSnapshot(channelCounts({ queued: 5 }, { queued: 4 }), { status: 'approving' }))
+    expect(has(be.w, 'scheduled')).toBe(false)
+    expect(has(be.w, 'tallies')).toBe(true)
+    expect(hook(be.w, 'pill').text()).toBe('approving')
+    expect(be.served.to(STATS).length).toBeGreaterThan(0)
+  })
+
+  it('and when it reports sending', async () => {
+    const be = await open({ campaign: waiting() })
+    await push(liveSnapshot(channelCounts({ queued: 5, delivered: 3 }, { queued: 4 }), { status: 'sending' }))
+    expect(has(be.w, 'scheduled')).toBe(false)
+    expect(has(be.w, 'tallies')).toBe(true)
+    expect(hook(be.w, 'pill').text()).toBe('sending')
+  })
+
+  it('Cancel schedule returns the draft and says so: not sent, and a way back to it', async () => {
+    const be = await open({ campaign: waiting() }, { [UNSCHEDULE]: () => savedCampaign({ status: 'draft', version: 4, send_at: null }) })
+    await hook(be.w, 'cancel-schedule').trigger('click')
+    await settle()
+    expect(has(be.w, 'scheduled')).toBe(false)
+    expect(textOf(be.w, 'draft')).toContain('not been sent')
+  })
+
+  it('a cancel that failed says why beside the button and the campaign stays scheduled', async () => {
+    const be = await open({ campaign: waiting() }, { [UNSCHEDULE]: () => problemResponse(503, { code: 'unavailable', detail: 'try later' }) })
+    await hook(be.w, 'cancel-schedule').trigger('click')
+    await settle()
+    expect(textOf(be.w, 'cancel-error')).toBe('try later')
+    expect(has(be.w, 'scheduled')).toBe(true)
+  })
+
+  it('has a link back to Campaigns', async () => {
+    const be = await open({ campaign: waiting() })
+    expect(hook(be.w, 'to-campaigns-scheduled').attributes('href')).toBe('/app')
+  })
+
+  it('a draft whose schedule could not start says why', async () => {
+    const be = await open({ campaign: campaignOf({ status: 'draft', name: 'Taslak', failure_reason: 'schedule_audience_empty' }) })
+    expect(textOf(be.w, 'draft')).toContain("Didn't start: nobody could be reached when it was time")
   })
 })

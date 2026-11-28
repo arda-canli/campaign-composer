@@ -91,6 +91,12 @@ export function held<T>(init: RequestInit | undefined): { handler: Promise<Respo
 export const approvedCampaign = (over: Partial<Campaign> = {}): Campaign =>
   savedCampaign({ status: 'approving', version: 3, approved_by: 'Elif K.', approved_at: '2026-11-27T12:00:05Z', ...over })
 
+/** What the server answers to an approve with a `send_at`: signed, and waiting for its time (D-023). */
+export const scheduledCampaign = (over: Partial<Campaign> = {}): Campaign =>
+  savedCampaign({ status: 'scheduled', version: 3, approved_by: 'Elif K.', approved_at: '2026-11-27T12:00:05Z', send_at: '2026-11-27T14:00:00Z', ...over })
+
+export const UNSCHEDULE = `POST ${PATH}/unschedule`
+
 /** A campaign that cannot be approved as it stands, as approve.go writes it: the issues, the rule's issues and a reason. */
 export const notApprovable = (issues: Issue[], ruleIssues: Issue[] = [], reason = ''): Response =>
   problemResponse(422, { code: 'not_approvable', detail: 'the campaign cannot be approved as it stands', issues, rule_issues: ruleIssues, reason })

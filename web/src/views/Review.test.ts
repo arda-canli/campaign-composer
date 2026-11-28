@@ -17,7 +17,9 @@ import {
   NO_PROPOSAL,
   PATH,
   proposalAnswer,
+  scheduledCampaign,
   TOO_LONG_SMS,
+  UNSCHEDULE,
   warning,
   type DraftBackend,
 } from '@/test/draftFixtures'
@@ -851,5 +853,62 @@ describe('Review: a campaign with nothing to review', () => {
     })
     expect(squash(hook(be.w, 'notes').text())).toContain('No audience yet: describe who should receive this campaign.')
     expect(hook(be.w, 'continue').attributes('aria-disabled')).toBe('true')
+  })
+})
+
+describe('Review: a scheduled campaign (FE9, D-023)', () => {
+  const SCHEDULED = () => scheduledCampaign({ send_at: new Date('2026-11-27T14:00:00Z').toISOString() })
+
+  it('shows the banner with its time and a cancel, and nothing is checked or asked of the server', async () => {
+    const be = await open({ campaign: SCHEDULED() })
+    const banner = squash(find(be.w, '[data-sched="banner"]').text())
+    expect(banner).toContain('Cancel the schedule to edit.')
+    expect(banner).toMatch(/Scheduled for 27 Nov \d{2}:\d{2} \(in 2 h\)\./)
+    expect(asked(be, CHECK)).toBe(0)
+    expect(be.router.currentRoute.value.name).toBe('review')
+  })
+
+  it('every editor, the name, the rule chips, Save and Continue are off', async () => {
+    const be = await open({ campaign: SCHEDULED() })
+    expect(be.w.find('#campaign-name').attributes('disabled')).toBeDefined()
+    expect(area(be.w, 'sms-body').disabled).toBe(true)
+    expect(area(be.w, 'email-subject').disabled).toBe(true)
+    expect(area(be.w, 'email-body').disabled).toBe(true)
+    expect(hook(be.w, 'save').attributes('disabled')).toBeDefined()
+    expect(hook(be.w, 'continue').attributes('aria-disabled') === 'true' || hook(be.w, 'continue').attributes('disabled') !== undefined).toBe(true)
+    expect(be.w.find('.rv-chip__x, [data-rv="remove"]').exists()).toBe(false)
+  })
+
+  it('the line beside the way on says why it is shut', async () => {
+    const be = await open({ campaign: SCHEDULED() })
+    expect(squash(be.w.text())).toContain('Editing is paused while the campaign is scheduled')
+  })
+
+  it('Cancel schedule sends the scheduled version, and the editors come back, checked again', async () => {
+    const be = await open({ campaign: SCHEDULED(), backend: { [UNSCHEDULE]: () => savedCampaign({ version: 4, status: 'draft', send_at: null }) } })
+    await be.w.get('[data-sched="cancel"]').trigger('click')
+    await settle()
+    expect(bodyOf(be.served, UNSCHEDULE)).toEqual({ version: 3 })
+    expect(be.w.find('[data-sched="banner"]').exists()).toBe(false)
+    expect(area(be.w, 'sms-body').disabled).toBe(false)
+    expect(asked(be, CHECK)).toBe(1)
+  })
+
+  it('a cancel that failed says so in the banner and leaves the campaign scheduled', async () => {
+    const be = await open({ campaign: SCHEDULED(), backend: { [UNSCHEDULE]: () => problemResponse(503, { code: 'unavailable', detail: 'try later' }) } })
+    await be.w.get('[data-sched="cancel"]').trigger('click')
+    await settle()
+    expect(be.w.get('[data-sched="error"]').text()).toContain('try later')
+    expect(be.w.find('[data-sched="banner"]').exists()).toBe(true)
+    expect(has(be.w, 'notice')).toBe(false)
+  })
+
+  it('a 409 `scheduled` on a save from a draft shows the same banner, and no "changed since you opened it"', async () => {
+    const be = await open({ backend: { [`PATCH ${PATH}`]: () => problemResponse(409, { code: 'scheduled', detail: 'the campaign is scheduled; unschedule it to change it' }) } })
+    await typeAndCheck(be.w, 'sms-body', 'Yeni {{first_name}}')
+    be.server.campaign = SCHEDULED()
+    await press(be.w, 'save')
+    expect(be.w.find('[data-sched="banner"]').exists()).toBe(true)
+    expect(has(be.w, 'notice')).toBe(false)
   })
 })

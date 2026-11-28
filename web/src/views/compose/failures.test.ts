@@ -123,7 +123,7 @@ describe('crm unavailable (frame 05): offered a retry, never given one', () => {
 
   it('while crm is down the retry is there but not the highlighted action, and the page says it is watching', () => {
     const n = outcomeNotice(down(), ctx({ crmUp: false }))!
-    expect(n.actions).toEqual([{ id: 'retry', label: 'Retry now' }, { id: 'system', label: 'System' }])
+    expect(n.actions).toEqual([{ id: 'retry', label: 'Retry now' }, { id: 'system', label: 'Health' }])
     expect(n.status).toBe('Checking crm every 5 s. It is still down.')
   })
 

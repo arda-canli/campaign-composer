@@ -43,6 +43,8 @@ export function checkItems(check: Check | null, copy: { sms_body: string; email_
 
 export interface VerdictState {
   composing: boolean
+  /** The campaign waits for its time and cannot be edited (D-023). */
+  scheduled?: boolean
   saving: boolean
   checkState: 'idle' | 'pending' | 'error'
   fresh: boolean
@@ -53,6 +55,7 @@ export interface VerdictState {
 
 /** The one line beside the way on: why it is shut, or that it is open. */
 export function verdictOf(s: VerdictState): { text: string; bad: boolean } {
+  if (s.scheduled) return { text: 'Editing is paused while the campaign is scheduled', bad: false }
   if (s.composing) return { text: 'Editing is paused while the draft is written', bad: false }
   if (s.saving) return { text: 'Saving…', bad: false }
   if (s.checkState === 'error') return { text: 'The check could not run', bad: true }

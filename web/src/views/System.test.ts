@@ -61,6 +61,14 @@ function facts(w: VueWrapper, node: string): Record<string, string> {
   return out
 }
 
+describe('the page is called Health (FE9, D-026)', () => {
+  it('its eyebrow says Health, as the navigation and the tab do', async () => {
+    const w = await open()
+    expect(w.get('.dp-pagehead .dp-eyebrow').text()).toBe('Health')
+    expect(w.text()).not.toMatch(/\bSystem\b/)
+  })
+})
+
 describe('the stations (FE3b row 6)', () => {
   it('web is "you\'re here" with the version /v1/app gave', async () => {
     backend({ app: { version: '0.4.2' } })

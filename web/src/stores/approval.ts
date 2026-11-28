@@ -5,18 +5,21 @@ import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Channel,
 import { isAbort } from '@/api/problem'
 import { format } from '@/motion'
 import { problemText } from '@/utils/errors'
+import { cancelSchedule as cancelScheduleOf } from './unschedule'
 
 /**
  * Why the signature did not go through, in the cases the screen words differently. `invalid`: the
  * server found the campaign not approvable, and `items` are its reasons. `conflict`: the draft moved
  * on. `composing`: Claude holds it. `unavailable`: nothing is known to have been approved, so it can be
- * tried again. `missing`: the campaign is gone.
+ * tried again. `missing`: the campaign is gone. `send_at`: the server refused the time of a schedule
+ * (out of range, or not a time); `message` is its own sentence.
  */
 export type ApprovalProblem =
   | { kind: 'invalid'; items: string[] }
   | { kind: 'conflict' }
   | { kind: 'composing' }
   | { kind: 'unavailable'; message: string }
+  | { kind: 'send_at'; message: string }
   | { kind: 'missing' }
 
 /** One line of the press's log, newest first. `at` is the server's time for what happened. */
@@ -72,6 +75,9 @@ export const useApprovalStore = defineStore('approval', () => {
   const signing = ref(false)
   /** This page got the 202: the campaign is the server's approving one, and the press is running. */
   const approvedHere = ref(false)
+  /** This page got the 202 of a schedule: the campaign waits for its time, and there is no press yet (D-023). */
+  const scheduledHere = ref(false)
+  const cancelling = ref(false)
   const held = ref(false)
   const redirect = ref<'live' | 'report' | null>(null)
 
@@ -89,6 +95,9 @@ export const useApprovalStore = defineStore('approval', () => {
   let said = { queued: false, ended: false, paused: { sms: false, email: false } }
 
   const composing = computed(() => held.value)
+  /** The campaign waits for its time: read-only, and the way back is to cancel the schedule. */
+  const scheduled = computed(() => campaign.value?.status === 'scheduled')
+  const sendAt = computed(() => (scheduled.value ? (campaign.value?.send_at ?? null) : null))
 
   // The server's own warnings say when there is nothing to approve yet; its issues say what is wrong.
   const blockers = computed<string[]>(() => {
@@ -146,6 +155,8 @@ export const useApprovalStore = defineStore('approval', () => {
     problem.value = null
     signing.value = false
     approvedHere.value = false
+    scheduledHere.value = false
+    cancelling.value = false
     held.value = false
     redirect.value = null
     snapshot.value = null
@@ -212,6 +223,8 @@ export const useApprovalStore = defineStore('approval', () => {
       redirect.value = where
       return
     }
+    // A scheduled campaign is read-only: the server refuses its check, so there is none to ask for.
+    if (got.status === 'scheduled') return
     await runCheck()
   }
 
@@ -230,7 +243,7 @@ export const useApprovalStore = defineStore('approval', () => {
       }
       install(got)
       problem.value = null
-      await runCheck()
+      if (got.status !== 'scheduled') await runCheck()
     } catch (e) {
       if (mine !== epoch) return
       problem.value = { kind: 'unavailable', message: problemText(e) }
@@ -295,6 +308,10 @@ export const useApprovalStore = defineStore('approval', () => {
     const where = whereTo(got.status)
     if (where) {
       redirect.value = where
+    } else if (got.status === 'scheduled') {
+      // Scheduled under us (another tab, or this press that we did not hear the answer to): it is not a conflict, it is where it is now.
+      install(got)
+      problem.value = null
     } else if (got.composing) {
       held.value = true
       problem.value = { kind: 'composing' }
@@ -320,8 +337,11 @@ export const useApprovalStore = defineStore('approval', () => {
     return out.length > 0 ? out : [problemText(error)]
   }
 
-  /** Gives the signature. True when the server accepted it (202): the campaign is then approving. */
-  async function approve(): Promise<boolean> {
+  /**
+   * Gives the signature. True when the server accepted it (202): the campaign is then approving, or,
+   * with `sendAt` (an RFC 3339 instant), scheduled and waiting for its time.
+   */
+  async function approve(sendAt?: string): Promise<boolean> {
     const id = campaignId.value
     const c = campaign.value
     if (!id || !c || !canSign.value) return false
@@ -330,18 +350,27 @@ export const useApprovalStore = defineStore('approval', () => {
     const mine = epoch
     try {
       // The version only: who signs is the signed-in user, and the server records it.
-      const got = await api.approveCampaign(id, c.version)
+      const got = await api.approveCampaign(id, c.version, sendAt)
       if (mine !== epoch) return false
       campaign.value = got
       held.value = false
-      approvedHere.value = true
-      say('human', got.approved_at ?? new Date().toISOString(), got.approved_by ? `campaign approved by ${got.approved_by}` : 'campaign approved')
+      const at = got.approved_at ?? new Date().toISOString()
+      if (got.status === 'scheduled') {
+        scheduledHere.value = true
+        say('human', at, got.approved_by ? `campaign scheduled, signed by ${got.approved_by}` : 'campaign scheduled')
+      } else {
+        approvedHere.value = true
+        say('human', at, got.approved_by ? `campaign approved by ${got.approved_by}` : 'campaign approved')
+      }
       return true
     } catch (e) {
       if (mine !== epoch) return false
       const error = asApiError(e)
       if (error.status === 422 && error.code === 'not_approvable') {
         problem.value = { kind: 'invalid', items: reasonsOf(error) }
+      } else if (sendAt !== undefined && (error.code === 'send_at_out_of_range' || error.status === 400)) {
+        // The time is the one thing that can be fixed and tried again; the server's sentence says how.
+        problem.value = { kind: 'send_at', message: problemText(error) }
       } else if (error.status === 409) {
         await explainConflict(error)
       } else if (error.status === 404) {
@@ -352,6 +381,38 @@ export const useApprovalStore = defineStore('approval', () => {
       return false
     } finally {
       if (mine === epoch) signing.value = false
+    }
+  }
+
+  /** Takes a scheduled campaign back to a draft: it is checked again and can be signed afresh. */
+  async function cancelSchedule(): Promise<void> {
+    const id = campaignId.value
+    const c = campaign.value
+    if (!id || !c || cancelling.value || c.status !== 'scheduled') return
+    cancelling.value = true
+    problem.value = null
+    const mine = epoch
+    try {
+      const result = await cancelScheduleOf(id, c.version)
+      if (mine !== epoch) return
+      if (result.kind === 'failed') {
+        problem.value = { kind: 'unavailable', message: problemText(result.error) }
+        return
+      }
+      if (result.campaign === null) {
+        problem.value = { kind: 'unavailable', message: 'We could not tell whether the schedule was cancelled. Reload the page.' }
+        return
+      }
+      const where = whereTo(result.campaign.status)
+      if (where) {
+        redirect.value = where
+        return
+      }
+      scheduledHere.value = false
+      install(result.campaign)
+      if (result.campaign.status !== 'scheduled') await runCheck()
+    } finally {
+      if (mine === epoch) cancelling.value = false
     }
   }
 
@@ -381,7 +442,8 @@ export const useApprovalStore = defineStore('approval', () => {
   /** Opens the campaign's own status stream: the numbers on the press are what it says. */
   function follow(): void {
     const id = campaignId.value
-    if (handle || !id) return
+    // A scheduled campaign has no press to feed: it is queued when its time comes.
+    if (handle || !id || scheduled.value) return
     handle = api.liveStream(
       id,
       (s) => {
@@ -405,9 +467,9 @@ export const useApprovalStore = defineStore('approval', () => {
   return {
     campaignId, campaign, loadStatus, loadError,
     check, checkState, checkError,
-    problem, signing, approvedHere, redirect,
+    problem, signing, approvedHere, scheduledHere, cancelling, redirect,
     snapshot, liveState, log,
-    composing, blockers, canSign, press,
-    open, reload, refresh, retryCheck, approve, follow, leave,
+    composing, scheduled, sendAt, blockers, canSign, press,
+    open, reload, refresh, retryCheck, approve, cancelSchedule, follow, leave,
   }
 })

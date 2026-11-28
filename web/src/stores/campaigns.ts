@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as api from '@/api'
 import { ApiError, ClientCode, liveStream, type CampaignList, type CampaignSummary, type Channel, type LiveHandle, type LiveState, type Snapshot } from '@/api'
+import { problemText } from '@/utils/errors'
 import { isInFlight, type Row } from '@/views/campaigns/rows'
 import { sentOf } from '@/views/shared/counts'
+import { cancelSchedule as cancelScheduleOf } from './unschedule'
 
 /** The most streams the list holds open: more would be a connection per row of a long list. */
 export const MAX_LIVE = 3
@@ -42,6 +44,9 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   const live = ref<Record<string, Snapshot>>({})
   const liveState = ref<Record<string, LiveState>>({})
   const handles = new Map<string, LiveHandle>()
+  /** Rows whose schedule is being cancelled right now, and what a cancel that did not go through has to say. */
+  const cancelling = ref<Record<string, true>>({})
+  const notes = ref<Record<string, string>>({})
 
   // Pages fetched since the last load, by cursor. A page is fetched once however many readers want it.
   const pages = new Map<string, Promise<CampaignList>>()
@@ -69,8 +74,8 @@ export const useCampaignsStore = defineStore('campaigns', () => {
 
   function rowOf(s: CampaignSummary): Row {
     const snap = live.value[s.id]
-    if (!snap) return { ...s, counts: null, failure_reason: null, live_at: null }
-    return { ...s, status: snap.status, totals: snap.totals, counts: snap.counts, failure_reason: snap.failure_reason ?? null, live_at: snap.at }
+    if (!snap) return { ...s, counts: null, live_at: null }
+    return { ...s, status: snap.status, totals: snap.totals, counts: snap.counts, failure_reason: snap.failure_reason ?? s.failure_reason, live_at: snap.at }
   }
   const rows = computed<Row[]>(() => list.value.map(rowOf))
 
@@ -271,5 +276,38 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     syncLive([])
   }
 
-  return { rows, next, status, error, loadingMore, moreError, refreshFailed, week, duplicates, liveState, load, loadMore, refresh, applySnapshot, syncLive, stopLive }
+  const setNote = (id: string, text: string | null) => {
+    const { [id]: _old, ...rest } = notes.value
+    notes.value = text === null ? rest : { ...rest, [id]: text }
+  }
+
+  /**
+   * Cancels a scheduled row's schedule. The list carries no version, so the campaign is read for it
+   * (stores/unschedule.ts). A cancel that lost to the clock or to another tab is not an error: the list
+   * is read again and the row says it changed.
+   */
+  async function cancelSchedule(id: string): Promise<void> {
+    if (cancelling.value[id]) return
+    cancelling.value = { ...cancelling.value, [id]: true }
+    setNote(id, null)
+    try {
+      const result = await cancelScheduleOf(id)
+      if (result.kind === 'draft') {
+        const back = result.campaign
+        list.value = list.value.map((r) =>
+          r.id === id ? { ...r, status: back.status, send_at: back.send_at, failure_reason: back.failure_reason, updated_at: back.updated_at } : r,
+        )
+      } else if (result.kind === 'changed') {
+        setNote(id, 'It changed while you were looking: the list is up to date now.')
+        await refresh()
+      } else {
+        setNote(id, `The schedule was not cancelled. ${problemText(result.error)}`)
+      }
+    } finally {
+      const { [id]: _done, ...rest } = cancelling.value
+      cancelling.value = rest
+    }
+  }
+
+  return { rows, next, status, error, loadingMore, moreError, refreshFailed, week, duplicates, liveState, cancelling, notes, load, loadMore, refresh, applySnapshot, syncLive, stopLive, cancelSchedule }
 })

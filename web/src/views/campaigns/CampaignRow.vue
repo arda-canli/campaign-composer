@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { LiveState } from '@/api'
+import DpButton from '@/components/ds/DpButton.vue'
 import DpFlap from '@/components/ds/DpFlap.vue'
 import DpStatusPill from '@/components/ds/DpStatusPill.vue'
 import { format } from '@/motion'
@@ -12,21 +13,24 @@ import { absoluteTime, clockTime, relativeTime } from '@/utils/time'
 import { destination, isInFlight, progressNote, progressOf, statusPhrase, type Row } from './rows'
 import { deliveredPercent, sentOf, totalOf } from '../shared/counts'
 
-const props = defineProps<{ row: Row; now: Date; stream?: LiveState }>()
+const props = defineProps<{ row: Row; now: Date; stream?: LiveState; cancelling?: boolean; note?: string }>()
+defineEmits<{ cancelSchedule: [] }>()
 const router = useRouter()
 
 const CHANNEL = { sms: 'SMS', email: 'Email', all: 'All' } as const
 
 const inFlight = computed(() => isInFlight(props.row.status))
-const isDraft = computed(() => props.row.status === 'draft')
-const phrase = computed(() => statusPhrase(props.row))
+// A draft and a scheduled campaign have sent nothing yet: the numbers are dashes.
+const unsent = computed(() => props.row.status === 'draft' || props.row.status === 'scheduled')
+const phrase = computed(() => statusPhrase(props.row, props.now))
+const scheduled = computed(() => props.row.status === 'scheduled')
 const to = computed(() => destination(props.row))
 const sent = computed(() => sentOf(props.row.totals))
 const total = computed(() => totalOf(props.row.totals))
 const percent = computed(() => deliveredPercent(props.row.totals))
 // Bars are for a campaign that is moving; a finished one says what happened in words.
 const bars = computed(() => (inFlight.value ? progressOf(props.row) : []))
-const note = computed(() => progressNote(props.row))
+const progress = computed(() => progressNote(props.row))
 const fraction = (done: number, of: number) => (of > 0 ? (Math.round((done / of) * 1000) / 1000).toFixed(3) : '0')
 
 // The stream is lost: the numbers on the row are the last ones it carried.
@@ -44,6 +48,7 @@ function onRowClick(event: MouseEvent) {
     <td>
       <RouterLink class="dp-table__link" :to="to">{{ row.name }}</RouterLink>
       <span class="pg-sub" :class="{ 'pg-sub--bad': phrase.bad }">{{ phrase.text }}</span>
+      <span v-if="note" class="pg-sub pg-sub--bad" role="status" data-pg="note">{{ note }}</span>
     </td>
     <td data-label="Status"><DpStatusPill :status="row.status" /></td>
     <td data-label="Progress" class="pg-c-prog">
@@ -54,15 +59,16 @@ function onRowClick(event: MouseEvent) {
           <span class="pg-prog__val">{{ format(bar.done) }} / {{ format(bar.total) }}</span>
         </span>
       </span>
-      <span v-else class="pg-note">{{ note }}</span>
+      <span v-else class="pg-note">{{ progress }}</span>
+      <DpButton v-if="scheduled" class="pg-cancel" variant="danger" size="sm" :loading="cancelling" data-pg="cancel-schedule" @click="$emit('cancelSchedule')">Cancel schedule</DpButton>
     </td>
     <td data-label="Sent" class="is-num">
-      <template v-if="isDraft">–</template>
+      <template v-if="unsent">–</template>
       <span v-else-if="inFlight" class="pg-num"><DpFlap size="xs" :value="sent" :duration="0.4" /> <span class="pg-of">/ {{ format(total) }}</span></span>
       <template v-else>{{ format(sent) }}</template>
     </td>
     <td data-label="Delivered" class="is-num">
-      <template v-if="isDraft">–</template>
+      <template v-if="unsent">–</template>
       <span v-else-if="inFlight" class="pg-num"><DpFlap size="xs" :value="row.totals.delivered" :duration="0.4" /> <span class="pg-of">callbacks arriving</span></span>
       <span v-else-if="percent" class="pg-num"><span>{{ format(row.totals.delivered) }}</span> <span class="pg-of">{{ percent }}</span></span>
       <template v-else>–</template>

@@ -133,7 +133,7 @@ describe('AppShell (row 6)', () => {
   it('lists Campaigns, New campaign and System with the right targets', async () => {
     const { wrapper } = await shell()
     const items = wrapper.findAll('.dp-nav__item')
-    expect(items.map((a) => a.text())).toEqual(['Campaigns', 'New campaign', 'System'])
+    expect(items.map((a) => a.text())).toEqual(['Campaigns', 'New campaign', 'Health'])
     expect(items.map((a) => a.attributes('href'))).toEqual(['/app', '/app/new', '/app/system'])
     expect(items[1]?.classes()).toContain('dp-nav__item--new')
   })
@@ -141,7 +141,7 @@ describe('AppShell (row 6)', () => {
   it.each([
     ['/app', 'Campaigns'],
     ['/app/new', 'New campaign'],
-    ['/app/system', 'System'],
+    ['/app/system', 'Health'],
     // The create flow keeps "New campaign" lit, as in the mocks; a campaign's life after that keeps "Campaigns".
     ['/app/c/123/review', 'New campaign'],
     ['/app/c/123/approve', 'New campaign'],
@@ -159,7 +159,7 @@ describe('AppShell (row 6)', () => {
     await router.push('/app/system')
     await flushPromises()
     const marked = wrapper.findAll('.dp-nav__item').filter((a) => a.attributes('aria-current') !== undefined)
-    expect(marked.map((a) => a.text())).toEqual(['System'])
+    expect(marked.map((a) => a.text())).toEqual(['Health'])
   })
 
   it('renders breadcrumbs for the route, the last one current', async () => {

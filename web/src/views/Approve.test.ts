@@ -17,7 +17,9 @@ import {
   issue,
   notApprovable,
   PATH,
+  scheduledCampaign,
   TOO_LONG_SMS,
+  UNSCHEDULE,
   warning,
   type DraftBackend,
 } from '@/test/draftFixtures'
@@ -25,6 +27,7 @@ import { appInfo, channelCounts, snapshot } from '@/test/fixtures'
 import { FakeEventSource, installFakeEventSource, jsonResponse, problemResponse } from '@/test/helpers'
 import { setReduced, useFrameClock } from '@/test/motionEnv'
 import { bodyOf } from '@/test/serve'
+import { inputValue } from '@/utils/schedule'
 import { clockMinutes } from '@/utils/time'
 import Approve from './Approve.vue'
 
@@ -592,5 +595,171 @@ describe('Approve: when it is refused (FE5 row 10)', () => {
   it('a draft that was never composed can still be asked: the server decides what is approvable', async () => {
     const be = await open({ campaign: campaignOf(), backend: { [CHECK]: () => checkOf({ audience: null, worst_case: {}, sms: null }) } })
     expect(row(be.w, 'audience').main).toBe('No audience counted yet')
+  })
+})
+
+// ================================================================== FE9: scheduled sending (D-023)
+describe('Approve: send now or schedule (FE9)', () => {
+  const at = (ms: number) => new Date(NOW.getTime() + ms)
+  const MIN = 60_000
+  const DAY = 86_400_000
+  const choose = async (w: VueWrapper, mode: 'now' | 'later') => {
+    await hook(w, `when-${mode}`).setValue(true)
+    await settle()
+  }
+  const typeTime = async (w: VueWrapper, d: Date) => {
+    await hook(w, 'send-at').setValue(inputValue(d))
+    await settle()
+  }
+
+  it('offers Send now and Schedule, Send now is the default, and the sheet is as it always was: no date field, "Sign and approve"', async () => {
+    const be = await open()
+    expect((hook(be.w, 'when-now').element as HTMLInputElement).checked).toBe(true)
+    expect(has(be.w, 'send-at')).toBe(false)
+    expect(textOf(be.w, 'sign')).toBe('Sign and approve')
+    expect(row(be.w, 'when').main).toBe('Right after you sign')
+  })
+
+  it('Send now still posts the version alone', async () => {
+    const be = await open()
+    await sign(be.w)
+    expect(bodyOf(be.served, APPROVE)).toEqual({ version: 2 })
+    expect(has(be.w, 'scheduled-card')).toBe(false)
+  })
+
+  it('Schedule shows a date-time field with the zone named, and first holds an hour from now on a quarter hour', async () => {
+    const be = await open()
+    await choose(be.w, 'later')
+    const input = hook(be.w, 'send-at').element as HTMLInputElement
+    expect(input.value).toBe(inputValue(at(60 * MIN)))
+    expect(squash(hook(be.w, 'when-pick').text())).toContain("Times are in your browser's time zone:")
+    expect(textOf(be.w, 'sign')).toBe('Sign and schedule')
+  })
+
+  it('Schedule labels the numbers on the sheet an estimate, and the When row says when', async () => {
+    const be = await open()
+    await choose(be.w, 'later')
+    expect(row(be.w, 'audience').main).toContain('· estimate')
+    expect(row(be.w, 'sms').main).toContain('(estimate)')
+    expect(row(be.w, 'when').main).toMatch(/^Scheduled for .* \(in 1 h\)$/)
+    await choose(be.w, 'now')
+    expect(row(be.w, 'audience').main).not.toContain('estimate')
+    expect(row(be.w, 'when').main).toBe('Right after you sign')
+  })
+
+  it.each([
+    // The field holds whole minutes (a person cannot type seconds into it); the second-level edges are pinned in utils/schedule.test.ts.
+    ['the same minute as now', 0, 'Pick a time at least 1 minute from now.', false],
+    ['1 minute ahead', MIN, null, true],
+    ['30 days ahead', 30 * DAY, null, true],
+    ['30 days and 1 minute ahead', 30 * DAY + MIN, 'Pick a time within 30 days from now.', false],
+  ])('%s: the field %s, and the signature is %s', async (_n, ms, message, signable) => {
+    const be = await open()
+    await choose(be.w, 'later')
+    await typeTime(be.w, at(ms))
+    if (message) expect(textOf(be.w, 'send-at-error')).toBe(message)
+    else expect(has(be.w, 'send-at-error')).toBe(false)
+    expect(hook(be.w, 'sign').attributes('disabled') !== undefined || hook(be.w, 'sign').attributes('aria-disabled') === 'true').toBe(!signable)
+  })
+
+  it('a time that is not yet a time (the field cleared) asks for one, and nothing can be signed', async () => {
+    const be = await open()
+    await choose(be.w, 'later')
+    await hook(be.w, 'send-at').setValue('')
+    await settle()
+    expect(textOf(be.w, 'send-at-error')).toBe('Choose a date and time.')
+    await sign(be.w)
+    expect(asked(be, APPROVE)).toBe(0)
+  })
+
+  it('a valid time previews when it starts and how far off that is', async () => {
+    const be = await open()
+    await choose(be.w, 'later')
+    await typeTime(be.w, at(3 * 3_600_000))
+    expect(textOf(be.w, 'send-at-preview')).toMatch(/^Starts .* \(in 3 h\)$/)
+  })
+
+  it('signing a schedule posts the version and the time as an instant, and ends in "Scheduled for X", not in the press', async () => {
+    const when = at(2 * 3_600_000)
+    const be = await open({ backend: { [APPROVE]: () => jsonResponse(scheduledCampaign({ send_at: when.toISOString() }), 202) } })
+    await choose(be.w, 'later')
+    await typeTime(be.w, when)
+    await sign(be.w)
+    expect(bodyOf(be.served, APPROVE)).toEqual({ version: 2, send_at: when.toISOString() })
+    expect(textOf(be.w, 'scheduled-card')).toContain('Scheduled for')
+    expect(textOf(be.w, 'scheduled-card')).toContain('(in 2 h)')
+    expect(has(be.w, 'to-live')).toBe(false)
+    expect(be.w.findComponent(DpConveyor).exists()).toBe(false)
+    expect(sources.instances).toHaveLength(0)
+    // No countdown to the live view: nothing is running.
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(be.router.currentRoute.value.name).toBe('approve')
+  })
+
+  it('the confirmation links to Campaigns and to the campaign', async () => {
+    const be = await open({ backend: { [APPROVE]: () => jsonResponse(scheduledCampaign(), 202) } })
+    await choose(be.w, 'later')
+    await sign(be.w)
+    expect(hook(be.w, 'to-campaign').attributes('href')).toBe(`/app/c/${CID}/live`)
+    await hook(be.w, 'to-campaigns').trigger('click')
+    await settle()
+    expect(be.router.currentRoute.value.name).toBe('campaigns')
+  })
+
+  it('the server\'s 422 on the time is shown beside the field, in its own words, and the signature can be tried again', async () => {
+    const be = await open({
+      backend: { [APPROVE]: () => problemResponse(422, { code: 'send_at_out_of_range', detail: 'the send time must be from 1m0s to 720h0m0s from now' }) },
+    })
+    await choose(be.w, 'later')
+    await sign(be.w)
+    expect(textOf(be.w, 'send-at-error')).toBe('the send time must be from 1m0s to 720h0m0s from now')
+    expect(has(be.w, 'scheduled-card')).toBe(false)
+    expect(hook(be.w, 'sign').attributes('disabled')).toBeUndefined()
+  })
+
+  it('the time is judged when the button is pressed, not when it was typed: a time that has slipped under a minute is refused before any request', async () => {
+    const be = await open()
+    await choose(be.w, 'later')
+    await typeTime(be.w, at(MIN))
+    vi.setSystemTime(at(5_000))
+    await sign(be.w)
+    expect(asked(be, APPROVE)).toBe(0)
+    expect(textOf(be.w, 'send-at-error')).toBe('Pick a time at least 1 minute from now.')
+  })
+
+  it('a campaign that is already scheduled shows the banner with its time and a cancel, and cannot be signed again', async () => {
+    const be = await open({ campaign: scheduledCampaign({ send_at: at(2 * 3_600_000).toISOString() }) })
+    expect(squash(be.w.get('[data-sched="banner"]').text())).toContain('Cancel the schedule to edit.')
+    expect(squash(be.w.get('[data-sched="banner"]').text())).toContain('(in 2 h)')
+    expect(textOf(be.w, 'sign-help')).toBe('Cancel the schedule to sign again.')
+    expect(hook(be.w, 'sign').attributes('disabled') !== undefined || hook(be.w, 'sign').attributes('aria-disabled') === 'true').toBe(true)
+    expect(has(be.w, 'when')).toBe(false)
+    expect(be.router.currentRoute.value.name).toBe('approve')
+  })
+
+  it('cancelling from the banner returns the draft, checked again, signable, with the choice back', async () => {
+    const be = await open({ campaign: scheduledCampaign(), backend: { [UNSCHEDULE]: () => savedCampaign({ version: 4, status: 'draft', send_at: null }) } })
+    await be.w.get('[data-sched="cancel"]').trigger('click')
+    await settle()
+    expect(bodyOf(be.served, UNSCHEDULE)).toEqual({ version: 3 })
+    expect(be.w.find('[data-sched="banner"]').exists()).toBe(false)
+    expect(has(be.w, 'when')).toBe(true)
+    expect(hook(be.w, 'sign').attributes('disabled')).toBeUndefined()
+  })
+
+  it('a cancel that lost to the start goes to the live send', async () => {
+    const be = await open({ campaign: scheduledCampaign(), backend: { [UNSCHEDULE]: () => problemResponse(409, { code: 'conflict' }) } })
+    be.server.campaign = approvedCampaign()
+    await be.w.get('[data-sched="cancel"]').trigger('click')
+    await settle()
+    expect(be.router.currentRoute.value.name).toBe('live')
+  })
+
+  it('a 409 `scheduled` from the signature shows the same banner, not a generic error', async () => {
+    const be = await open({ backend: { [APPROVE]: () => problemResponse(409, { code: 'scheduled', detail: 'the campaign is scheduled; unschedule it to change it' }) } })
+    be.server.campaign = scheduledCampaign()
+    await sign(be.w)
+    expect(has(be.w, 'problem')).toBe(false)
+    expect(be.w.find('[data-sched="banner"]').exists()).toBe(true)
   })
 })

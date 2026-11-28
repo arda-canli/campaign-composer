@@ -4,8 +4,16 @@ import DpButton from '@/components/ds/DpButton.vue'
 import CampaignRow from './CampaignRow.vue'
 import type { Row } from './rows'
 
-defineProps<{ rows: readonly Row[]; now: Date; streams: Record<string, LiveState>; hasMore: boolean }>()
-defineEmits<{ showAll: [] }>()
+defineProps<{
+  rows: readonly Row[]
+  now: Date
+  streams: Record<string, LiveState>
+  hasMore: boolean
+  /** Rows whose schedule is being cancelled, and what a cancel that did not go through has to say, by campaign id. */
+  cancelling?: Record<string, true>
+  notes?: Record<string, string>
+}>()
+defineEmits<{ showAll: []; cancelSchedule: [id: string] }>()
 </script>
 
 <template>
@@ -23,7 +31,16 @@ defineEmits<{ showAll: [] }>()
         </tr>
       </thead>
       <tbody>
-        <CampaignRow v-for="row in rows" :key="row.id" :row="row" :now="now" :stream="streams[row.id]" />
+        <CampaignRow
+          v-for="row in rows"
+          :key="row.id"
+          :row="row"
+          :now="now"
+          :stream="streams[row.id]"
+          :cancelling="cancelling?.[row.id] === true"
+          :note="notes?.[row.id]"
+          @cancel-schedule="$emit('cancelSchedule', row.id)"
+        />
         <tr v-if="rows.length === 0" class="pg-none">
           <td colspan="6">
             {{ hasMore ? 'None of the campaigns loaded so far match.' : 'No campaigns match.' }}
