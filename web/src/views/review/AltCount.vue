@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import type { Issue } from '@/api'
 import { renderTemplate } from '@/components/ds/template'
 import { counterGSM } from '@/motion'
+import { parts as t } from './messages'
 
 const props = defineProps<{
   /** `sms` or `subject`: the two fields C1 limits. */
@@ -29,15 +30,15 @@ const chars = computed(() => (props.person ? counterGSM(renderTemplate(props.tex
 const over = computed(() => props.issues.some((i) => i.code === 'too_long' || i.code === 'too_long_worst_case'))
 const verdict = computed(() => {
   if (empty.value) return null
-  if (!props.checked || props.stale) return 'Checking…'
-  if (props.issues.length === 0) return 'Within the limit for the longest first name · checked by the server'
-  return over.value ? 'Over the limit: see the message above' : 'Has a problem: see the message above'
+  if (!props.checked || props.stale) return t().alt.checking
+  if (props.issues.length === 0) return t().alt.within
+  return over.value ? t().alt.over : t().alt.problem
 })
 </script>
 
 <template>
   <p class="rv-altcount" :class="{ 'is-over': over }">
-    <span v-if="chars !== null && !empty" :data-rv="`${prefix}-chars`">{{ chars }} {{ chars === 1 ? 'character' : 'characters' }} for {{ person?.first_name }}</span>
+    <span v-if="chars !== null && !empty" :data-rv="`${prefix}-chars`">{{ t().alt.chars(chars, person?.first_name ?? '') }}</span>
     <span v-if="verdict" :data-rv="`${prefix}-verdict`">{{ verdict }}</span>
   </p>
 </template>

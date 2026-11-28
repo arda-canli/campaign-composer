@@ -7,7 +7,9 @@ import DpButton from '@/components/ds/DpButton.vue'
 import DpConveyor from '@/components/ds/DpConveyor.vue'
 import type { Channel, Pacing } from '@/api'
 import type { LogLine, PressChannel } from '@/stores/approval'
+import { common } from '@/i18n'
 import { clockTime } from '@/utils/time'
+import { parts as t } from './messages'
 
 defineProps<{
   environment: 'demo' | 'uat' | null
@@ -25,23 +27,22 @@ defineProps<{
 const emit = defineEmits<{ stay: [] }>()
 
 const CHANNELS = ['sms', 'email'] as const
-const TITLE: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
 
 function word(c: PressChannel, running: boolean): { text: string; kind: string } {
-  if (c.done) return { text: 'done', kind: 'delivered' }
-  if (c.paused) return { text: 'paused', kind: 'failed' }
-  if (!running) return { text: 'waiting', kind: 'queued' }
-  return c.sent > 0 ? { text: 'sending', kind: 'sending' } : { text: 'queued', kind: 'queued' }
+  if (c.done) return { text: t().press.done, kind: 'delivered' }
+  if (c.paused) return { text: t().press.pausedWord, kind: 'failed' }
+  if (!running) return { text: t().press.waiting, kind: 'queued' }
+  return c.sent > 0 ? { text: common().messageState.sending, kind: 'sending' } : { text: common().messageState.queued, kind: 'queued' }
 }
 </script>
 
 <template>
   <aside class="ap-press" aria-labelledby="press-h">
-    <DpBanner v-if="environment === 'uat'" data-ap="mode-banner" title="UAT mode">Email goes through the real provider to the allowlisted inbox only; SMS is still a mock.</DpBanner>
-    <DpBanner v-else data-ap="mode-banner" title="Demo mode">Both providers are mocks that answer like Twilio and Resend, with latency, errors and 429s. Nothing reaches a real person.</DpBanner>
+    <DpBanner v-if="environment === 'uat'" data-ap="mode-banner" :title="t().press.uatTitle">{{ t().press.uatText }}</DpBanner>
+    <DpBanner v-else data-ap="mode-banner" :title="t().press.demoTitle">{{ t().press.demoText }}</DpBanner>
     <section class="dp-card ap-pressbox dp-cq">
       <div class="ap-card-h">
-        <h2 id="press-h" class="dp-card__title">The press</h2>
+        <h2 id="press-h" class="dp-card__title">{{ t().press.title }}</h2>
         <span class="dp-card__aside" data-ap="press-state">{{ state }}</span>
       </div>
       <p class="ap-lede" data-ap="press-lede">{{ lede }}</p>
@@ -49,11 +50,11 @@ function word(c: PressChannel, running: boolean): { text: string; kind: string }
         v-for="ch in CHANNELS"
         :key="ch"
         :channel="ch"
-        :title="TITLE[ch]"
+        :title="common().channel[ch]"
         :total="press[ch].total"
         :sent="press[ch].sent"
         :paused="press[ch].paused"
-        :pause-text="`PAUSED · 429`"
+        :pause-text="t().press.paused"
         :done="press[ch].done"
         :rate-per-sec="(ch === 'sms' ? pacing?.sms_per_sec : pacing?.email_per_sec) || undefined"
         :data-ap="`belt-${ch}`"
@@ -62,15 +63,15 @@ function word(c: PressChannel, running: boolean): { text: string; kind: string }
       </DpConveyor>
       <div v-if="go" class="ap-go" data-ap="go">
         <p class="ap-go__t" data-ap="go-text" role="status">
-          <template v-if="go.countdown !== null">Press started. Opening live send in <b data-ap="countdown">{{ go.countdown }}</b> s</template>
+          <template v-if="go.countdown !== null">{{ t().press.countdownBefore }}<b data-ap="countdown">{{ go.countdown }}</b>{{ t().press.countdownAfter }}</template>
           <template v-else>{{ go.text }}</template>
         </p>
         <div class="dp-row">
-          <DpButton v-if="go.stay" size="sm" data-ap="stay" @click="emit('stay')">Stay here</DpButton>
-          <DpButton variant="primary" size="sm" :to="liveTo" data-ap="to-live">Go to live send<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></DpButton>
+          <DpButton v-if="go.stay" size="sm" data-ap="stay" @click="emit('stay')">{{ t().press.stay }}</DpButton>
+          <DpButton variant="primary" size="sm" :to="liveTo" data-ap="to-live">{{ t().press.toLive }}<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></DpButton>
         </div>
       </div>
-      <ol class="dp-log ap-log" data-ap="log" aria-label="Event log, newest first">
+      <ol class="dp-log ap-log" data-ap="log" :aria-label="t().press.logLabel">
         <li v-for="l in log" :key="l.id" class="dp-log__item" :class="l.kind && `dp-log__item--${l.kind}`"><time>{{ clockTime(l.at) }}</time><span>{{ l.text }}</span></li>
       </ol>
     </section>

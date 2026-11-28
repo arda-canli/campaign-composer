@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import * as api from '@/api'
 import { ApiError, ClientCode, type Campaign, type CampaignStatus, type Channel, type Check, type LiveHandle, type LiveState, type Snapshot } from '@/api'
 import { isAbort } from '@/api/problem'
-import { format } from '@/motion'
+import { common } from '@/i18n'
 import { problemText } from '@/utils/errors'
+import { m } from '@/views/approve/messages'
+import { issueText, warningText } from '@/views/review/serverText'
 import { cancelSchedule as cancelScheduleOf } from './unschedule'
 
 /**
@@ -18,7 +20,7 @@ export type ApprovalProblem =
   | { kind: 'invalid'; items: string[] }
   | { kind: 'conflict' }
   | { kind: 'composing' }
-  | { kind: 'unavailable'; message: string }
+  | { kind: 'unavailable'; readonly message: string }
   | { kind: 'send_at'; message: string }
   | { kind: 'missing' }
 
@@ -26,7 +28,8 @@ export type ApprovalProblem =
 export interface LogLine {
   id: number
   at: string
-  text: string
+  /** Said in the language on screen when it is read, so a switch re-words the log. */
+  readonly text: string
   kind: '' | 'human' | 'ok' | 'err'
 }
 
@@ -41,7 +44,7 @@ export interface PressChannel {
 }
 
 const CHANNELS: readonly Channel[] = ['sms', 'email']
-const LABEL: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
+const label = (channel: Channel): string => common().channel[channel]
 const MAX_LOG = 50
 
 const asApiError = (e: unknown): ApiError => (e instanceof ApiError ? e : new ApiError({ status: 0, code: ClientCode.Network }))
@@ -51,6 +54,14 @@ function whereTo(status: CampaignStatus): 'live' | 'report' | null {
   if (status === 'completed' || status === 'failed') return 'report'
   return null
 }
+
+/** An `unavailable` problem whose sentence is worded when it is read, so it follows a language switch. */
+const unavailable = (say: () => string): ApprovalProblem => ({
+  kind: 'unavailable',
+  get message() {
+    return say()
+  },
+})
 
 const sumOf = (counts: Record<string, number>): number => Object.values(counts).reduce((n, v) => n + v, 0)
 
@@ -105,8 +116,8 @@ export const useApprovalStore = defineStore('approval', () => {
     const add = (message: string) => {
       if (!out.includes(message)) out.push(message)
     }
-    if (check.value && !check.value.ok) check.value.issues.forEach((i) => add(i.message))
-    check.value?.warnings.filter((w) => w.code === 'no_rule' || w.code === 'no_copy').forEach((w) => add(w.message))
+    if (check.value && !check.value.ok) check.value.issues.forEach((i) => add(issueText(i)))
+    check.value?.warnings.filter((w) => w.code === 'no_rule' || w.code === 'no_copy').forEach((w) => add(warningText(w)))
     if (problem.value?.kind === 'invalid') problem.value.items.forEach(add)
     return out
   })
@@ -246,7 +257,7 @@ export const useApprovalStore = defineStore('approval', () => {
       if (got.status !== 'scheduled') await runCheck()
     } catch (e) {
       if (mine !== epoch) return
-      problem.value = { kind: 'unavailable', message: problemText(e) }
+      problem.value = unavailable(() => problemText(e))
     }
   }
 
@@ -301,7 +312,7 @@ export const useApprovalStore = defineStore('approval', () => {
       got = await api.getCampaign(id)
     } catch (e) {
       if (mine !== epoch) return
-      problem.value = { kind: 'unavailable', message: problemText(e) }
+      problem.value = unavailable(() => problemText(e))
       return
     }
     if (mine !== epoch) return
@@ -319,19 +330,19 @@ export const useApprovalStore = defineStore('approval', () => {
       problem.value = { kind: 'conflict' }
     } else {
       // The same version, a draft, nobody drafting: a lease that lapsed between two statements.
-      problem.value = { kind: 'unavailable', message: 'That did not go through. Press Sign and approve again.' }
+      problem.value = unavailable(() => m().notThrough)
     }
   }
 
-  function say(kind: LogLine['kind'], at: string, text: string): void {
-    log.value = [{ id: ++lines, at, text, kind }, ...log.value].slice(0, MAX_LOG)
+  function say(kind: LogLine['kind'], at: string, words: () => string): void {
+    log.value = [{ id: ++lines, at, kind, get text() { return words() } }, ...log.value].slice(0, MAX_LOG)
   }
 
   /** The reasons of a 422, in the order the server gives them: the copy, the rule, the rest. */
   function reasonsOf(error: ApiError): string[] {
     const out: string[] = []
     const p = error.problem
-    for (const message of [...(p.issues ?? []).map((i) => i.message), ...(p.rule_issues ?? []).map((i) => i.message), p.reason ?? '']) {
+    for (const message of [...(p.issues ?? []).map(issueText), ...(p.rule_issues ?? []).map(issueText), p.reason ?? '']) {
       if (message !== '' && !out.includes(message)) out.push(message)
     }
     return out.length > 0 ? out : [problemText(error)]
@@ -357,10 +368,10 @@ export const useApprovalStore = defineStore('approval', () => {
       const at = got.approved_at ?? new Date().toISOString()
       if (got.status === 'scheduled') {
         scheduledHere.value = true
-        say('human', at, got.approved_by ? `campaign scheduled, signed by ${got.approved_by}` : 'campaign scheduled')
+        say('human', at, () => (got.approved_by ? m().log.scheduledBy(got.approved_by) : m().log.scheduled))
       } else {
         approvedHere.value = true
-        say('human', at, got.approved_by ? `campaign approved by ${got.approved_by}` : 'campaign approved')
+        say('human', at, () => (got.approved_by ? m().log.approvedBy(got.approved_by) : m().log.approved))
       }
       return true
     } catch (e) {
@@ -376,7 +387,7 @@ export const useApprovalStore = defineStore('approval', () => {
       } else if (error.status === 404) {
         problem.value = { kind: 'missing' }
       } else {
-        problem.value = { kind: 'unavailable', message: problemText(error) }
+        problem.value = unavailable(() => problemText(error))
       }
       return false
     } finally {
@@ -396,11 +407,11 @@ export const useApprovalStore = defineStore('approval', () => {
       const result = await cancelScheduleOf(id, c.version)
       if (mine !== epoch) return
       if (result.kind === 'failed') {
-        problem.value = { kind: 'unavailable', message: problemText(result.error) }
+        problem.value = unavailable(() => problemText(result.error))
         return
       }
       if (result.campaign === null) {
-        problem.value = { kind: 'unavailable', message: 'We could not tell whether the schedule was cancelled. Reload the page.' }
+        problem.value = unavailable(() => m().cancelUnknown)
         return
       }
       const where = whereTo(result.campaign.status)
@@ -422,20 +433,20 @@ export const useApprovalStore = defineStore('approval', () => {
     const total = sumOf(s.totals)
     if (!said.queued && s.materialized_at && total > 0) {
       said.queued = true
-      say('ok', s.materialized_at, `${format(total)} messages queued, each with its own idempotency key`)
+      say('ok', s.materialized_at, () => m().log.queued(total))
     }
     for (const channel of CHANNELS) {
       const paused = s.pacing?.[channel]?.paused ?? false
       if (paused === said.paused[channel]) continue
       said.paused[channel] = paused
-      say(paused ? 'err' : 'ok', s.at, paused ? `${LABEL[channel]} paused: the provider asked us to slow down (429)` : `${LABEL[channel]} resumed`)
+      say(paused ? 'err' : 'ok', s.at, () => (paused ? m().log.paused(label(channel)) : m().log.resumed(label(channel))))
     }
     if (!said.ended && s.status === 'completed') {
       said.ended = true
-      say('ok', s.completed_at ?? s.at, `all ${format(total)} messages handled`)
+      say('ok', s.completed_at ?? s.at, () => m().log.handled(total))
     } else if (!said.ended && s.status === 'failed') {
       said.ended = true
-      say('err', s.at, `campaign failed: ${s.failure_reason ?? 'the server did not say why'}`)
+      say('err', s.at, () => m().log.failed(s.failure_reason ?? null))
     }
   }
 

@@ -4,7 +4,10 @@ import { format } from '@/motion'
 import { durationText, sendSeconds } from '@/utils/estimate'
 import { languageName, splitLine, uncoveredLine } from '@/utils/language'
 import { scheduledAtText, untilText } from '@/utils/schedule'
+import { common } from '@/i18n'
 import { SMS_LIMIT, SUBJECT_LIMIT } from '../review/checks'
+import { ruleWords } from '../review/serverText'
+import { rate, rows as r } from './messages'
 
 // The rows of the sign-off sheet (the approved app-approve.html), made of what the API says: the
 // campaign, the server's check of it, and `/v1/app` (the customers, the pacing and the mode). A row
@@ -32,8 +35,7 @@ export interface SheetRow {
   ok: boolean | null
 }
 
-const LABEL: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
-const rate = (n: number) => String(+n.toFixed(1))
+const label = (channel: Channel): string => common().channel[channel]
 
 export function pacingLines(channels: readonly Channel[], reach: { sms: number; email: number } | null, pacing: Pacing | null): PacingLine[] {
   return (['sms', 'email'] as const)
@@ -47,23 +49,23 @@ export function pacingLines(channels: readonly Channel[], reach: { sms: number; 
 }
 
 export function pacingMain(lines: readonly PacingLine[]): string {
-  if (lines.length === 0) return 'Nothing to send'
+  if (lines.length === 0) return r().nothing
   return lines
     .map((l) => {
-      const who = `${LABEL[l.channel]} ${format(l.recipients)}`
-      return l.seconds === null || l.recipients === 0 ? who : `${who} at ${rate(l.perSec)}/s ≈ ${durationText(l.seconds)}`
+      const who = `${label(l.channel)} ${format(l.recipients)}`
+      return l.seconds === null || l.recipients === 0 ? who : r().at(who, rate(l.perSec), durationText(l.seconds))
     })
     .join(' · ')
 }
 
 export function pacingSmall(lines: readonly PacingLine[]): string {
-  if (lines.some((l) => l.seconds === null)) return 'The send rate was not available, so there is no time estimate.'
+  if (lines.some((l) => l.seconds === null)) return r().noRate
   const caps = lines.map((l) => l.cap)
   const cap =
     lines.length > 1 && caps[0] !== caps[1]
-      ? `Capped at ${rate(lines[0]!.cap)}/s for ${LABEL[lines[0]!.channel]} and ${rate(lines[1]!.cap)}/s for ${LABEL[lines[1]!.channel].toLowerCase()}.`
-      : `Capped at ${rate(caps[0] ?? 0)}/s${lines.length > 1 ? ' per channel' : ''}.`
-  return `${cap} An estimate: a 429 pauses that channel until Retry-After, then it resumes, so it can take longer.`
+      ? r().capTwo(label(lines[0]!.channel), rate(lines[0]!.cap), label(lines[1]!.channel).toLowerCase(), rate(lines[1]!.cap))
+      : r().capOne(rate(caps[0] ?? 0), lines.length > 1)
+  return `${cap}${r().estimateTail}`
 }
 
 /** The allow-listed variables the copy uses, once each, in the order they first appear. */
@@ -81,13 +83,13 @@ export interface Schedule {
 }
 
 function whenRow(schedule: Schedule | null): SheetRow {
-  if (schedule === null) return { key: 'when', label: 'When', main: 'Right after you sign', small: 'Sending starts as soon as the audience is queued.', vars: null, ok: true }
-  if (schedule.at === null) return { key: 'when', label: 'When', main: 'Choose a time', small: 'Pick a date and time from 1 minute to 30 days ahead.', vars: null, ok: null }
+  if (schedule === null) return { key: 'when', label: r().labels.when, main: r().now.main, small: r().now.small, vars: null, ok: true }
+  if (schedule.at === null) return { key: 'when', label: r().labels.when, main: r().pick.main, small: r().pick.small, vars: null, ok: null }
   return {
     key: 'when',
-    label: 'When',
-    main: `Scheduled for ${scheduledAtText(schedule.at, schedule.now)} (${untilText(schedule.at, schedule.now)})`,
-    small: "Signing now does not queue anything. When the time comes the audience is counted again and each person's consent is checked at that moment.",
+    label: r().labels.when,
+    main: r().scheduled.main(scheduledAtText(schedule.at, schedule.now), untilText(schedule.at, schedule.now)),
+    small: r().scheduled.small,
     vars: null,
     ok: true,
   }
@@ -103,13 +105,13 @@ function languagesRow(c: Campaign, audience: Audience | null, check: Check | nul
   if (c.alt_copy === null && split === null) return null
   const main = c.language ? languageName(c.language) : null
   const alt = c.alt_copy ? languageName(c.alt_copy.language) : null
-  const copy = main && alt ? `Copy in ${main} and ${alt}` : alt ? `Copy in the main language and ${alt}` : main ? `Copy in ${main} only` : 'Main copy only'
+  const copy = main && alt ? r().copy.both(main, alt) : alt ? r().copy.altOnly(alt) : main ? r().copy.mainOnly(main) : r().copy.none
   const uncovered = uncoveredLine(check?.warnings.find((w) => w.code === 'missing_language_copy')?.languages)
   return {
     key: 'languages',
-    label: 'Languages',
-    main: [copy, split, split !== null && estimate ? 'estimate' : null].filter(Boolean).join(' · '),
-    small: uncovered ? `${uncovered} get the ${main ?? 'main'} copy.` : 'Each person is sent the copy in their own language.',
+    label: r().labels.languages,
+    main: [copy, split, split !== null && estimate ? r().copy.estimate : null].filter(Boolean).join(' · '),
+    small: uncovered ? r().copy.uncovered(uncovered, main) : r().copy.each,
     vars: null,
     ok: uncovered ? null : true,
   }
@@ -120,18 +122,18 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
   const audience = check?.audience ?? c.audience
   const issues = check?.issues ?? []
   const touches = (prefix: string) => issues.some((i) => i.field === prefix || i.field.startsWith(`${prefix}.`) || i.field.startsWith(`${prefix}_`))
-  const words = check?.rule_description || c.rule_description
-  const letters = (channel: Channel) => (audience?.max_first_name_len[channel] ? `the longest first name has ${audience.max_first_name_len[channel]} letters` : '')
+  const words = ruleWords(c.rule?.conditions, check?.rule_description || c.rule_description)
+  const letters = (channel: Channel) => (audience?.max_first_name_len[channel] ? r().letters(audience.max_first_name_len[channel]) : '')
   const smsOn = c.channels.includes('sms')
   const emailOn = c.channels.includes('email')
 
-  const total = audience ? `${format(audience.total)} people${app?.customers ? ` of ${format(app.customers)}` : ''}` : 'No audience counted yet'
+  const total = audience ? r().total(audience.total, app?.customers || null) : r().noAudience
   // What is counted now is what a scheduled send is judged against today; the send counts again when it starts.
   const estimate = schedule !== null
 
   const smsWorst = check?.worst_case.sms_body
   const sms = check?.sms
-  const smsSmall = [sms ? `${sms.encoding} · ${sms.parts} ${sms.parts === 1 ? 'part' : 'parts'}` : '', letters('sms')].filter(Boolean).join(' · ')
+  const smsSmall = [sms ? r().parts(sms.encoding, sms.parts) : '', letters('sms')].filter(Boolean).join(' · ')
   const emailWorst = check?.worst_case.email_subject
 
   const lines = pacingLines(c.channels, audience, app?.pacing ?? null)
@@ -142,24 +144,24 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
   return [
     {
       key: 'audience',
-      label: 'Audience',
-      main: estimate && audience ? `${total} · estimate` : total,
-      small: [estimate ? 'An estimate, counted again when it starts.' : '', [words, 'Rule checked, compiled to parameterised SQL.'].filter(Boolean).join(' · ')].filter(Boolean).join(' '),
+      label: r().labels.audience,
+      main: estimate && audience ? `${total}${r().estimateMark}` : total,
+      small: [estimate ? r().estimateNote : '', [words, r().ruleChecked].filter(Boolean).join(' · ')].filter(Boolean).join(' '),
       vars: null,
       ok: audience === null ? null : audience.total > 0 && !touches('rule'),
     },
     {
       key: 'sms',
-      label: 'SMS',
-      main: !smsOn ? 'Not in this campaign' : `${format(audience?.sms ?? 0)} recipients${estimate ? ' (estimate)' : ''}${smsWorst === undefined ? '' : ` · worst case ${smsWorst} / ${SMS_LIMIT}`}`,
+      label: r().labels.sms,
+      main: !smsOn ? r().notInCampaign : r().recipients(audience?.sms ?? 0, estimate, smsWorst === undefined ? '' : r().smsWorst(smsWorst, SMS_LIMIT)),
       small: smsOn ? smsSmall : '',
       vars: null,
       ok: !smsOn || smsWorst === undefined ? null : smsWorst <= SMS_LIMIT && !touches('sms_body'),
     },
     {
       key: 'email',
-      label: 'Email',
-      main: !emailOn ? 'Not in this campaign' : `${format(audience?.email ?? 0)} recipients${estimate ? ' (estimate)' : ''}${emailWorst === undefined ? '' : ` · subject worst case ${emailWorst} / ${SUBJECT_LIMIT}`}`,
+      label: r().labels.email,
+      main: !emailOn ? r().notInCampaign : r().recipients(audience?.email ?? 0, estimate, emailWorst === undefined ? '' : r().subjectWorst(emailWorst, SUBJECT_LIMIT)),
       small: emailOn ? letters('email') : '',
       vars: null,
       ok: !emailOn || emailWorst === undefined ? null : emailWorst <= SUBJECT_LIMIT && !touches('email_subject') && !touches('email_body'),
@@ -167,40 +169,35 @@ export function sheetRows(input: { campaign: Campaign; check: Check | null; app:
     ...(languages ? [languages] : []),
     {
       key: 'variables',
-      label: 'Variables',
+      label: r().labels.variables,
       main: '',
-      small: 'Allow-listed. Limits were checked after personalisation, for the longest first name.',
+      small: r().variablesSmall,
       vars: variablesUsed([c.sms_body, c.email_subject, c.email_body, ...(c.alt_copy ? [c.alt_copy.sms_body, c.alt_copy.email_subject, c.alt_copy.email_body] : [])]),
       ok: check === null ? null : !issues.some((i) => i.code === 'unknown_variable' || i.code === 'malformed_template'),
     },
-    { key: 'consent', label: 'Consent', main: 'Re-checked right before each send', small: 'Anyone who withdraws after you sign is skipped, never sent.', vars: null, ok: true },
+    { key: 'consent', label: r().labels.consent, main: r().consent.main, small: r().consent.small, vars: null, ok: true },
     {
       key: 'pacing',
-      label: 'Pacing',
+      label: r().labels.pacing,
       main: pacingMain(lines),
-      small: estimate ? `${pacingSmall(lines)} Worked out from the estimate of the audience.` : pacingSmall(lines),
+      small: estimate ? `${pacingSmall(lines)}${r().estimateAudience}` : pacingSmall(lines),
       vars: null,
       ok: pacingKnown ? true : null,
     },
     {
       key: 'delivery',
-      label: 'Delivery',
-      main: 'One message per person per channel',
-      small: 'Idempotency key per campaign · recipient · channel. Retries back off with jitter and reuse the key.',
+      label: r().labels.delivery,
+      main: r().delivery.main,
+      small: r().delivery.small,
       vars: null,
       ok: true,
     },
     whenRow(schedule),
     {
       key: 'mode',
-      label: 'Mode',
-      main: mode === 'demo' ? 'Demo · providers mocked' : mode === 'uat' ? 'UAT · real email to the allowlisted inbox' : '—',
-      small:
-        mode === 'demo'
-          ? 'sms-service and email-service run in mock mode. Recipients are seeded at example.com; nothing reaches a real person.'
-          : mode === 'uat'
-            ? 'email-service sends through the real provider, only to allowlisted recipients; sms-service stays in mock mode.'
-            : '',
+      label: r().labels.mode,
+      main: mode === 'demo' ? r().mode.demo : mode === 'uat' ? r().mode.uat : '—',
+      small: mode === 'demo' ? r().mode.demoSmall : mode === 'uat' ? r().mode.uatSmall : '',
       vars: null,
       ok: mode === undefined ? null : true,
     },

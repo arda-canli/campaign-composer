@@ -7,6 +7,7 @@ import DpButton from '@/components/ds/DpButton.vue'
 import DpStamp from '@/components/ds/DpStamp.vue'
 import DpVar from '@/components/ds/DpVar.vue'
 import SignaturePad from './SignaturePad.vue'
+import { parts as t } from './messages'
 import type { SheetRow } from './sheet'
 
 defineProps<{
@@ -37,8 +38,6 @@ function onInk(has: boolean): void {
   emit('ink', has)
 }
 
-const MARK = { true: 'checked', false: 'problem', null: 'not checked' } as const
-
 defineExpose({
   sign: (): Promise<boolean> => pad.value?.sign() ?? Promise.resolve(false),
   reset: () => pad.value?.reset(),
@@ -48,7 +47,7 @@ defineExpose({
 <template>
   <article class="dp-signoff ap-sheet" :class="{ 'is-signed': signed }" aria-labelledby="sheet-h" data-ap="sheet">
     <header class="dp-signoff__head">
-      <span id="sheet-h">Proof sign-off · <span lang="tr">{{ title }}</span></span>
+      <span id="sheet-h">{{ t().sheet.title }}<span lang="tr">{{ title }}</span></span>
       <span data-ap="sheet-state">{{ state }}</span>
     </header>
     <dl class="dp-signoff__rows">
@@ -56,15 +55,15 @@ defineExpose({
         <dt>{{ r.label }}</dt>
         <dd>
           <template v-if="r.vars !== null">
-            <template v-if="r.vars.length === 0">No variables</template>
+            <template v-if="r.vars.length === 0">{{ t().sheet.noVariables }}</template>
             <template v-else>
-              <template v-for="(v, i) in r.vars" :key="v">{{ i > 0 ? ' and ' : '' }}<DpVar :name="v" /></template>{{ r.vars.length === 1 ? ' only' : '' }}
+              {{ r.vars.length === 1 ? t().sheet.onlyBefore : '' }}<template v-for="(v, i) in r.vars" :key="v">{{ i > 0 ? t().sheet.and : '' }}<DpVar :name="v" /></template>{{ r.vars.length === 1 ? t().sheet.onlyAfter : '' }}
             </template>
           </template>
           <template v-else>{{ r.main }}</template>
           <small v-if="r.small">{{ r.small }}</small>
         </dd>
-        <span class="dp-check" :class="{ 'dp-check--bad': r.ok === false, 'dp-check--pending': r.ok === null }" role="img" :aria-label="MARK[String(r.ok) as 'true' | 'false' | 'null']"></span>
+        <span class="dp-check" :class="{ 'dp-check--bad': r.ok === false, 'dp-check--pending': r.ok === null }" role="img" :aria-label="t().sheet.marks[String(r.ok)]"></span>
       </div>
     </dl>
     <slot name="when" />
@@ -75,9 +74,9 @@ defineExpose({
       </div>
       <div class="dp-signoff__slot" data-label="stamp">
         <DpStamp
-          text="Approved"
+          :text="t().sheet.stamp"
           :detail="approvedBy && time ? `${approvedBy} · ${time}` : signAs"
-          :label="approvedBy && time ? `Approved by ${approvedBy} at ${time}` : `Approved by ${signAs}`"
+          :label="approvedBy && time ? t().sheet.stampLabelBy(approvedBy, time) : t().sheet.stampLabel(signAs)"
           :stamped="signed"
           :aria-hidden="signed ? undefined : 'true'"
           data-ap="stamp"
@@ -87,7 +86,7 @@ defineExpose({
     </div>
     <div class="ap-signbar">
       <DpButton variant="primary" size="lg" :loading="busy" :disabled="!canSign" :tip="tip" data-ap="sign" @click="emit('sign')">{{ label }}</DpButton>
-      <DpButton v-if="inked && !signed && !busy" variant="ghost" size="sm" data-ap="clear" @click="pad?.reset()">Clear signature</DpButton>
+      <DpButton v-if="inked && !signed && !busy" variant="ghost" size="sm" data-ap="clear" @click="pad?.reset()">{{ t().sheet.clear }}</DpButton>
       <p class="dp-help" data-ap="sign-help">{{ help }}</p>
     </div>
   </article>
