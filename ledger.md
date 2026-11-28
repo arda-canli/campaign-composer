@@ -1,1056 +1,1050 @@
-# ledger.md — project knowledge & experience log
+# ledger.md — proje bilgi ve deneyim kaydı
 
-This is the project's working memory: what we know, what we've learned, and what's still open. Read it at the start of every session and update it at the end of every task.
+Bu dosya projenin çalışma belleğidir: ne bildiğimiz, ne öğrendiğimiz ve neyin hâlâ açık olduğu. Her oturumun başında okunur, her görevin sonunda güncellenir.
 
-Conventions:
-- Every entry is dated (YYYY-MM-DD).
-- External facts carry a source.
-- Log entries go newest first.
-- Approved decisions live in `DECISIONS.md`. This file only points to them.
+Kurallar:
+- Her kayıt tarihlidir (YYYY-MM-DD).
+- Dış kaynaklı bilgiler kaynağıyla birlikte verilir.
+- Günlük kayıtları en yeniden eskiye sıralanır.
+- Onaylanmış kararlar `DECISIONS.md` dosyasında tutulur. Bu dosya yalnızca onlara atıf yapar.
 
 ---
 
-## Status
+## Durum
 
 | | |
 |---|---|
-| **Phase** | 2: integration + frontend. Backend core done; plans in `docs/plan/backend-plan.md` and `docs/plan/frontend-plan.md` |
-| **Deadline** | Tracked by the user, not in this file |
-| **Done** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b, FE3a (merged; full suite + lint green 2026-11-28) |
-| **Running** | Turkish UI (D-027) done. Deploy test #2. Then: README final, ai-sessions (user `/export` + scrub), `make smoke-clean`, push (needs the user's OK) |
-| **Gates** | B: D-015 composer, D-016 customer condition, D-017 demo login, D-019 frontend stack, D-020 attempt log, D-021 UAT deferred, D-022 S1 guard + breaker. A: D-018 mockups approved with extras. All 2026-11-27 |
-| **Waiting on** | Nothing from the user right now |
-| **Next** | T10a → T10b (runnable demo) · FE1 → FE2 → FE3…FE8 · T13 insights · T9b Anthropic · T11 UAT · T12 load/stress/chaos last |
+| **Aşama** | 2: entegrasyon + frontend. Backend çekirdeği tamamlandı; planlar `docs/plan/backend-plan.md` ve `docs/plan/frontend-plan.md` içinde |
+| **Tamamlanan** | T1, T2, T3a, T3b, T4a, T4c, T5a, T4b, T5b, T6a, T6c, T6d, T7a, T7b, T8a, T8b, T8c, T3c, T6b-1, T9a-1, T9a-2, T9a-3, T9a-4, T7c, T6b-2, FE1, T10a, FE2a, T10b, T13, FE2b, T9b, FE2c, FE3b, T14, T15, FE4, FE5, T16, T17, FE6, FE8, FE7, T12a-harness, T18, T12a-2, T12a-3, T12b, FE3a (birleştirildi; tüm test paketi + lint yeşil, 2026-11-28) |
+| **Devam eden** | Türkçe arayüz (D-027) tamamlandı. 2 numaralı dağıtım testi. Ardından: README'nin son hâli, ai-sessions (kullanıcının `/export` çıktıları + temizleme), `make smoke-clean`, push (kullanıcının onayı gerekir) |
+| **Kapılar** | B: D-015 composer, D-016 müşteri koşulu, D-017 demo girişi, D-019 frontend yığını, D-020 deneme kaydı, D-021 UAT ertelendi, D-022 S1 koruması + devre kesici. A: D-018 mock'lar eklemelerle onaylandı. Tümü 2026-11-27 |
+| **Beklenen** | Şu an kullanıcıdan beklenen bir şey yok |
+| **Sıradaki** | T10a → T10b (çalıştırılabilir demo) · FE1 → FE2 → FE3…FE8 · T13 içgörüler · T9b Anthropic · T11 UAT · en son T12 yük/stres/kaos |
 
 ---
 
-## Requirements status
+## Gereksinim durumu
 
-IDs and full wording are in `rules.md` §1, which is the single source of truth. Tick an item only when a test proves it.
+Kimlikler ve tam ifadeler `rules.md` §1'dedir; tek doğruluk kaynağı odur. Bir maddeyi ancak bir test kanıtladığında işaretleyin.
 
-| Group | IDs | Status |
+| Grup | Kimlikler | Durum |
 |---|---|---|
-| User flow | F1 F2 F3 F4 F5 F6 | not started |
-| Functional | A1 A2 C1 C2 S1 S2 T1 | not started |
-| AI | AI1 AI2 | not started |
-| Resources | RS1 RS2 RS3 | not started |
-| Deliverables | DL1 DL2 DL3 DL4 DL5 DL6 | DL5 started (`DECISIONS.md`) |
-| Extra | B1 B2 B3 B4 | not started (only after the core) |
-| User's own | U1–U9 | U2, U3, U9 in place (rules, research) |
+| Kullanıcı akışı | F1 F2 F3 F4 F5 F6 | başlanmadı |
+| İşlevsel | A1 A2 C1 C2 S1 S2 T1 | başlanmadı |
+| Yapay zekâ | AI1 AI2 | başlanmadı |
+| Kaynaklar | RS1 RS2 RS3 | başlanmadı |
+| Teslim kalemleri | DL1 DL2 DL3 DL4 DL5 DL6 | DL5 başladı (`DECISIONS.md`) |
+| Ek özellikler | B1 B2 B3 B4 | başlanmadı (yalnızca çekirdekten sonra) |
+| Kullanıcının kendi gereksinimleri | U1–U9 | U2, U3, U9 yerinde (kurallar, araştırma) |
 
-**Example brief from the case:** "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+**Örnek brief:** "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
-That is: users in Istanbul who added something to their cart in the last 30 days but didn't buy; send a 30% discount reminder; friendly but short. So the seed data needs:
-- a city per user
-- timestamped events: `cart_add`, `purchase`
-- per-channel consent flags
-
-**From the project notes:**
-- For questions or extra time, reply to the project notes.
-- Scrub API keys and personal data from session exports.
+Yani: son 30 günde sepetine ürün ekleyip satın alma yapmayan İstanbul'daki kullanıcılar; %30 indirim hatırlatması gönderilecek; samimi ama kısa. Dolayısıyla seed verisinde şunlar gerekir:
+- her kullanıcı için bir şehir
+- zaman damgalı olaylar: `cart_add`, `purchase`
+- kanal bazında izin bayrakları
 
 ---
 
-## Environment
+## Ortam
 
-Checked 2026-11-22.
+Kontrol tarihi 2026-11-22.
 
-- **Host:** macOS 26.6.2 on Apple Silicon (arm64), Homebrew 6.0.21.
+- **Ana makine:** Apple Silicon (arm64) üzerinde macOS 26.6.2, Homebrew 6.0.21.
 - **Docker:**
-  - Docker Desktop is installed, but the **daemon was not running**.
-  - CLI 20.10.23 and Compose v2.15.1, both from early 2023. That Compose version lacks newer features (e.g. `include`, `develop.watch`).
-  - Either upgrade Docker Desktop or stay within v2.15 features. Reviewers will likely run a recent Docker.
-- **Go:** 1.27.4, installed with brew on 2026-11-25. golangci-lint 2.15.0 is also installed (brew).
+  - Docker Desktop kurulu, ancak **daemon çalışmıyordu**.
+  - CLI 20.10.23 ve Compose v2.15.1, ikisi de 2023 başından. Bu Compose sürümünde daha yeni özellikler (ör. `include`, `develop.watch`) yok.
+  - Ya Docker Desktop yükseltilmeli ya da v2.15 özellikleriyle sınırlı kalınmalı. Projeyi çalıştıran biri büyük olasılıkla güncel bir Docker kullanacaktır.
+- **Go:** 1.27.4, 2026-11-25'te brew ile kuruldu. golangci-lint 2.15.0 da kurulu (brew).
 - **Node:** 22.14.0, npm 10.9.2.
-- **Git:** `git init` done on 2026-11-25. **Local commits authorised on 2026-11-27 (never push without a separate OK).** The baseline commit `377ee14` holds everything reviewed through T8c. GitHub CLI is logged in as `arda-canli`.
-  - From now on each task runs in its own git worktree on a `task/<id>` branch under the scratchpad. The orchestrator reviews `git diff main...task/<id>`, re-runs the gates and merges into `main` (no fast-forward), one reviewed task per merge.
-- **Docker:** started on 2026-11-25; the engine is still 20.10.23 / Compose v2.15.1 (no `start_interval` on healthchecks). On 2026-11-27 `docker pull` worked again (node, nginx).
-- **Go module cache gotcha (2026-11-25):** `GOPATH` is `~/Documents/goworkspace`, and `~/Documents` is synced to iCloud Drive (a file-provider domain). Tooling hangs intermittently: `go list`, `golangci-lint` and `go test -cover` block in read syscalls.
-  - Workaround: every session and subagent exports `GOMODCACHE` to the session scratchpad (`<scratchpad>/gomodcache`). With that, lint runs in about 4 s.
-  - Permanent fix: the user's call, e.g. `go env -w GOMODCACHE=$HOME/.cache/go-mod`.
+- **Git:** `git init` 2026-11-25'te yapıldı. **Yerel commit'lere 2026-11-27'de izin verildi (ayrı bir onay olmadan asla push yapılmaz).** Başlangıç commit'i `377ee14`, T8c'ye kadar gözden geçirilen her şeyi içerir. GitHub CLI `arda-canli` olarak oturum açmış durumda.
+  - Bundan sonra her görev, scratchpad altında `task/<id>` dalındaki kendi git worktree'sinde çalışır. Orkestratör `git diff main...task/<id>` çıktısını inceler, kapı kontrollerini yeniden çalıştırır ve `main`'e birleştirir (fast-forward olmadan); her birleştirmede gözden geçirilmiş tek bir görev.
+- **Docker:** 2026-11-25'te başlatıldı; motor hâlâ 20.10.23 / Compose v2.15.1 (healthcheck'lerde `start_interval` yok). 2026-11-27'de `docker pull` yeniden çalıştı (node, nginx).
+- **Go modül önbelleği tuzağı (2026-11-25):** `GOPATH` `~/Documents/goworkspace` ve `~/Documents` iCloud Drive ile eşitleniyor (bir file-provider alanı). Araçlar aralıklı olarak takılıyor: `go list`, `golangci-lint` ve `go test -cover` okuma sistem çağrılarında bloklanıyor.
+  - Geçici çözüm: her oturum ve alt ajan `GOMODCACHE`'i oturumun scratchpad'ine (`<scratchpad>/gomodcache`) export eder. Bu şekilde lint yaklaşık 4 sn'de çalışır.
+  - Kalıcı çözüm: kullanıcının kararı, ör. `go env -w GOMODCACHE=$HOME/.cache/go-mod`.
 
 ---
 
-## Domain knowledge
+## Alan bilgisi
 
-Each fact carries a date and a source.
+Her bilgi bir tarih ve kaynak taşır.
 
-The full comparison and its sources are in `docs/research/01-messaging-providers.md` (2026-11-22). The facts most likely to matter later:
+Tam karşılaştırma ve kaynakları `docs/research/01-messaging-providers.md` içindedir (2026-11-22). İleride en çok işe yarayacak bilgiler:
 
-**Turkey SMS**
-- International routes to +90 carry only pre-registered alphanumeric sender IDs, and registration needs company documents.
-- Twilio's TR guideline blocks unregistered senders from 2026-11-18.
-- Since 2026-04-01 (BTK), sender IDs are 3–11 characters and not digits-only, and foreign-origin A2P SMS containing URLs isn't carried.
-- An individual's only free way to put our own text on a +90 phone is their own SIM, through an Android gateway app.
-- **iletiMerkezi's free `APITEST` sender sends a fixed test text**, not our content, and only to the account's own phone.
+**Türkiye SMS**
+- +90'a giden uluslararası rotalar yalnızca önceden kayıtlı alfanümerik gönderici kimliklerini taşır ve kayıt için şirket belgeleri gerekir.
+- Twilio'nun TR kılavuzu, kayıtsız göndericileri 2026-11-18'den itibaren engeller.
+- 2026-04-01'den beri (BTK) gönderici kimlikleri 3–11 karakterdir ve yalnızca rakamdan oluşamaz; URL içeren yurt dışı kaynaklı A2P SMS'ler taşınmaz.
+- Bir bireyin kendi metnimizi bir +90 telefona ücretsiz ulaştırmasının tek yolu, bir Android gateway uygulaması üzerinden kendi SIM kartını kullanmaktır.
+- **iletiMerkezi'nin ücretsiz `APITEST` göndericisi sabit bir test metni gönderir**; bizim içeriğimizi değil ve yalnızca hesabın kendi telefonuna.
 
-**SMS encoding**
-- GSM-7 fits 160 characters per SMS (153 per part). UCS-2 fits 70 (67 per part).
-- ç, ğ, Ğ, ı, İ, ş, Ş are not in GSM-7. Any one of them makes the whole SMS UCS-2.
-- Turkish operators reserve 5 characters, so the effective limits are 155 (GSM-7) and 65 (UCS-2).
-- No maintained Go library does this (`warthog618/sms` is archived). Write our own small counter if we need one.
+**SMS kodlaması**
+- GSM-7'de bir SMS'e 160 karakter sığar (parça başına 153). UCS-2'de 70 (parça başına 67).
+- ç, ğ, Ğ, ı, İ, ş, Ş GSM-7'de yoktur. Bunlardan herhangi biri tüm SMS'i UCS-2 yapar.
+- Türk operatörleri 5 karakteri ayırır; bu yüzden etkin sınırlar 155 (GSM-7) ve 65'tir (UCS-2).
+- Bunu yapan bakımı süren bir Go kütüphanesi yok (`warthog618/sms` arşivlenmiş). Gerekirse kendi küçük sayacımızı yazarız.
 
-**İYS** (Law 6563 and its regulation)
-- Commercial messages need prior consent recorded in İYS, and a platform must check consent before starting a send.
-- Every message needs a free opt-out on the same channel, honoured within 3 business days.
-- Purely transactional notices are exempt.
-- Design consequence: re-check consent right before sending, not only at approval.
+**İYS** (6563 sayılı Kanun ve yönetmeliği)
+- Ticari iletiler, İYS'ye kaydedilmiş önceden alınmış izin gerektirir ve bir platform gönderime başlamadan önce izni kontrol etmelidir.
+- Her iletide aynı kanaldan ücretsiz bir izin geri çekme (ret) imkânı bulunmalı ve bu talep 3 iş günü içinde uygulanmalıdır.
+- Yalnızca işlemsel bildirimler muaftır.
+- Tasarıma etkisi: izin yalnızca onay anında değil, gönderimden hemen önce de yeniden kontrol edilir.
 
-**Email bulk-sender rules**
-- Gmail (≈5k/day): SPF, DKIM and aligned DMARC; RFC 8058 one-click unsubscribe; spam rate under 0.10%.
-- Outlook.com (> 5k/day): SPF/DKIM/DMARC must pass since 2025-05-05.
-- Add the `List-Unsubscribe` and `List-Unsubscribe-Post` headers from day one.
+**Toplu e-posta gönderici kuralları**
+- Gmail (≈5 bin/gün): SPF, DKIM ve hizalı DMARC; RFC 8058 tek tıkla abonelikten çıkma; spam oranı %0,10'un altında.
+- Outlook.com (> 5 bin/gün): 2025-05-05'ten beri SPF/DKIM/DMARC'ın geçmesi zorunlu.
+- `List-Unsubscribe` ve `List-Unsubscribe-Post` başlıkları ilk günden eklenmeli.
 
-**Providers differ in how they signal throttling**
+**Sağlayıcılar kısıtlamayı (throttling) farklı biçimlerde bildirir**
 
-| Provider | Signal |
+| Sağlayıcı | Sinyal |
 |---|---|
 | Resend, Netgsm, Bird | 429 + `Retry-After` |
-| Twilio | 429 with code `20429`; `Retry-After` only "if present" |
-| Mailgun | `X-RateLimit-Reset` in Unix milliseconds |
-| Vonage SMS API | in-body status `"1"` |
+| Twilio | `20429` koduyla 429; `Retry-After` yalnızca "varsa" |
+| Mailgun | Unix milisaniyesi cinsinden `X-RateLimit-Reset` |
+| Vonage SMS API | gövde içinde durum `"1"` |
 | AWS | HTTP **400** `ThrottlingException` |
 
-Adapters must normalise these, and our mock should exercise several of them.
+Adaptörler bunları normalleştirmelidir; mock'umuz da bunlardan birkaçını sınamalıdır.
 
 **Idempotency**
-- Only Resend (`Idempotency-Key`, 24 h), Telnyx and Bird have a real idempotency key; Brevo has a short-TTL key in the body.
-- Everyone else needs our own dedupe.
-- Store the provider's message ID at send time so incoming delivery reports can be matched to the right message.
+- Yalnızca Resend (`Idempotency-Key`, 24 sa), Telnyx ve Bird gerçek bir idempotency anahtarına sahip; Brevo'da gövdede kısa TTL'li bir anahtar var.
+- Diğer herkes için kendi tekilleştirmemiz (dedupe) gerekir.
+- Gelen teslim raporlarının doğru mesajla eşleştirilebilmesi için gönderim anında sağlayıcının mesaj kimliği saklanmalıdır.
 
-**Tooling**
-- Mailpit's webhook allows 1 call/s by default (excess is dropped); set `MP_WEBHOOK_LIMIT=0`.
-- Mailpit keeps 500 messages by default (`MP_MAX_MESSAGES`), and its chaos feature only injects SMTP errors.
-- LocalStack needs an auth token since 2026.03.0, so it's unfit for an offline compose.
+**Araçlar**
+- Mailpit'in webhook'u varsayılan olarak saniyede 1 çağrıya izin verir (fazlası düşürülür); `MP_WEBHOOK_LIMIT=0` ayarlanmalı.
+- Mailpit varsayılan olarak 500 mesaj tutar (`MP_MAX_MESSAGES`) ve kaos özelliği yalnızca SMTP hataları enjekte eder.
+- LocalStack 2026.03.0'dan beri bir auth token istiyor; bu yüzden çevrimdışı bir compose için uygun değil.
 
-**Free tiers** (verified 2026-11-22)
-- Resend: 100/day and 3,000/month; without a domain it sends only to your own account inbox.
-- SendGrid: the free plan was retired in May 2025 (now a 60-day trial).
-- SES: no free tier. The sandbox sends only to verified recipients, 200/day.
-
----
-
-## Claude API notes
-
-Source: the `claude-api` skill, model table cached 2026-10-06. Re-check against the skill before writing code (rules §7).
-
-- **Go SDK:** `github.com/anthropics/anthropic-sdk-go`. Go also has a beta Tool Runner (`client.Beta.Messages.NewToolRunner`), but we own the loop (rules §7).
-- **Default model `claude-opus-5-5`** ($4 / $20 per MTok):
-  - Thinking can't be disabled.
-  - The effort default is **`medium`**, so set it explicitly.
-  - Forced `tool_choice` (`any`/`tool`) returns **400**. Use `auto` plus `strict: true` tools, or structured outputs.
-  - Assistant prefill isn't supported.
-  - Handle `stop_reason: "refusal"` (with `stop_details`). The server-side `fallbacks` option exists (beta).
-- **Structured outputs:** use `output_config.format`; the old `output_format` is deprecated. Strict tools need `strict: true`, plus `additionalProperties: false` and `required` in the schema.
-- **Streaming with client tools:** set `eager_input_streaming: true` on each tool. Validate partial and final tool input ourselves.
-- **SDK retries:** 408/409/429/5xx are retried twice by default. Configure timeouts with `option.WithRequestTimeout`.
+**Ücretsiz katmanlar** (2026-11-22'de doğrulandı)
+- Resend: günde 100 ve ayda 3.000; alan adı olmadan yalnızca kendi hesabınızın gelen kutusuna gönderir.
+- SendGrid: ücretsiz plan Mayıs 2025'te kaldırıldı (artık 60 günlük deneme).
+- SES: ücretsiz katman yok. Sandbox yalnızca doğrulanmış alıcılara gönderir, günde 200.
 
 ---
 
-## Open questions
+## Claude API notları
 
-- **Q2 (design):** How do we stream structured content to the UI and still validate it? Advisor's suggestion: a strict `propose_campaign` tool with `eager_input_streaming: true`; stream its input to the UI, then validate the final JSON in Go. Verify against the `claude-api` skill before building.
-- **Q3 (design):** Is "SMS ≤ 160 characters" counted in characters or GSM-7 septets? The Turkish letters ş, ğ and ı aren't in GSM-7. Current plan: enforce 160 characters as the spec says, and show the encoding and segment count as extra information.
-- **Q4 (user, later):** Which inbox goes on the UAT allowlist? Without a domain, Resend can only deliver to the Resend account owner's address anyway.
-- **Resolved 2026-11-22:**
-  - Deadline: the user tracks it.
-  - Domain: none for now (Resend's own-inbox mode).
-  - UAT SMS: stays mock, so no Android gateway is needed.
+Kaynak: `claude-api` skill'i, model tablosu 2026-10-06'da önbelleğe alınmış. Kod yazmadan önce skill'e karşı yeniden kontrol edin (kurallar §7).
 
----
-
-## Lessons & experiences
-
-- **2026-11-22: Research agents are thorough but slow.** Three broad research prompts took 64, 72 and 109 minutes and about 1.27M subagent tokens in total.
-  - Next time: narrower scopes (fewer providers per agent) and a word cap per section.
-- **2026-11-22: Spot-checks pay off.** All six decision-critical claims held up, but one material catch was missed: iletiMerkezi's free sender delivers a *fixed* test text, not ours.
-  - Lesson: for anything a recommendation rests on, ask the agent what the end user actually *gets or sees*, not only the feature name.
-- **2026-11-22: Confirm the user's mental model before designing.** I proposed a separate fake-provider server copying Twilio's and Resend's APIs. The user meant something different: our own SMS and email services, each with a mock mode and a prod mode.
-  - Lesson: when an option label names a vendor ("Twilio + Resend"), spell out whether we *use* it or *imitate* it.
-- **2026-11-22: The advisor earns its keep on topology.** The Fable review took 2 minutes and changed the design: River instead of a separate broker plus outbox relay, three binaries instead of five, and no batch endpoint.
-  - Two of its points conflicted with the user's explicit requirements (dropping the customer-lookup tool, dropping the Twilio driver). They went to the user instead of being adopted silently.
-- **2026-11-25: The advisor's second pass caught real defects in the plan, not just matters of taste.** It took 5.5 minutes. The findings:
-  - The pacer would have burned slots on messages later skipped for consent.
-  - Slots reserved before a 429 would have fired into a paused provider.
-  - Sleeping until an absolute DB timestamp would have broken under clock skew.
-  - River-based mock lifecycle jobs would have doubled the write load of the system under test.
-  - "±2% at 100/s" with random 429s was an assertion that couldn't hold.
-  - "A unique index proves no duplicates" proves nothing about the sender.
-
-  All adopted (plan revised 2026-11-25). The lesson: ask the advisor specifically *what a skeptical reviewer would reject*.
-- **2026-11-22: The rule stays.** Research goes to Sonnet subagents with a mandatory source URL per fact and an UNVERIFIED flag for the rest. The orchestrator re-checks the facts a decision depends on and records the checks in a verification log.
+- **Go SDK:** `github.com/anthropics/anthropic-sdk-go`. Go'da beta bir Tool Runner da var (`client.Beta.Messages.NewToolRunner`), ancak döngü bizim (kurallar §7).
+- **Varsayılan model `claude-opus-5-5`** (MTok başına $4 / $20):
+  - Thinking kapatılamaz.
+  - Effort varsayılanı **`medium`**; bu yüzden açıkça ayarlanmalı.
+  - Zorunlu `tool_choice` (`any`/`tool`) **400** döndürür. `auto` ile `strict: true` araçlar ya da structured outputs kullanılmalı.
+  - Assistant prefill desteklenmiyor.
+  - `stop_reason: "refusal"` (`stop_details` ile) ele alınmalı. Sunucu tarafında `fallbacks` seçeneği var (beta).
+- **Structured outputs:** `output_config.format` kullanılmalı; eski `output_format` kullanımdan kaldırıldı. Strict araçlar `strict: true` ile birlikte şemada `additionalProperties: false` ve `required` ister.
+- **İstemci araçlarıyla streaming:** her araçta `eager_input_streaming: true` ayarlanmalı. Kısmi ve nihai araç girdisi bizim tarafımızda doğrulanmalı.
+- **SDK yeniden denemeleri:** 408/409/429/5xx varsayılan olarak iki kez yeniden denenir. Zaman aşımları `option.WithRequestTimeout` ile yapılandırılır.
 
 ---
 
-## Log
+## Açık sorular
 
-- **2026-11-28 — The demo account is Zeynep; the demo sign-in is pre-filled (D-029).**
-  - **DM1a (Go):** `GET /v1/session/demo` behind `DEMO_SIGNIN_PREFILL` (compose default true; 404 when off; `no-store`; no log line; refused with `APP_ENV=uat`). Defaults `zeynep` / `Zeynep K.` in compose and `.env.example`; smoke asserts the endpoint through nginx. The local `.env`'s two demo-name lines were updated too.
-  - **DM1b (web):** the sign-in page asks once, fills both fields only while empty, shows "Demo hesabı sizin için dolduruldu." and focuses the button; the landing's example marketer and recipient are Zeynep (SMS 116→118, subject 48→50; worst case 121 unchanged).
-  - **Branding found in the main checkout** (BrandMark, favicons, OG image, manifest; not this session's work): committed as found at the user's request (`b9175e3`), then the merges went on top. Gates green with it.
-  - **Incident (mine):** DM1a's brief said "run `make test`"; in a worktree `make test` → `web/scripts/npm.sh` → `npm ci` through the `node_modules` symlink, which emptied main's install. Restored with `npm ci`; **`npm.sh` now skips installing when `node_modules` is a symlink** (tested with a newer lockfile). Lesson: a worktree that shares a dependency tree by symlink must never run a target that reinstalls it; say so in every brief, and make the tool refuse.
-  - **Verified on main (exit codes):** `make test` 0 (Go `-race` + 3,308 web), `make lint` 0, smoke vet 0, compose config 0. Real stack: the endpoint returns zeynep with `no-store`; a fresh browser opens sign-in filled, one click signs in as Zeynep K.; the Approve sheet signs "Zeynep K."; no "Elif" in any landing scene.
+- **Q2 (tasarım):** Yapılandırılmış içeriği arayüze nasıl stream edip yine de doğrularız? Danışmanın önerisi: `eager_input_streaming: true` ile strict bir `propose_campaign` aracı; girdisi arayüze stream edilir, ardından nihai JSON Go'da doğrulanır. Geliştirmeden önce `claude-api` skill'ine karşı doğrulanmalı.
+- **Q3 (tasarım):** "SMS ≤ 160 karakter" karakter olarak mı, GSM-7 septet olarak mı sayılır? Türkçe ş, ğ ve ı harfleri GSM-7'de yok. Mevcut plan: gereksinimdeki gibi 160 karakteri zorunlu tutmak; kodlamayı ve segment sayısını ek bilgi olarak göstermek.
+- **Q4 (kullanıcı, sonra):** UAT allowlist'ine hangi gelen kutusu girecek? Alan adı olmadan Resend zaten yalnızca Resend hesap sahibinin adresine teslim edebilir.
+- **Çözüldü (2026-11-22):**
+  - Alan adı: şimdilik yok (Resend'in kendi gelen kutusu modu).
+  - UAT SMS: mock olarak kalıyor; bu yüzden Android gateway gerekmiyor.
 
-- **2026-11-28 — Typography and landing names (D-028, Gate A).** The user: the italic serif and the display face read as "AI slop"; the landing's `{{first_name}}` chips make no sense to a visitor.
-  - **Gate A:** a specimen mock with three directions (`docs/design/type-v3/`, artifact https://claude.ai/artifact/3Unk2J7N6FBoRCUZSN4wFd). The user chose A (Newsreader + Hanken Grotesk, Plex Mono kept) and one **static** marked name.
-  - **TY1:** new faces self-hosted per subset (`styles/faces.css`, latin + latin-ext); every italic and `font-stretch` removed; the marketer's voice is the upright serif with a signal rule. Bricolage, Instrument Sans and Instrument Serif uninstalled.
-  - **LN1:** an opt-in `names` prop on `DpTape` (value in `<mark class="dp-name">`; the app keeps its tokens); the landing's lede, checklist, sign-off row and a caption say it in words.
-  - **Orchestrator fixes from screenshots:** the landing hero was five lines (sized for the condensed face) → three; air between a mono eyebrow and a serif title with a dotted İ; Live state chips ("teslim edilemedi") wrap instead of clipping; one Turkish word ("ad") for the first name.
-  - **Verified on main (exit codes):** web-test 0 (3,295), lint 0, type check 0, build 0; screenshots of the landing scenes and every app screen.
+---
 
-- **2026-11-28 — The UI is Turkish by default with an English switch (D-027).** User request: "make the UI in Turkish… a language option, default Turkish, English with a switch. Implement, validate and commit."
-  - **Plan:** `docs/plan/i18n-plan.md` (core API, Turkish conventions, a glossary, file ownership); specs `docs/plan/tasks/I18N-1-foundation.md`, `I18N-areas.md`.
-  - **I18N-1 (foundation):** a typed `defineMessages(en, tr)` core with no new dependency, the `TR | EN` switch (shell, sign-in, landing), locale-aware numbers and dates, the shell, ds components and server problem codes in Turkish. `src/test/setup.ts` runs every existing test in `en`; `englishLeftovers` flags English in rendered Turkish.
-  - **I18N-2…7 in parallel worktrees:** Campaigns+Health, Compose, Review+Approve, Live+Message+Report, Landing, motion-module labels. Server sentences are translated by `code`, with the server's text as the fallback.
-  - **Orchestrator review fixes (test-first):**
-    - one word for the routing slip ("Yönlendirme fişi")
-    - a saved draft's UCS-2 warning (draft.go's sentence) stayed English on Compose; it now falls back to Review's translator
-    - the tape slot said `email` → "E-posta"
-    - the CSS-drawn "stamp" caption → "mühür"
+## Dersler ve deneyimler
+
+- **2026-11-22: Araştırma ajanları titiz ama yavaş.** Üç geniş araştırma istemi 64, 72 ve 109 dakika ve toplamda yaklaşık 1,27M alt ajan token'ı sürdü.
+  - Bir dahaki sefere: daha dar kapsamlar (ajan başına daha az sağlayıcı) ve bölüm başına kelime sınırı.
+- **2026-11-22: Nokta kontrolleri işe yarıyor.** Karar açısından kritik altı iddianın tamamı doğru çıktı, ancak önemli bir nokta gözden kaçmıştı: iletiMerkezi'nin ücretsiz göndericisi bizim metnimizi değil, *sabit* bir test metnini teslim ediyor.
+  - Ders: bir önerinin dayandığı her şey için ajana yalnızca özelliğin adını değil, son kullanıcının gerçekte *ne aldığını veya gördüğünü* sorun.
+- **2026-11-22: Tasarlamadan önce kullanıcının zihinsel modelini doğrulayın.** Twilio ve Resend API'lerini kopyalayan ayrı bir sahte sağlayıcı sunucusu önermiştim. Kullanıcı başka bir şey kastediyordu: her biri bir mock modu ve bir prod modu olan kendi SMS ve e-posta servislerimiz.
+  - Ders: bir seçenek etiketi bir sağlayıcının adını taşıdığında ("Twilio + Resend"), onu *kullanacak* mıyız yoksa *taklit* mi edeceğiz, açıkça yazın.
+- **2026-11-22: Danışman topolojide hakkını veriyor.** Fable incelemesi 2 dakika sürdü ve tasarımı değiştirdi: ayrı bir broker ile outbox relay yerine River, beş yerine üç binary ve batch endpoint'i yok.
+  - Önerilerinden ikisi kullanıcının açık gereksinimleriyle çelişiyordu (müşteri arama aracını kaldırmak, Twilio sürücüsünü kaldırmak). Bunlar sessizce benimsenmek yerine kullanıcıya götürüldü.
+- **2026-11-25: Danışmanın ikinci geçişi plandaki zevk meselelerini değil, gerçek kusurları yakaladı.** 5,5 dakika sürdü. Bulgular:
+  - Pacer, daha sonra izin nedeniyle atlanacak mesajlar için slot harcayacaktı.
+  - Bir 429'dan önce ayrılmış slotlar, duraklatılmış bir sağlayıcıya ateşlenecekti.
+  - Mutlak bir DB zaman damgasına kadar uyumak, saat kayması altında bozulacaktı.
+  - River tabanlı mock yaşam döngüsü job'ları, test edilen sistemin yazma yükünü ikiye katlayacaktı.
+  - Rastgele 429'larla "100/sn'de ±%2" tutturulamayacak bir doğrulamaydı.
+  - "Benzersiz bir index mükerrer olmadığını kanıtlar" ifadesi gönderici hakkında hiçbir şey kanıtlamaz.
+
+  Tümü benimsendi (plan 2026-11-25'te revize edildi). Ders: danışmana özellikle *şüpheci bir değerlendiricinin neyi reddedeceğini* sorun.
+- **2026-11-22: Kural yerinde kalıyor.** Araştırma, her bilgi için zorunlu bir kaynak URL'si ve geri kalanlar için UNVERIFIED işaretiyle Sonnet alt ajanlarına verilir. Orkestratör, bir kararın dayandığı bilgileri yeniden kontrol eder ve kontrolleri bir doğrulama kaydına yazar.
+
+---
+
+## Günlük
+
+- **2026-11-28 — Demo hesabı Zeynep; demo girişi önceden doldurulmuş geliyor (D-029).**
+  - **DM1a (Go):** `DEMO_SIGNIN_PREFILL` arkasında `GET /v1/session/demo` (compose varsayılanı true; kapalıyken 404; `no-store`; log satırı yok; `APP_ENV=uat` ile reddedilir). Compose ve `.env.example` içinde varsayılanlar `zeynep` / `Zeynep K.`; smoke testi endpoint'i nginx üzerinden doğruluyor. Yerel `.env`'deki iki demo adı satırı da güncellendi.
+  - **DM1b (web):** giriş sayfası bir kez sorar, iki alanı yalnızca boşken doldurur, "Demo hesabı sizin için dolduruldu." gösterir ve odağı butona verir; landing'deki örnek pazarlamacı ve alıcı Zeynep (SMS 116→118, konu 48→50; en kötü durum 121 değişmedi).
+  - **Ana checkout'ta bulunan marka öğeleri** (BrandMark, favicon'lar, OG görseli, manifest; bu oturumun işi değil): kullanıcının isteği üzerine bulunduğu hâliyle commit'lendi (`b9175e3`), birleştirmeler bunun üzerine yapıldı. Kapı kontrolleri bununla yeşil.
+  - **Olay (benim hatam):** DM1a'nın brief'i "`make test` çalıştır" diyordu; bir worktree'de `make test` → `web/scripts/npm.sh` → `node_modules` symlink'i üzerinden `npm ci` çalıştı ve bu, main'deki kurulumu boşalttı. `npm ci` ile geri yüklendi; **`npm.sh` artık `node_modules` bir symlink olduğunda kurulumu atlıyor** (daha yeni bir lockfile ile test edildi). Ders: bir bağımlılık ağacını symlink ile paylaşan bir worktree, onu yeniden kuran bir hedefi asla çalıştırmamalı; bunu her brief'te belirtin ve aracın reddetmesini sağlayın.
+  - **main üzerinde doğrulandı (çıkış kodları):** `make test` 0 (Go `-race` + 3.308 web), `make lint` 0, smoke vet 0, compose config 0. Gerçek yığın: endpoint `no-store` ile zeynep döndürüyor; yeni bir tarayıcı girişi dolu açıyor, tek tıkla Zeynep K. olarak oturum açılıyor; Onay sayfası "Zeynep K." olarak imzalıyor; hiçbir landing sahnesinde "Elif" yok.
+
+- **2026-11-28 — Tipografi ve landing'deki adlar (D-028, Gate A).** Kullanıcı: italik serif ve display yazı tipi "AI slop" gibi duruyor; landing'deki `{{first_name}}` çipleri bir ziyaretçiye anlamsız geliyor.
+  - **Gate A:** üç yön içeren bir örnek (specimen) mock (`docs/design/type-v3/`, artifact https://claude.ai/artifact/3Unk2J7N6FBoRCUZSN4wFd). Kullanıcı A'yı (Newsreader + Hanken Grotesk, Plex Mono korundu) ve tek bir **statik** işaretli adı seçti.
+  - **TY1:** yeni yazı tipleri alt küme bazında kendi sunucumuzda barındırılıyor (`styles/faces.css`, latin + latin-ext); tüm italikler ve `font-stretch` kaldırıldı; pazarlamacının sesi, bir sinyal çizgisiyle dik serif. Bricolage, Instrument Sans ve Instrument Serif kaldırıldı.
+  - **LN1:** `DpTape` üzerinde isteğe bağlı bir `names` prop'u (değer `<mark class="dp-name">` içinde; uygulama kendi token'larını korur); landing'in giriş paragrafı, kontrol listesi, onay satırı ve bir alt yazı bunu kelimelerle ifade ediyor.
+  - **Ekran görüntülerinden orkestratör düzeltmeleri:** landing hero'su beş satırdı (sıkıştırılmış yazı tipine göre boyutlanmıştı) → üç; mono bir üst başlık ile noktalı İ içeren serif bir başlık arasına boşluk; Canlı durum çipleri ("teslim edilemedi") kesilmek yerine satır kaydırıyor; ilk ad için tek bir Türkçe kelime ("ad").
+  - **main üzerinde doğrulandı (çıkış kodları):** web-test 0 (3.295), lint 0, tip kontrolü 0, build 0; landing sahnelerinin ve her uygulama ekranının ekran görüntüleri.
+
+- **2026-11-28 — Arayüz varsayılan olarak Türkçe, İngilizce bir anahtarla (D-027).** Kullanıcı isteği: "make the UI in Turkish… a language option, default Turkish, English with a switch. Implement, validate and commit."
+  - **Plan:** `docs/plan/i18n-plan.md` (çekirdek API, Türkçe kuralları, bir sözlük, dosya sahipliği); spec'ler `docs/plan/tasks/I18N-1-foundation.md`, `I18N-areas.md`.
+  - **I18N-1 (temel):** yeni bağımlılık olmadan tipli bir `defineMessages(en, tr)` çekirdeği, `TR | EN` anahtarı (kabuk, giriş, landing), yerel ayara duyarlı sayılar ve tarihler, Türkçe kabuk, ds bileşenleri ve sunucu problem kodları. `src/test/setup.ts` mevcut her testi `en` ile çalıştırır; `englishLeftovers`, render edilmiş Türkçe içindeki İngilizceyi işaretler.
+  - **Paralel worktree'lerde I18N-2…7:** Kampanyalar+Sağlık, Oluştur, İncele+Onayla, Canlı+Mesaj+Rapor, Landing, motion modülü etiketleri. Sunucu cümleleri `code` üzerinden çevrilir; yedek olarak sunucunun metni kullanılır.
+  - **Orkestratör inceleme düzeltmeleri (önce test):**
+    - yönlendirme fişi için tek bir kelime ("Yönlendirme fişi")
+    - kaydedilmiş bir taslağın UCS-2 uyarısı (draft.go'nun cümlesi) Oluştur ekranında İngilizce kalıyordu; artık İncele'nin çevirmenine düşüyor
+    - bant yuvası `email` diyordu → "E-posta"
+    - CSS ile çizilen "stamp" alt yazısı → "mühür"
     - "İmzalar imzalamaz" → "İmzalanır imzalanmaz"
-    - the landing's guarantees log line had drifted in English; restored
-  - **Validation:**
-    - Web tests 2,886 → 3,282, every pre-existing assertion unchanged; lint, type check and build exit 0.
-    - A headless-Chrome CDP walk (signed in) of 12 screens: in `tr` the English scan went from hundreds of lines to data only (the English alternate copy, an SQL sample, a shell command); in `en` every screen's text equals the pre-i18n UI except the switch and timing data. A fresh profile opens in Turkish.
-  - **Lessons:**
-    - Labels drawn by CSS `attr()` are invisible to text-based tests and scans: grep `data-label=` and look at screenshots.
-    - A real-browser diff of the English text against the original UI caught a drift that no unit test asserted.
-    - Two servers wrote the "same" warning in different words (composer vs campaign api); a translation keyed only on one sentence shape missed the other.
-  - **Not done (README):** rule validation errors, `failure_reason` and unknown codes stay English; the dev gallery is English.
+    - landing'deki garantiler log satırı İngilizce'de kaymıştı; geri yüklendi
+  - **Doğrulama:**
+    - Web testleri 2.886 → 3.282, önceden var olan her doğrulama değişmeden; lint, tip kontrolü ve build 0 ile çıkıyor.
+    - 12 ekranın headless Chrome CDP ile gezilmesi (oturum açık): `tr`'de İngilizce taraması yüzlerce satırdan yalnızca veriye indi (İngilizce alternatif metin, bir SQL örneği, bir kabuk komutu); `en`'de her ekranın metni, anahtar ve zamanlama verisi dışında i18n öncesi arayüzle aynı. Yeni bir profil Türkçe açılıyor.
+  - **Dersler:**
+    - CSS `attr()` ile çizilen etiketler metin tabanlı testlere ve taramalara görünmez: `data-label=` için grep yapın ve ekran görüntülerine bakın.
+    - İngilizce metnin özgün arayüzle gerçek tarayıcıda karşılaştırılması, hiçbir birim testinin doğrulamadığı bir kaymayı yakaladı.
+    - İki sunucu "aynı" uyarıyı farklı kelimelerle yazıyordu (composer ve kampanya api'si); yalnızca bir cümle kalıbına bağlanan bir çeviri diğerini kaçırdı.
+  - **Yapılmadı (README):** kural doğrulama hataları, `failure_reason` ve bilinmeyen kodlar İngilizce kalıyor; geliştirici galerisi İngilizce.
 
-- **2026-11-28 — A reviewer simulation and a requirements audit; extras B1, B3 and B4 approved, B2 skipped; a business-first UI redesign started.**
-  - **Requirements audit** (Sonnet, static, shallow: 6 tool calls): every core requirement met. Blocking items: no git remote (DL1); no `ai-sessions/` (DL6); demo data not reset; README silent on the extra items.
-  - **Deploy test from a fresh clone, no `.env`** (Sonnet, README and compose only, project `reviewer-sim`):
-    - The cold build took 2m16s with no OOM, and the stack was all healthy 25 s later.
-    - The example brief ran through the API to completed: 1,148 audience, 0 duplicates, busiest second 95.
-    - A restart kept the seed idempotent.
-    - Findings:
-      1. the test DB port 55432 is hard-coded (it collided with ours, so `make test` from the clone was not run)
-      2. `make test-unit` exits 2 without a DB
-      3. the README doesn't list what `make test` needs on the host
-      4. `localhost:3000/metrics` returns the SPA with 200
-      5. there is no API or UI walkthrough
-  - **Process note:** the demo stack had to be stopped for the deploy test (fixed project name, port and subnet). Its volume was kept and the stack restarted afterwards.
-  - **The user, Gate B on the extras:**
-    - B1 "schedule at approve" (fresh audience and consent at send time)
-    - B3 "copy per recipient language" (tr + en, fallback to the primary)
-    - B2 skipped
-    - B4 CI goes with T19
-  - **Running:**
-    - T19: the five fixes + `.github/workflows/ci.yml`
-    - UX2 (Opus): business-first UI research + new app mocks (Gate A), landing page excluded
-    - the advisor's review of the B1/B3 design draft
-  - **After the fixes:** a second deploy test from a fresh clone.
-  - **Merged the same day:**
-    - **T19:** the five fixes + CI (B4). `make test`, `make test-unit` without a DB and lint all exit 0. The smoke assertion and the CI run are unverified: `make smoke` would recreate the demo stack, and there is no remote.
-    - **T21a:** the CRM count gains `languages` through `GROUPING SETS`, so the language rows add up to the totals. The 5k timing is unchanged; **100k is unmeasured** (it hit the statement timeout at load 30); re-measure on a quiet host.
+- **2026-11-28 — Bir okuyucu simülasyonu ve gereksinim denetimi; ek özellikler B1, B3 ve B4 onaylandı, B2 atlandı; iş odaklı bir arayüz yeniden tasarımı başladı.**
+  - **Gereksinim denetimi** (Sonnet, statik, yüzeysel: 6 araç çağrısı): tüm çekirdek gereksinimler karşılanıyor. Engelleyici maddeler: git remote yok (DL1); `ai-sessions/` yok (DL6); demo verisi sıfırlanmamış; README ek özellikler hakkında hiçbir şey söylemiyor.
+  - **Temiz bir klondan, `.env` olmadan dağıtım testi** (Sonnet, yalnızca README ve compose, proje `reviewer-sim`):
+    - Soğuk build OOM olmadan 2dk16sn sürdü ve yığın 25 sn sonra tamamen sağlıklıydı.
+    - Örnek brief API üzerinden tamamlandı durumuna kadar ilerledi: 1.148 kitle, 0 mükerrer, en yoğun saniye 95.
+    - Yeniden başlatmada seed idempotent kaldı.
+    - Bulgular:
+      1. test DB portu 55432 sabit kodlanmış (bizimkiyle çakıştı, bu yüzden klondan `make test` çalıştırılmadı)
+      2. `make test-unit` DB olmadan 2 ile çıkıyor
+      3. README, `make test`'in ana makinede neye ihtiyaç duyduğunu listelemiyor
+      4. `localhost:3000/metrics` SPA'yı 200 ile döndürüyor
+      5. API veya arayüz için adım adım bir anlatım yok
+  - **Süreç notu:** dağıtım testi için demo yığınının durdurulması gerekti (sabit proje adı, port ve alt ağ). Volume'u korundu ve yığın sonrasında yeniden başlatıldı.
+  - **Kullanıcı, ek özellikler için Gate B:**
+    - B1 "onay anında zamanla" (gönderim anında güncel kitle ve izin)
+    - B3 "alıcı diline göre metin" (tr + en, birincil dile geri düşme)
+    - B2 atlandı
+    - B4 CI, T19 ile birlikte
+  - **Devam eden:**
+    - T19: beş düzeltme + `.github/workflows/ci.yml`
+    - UX2 (Opus): iş odaklı arayüz araştırması + yeni uygulama mock'ları (Gate A), landing sayfası hariç
+    - danışmanın B1/B3 tasarım taslağını incelemesi
+  - **Düzeltmelerden sonra:** temiz bir klondan ikinci bir dağıtım testi.
+  - **Aynı gün birleştirilenler:**
+    - **T19:** beş düzeltme + CI (B4). `make test`, DB olmadan `make test-unit` ve lint'in hepsi 0 ile çıkıyor. Smoke doğrulaması ve CI çalıştırması doğrulanmadı: `make smoke` demo yığınını yeniden oluştururdu ve remote yok.
+    - **T21a:** CRM sayımı `GROUPING SETS` ile `languages` alanını kazanıyor; böylece dil satırlarının toplamı genel toplamlara eşit. 5 bin için süre değişmedi; **100 bin ölçülmedi** (yük 30'da statement timeout'a takıldı); sakin bir ana makinede yeniden ölçülmeli.
     - **T20 (B1 backend):**
-      - The advisor found 9 real defects in my draft (verified in the code and River's source). All are in D-023.
-      - My review found one more, fixed test-first: a channel whose count failed for good after the other channel had promoted would have left the campaign `approving` for ever.
-  - **A load flake fixed (orchestrator, test-only):** `TestRun_WorkerRoleMaterialisesAndSendsThroughItsServices` expected exactly 1 SMS pacer slot. The D-022 guard legitimately re-takes a late slot, so it now asserts ≥1.
-  - **Host:** the load average stays ~30 even when idle (the Docker VM, StorageManagement, Chrome), so the demo stack's 3 s healthchecks time out ("unhealthy" while serving).
-  - **UX2 mocks:** in the UX2 worktree, `docs/design/v2/` + `docs/research/02-business-ui.md`. Waiting on Gate A.
-  - **Running:** T21b-1 (language storage + helpers). Next: T22 (composer) ∥ T21b-2 (PATCH/approve/materialise/sender/stats).
-  - **B3 backend merged:**
-    - T21b-1: storage + `CopyFor`/`UncoveredLanguages`/`ValidateAlt`.
-    - T21b-2: PATCH tri-state alt copy, approval, materialise guard, sender per language, stats by language, sample preview per language. The orchestrator mutation-checked the preview test.
-    - T22: four flat `alt_*` fields, prompt v2, the demo LLM, alt edits in the refine context.
-  - **The live eval decided a rule.** The first run was 3/5: for English briefs, Haiku made Turkish the primary copy, which matches the user's "falls back to tr". D-024 was amended (the copy languages follow the audience; `primary_language` issue). The re-run was **5/5**, with every hygiene check ok (`docs/evals/2026-11-28-haiku-5-5-languages.txt`).
-  - **Strict grammar:** propose with the 4 extra fields still fits.
-  - **The cassette** was re-recorded (2 turns). A stale `cassette-turn-3.sse` had to be deleted by hand, because the recorder doesn't remove old turns (small follow-up).
-  - **Seen once under load:** `TestWalkingSkeleton` ("the reconciler had to recover messages"). Callbacks arrived after the reconciler; 2/2 on re-run on both the branch and main.
-  - **Open:** `GET …/proposal` (Reset to Claude's draft) doesn't return the alt fields yet; goes into the FE task.
-  - **Gate A (D-026):** the user kept the current UI. The v2 mocks and research are kept as a record. "System" was renamed "Health". Extras: people reached + estimated vs actual only.
-  - **T23 merged:**
-    - stats `people` (distinct targeted/sent/delivered; 65 ms on 100k)
+      - Danışman taslağımda 9 gerçek kusur buldu (kodda ve River kaynağında doğrulandı). Hepsi D-023'te.
+      - Benim incelemem bir tane daha buldu, önce test yazılarak düzeltildi: diğer kanal terfi ettikten sonra sayımı kalıcı olarak başarısız olan bir kanal, kampanyayı sonsuza dek `approving` durumunda bırakacaktı.
+  - **Bir yük kaynaklı kararsız test düzeltildi (orkestratör, yalnızca test):** `TestRun_WorkerRoleMaterialisesAndSendsThroughItsServices` tam olarak 1 SMS pacer slotu bekliyordu. D-022 koruması geç kalmış bir slotu meşru olarak yeniden alıyor; bu yüzden artık ≥1 doğruluyor.
+  - **Ana makine:** yük ortalaması boştayken bile ~30'da kalıyor (Docker VM, StorageManagement, Chrome); bu yüzden demo yığınının 3 sn'lik healthcheck'leri zaman aşımına uğruyor (hizmet verirken "unhealthy").
+  - **UX2 mock'ları:** UX2 worktree'sinde, `docs/design/v2/` + `docs/research/02-business-ui.md`. Gate A bekleniyor.
+  - **Devam eden:** T21b-1 (dil depolama + yardımcılar). Sıradaki: T22 (composer) ∥ T21b-2 (PATCH/approve/materialise/sender/stats).
+  - **B3 backend birleştirildi:**
+    - T21b-1: depolama + `CopyFor`/`UncoveredLanguages`/`ValidateAlt`.
+    - T21b-2: PATCH'te üç durumlu alternatif metin, onay, materialise koruması, dile göre gönderici, dile göre istatistikler, dile göre örnek önizleme. Orkestratör önizleme testini mutasyonla kontrol etti.
+    - T22: dört düz `alt_*` alanı, prompt v2, demo LLM, refine bağlamında alternatif düzenlemeler.
+  - **Canlı değerlendirme bir kuralı belirledi.** İlk çalıştırma 3/5'ti: İngilizce brief'lerde Haiku birincil metni Türkçe yaptı; bu da kullanıcının "tr'ye geri düşer" ifadesiyle örtüşüyor. D-024 değiştirildi (metin dilleri kitleyi izler; `primary_language` sorunu). Yeniden çalıştırma **5/5** oldu, her hijyen kontrolü tamam (`docs/evals/2026-11-28-haiku-5-5-languages.txt`).
+  - **Strict grammar:** 4 ek alanla propose hâlâ sığıyor.
+  - **Cassette** yeniden kaydedildi (2 tur). Eski bir `cassette-turn-3.sse` elle silinmek zorunda kalındı, çünkü kaydedici eski turları kaldırmıyor (küçük bir takip işi).
+  - **Yük altında bir kez görüldü:** `TestWalkingSkeleton` ("the reconciler had to recover messages"). Callback'ler reconciler'dan sonra geldi; yeniden çalıştırmada hem dalda hem main'de 2/2.
+  - **Açık:** `GET …/proposal` (Claude'un taslağına sıfırla) henüz alternatif alanları döndürmüyor; FE görevine gidiyor.
+  - **Gate A (D-026):** kullanıcı mevcut arayüzü korudu. v2 mock'ları ve araştırma kayıt olarak saklanıyor. "System" adı "Health" olarak değiştirildi. Eklemeler: yalnızca ulaşılan kişi sayısı + tahmini ve gerçekleşen.
+  - **T23 birleştirildi:**
+    - istatistiklerde `people` (farklı hedeflenen/gönderilen/teslim edilen; 100 bin üzerinde 65 ms)
     - `scheduled_audience`
-    - `/proposal` returns the alt fields (closes the open item above)
-    - the recorder removes stale cassette turns
-  - **FE9 merged (scheduling UI + Health):**
-    - 2,766 web tests; 28/33 hand mutants killed, the rest equivalent or redundant
-    - real stack: a schedule started on its own and completed with 0 duplicates; a cancel returned a draft
-    - the list summary has no `version`, so cancel reads the campaign first (two requests; accepted)
-  - **FE10 merged (language UI + people + estimate):**
-    - 2,886 web tests; 23/23 mutants killed
-    - real stack on Haiku: split 1,041 tr / 105 en; the English person previewed the English copy; the report showed 1,045 people and a language split that sums to the channel totals
-    - Nit: the main SMS counter counts the previewed person even when they get the English copy.
-  - **Verified on main (exit codes):** `make test` 0 (Go `-race` + 2,886 web), `make lint` 0. `web/node_modules` on main had been emptied (the FE worktrees used symlinks); `make web-install` restored it.
-  - **Running:** deploy test #2 from a fresh clone of `ef3fe69` (the demo stack was stopped, its volume kept).
+    - `/proposal` alternatif alanları döndürüyor (yukarıdaki açık maddeyi kapatır)
+    - kaydedici eski cassette turlarını kaldırıyor
+  - **FE9 birleştirildi (zamanlama arayüzü + Health):**
+    - 2.766 web testi; 33 elle üretilmiş mutanttan 28'i öldürüldü, geri kalanı eşdeğer veya gereksiz
+    - gerçek yığın: bir zamanlama kendiliğinden başladı ve 0 mükerrerle tamamlandı; bir iptal taslağa döndürdü
+    - liste özetinde `version` yok; bu yüzden iptal önce kampanyayı okuyor (iki istek; kabul edildi)
+  - **FE10 birleştirildi (dil arayüzü + kişiler + tahmin):**
+    - 2.886 web testi; 23/23 mutant öldürüldü
+    - Haiku ile gerçek yığın: dağılım 1.041 tr / 105 en; İngilizce konuşan kişi İngilizce metni önizledi; rapor 1.045 kişi ve toplamı kanal toplamlarına eşit bir dil dağılımı gösterdi
+    - Küçük not: ana SMS sayacı, İngilizce metni alsa bile önizlenen kişiyi sayıyor.
+  - **main üzerinde doğrulandı (çıkış kodları):** `make test` 0 (Go `-race` + 2.886 web), `make lint` 0. main'deki `web/node_modules` boşaltılmıştı (FE worktree'leri symlink kullanıyordu); `make web-install` geri yükledi.
+  - **Devam eden:** `ef3fe69`'un temiz bir klonundan 2 numaralı dağıtım testi (demo yığını durduruldu, volume'u korundu).
 
-- **2026-11-28 — FE3a merged (sign-in); a real campaign through the stack with Claude Haiku 5.5.**
+- **2026-11-28 — FE3a birleştirildi (giriş); Claude Haiku 5.5 ile yığın üzerinden gerçek bir kampanya.**
   - **FE3a:**
-    - `safeNext` (no open redirect; 28 cases plus browser checks)
-    - the 401, 429-countdown (deadline-based), unreachable-server and `reason=expired` states
-    - already signed in → redirect; one POST per submit; empty fields don't count as attempts
-    - 25 hand mutants, the survivors killed or justified
-    - real-browser run incl. a real 429
-  - **Verified on main (exit codes):** web-test 0 (2,623 tests), web-lint 0, web-build 0.
-  - **Open, noted:** the DEMO tag can't show on `/signin`, because `/v1/app` needs a session. The help line names `.env` keys (kept as approved; the user will restyle).
-  - **Real stack with `.env` (`LLM_MODE=anthropic`, Haiku):**
-    - the example brief composed in 9.0 s (4 steps, 92 streamed draft events), with the right 3-condition rule and Turkish copy with `{{first_name}}`
-    - audience 1,148 (980 SMS / 878 email / 811 both)
-    - approved → completed; 0 duplicates; provider busiest second 93/93
-  - The stack is left up for the user to try.
+    - `safeNext` (open redirect yok; 28 vaka artı tarayıcı kontrolleri)
+    - 401, 429 geri sayımı (son tarihe dayalı), erişilemeyen sunucu ve `reason=expired` durumları
+    - zaten oturum açıksa → yönlendirme; gönderim başına bir POST; boş alanlar deneme sayılmaz
+    - elle üretilmiş 25 mutant; hayatta kalanlar öldürüldü ya da gerekçelendirildi
+    - gerçek bir 429 dahil gerçek tarayıcıda çalıştırma
+  - **main üzerinde doğrulandı (çıkış kodları):** web-test 0 (2.623 test), web-lint 0, web-build 0.
+  - **Açık, not edildi:** DEMO etiketi `/signin` üzerinde gösterilemiyor, çünkü `/v1/app` oturum gerektiriyor. Yardım satırı `.env` anahtarlarını adlandırıyor (onaylandığı gibi korundu; kullanıcı stilini yeniden düzenleyecek).
+  - **`.env` ile gerçek yığın (`LLM_MODE=anthropic`, Haiku):**
+    - örnek brief 9,0 sn'de oluşturuldu (4 adım, stream edilen 92 taslak olayı); doğru 3 koşullu kural ve `{{first_name}}` içeren Türkçe metinle
+    - kitle 1.148 (980 SMS / 878 e-posta / 811 ikisi birden)
+    - onaylandı → tamamlandı; 0 mükerrer; sağlayıcının en yoğun saniyesi 93/93
+  - Yığın, kullanıcının denemesi için açık bırakıldı.
 
-- **2026-11-28 — The live Claude eval ran: the first run found a real defect, fixed; 5/5 on Haiku 5.5. FE3a started.**
-  - **The user:**
-    - put the key in `.env.example` (tracked). It was moved to `.env` (gitignored, 600) and `.env.example` restored; the key was never committed or printed.
-    - Tests use `claude-haiku-5-5`, and Sonnet 5.5 only for semantic or reasoning checks. `.env` sets `LLM_MODEL=claude-haiku-5-5` locally; the product default stays Opus.
-    - The sign-in mock is approved ("I will change it later").
-  - **The defect:** with all 5 tools strict, every request got a 400, "The compiled grammar is too large", on Opus, Sonnet and Haiku alike. The rule schema appears in 3 tools.
-    - Probes (400s cost nothing): propose (+ find, ask) strict fits; count+sample fits; propose+count doesn't.
-    - The user chose "strict on propose only". It is test-first, pinned by `TestTools_StrictOnlyWhereTheGrammarFits`, with the tools golden updated. D-015 amended.
+- **2026-11-28 — Canlı Claude değerlendirmesi çalıştı: ilk çalıştırma gerçek bir kusur buldu, düzeltildi; Haiku 5.5'te 5/5. FE3a başladı.**
+  - **Kullanıcı:**
+    - anahtarı `.env.example` içine koydu (izlenen dosya). Anahtar `.env`'e taşındı (gitignore'da, 600) ve `.env.example` geri yüklendi; anahtar hiçbir zaman commit'lenmedi ya da yazdırılmadı.
+    - Testler `claude-haiku-5-5` kullanıyor, Sonnet 5.5 yalnızca anlamsal veya akıl yürütme kontrolleri için. `.env` yerelde `LLM_MODEL=claude-haiku-5-5` ayarlıyor; ürün varsayılanı Opus olarak kalıyor.
+    - Giriş mock'u onaylandı ("I will change it later").
+  - **Kusur:** 5 aracın hepsi strict iken her istek Opus, Sonnet ve Haiku'da aynı şekilde 400 aldı: "The compiled grammar is too large". Kural şeması 3 araçta yer alıyor.
+    - Yoklamalar (400'ler ücretsiz): propose (+ find, ask) strict sığıyor; count+sample sığıyor; propose+count sığmıyor.
+    - Kullanıcı "yalnızca propose'da strict" seçeneğini seçti. Önce test yazıldı, `TestTools_StrictOnlyWhereTheGrammarFits` ile sabitlendi, araç golden dosyası güncellendi. D-015 değiştirildi.
   - **`make eval` (Haiku 5.5, `LLM_THINKING_MISMATCH=error`):**
-    - 5/5 briefs, 1 repair in all.
-    - Hygiene all ok: no input transformations, cache reads from turn 2, the stored history byte-identical.
-    - $0.007. Saved in `docs/evals/2026-11-28-haiku-5-5.txt`.
-  - **`make record-cassette` (Haiku):** a 3-turn real stream ending in a proposal. Scrubbed (no key; message ids replaced). Its cassette test passes.
-  - **Verified (exit codes):** Go suite `-race` 0, lint 0.
-  - **Resolved from the T9b "unverified" list:** system content as an array; strict + eager + effort together; the 1h cache. All accepted by the live API (the zero-argument tool input was not exercised).
-  - **Lesson:** the API's grammar limit for strict tools isn't in the skill docs. Only a live request found it, so run the live path early, even for a few cents.
+    - 5/5 brief, toplamda 1 onarım.
+    - Hijyenin tamamı tamam: girdi dönüşümü yok, 2. turdan itibaren önbellek okumaları, saklanan geçmiş bayt bayt aynı.
+    - $0,007. `docs/evals/2026-11-28-haiku-5-5.txt` içine kaydedildi.
+  - **`make record-cassette` (Haiku):** bir öneriyle biten 3 turluk gerçek bir stream. Temizlendi (anahtar yok; mesaj kimlikleri değiştirildi). Cassette testi geçiyor.
+  - **Doğrulandı (çıkış kodları):** Go paketi `-race` 0, lint 0.
+  - **T9b'nin "doğrulanmadı" listesinden çözülenler:** dizi olarak system içeriği; strict + eager + effort birlikte; 1 saatlik önbellek. Hepsi canlı API tarafından kabul edildi (sıfır argümanlı araç girdisi sınanmadı).
+  - **Ders:** strict araçlar için API'nin grammar sınırı skill belgelerinde yok. Onu yalnızca canlı bir istek buldu; bu yüzden birkaç sente mal olsa bile canlı yolu erken çalıştırın.
 
-- **2026-11-28 — T12b merged (load proof Part C: beyond the cap). Harness and docs only.**
-  - **R1:** k6 0.58.0, open-loop, on the compose network. The SMS service alone sustained 2,000 req/s (p99 84 ms; 3,000 with a pool of 40). The limit is its 10-connection pool. Replays cost more statements than first sends (G9).
+- **2026-11-28 — T12b birleştirildi (yük kanıtı Bölüm C: üst sınırın ötesi). Yalnızca harness ve belgeler.**
+  - **R1:** k6 0.58.0, açık döngü, compose ağı üzerinde. SMS servisi tek başına 2.000 istek/sn'yi sürdürdü (p99 84 ms; 40'lık havuzla 3.000). Sınır, servisin 10 bağlantılık havuzu. Tekrarlar (replay) ilk gönderimlerden daha fazla SQL ifadesine mal oluyor (G9).
   - **R4:**
-    - The first limit is the pacer's hot row, at ~135 msg/s per channel. Throughput fell to 74–79% of target at cap 200, 8–10% at 300, and <1% at 1,000 and 5,000. That is a collapse: about 2.5 refused reservations per message, and stale clocks under the lock queue (G1, G2).
-    - S1, S2, A2 and F4 held in all 12 completed runs.
-  - **The prototype (throwaway, not merged):** group slot reservation + a NOTIFY gate. Cap 300 went from 8% to 89% of target.
-  - **The next limits:** a NOTIFY that takes a database-wide lock at commit (G3), and the commit path. 18 commits per message, refuting the plan's "~3" (G7).
-  - **Replicas made it worse on this VM** (G8).
-  - **Overload uses up River attempts** (G4: `pacer_unavailable` after 6 attempts). The api goes unresponsive when the DB is saturated (G5). One River rescuer deadlock was seen once (G6).
-  - **Cut:** 5,000/s, replica gains, and the 50k audience above 100/s. All listed in C8.
-  - **Orchestrator fix in review:** inconsistent commits-per-message figures in C0 and C7.
-  - **Verified (exit codes):** harness tests 0, lint 0, compose config 0; product code untouched.
-  - **The user, 2026-11-28: "the current architecture is fine, no need to overengineer it."** The scaling fixes are not built; they stay documented in Part C7 and the README as the path to 10×/50×. The candidates:
-    - group slot reservation + `clock_timestamp()` inside the reservation
-    - a NOTIFY gate
-    - G4: overload shouldn't consume attempts
-    - the messaging pool at 40
+    - İlk sınır, kanal başına ~135 mesaj/sn'de pacer'ın sıcak satırı. Gönderim hızı hedefin %74–79'una (üst sınır 200), %8–10'una (300) ve <%1'ine (1.000 ve 5.000) düştü. Bu bir çöküş: mesaj başına yaklaşık 2,5 reddedilen rezervasyon ve kilit kuyruğu altında bayat saatler (G1, G2).
+    - S1, S2, A2 ve F4 tamamlanan 12 çalıştırmanın hepsinde korundu.
+  - **Prototip (atılacak, birleştirilmedi):** grup halinde slot rezervasyonu + bir NOTIFY kapısı. Üst sınır 300, hedefin %8'inden %89'una çıktı.
+  - **Sonraki sınırlar:** commit anında veritabanı genelinde kilit alan bir NOTIFY (G3) ve commit yolu. Mesaj başına 18 commit; planın "~3" tahminini çürütüyor (G7).
+  - **Replikalar bu VM'de durumu kötüleştirdi** (G8).
+  - **Aşırı yük River denemelerini tüketiyor** (G4: 6 denemeden sonra `pacer_unavailable`). DB doyduğunda api yanıt vermez hâle geliyor (G5). Bir River rescuer kilitlenmesi (deadlock) bir kez görüldü (G6).
+  - **Kesilenler:** 5.000/sn, replika kazanımları ve 100/sn üzerinde 50 binlik kitle. Hepsi C8'de listelendi.
+  - **İncelemede orkestratör düzeltmesi:** C0 ve C7'deki tutarsız mesaj başına commit rakamları.
+  - **Doğrulandı (çıkış kodları):** harness testleri 0, lint 0, compose config 0; ürün koduna dokunulmadı.
+  - **Kullanıcı, 2026-11-28: "the current architecture is fine, no need to overengineer it."** Ölçekleme düzeltmeleri yapılmıyor; 10×/50×'e giden yol olarak Bölüm C7'de ve README'de belgelenmiş olarak kalıyor. Adaylar:
+    - grup halinde slot rezervasyonu + rezervasyon içinde `clock_timestamp()`
+    - bir NOTIFY kapısı
+    - G4: aşırı yük denemeleri tüketmemeli
+    - mesajlaşma havuzu 40'ta
 
-- **2026-11-28 — T12a-3 merged: F1 fixed and re-measured; the load proof is complete at the cap.**
-  - **F1 fix:** `rereadAt` is now taken before the re-read query. `MaxStartsPerWindow` has no rtt term (94 at the defaults, pinned). A red test advances the clock during the re-read.
+- **2026-11-28 — T12a-3 birleştirildi: F1 düzeltildi ve yeniden ölçüldü; yük kanıtı üst sınırda tamamlandı.**
+  - **F1 düzeltmesi:** `rereadAt` artık yeniden okuma sorgusundan önce alınıyor. `MaxStartsPerWindow`'da rtt terimi yok (varsayılanlarda 94, sabitlendi). Kırmızı bir test, yeniden okuma sırasında saati ileri alıyor.
   - **F4:** `sender_breaker_pauses_total{channel}`.
-  - **Re-run** (R3 ×2, R5 sms-service + api, R2 ×2): the sender's busiest window was 93 against 94 in all 6 runs, the provider's at most 95. 0 duplicates, 0 failed. The probe's worst re-read rtt reached 135 ms, which the old formula would have needed a bound of 106 for.
-  - **F6 (the mock, not the product):** after a backward clock step of 100 ms or more, the mock's limiter refuses one request. It caused one 429 per channel in R2 run 1 and failed `R2.clean`; a second R2 run was clean. Optional fix: treat a backward step as a full bucket.
-  - **The consent tail:** one SMS was stamped 906 ms after a withdrawal (within the 1.5 s bound). Both the README A2 row and the load doc now state the bound.
-  - **Verified on main (exit codes):** Go suite `-race` 0, lint (load, smoke, live tags) 0.
-  - **Docs:** the README status, the S1 and A2 rows, a new "Under load" section and the limits. D-022 amended (where the local time is read; the breaker metric).
-  - **Not re-run on the final pacer (marked "before F1" in the doc):** R2 run 3, R5 worker, R6. They don't exercise the changed line any differently.
+  - **Yeniden çalıştırma** (R3 ×2, R5 sms-service + api, R2 ×2): göndericinin en yoğun penceresi 6 çalıştırmanın hepsinde 94'e karşı 93, sağlayıcınınki en fazla 95. 0 mükerrer, 0 başarısız. Yoklamanın en kötü yeniden okuma rtt'si 135 ms'ye ulaştı; eski formül bunun için 106'lık bir sınır gerektirirdi.
+  - **F6 (ürün değil, mock):** 100 ms veya daha fazla geriye doğru bir saat adımından sonra mock'un sınırlayıcısı bir isteği reddediyor. R2'nin 1. çalıştırmasında kanal başına bir 429'a neden oldu ve `R2.clean`'i başarısız kıldı; ikinci bir R2 çalıştırması temizdi. İsteğe bağlı düzeltme: geriye doğru bir adımı dolu bir kova olarak ele almak.
+  - **İzin kuyruğu:** bir SMS, bir izin geri çekilmesinden 906 ms sonra damgalandı (1,5 sn sınırı içinde). Hem README'deki A2 satırı hem de yük belgesi artık bu sınırı belirtiyor.
+  - **main üzerinde doğrulandı (çıkış kodları):** Go paketi `-race` 0, lint (load, smoke, live etiketleri) 0.
+  - **Belgeler:** README durumu, S1 ve A2 satırları, yeni bir "Under load" bölümü ve sınırlar. D-022 değiştirildi (yerel saatin nerede okunduğu; devre kesici metriği).
+  - **Son pacer üzerinde yeniden çalıştırılmayanlar (belgede "F1'den önce" olarak işaretli):** R2 3. çalıştırma, R5 worker, R6. Bunlar değişen satırı farklı bir şekilde çalıştırmıyor.
 
-- **2026-11-28 — T12a-2 done (the full matrix on D-022's code, committed on `task/T12a2`); one claim failed; T12a-3 started.**
-  - **9 full-size runs, ~906k messages:** 0 provider windows over 100 per channel (busiest 97). 0 duplicates, 0 failed, 0 `status_unknown`; every run completed.
-  - **The breaker works:** a 10 s SMS-service kill produced 5 not-sent calls and a paused channel. No River job went past attempt 1, and the provider's busiest second was 93 (141 before).
-  - **The guard works:** 7,359 late slots given up and 4,009 stale sends re-taken in the 3 clean runs. Cost: 2–3% throughput.
-  - **F1, the failed claim:** the sender bound exceeded 95 under CPU starvation (98 in R3, 97 in R5-api). `rereadAt` was stamped after the re-read's answer, so worker scheduling delay went uncounted. Fix (orchestrator, inside D-022): stamp it before the query. The estimate can then only err late, and the bound is 94 whatever the round trip.
-  - **F2:** consent is re-checked before the slot wait, so the lag is ≤ ~1.5 s (0.53 s at full size; the same before T18). The assertion's grace is now 1,500 ms. README to state the bound; İYS allows 3 business days.
-  - **F3:** whole-system silences of 0.3–0.5 s happen at load 11–21. Not the checkpointer; absorbed by the guard.
-  - **F4:** breaker pauses had no metric; T12a-3 adds one.
-  - **F5:** a message hit by an outage is retried behind the backlog (~400 s later). Documented.
-  - **Lesson:** a bound "by construction" is only as good as where each clock reading is taken. Stamp the local reading before the remote one, so the error falls on the safe side.
+- **2026-11-28 — T12a-2 tamamlandı (D-022'nin kodu üzerinde tam matris, `task/T12a2` üzerinde commit'lendi); bir iddia tutmadı; T12a-3 başladı.**
+  - **9 tam boyutlu çalıştırma, ~906 bin mesaj:** kanal başına 100'ü aşan 0 sağlayıcı penceresi (en yoğun 97). 0 mükerrer, 0 başarısız, 0 `status_unknown`; her çalıştırma tamamlandı.
+  - **Devre kesici çalışıyor:** 10 sn'lik bir SMS servisi kesintisi 5 gönderilmemiş çağrı ve duraklatılmış bir kanal üretti. Hiçbir River job'u 1. denemeyi geçmedi ve sağlayıcının en yoğun saniyesi 93'tü (öncesinde 141).
+  - **Koruma çalışıyor:** 3 temiz çalıştırmada 7.359 geç slottan vazgeçildi ve 4.009 bayat gönderim yeniden alındı. Maliyet: gönderim hızında %2–3.
+  - **F1, tutmayan iddia:** CPU açlığı altında gönderici sınırı 95'i aştı (R3'te 98, R5-api'de 97). `rereadAt` yeniden okumanın yanıtından sonra damgalanıyordu; bu yüzden worker zamanlama gecikmesi hesaba katılmıyordu. Düzeltme (orkestratör, D-022 kapsamında): sorgudan önce damgalamak. Tahmin bu durumda yalnızca geç tarafta hata yapabilir ve sınır, gidiş-dönüş süresi ne olursa olsun 94'tür.
+  - **F2:** izin, slot beklemesinden önce yeniden kontrol ediliyor; bu yüzden gecikme ≤ ~1,5 sn (tam boyutta 0,53 sn; T18'den önce de aynı). Doğrulamanın tolerans süresi artık 1.500 ms. README sınırı belirtecek; İYS 3 iş günü tanıyor.
+  - **F3:** yük 11–21'de 0,3–0,5 sn'lik tüm sistemi kapsayan sessizlikler oluyor. Checkpointer değil; koruma tarafından absorbe ediliyor.
+  - **F4:** devre kesici duraklamalarının metriği yoktu; T12a-3 bir tane ekliyor.
+  - **F5:** bir kesintiden etkilenen mesaj birikmiş işin arkasında yeniden deneniyor (~400 sn sonra). Belgelendi.
+  - **Ders:** "yapı gereği" bir sınır, ancak her saat okumasının alındığı yer kadar iyidir. Yerel okumayı uzaktaki okumadan önce damgalayın ki hata güvenli tarafa düşsün.
 
-- **2026-11-28 — T18 merged (D-022: the send-time guard + the outage breaker); the full load re-run started.**
+- **2026-11-28 — T18 birleştirildi (D-022: gönderim anı koruması + kesinti devre kesicisi); tam yük yeniden çalıştırması başladı.**
   - **T18:**
-    - `pacer.Wait` returns a `Slot` (the re-read lateness + local time). The sender re-judges it right before the request, after the mark-sending commit: >30 ms late → a fresh slot, or revert + snooze.
-    - `MaxStartsPerWindow` = 94 at the defaults (rtt 3 ms), pinned and property-tested; worst pattern 93.
-    - `NotSentError` for dial failures (300 ms dial timeout; only while our ctx is alive; errors after `GotConn` stay unknown-outcome).
-    - The breaker: pause 1 s doubling to 10 s; failures admitted together count once (a generation counter); a half-open probe; reset only on accepted/replayed; no River attempt used.
+    - `pacer.Wait` bir `Slot` döndürür (yeniden okumanın gecikmesi + yerel saat). Gönderici, mark-sending commit'inden sonra, istekten hemen önce onu yeniden değerlendirir: >30 ms geç → yeni bir slot ya da geri alma + snooze.
+    - Varsayılanlarda `MaxStartsPerWindow` = 94 (rtt 3 ms), sabitlendi ve özellik tabanlı test edildi; en kötü desen 93.
+    - Bağlantı (dial) hataları için `NotSentError` (300 ms dial zaman aşımı; yalnızca bizim ctx'imiz canlıyken; `GotConn`'dan sonraki hatalar sonucu bilinmeyen olarak kalır).
+    - Devre kesici: 1 sn'den başlayıp iki katına çıkarak 10 sn'ye kadar duraklama; birlikte kabul edilen hatalar bir kez sayılır (bir nesil sayacı); yarı açık bir yoklama; sıfırlama yalnızca accepted/replayed durumunda; hiçbir River denemesi kullanılmaz.
     - Postgres `max_wal_size=4GB`, `checkpoint_timeout=15min`.
-    - The paused-label fix.
-  - **Verified on main (exit codes):** Go suite 0, lint (load, smoke, live tags) 0, web-test 0.
-  - **Cost noted:** a failed probe or a late-guard revert each count one of the message's 30 tries. Bounded, and documented in `breaker.go`.
-  - **T12a-2 running** (the full matrix with the new assertions, before/after in the doc).
+    - Paused etiketi düzeltmesi.
+  - **main üzerinde doğrulandı (çıkış kodları):** Go paketi 0, lint (load, smoke, live etiketleri) 0, web-test 0.
+  - **Not edilen maliyet:** başarısız bir yoklama ya da geç koruma kaynaklı bir geri alma, her biri mesajın 30 denemesinden birini sayıyor. Sınırlı ve `breaker.go` içinde belgelendi.
+  - **T12a-2 devam ediyor** (yeni doğrulamalarla tam matris, belgede öncesi/sonrası).
 
-- **2026-11-28 — S1 fix approved (D-022); T18 dispatched.**
-  - **The advisor's design review corrected my candidate:**
-    - **The guard carries the re-read's lateness forward on the monotonic clock** (no extra DB query, no skew), which gives a provable sender bound of ≤ 94 starts/s/channel.
-    - **A short dial timeout alone would burn more River attempts during an outage.** So a dial failure is classified "not sent" and becomes a channel pause with no attempt used, plus a half-open probe.
-    - **The Postgres WAL settings are hygiene, not the fix.**
-    - **Headroom stays 0.10.**
-  - **Verified:** the dial timeout is 5 s and the request timeout 10 s (the load doc said "5 s client timeout"; T18 corrects it).
-  - **The user approved the recommended design.**
-  - **After T18:** the full T12a matrix re-run on the fixed code, then T12b.
+- **2026-11-28 — S1 düzeltmesi onaylandı (D-022); T18 gönderildi.**
+  - **Danışmanın tasarım incelemesi adayımı düzeltti:**
+    - **Koruma, yeniden okumanın gecikmesini monoton saat üzerinde ileri taşıyor** (ek DB sorgusu yok, saat kayması yok); bu da kanal başına ≤ 94 başlangıç/sn şeklinde kanıtlanabilir bir gönderici sınırı veriyor.
+    - **Yalnızca kısa bir dial zaman aşımı, bir kesinti sırasında daha fazla River denemesi yakardı.** Bu yüzden bir dial hatası "gönderilmedi" olarak sınıflandırılıyor ve hiçbir deneme kullanmayan bir kanal duraklamasına, artı yarı açık bir yoklamaya dönüşüyor.
+    - **Postgres WAL ayarları düzeltme değil, hijyen.**
+    - **Pay (headroom) 0,10'da kalıyor.**
+  - **Doğrulandı:** dial zaman aşımı 5 sn ve istek zaman aşımı 10 sn (yük belgesi "5 s client timeout" diyordu; T18 düzeltiyor).
+  - **Kullanıcı önerilen tasarımı onayladı.**
+  - **T18'den sonra:** düzeltilmiş kod üzerinde tam T12a matrisinin yeniden çalıştırılması, ardından T12b.
 
-- **2026-11-28 — T12a merged: the load-proof harness found two S1 defects.**
-  - **Built:**
-    - `test/load` (tag `load`), `make load-*`, `compose.load.yml` (a 100k seed)
-    - `docs/load-testing.md` + raw data
-  - **Negative controls all tripped:** a 130/s breach, a hand-posted duplicate, an untagged row, a wrong campaign id.
-  - **R2 ×3 (~110k messages each):** S2, F4 and A2 held. 0 duplicates; every provider row reconciled; one attempt row per message; consent withdrawals of ~610 customers mid-run with 0 violations.
-  - **D1 (S1 breached in 2 of 3 clean runs):**
-    - The busiest window at the provider was 101–102, confirmed by the sender's attempt series.
-    - Mechanism: ~130 ms stalls in both channels at once, after the pacer's late-slot check (likely Postgres WAL checkpoints, logged "too frequently"). A stall `s` adds ≈ 90·s sends to a window.
-    - Headroom 0.20 (one run) gave a margin of 13.
-  - **D2 (small probe):** SIGKILL of the SMS service for 10 s left requests hanging in connect until the 5 s timeout. They were delivered together on return: 141 in one second at the provider. No message failed (the retry budget covers ~30 s).
-  - **Costs:**
-    - D-020's attempt write is +0.107 ms per transition statement (about 1% of a core at 90/s per channel), 179 B per row.
-    - The pacer costs ~1.7 River snoozes per message (for T12b).
-  - **Observation:** `pacer_snoozes_total{reason="paused"}` is mislabelled (`PausedUntil` is clamped to now).
-  - **R6 (small campaign, 990 viewers):** all completed; snapshot latency p95 35 ms; nginx all 2xx.
-  - **Not yet at full size:** R3 and R5. They wait for the fix.
-  - **Next:** the fix design. The advisor is reviewing my candidate:
-    - a re-check after the mark-sending commit
-    - Postgres WAL config
-    - a short dial timeout
-    - a per-channel circuit breaker via the shared pause
-    - then the user's decision, an implementer, and the full matrix re-run.
+- **2026-11-28 — T12a birleştirildi: yük kanıtı harness'i iki S1 kusuru buldu.**
+  - **Yapılanlar:**
+    - `test/load` (`load` etiketi), `make load-*`, `compose.load.yml` (100 binlik bir seed)
+    - `docs/load-testing.md` + ham veri
+  - **Negatif kontrollerin hepsi tetiklendi:** 130/sn'lik bir ihlal, elle gönderilmiş bir mükerrer, etiketsiz bir satır, yanlış bir kampanya kimliği.
+  - **R2 ×3 (her biri ~110 bin mesaj):** S2, F4 ve A2 korundu. 0 mükerrer; her sağlayıcı satırı uzlaştırıldı; mesaj başına bir deneme satırı; çalıştırma ortasında ~610 müşterinin izin geri çekmesi, 0 ihlal.
+  - **D1 (3 temiz çalıştırmanın 2'sinde S1 ihlal edildi):**
+    - Sağlayıcıdaki en yoğun pencere 101–102'ydi; göndericinin deneme serisiyle doğrulandı.
+    - Mekanizma: pacer'ın geç slot kontrolünden sonra her iki kanalda aynı anda ~130 ms'lik takılmalar (büyük olasılıkla "too frequently" olarak loglanan Postgres WAL checkpoint'leri). `s` sürelik bir takılma bir pencereye ≈ 90·s gönderim ekliyor.
+    - 0,20 headroom (bir çalıştırma) 13'lük bir pay verdi.
+  - **D2 (küçük yoklama):** SMS servisinin 10 sn'lik SIGKILL'i, istekleri 5 sn'lik zaman aşımına kadar connect'te asılı bıraktı. Servis döndüğünde birlikte teslim edildiler: sağlayıcıda bir saniyede 141. Hiçbir mesaj başarısız olmadı (yeniden deneme bütçesi ~30 sn'yi kapsıyor).
+  - **Maliyetler:**
+    - D-020'nin deneme yazması, geçiş ifadesi başına +0,107 ms (kanal başına 90/sn'de bir çekirdeğin yaklaşık %1'i), satır başına 179 B.
+    - Pacer mesaj başına ~1,7 River snooze'una mal oluyor (T12b için).
+  - **Gözlem:** `pacer_snoozes_total{reason="paused"}` yanlış etiketlenmiş (`PausedUntil` now'a kırpılıyor).
+  - **R6 (küçük kampanya, 990 izleyici):** hepsi tamamlandı; snapshot gecikmesi p95 35 ms; nginx'te hepsi 2xx.
+  - **Henüz tam boyutta değil:** R3 ve R5. Düzeltmeyi bekliyorlar.
+  - **Sıradaki:** düzeltme tasarımı. Danışman adayımı inceliyor:
+    - mark-sending commit'inden sonra yeniden kontrol
+    - Postgres WAL yapılandırması
+    - kısa bir dial zaman aşımı
+    - paylaşılan duraklama üzerinden kanal başına bir devre kesici
+    - ardından kullanıcının kararı, bir uygulayıcı ve tam matrisin yeniden çalıştırılması.
 
-- **2026-11-27 — The user's answers: UAT skipped (D-021); session exports via `/export`; T12a running.**
-  - **UAT:** "Skip UAT, document it". Recorded as D-021; the README "Not done" carries the plan. T11 is dropped.
-  - **ai-sessions (DL6):** the user runs `/export` at the end (this session and any others) into `ai-sessions/`. The orchestrator scans and scrubs keys, emails and phones, and shows the changes before committing.
-  - **T12a** has the machine to itself. The host baseline is the Docker VM at ~96% CPU (the other project's containers + the test Postgres) and macOS StorageManagement at ~80%. That is recorded per run.
+- **2026-11-27 — Kullanıcının yanıtları: UAT atlandı (D-021); oturum dışa aktarımları `/export` ile; T12a çalışıyor.**
+  - **UAT:** "Skip UAT, document it". D-021 olarak kaydedildi; README'deki "Not done" planı içeriyor. T11 düşürüldü.
+  - **ai-sessions (DL6):** kullanıcı sonunda `/export`'u (bu oturum ve diğerleri) `ai-sessions/` içine çalıştırıyor. Orkestratör anahtarları, e-postaları ve telefonları tarayıp temizliyor ve commit'ten önce değişiklikleri gösteriyor.
+  - **T12a** makineyi tek başına kullanıyor. Ana makinenin taban yükü: Docker VM ~%96 CPU'da (diğer projenin container'ları + test Postgres'i) ve macOS StorageManagement ~%80'de. Bu her çalıştırma için kaydediliyor.
 
-- **2026-11-27 — FE7 merged (the campaign report); every screen except sign-in is built.**
+- **2026-11-27 — FE7 birleştirildi (kampanya raporu); giriş dışındaki her ekran yapıldı.**
   - **FE7:**
-    - six claims, each with its number and source (the cap per channel at the provider, one final state, duplicates across retries, consent at send, reports applied)
-    - headline tiles; a print run per channel; the shared throughput chart (moved to `views/shared/`); not delivered by reason with a drawer; the drafting runs
-  - **Real runs:** default faults, then 429 and 5xx at 5% + 2% lost acks (251 retries, 129 × 429, 8 replays, 0 duplicates). All claims green; busiest second 84/s.
-  - **What the 5% 429 run shows:** every 429 pauses the channel for Retry-After (≥1 s), so throughput falls to ~14/s average. That's correct provider semantics, and worth a line in the load report.
-  - **FE7 found on the real stack and fixed test-first:**
-    - a same-millisecond tie put "accepted" after the lost answer
-    - an `approving` campaign said "Nothing was queued"
-  - **Rulings (orchestrator):**
-    1. **"sent" = accepted by a provider** (accepted + delivered + undelivered). One shared `sentOf` in `views/shared/counts.ts`, pinned across Live, Campaigns and the report.
-    2. **The reports claim says "applied"** (signed callbacks + the reconciler), not "verified".
-  - **Orchestrator follow-up, test-first:** the inspector labelled reconciled reports "signature verified". They now say "found by the reconciler".
-  - **Backlog:** a `code` filter and a min-attempts filter on the messages list (the report's reason drawer pages client-side; no "inspect a retried message" link yet).
-  - **Gates on main (exit codes):** web-test 0 (2,343 tests), web-lint 0, web-build 0.
-  - **Next:** T12a alone on the machine (quiet), then T12b.
+    - her biri sayısı ve kaynağıyla altı iddia (sağlayıcıda kanal başına üst sınır, tek bir nihai durum, yeniden denemeler arasında mükerrerler, gönderim anında izin, uygulanan raporlar)
+    - başlık kutucukları; kanal başına bir baskı akışı; paylaşılan gönderim hızı grafiği (`views/shared/`'e taşındı); bir çekmeceyle nedene göre teslim edilmeyenler; taslak oluşturma çalıştırmaları
+  - **Gerçek çalıştırmalar:** varsayılan hatalar, ardından %5 429 ve 5xx + %2 kayıp onay (ack) (251 yeniden deneme, 129 × 429, 8 replay, 0 mükerrer). Tüm iddialar yeşil; en yoğun saniye 84/sn.
+  - **%5 429 çalıştırmasının gösterdiği:** her 429 kanalı Retry-After süresince (≥1 sn) duraklatıyor; bu yüzden gönderim hızı ortalama ~14/sn'ye düşüyor. Bu doğru sağlayıcı semantiği ve yük raporunda bir satırı hak ediyor.
+  - **FE7'nin gerçek yığında bulduğu ve önce test yazılarak düzeltilenler:**
+    - aynı milisaniyedeki bir eşitlik "accepted"ı kayıp yanıttan sonraya koyuyordu
+    - `approving` durumundaki bir kampanya "Nothing was queued" diyordu
+  - **Kararlar (orkestratör):**
+    1. **"gönderildi" = bir sağlayıcı tarafından kabul edildi** (accepted + delivered + undelivered). `views/shared/counts.ts` içinde tek bir paylaşılan `sentOf`, Canlı, Kampanyalar ve rapor genelinde sabitlendi.
+    2. **Raporlar iddiası "uygulandı" diyor** (imzalı callback'ler + reconciler), "doğrulandı" değil.
+  - **Orkestratörün takibi, önce test:** inceleyici, uzlaştırılmış raporları "signature verified" olarak etiketliyordu. Artık "found by the reconciler" diyorlar.
+  - **Bekleyen iş:** mesaj listesinde bir `code` filtresi ve bir minimum deneme filtresi (raporun neden çekmecesi istemci tarafında sayfalıyor; henüz "yeniden denenmiş bir mesajı incele" bağlantısı yok).
+  - **main üzerinde kapılar (çıkış kodları):** web-test 0 (2.343 test), web-lint 0, web-build 0.
+  - **Sıradaki:** makinede tek başına T12a (sakin), ardından T12b.
 
-- **2026-11-27 — FE8 merged (the landing with a lazy three.js audience).**
-  - **The story:** the approved scroll story with example data (asserted consistent). The 5,000 customers are a three.js point cloud lit by channel, plus ring/flash at sign-off and leave-on-send.
-  - **three 0.187.0** is exact-pinned and only in the lazy `sceneKit` chunk (129.6 KB gzip). `check-lazy-three` in the build enforces it.
-  - **Fallbacks:** reduced motion, no WebGL, an import failure and phones all fall back to the 2D constellation.
-  - **Measured:** 60 fps on a scripted 8 s scroll (p95 16.7 ms).
-  - **Landing initial JS** is 83.7 KB gzip (entry 43.1 + landing and shared design-system chunks 40.5). That is ~10 KB over my "shell + 30 KB" budget; the overage is shared design-system code the app screens reuse. **Accepted.**
-  - **FE8's `make up` hit a container-name conflict** with FE7's stack (the shared Compose project again). FE8 verified against its own nginx container on port 3100 instead.
-  - **Orchestrator copy fix:** the landing said "100 messages a second per channel". It now says "at most 100", with the pacer aiming below the cap.
-  - **Gates on main (exit codes):** web-test 0, web-lint 0, web-build 0 (both bundle checks ok).
+- **2026-11-27 — FE8 birleştirildi (tembel yüklenen three.js kitlesiyle landing).**
+  - **Hikâye:** örnek veriyle onaylanmış kaydırma hikâyesi (tutarlı olduğu doğrulandı). 5.000 müşteri, kanala göre aydınlatılan bir three.js nokta bulutu; ayrıca onayda halka/parlama ve gönderimde ayrılma.
+  - **three 0.187.0** tam sürümle sabitlendi ve yalnızca tembel yüklenen `sceneKit` parçasında (129,6 KB gzip). Build'deki `check-lazy-three` bunu zorunlu kılıyor.
+  - **Yedekler:** azaltılmış hareket, WebGL yokluğu, bir import hatası ve telefonların hepsi 2D takımyıldıza geri düşüyor.
+  - **Ölçüldü:** betiklenmiş 8 sn'lik bir kaydırmada 60 fps (p95 16,7 ms).
+  - **Landing'in ilk JS'i** 83,7 KB gzip (giriş 43,1 + landing ve paylaşılan tasarım sistemi parçaları 40,5). Bu, "kabuk + 30 KB" bütçemin ~10 KB üzerinde; aşım, uygulama ekranlarının yeniden kullandığı paylaşılan tasarım sistemi kodu. **Kabul edildi.**
+  - **FE8'in `make up`'ı FE7'nin yığınıyla bir container adı çakışmasına girdi** (yine paylaşılan Compose projesi). FE8 bunun yerine 3100 portundaki kendi nginx container'ına karşı doğrulandı.
+  - **Orkestratörün metin düzeltmesi:** landing "100 messages a second per channel" diyordu. Artık "at most 100" diyor; pacer üst sınırın altını hedefliyor.
+  - **main üzerinde kapılar (çıkış kodları):** web-test 0, web-lint 0, web-build 0 (iki bundle kontrolü de tamam).
 
-- **2026-11-27 — T17 and FE6 merged; a red `make test` on main found and fixed; FE7 started.**
-  - **Process defect (mine):** `make web-test` had exited non-zero on main since FE5. Every test passed, but vitest counted 7 unhandled rejections: `AppShell.test.ts` answered `/v1/campaigns/{id}` with the list shape, so the real Review/Approve views threw.
-    - My merge gates grepped the pass count and never looked at the exit code. T17 reported it.
-    - Fixed on main (a 404 for single-campaign routes); FE6 had made the same fix and the merge kept theirs.
-    - **Lesson: every gate is judged by its exit code.** All gate commands now print `exit $?`.
-  - **Process incident:** T17's `make smoke` recreated FE6's running demo stack, because all worktrees share Compose project `campaign-composer` (fixed name, subnet and port).
-    - Mitigation: implementers check the project's `working_dir` label before `make up` and wait rather than tear down.
-    - A per-worktree project name would also need a distinct `WEB_PORT` and `PUBLIC_SUBNET`.
+- **2026-11-27 — T17 ve FE6 birleştirildi; main'de kırmızı bir `make test` bulundu ve düzeltildi; FE7 başladı.**
+  - **Süreç kusuru (benim):** `make web-test` FE5'ten beri main'de sıfırdan farklı kodla çıkıyordu. Her test geçiyordu, ancak vitest 7 işlenmemiş reddi (unhandled rejection) sayıyordu: `AppShell.test.ts`, `/v1/campaigns/{id}` isteğini liste biçimiyle yanıtlıyordu; bu yüzden gerçek Review/Approve görünümleri hata fırlatıyordu.
+    - Birleştirme kapılarım geçen test sayısını grep'liyordu ve çıkış koduna hiç bakmıyordu. T17 bunu raporladı.
+    - main'de düzeltildi (tekil kampanya rotaları için bir 404); FE6 da aynı düzeltmeyi yapmıştı ve birleştirmede onunki korundu.
+    - **Ders: her kapı çıkış koduna göre değerlendirilir.** Tüm kapı komutları artık `exit $?` yazdırıyor.
+  - **Süreç olayı:** T17'nin `make smoke`'u FE6'nın çalışan demo yığınını yeniden oluşturdu, çünkü tüm worktree'ler `campaign-composer` Compose projesini paylaşıyor (sabit ad, alt ağ ve port).
+    - Önlem: uygulayıcılar `make up`'tan önce projenin `working_dir` etiketini kontrol eder ve yığını kapatmak yerine bekler.
+    - Worktree başına bir proje adı ayrıca ayrı bir `WEB_PORT` ve `PUBLIC_SUBNET` gerektirir.
   - **T17:**
-    - `non_gsm_names` from the CRM; its SQL predicate is built from `content.GSMChars()` and agrees with `AnalyzeSMS` on ~19.5k generated names (NFC-normalised regex: 75 ms vs 233 ms with `translate`).
-    - The worst case uses a `ş` stand-in when such names exist; unknown means UCS-2 is assumed.
-    - The too-long message reports the larger measure.
-    - 409 `composing` on PATCH/approve.
-    - The sample seed is id + a hash of the normalised rule.
-    - **`GetCampaignForUpdate` → `FOR NO KEY UPDATE`**, proven with a `lock_timeout` test (lockers still take turns).
+    - CRM'den `non_gsm_names`; SQL koşulu `content.GSMChars()`'tan oluşturuluyor ve üretilmiş ~19,5 bin ad üzerinde `AnalyzeSMS` ile uyuşuyor (NFC normalleştirilmiş regex: `translate` ile 233 ms'ye karşı 75 ms).
+    - Bu tür adlar varsa en kötü durum `ş` yer tutucusunu kullanıyor; bilinmiyorsa UCS-2 varsayılıyor.
+    - Çok uzun mesajı, büyük olan ölçüyü raporluyor.
+    - PATCH/approve'da 409 `composing`.
+    - Örnek seed'i id + normalleştirilmiş kuralın bir hash'i.
+    - **`GetCampaignForUpdate` → `FOR NO KEY UPDATE`**, bir `lock_timeout` testiyle kanıtlandı (kilitleyenler yine sırayla çalışıyor).
   - **FE6:**
-    - Live: stream, polling only while moving and visible, server-only tallies, conveyors on the real `pacing`, a by-state drawer, a throughput chart with cap/target, an event log from observed changes only.
-    - Inspector: the attempt-log receipt (503 → same key → "replayed", 0 provider sends).
-    - 2,140 web tests; 160+ mutants.
-    - Real run: 6 × 429 pauses, ~35 × 5xx retries, 2–3 replays, duplicates 0, provider's busiest second 92–93/s.
-  - **Verified on main (exit codes):** Go suite 0 (load 44), lint 0, web-test 0, web-lint 0, web-build 0.
-  - **Carried into FE7:** the inspector timeline in strict time order (`accepted_at` in the lost-ack case is the provider's original acceptance, during attempt 1); the `unavailable` cause labelled "5xx or unreadable answer".
+    - Canlı: stream, yalnızca hareket varken ve görünürken polling, yalnızca sunucudan gelen sayımlar, gerçek `pacing` üzerinde taşıma bantları, duruma göre bir çekmece, üst sınır/hedef içeren bir gönderim hızı grafiği, yalnızca gözlenen değişikliklerden bir olay günlüğü.
+    - İnceleyici: deneme kaydı makbuzu (503 → aynı anahtar → "replayed", 0 sağlayıcı gönderimi).
+    - 2.140 web testi; 160+ mutant.
+    - Gerçek çalıştırma: 6 × 429 duraklaması, ~35 × 5xx yeniden denemesi, 2–3 replay, mükerrer 0, sağlayıcının en yoğun saniyesi 92–93/sn.
+  - **main üzerinde doğrulandı (çıkış kodları):** Go paketi 0 (yük 44), lint 0, web-test 0, web-lint 0, web-build 0.
+  - **FE7'ye taşınanlar:** inceleyici zaman çizelgesi kesin zaman sırasında (kayıp ack durumunda `accepted_at`, sağlayıcının 1. deneme sırasındaki özgün kabulü); `unavailable` nedeni "5xx or unreadable answer" olarak etiketlendi.
 
-- **2026-11-27 — T16 merged (the attempt log, D-020); T17 and FE6 started.**
+- **2026-11-27 — T16 birleştirildi (deneme kaydı, D-020); T17 ve FE6 başladı.**
   - **T16:**
-    - `message_attempts` is written by `TransitionMessage` in the **same SQL statement** (a CTE) as the state change, and recorded even when the transition is refused.
-    - Numbered by the message's own attempt counter. **River's `JobSnooze` puts the attempt number back** (v0.51.2 `job_executor.go:453`), so River numbering would have dropped the acceptance row after a 429. The e2e proves it.
-    - Served as `attempt_log` on the message detail (`attempts` stays the integer); stats `retries_by_cause`/`replays`/`reports`/`timing` in one snapshot.
-    - `last_proposed` (sticky), `pending_question` (kept until replaced; hidden while composing), the brief editable until a conversation exists.
-  - **Real stack:** 1,853 messages / 1,894 attempt rows, rows == `messages.attempts` everywhere; the stats causes match.
-  - **Verified on main:** full suite (`-race`), lint 0, 1,895 web tests.
-  - **Cost:** stats at 100k rose from 152 ms to ~255 ms. Smoke warm runs were 22.7–23.7 s, the same as before (T12 measures properly).
-  - **T16 found:** the attempt FK takes `FOR KEY SHARE` on the campaign row, which conflicts with `GetCampaignForUpdate`'s `FOR UPDATE` held through materialise pages. Added to T17: `FOR NO KEY UPDATE` (same serialisation among lockers, no conflict with the FK's key-share), proven with a `lock_timeout` test.
-  - **Observed, not a bug:** a message can end `delivered` with only a failed attempt recorded (the ack was lost and the report arrived before the retry ran, which then found it finished).
-  - **Running:** T17 (backend correctness) and FE6 (Live + inspector).
+    - `message_attempts`, `TransitionMessage` tarafından durum değişikliğiyle **aynı SQL ifadesinde** (bir CTE) yazılıyor ve geçiş reddedildiğinde bile kaydediliyor.
+    - Mesajın kendi deneme sayacıyla numaralandırılıyor. **River'ın `JobSnooze`'u deneme numarasını geri koyuyor** (v0.51.2 `job_executor.go:453`); bu yüzden River numaralandırması bir 429'dan sonra kabul satırını düşürürdü. Uçtan uca test bunu kanıtlıyor.
+    - Mesaj detayında `attempt_log` olarak sunuluyor (`attempts` tamsayı olarak kalıyor); `retries_by_cause`/`replays`/`reports`/`timing` istatistikleri tek bir snapshot'ta.
+    - `last_proposed` (kalıcı), `pending_question` (değiştirilene kadar tutulur; oluşturma sırasında gizli), bir konuşma oluşana kadar düzenlenebilir brief.
+  - **Gerçek yığın:** 1.853 mesaj / 1.894 deneme satırı, her yerde satırlar == `messages.attempts`; istatistik nedenleri eşleşiyor.
+  - **main üzerinde doğrulandı:** tam paket (`-race`), lint 0, 1.895 web testi.
+  - **Maliyet:** 100 binde istatistikler 152 ms'den ~255 ms'ye çıktı. Smoke'un ılık çalıştırmaları öncekiyle aynı, 22,7–23,7 sn (T12 düzgün ölçer).
+  - **T16'nın bulduğu:** deneme FK'si kampanya satırında `FOR KEY SHARE` alıyor; bu, materialise sayfaları boyunca tutulan `GetCampaignForUpdate`'in `FOR UPDATE`'iyle çakışıyor. T17'ye eklendi: `FOR NO KEY UPDATE` (kilitleyenler arasında aynı serileştirme, FK'nin key-share'iyle çakışma yok), bir `lock_timeout` testiyle kanıtlandı.
+  - **Gözlendi, hata değil:** bir mesaj yalnızca başarısız bir deneme kaydıyla `delivered` olarak bitebiliyor (ack kayboldu ve rapor, yeniden deneme çalışmadan önce geldi; yeniden deneme de mesajı bitmiş buldu).
+  - **Devam eden:** T17 (backend doğruluğu) ve FE6 (Canlı + inceleyici).
 
-- **2026-11-27 — FE5 merged (review/edit + approve); T17 spec from FE5's findings.**
+- **2026-11-27 — FE5 birleştirildi (incele/düzenle + onayla); FE5'in bulgularından T17 spec'i.**
   - **FE5:**
-    - server-check counters (debounced, latest wins, aborts)
-    - preview as sample recipients
-    - rule chips via check + versioned PATCH
-    - a word diff against Claude's proposal; a reset that doesn't save
-    - a Continue gate (ok + saved + no `no_rule`/`no_copy`)
-    - the sign-off sheet from the API; a labelled pacing estimate
-    - stamp and press from the live stream
-    - ~90 mutants; 1,895 web tests; real-stack e2e with screenshots (an over-limit SMS caught by the server, fixed, saved, signed, sent, a 429 pause in the press log)
-  - **FE5 found its own bug:** the stamp landed at the 202, before the signature finished drawing.
-  - **FE5's backend findings → T17:**
-    1. **The worst-case render uses an `x` stand-in.** A GSM template sent to names with ş/ğ/ı/İ is really UCS-2, so parts and segments are under-counted. C1 characters are unaffected. Fix: the CRM counts non-GSM names, and the worst case uses an `ş` stand-in then.
-    2. **The too-long message counted the fallback render** (204) while the counters showed the worst case (206). Report the larger.
-    3. **PATCH/approve answer `conflict` for a live compose lease.** Add the real `composing` code.
-    4. **The sample seed included the version,** so every save reshuffled the preview people. Key it on the rule.
-  - **Not implemented and noted:** the RFC 8058 one-click List-Unsubscribe header and an opt-out route (the 2026-11-22 domain notes said "from day one"; İYS requires a same-channel opt-out). The FE5 sheet no longer claims it. A candidate T18, or the README's Not done.
+    - sunucu kontrolü sayaçları (debounce'lu, en son kazanır, iptal eder)
+    - örnek alıcılar olarak önizleme
+    - check + sürümlü PATCH ile kural çipleri
+    - Claude'un önerisine karşı kelime bazlı diff; kaydetmeyen bir sıfırlama
+    - bir Devam kapısı (ok + kaydedildi + `no_rule`/`no_copy` yok)
+    - API'den onay sayfası; etiketlenmiş bir pacing tahmini
+    - canlı stream'den beslenen mühür ve baskı
+    - ~90 mutant; 1.895 web testi; ekran görüntüleriyle gerçek yığında uçtan uca test (sunucunun yakaladığı limit aşan bir SMS, düzeltildi, kaydedildi, imzalandı, gönderildi, baskı günlüğünde bir 429 duraklaması)
+  - **FE5 kendi hatasını buldu:** mühür, imza çizimi bitmeden, 202 anında basılıyordu.
+  - **FE5'in backend bulguları → T17:**
+    1. **En kötü durum render'ı bir `x` yer tutucusu kullanıyor.** ş/ğ/ı/İ içeren adlara gönderilen bir GSM şablonu aslında UCS-2'dir; bu yüzden parçalar ve segmentler eksik sayılıyor. C1 karakterleri etkilenmiyor. Düzeltme: CRM GSM dışı adları sayar ve bu durumda en kötü durum bir `ş` yer tutucusu kullanır.
+    2. **Çok uzun mesajı yedek render'ı saydı** (204), sayaçlar ise en kötü durumu gösterdi (206). Büyük olanı raporla.
+    3. **PATCH/approve canlı bir compose lease'i için `conflict` yanıtı veriyor.** Gerçek `composing` kodunu ekle.
+    4. **Örnek seed'i sürümü içeriyordu,** bu yüzden her kayıt önizleme kişilerini yeniden karıştırıyordu. Kurala göre anahtarla.
+  - **Uygulanmadı ve not edildi:** RFC 8058 tek tıkla List-Unsubscribe başlığı ve bir izin geri çekme rotası (2026-11-22 alan adı notları "ilk günden" diyordu; İYS aynı kanaldan izin geri çekmeyi zorunlu tutuyor). FE5 sayfası artık bunu iddia etmiyor. Bir T18 adayı ya da README'deki Not done.
 
-- **2026-11-27 — Specs FE6, FE7, T12a and T12b written; the advisor reviewed T12 and found defects that would have made the load proof unsound.** Verified by the orchestrator in the code.
-  - **The provider stamps `accepted_at` after the mock's latency sleep.** With faults on, its S1 window measures jittered stamps, not arrivals. R3 uses a constant latency, and `message_attempts.started_at` is the arrival-side series.
-  - **Vacuous passes:** a wrong `campaign_id` returns zeros and every assertion passes.
-    - Fix: assert provider accepted == app messages.
-    - Add a deliberate breach (rate 130 vs assert 100) and a hand-posted duplicate. Both must trip the harness.
-  - **The "clean" run wasn't clean:** the 120/s limiter (burst 12) can 429 bunched slots. R2 raises `MOCK_RATE_LIMIT` and asserts `limiter == 0`.
-  - **Consent (d) was unmeasurable:** the CRM keeps no history. It is now a real test: revoke a 1% subset mid-run and assert no send after T_rev + G.
-  - **Likely real weakness (to be measured, not assumed):** a 10 s provider outage vs 6 attempts with full jitter from a 1 s base. Only 429 pauses a channel, so messages may fail with `provider_unavailable`.
-    - R5 asserts 0; a non-zero count is a stop-and-report defect.
-    - The candidate fix: pause the channel on consecutive connection failures (a circuit breaker).
-  - **R6 at exactly the hub cap (1,000)** → 990 viewers. nginx `worker_connections` may bind first.
-  - **T12b:** at higher rates the first "limit" would have been our own config (64 workers × 500 ms horizon ≈ 115/s; the connection budget). The configuration now varies coherently, R4 is capped at 70% of the provider's saturation, and costs are isolated with `pg_stat_statements` and a `synchronous_commit=off` variant.
-  - **Lesson (third time):** ask the advisor "which assertion could pass while the property is violated". Test plans need the same skepticism as code.
+- **2026-11-27 — FE6, FE7, T12a ve T12b spec'leri yazıldı; danışman T12'yi inceledi ve yük kanıtını çürük hâle getirecek kusurlar buldu.** Orkestratör tarafından kodda doğrulandı.
+  - **Sağlayıcı `accepted_at`'ı mock'un gecikme uykusundan sonra damgalıyor.** Hatalar açıkken S1 penceresi varışları değil, titreşimli (jitter) damgaları ölçüyor. R3 sabit bir gecikme kullanıyor ve `message_attempts.started_at` varış tarafındaki seri.
+  - **Boşuna geçişler:** yanlış bir `campaign_id` sıfırlar döndürür ve her doğrulama geçer.
+    - Düzeltme: sağlayıcıda accepted == uygulamadaki mesajlar doğrulanır.
+    - Kasıtlı bir ihlal (100 doğrulamasına karşı 130 hız) ve elle gönderilmiş bir mükerrer eklenir. İkisi de harness'i tetiklemelidir.
+  - **"Temiz" çalıştırma temiz değildi:** 120/sn'lik sınırlayıcı (burst 12) kümelenmiş slotlara 429 dönebilir. R2 `MOCK_RATE_LIMIT`'i yükseltir ve `limiter == 0` doğrular.
+  - **İzin (d) ölçülemezdi:** CRM geçmiş tutmuyor. Artık gerçek bir test: çalıştırma ortasında %1'lik bir alt kümenin izni geri çekilir ve T_rev + G'den sonra hiçbir gönderim olmadığı doğrulanır.
+  - **Muhtemel gerçek zayıflık (varsayılmayacak, ölçülecek):** 1 sn tabanlı tam jitter ile 6 denemeye karşı 10 sn'lik bir sağlayıcı kesintisi. Bir kanalı yalnızca 429 duraklatıyor; bu yüzden mesajlar `provider_unavailable` ile başarısız olabilir.
+    - R5 0 doğrular; sıfırdan farklı bir sayı, durup raporlanacak bir kusurdur.
+    - Aday düzeltme: ardışık bağlantı hatalarında kanalı duraklatmak (bir devre kesici).
+  - **Tam olarak hub üst sınırında (1.000) R6** → 990 izleyici. Önce nginx `worker_connections` sınırlayabilir.
+  - **T12b:** daha yüksek hızlarda ilk "sınır" kendi yapılandırmamız olurdu (64 worker × 500 ms ufuk ≈ 115/sn; bağlantı bütçesi). Yapılandırma artık tutarlı biçimde değiştiriliyor, R4 sağlayıcının doyum noktasının %70'iyle sınırlı ve maliyetler `pg_stat_statements` ve bir `synchronous_commit=off` varyantıyla ayrıştırılıyor.
+  - **Ders (üçüncü kez):** danışmana "özellik ihlal edilirken hangi doğrulama geçebilir" diye sorun. Test planları da kod kadar şüphecilik gerektirir.
 
-- **2026-11-27 — T15 and FE4 merged; D-020 approved (a record of every send attempt); FE5 and T16 started.**
-  - **T15:** the CRM counts `both` (the true SMS∩email overlap), carried through client, composer events, the count tool result Claude sees, the stored audience (null for older rows), the funnel steps and the web types.
-    - The legend shows Both/SMS only/Email only/No consent only with a real `both`.
-    - Measured on the demo stack: true overlap 809 vs the old lower bound 708.
-    - `GET …/proposal` and `GET …/runs` (no text in runs).
-    - Prompt and tool goldens are byte-identical.
-  - **FE4 (Compose):** a pure reducer from events to state; slip by `seq`; audience before copy; tapes per field; repair note and ladder; a proposal panel from the server's numbers only; funnel with narrowest and without-counts; sample; refine/answer; Stop; every failure frame.
-    - crm down: watched every 5 s, retry offered, never automatic. Verified for real: 6 s with crm back, 0 extra compose requests.
-    - In demo mode nothing is labelled Claude. A TS port of `DescribeCondition` is tested against Go's table.
-    - 1,618 → 1,644 web tests after the merge.
-  - **Orchestrator follow-up (test-first):** pass the CRM's `both` to the constellation. The fixtures default `both` to 900 (not the bound 786) so tests can tell real from derived. Also fixed FE4's fixtures for T15's required field.
-  - **Verified on main:** full Go suite, lint, 1,644 web tests, build, smoke PASS.
-  - **FE4 couldn't produce these with the demo LLM:** refusal, repairs exhausted, 409 and a cut stream. They are rendered through the real UI with a scripted stream (screenshots `shot-20-*`).
-  - **D-020 (user, Gate B):** a `message_attempts` table, written in the same transaction as the attempt's state change. It makes per-message receipts and per-campaign retries-by-cause real.
-  - **T16 (running):**
-    - D-020, plus stats `retries_by_cause`/`replays`/`reports`/`timing`
-    - a sticky `last_proposed` (Reset to Claude's draft survives a question run)
-    - `pending_question` on the campaign view (survives a reload)
-    - a brief editable until a conversation exists
-  - **FE5 (running):** review/edit and approve.
+- **2026-11-27 — T15 ve FE4 birleştirildi; D-020 onaylandı (her gönderim denemesinin kaydı); FE5 ve T16 başladı.**
+  - **T15:** CRM `both`'u (gerçek SMS∩e-posta kesişimi) sayıyor; bu değer istemci, composer olayları, Claude'un gördüğü count aracı sonucu, saklanan kitle (eski satırlar için null), huni adımları ve web tipleri boyunca taşınıyor.
+    - Lejant, gerçek bir `both` ile İkisi de/Yalnızca SMS/Yalnızca e-posta/Yalnızca izin yok gösteriyor.
+    - Demo yığınında ölçüldü: gerçek kesişim 809, eski alt sınır 708.
+    - `GET …/proposal` ve `GET …/runs` (runs'ta metin yok).
+    - Prompt ve araç golden dosyaları bayt bayt aynı.
+  - **FE4 (Oluştur):** olaylardan duruma saf bir reducer; `seq`'e göre fiş; metinden önce kitle; alan başına bantlar; onarım notu ve merdiveni; yalnızca sunucunun sayılarından bir öneri paneli; en dar adım ve sayımsız durumlarıyla huni; örnek; refine/yanıt; Durdur; her hata çerçevesi.
+    - crm kapalı: her 5 sn'de izleniyor, yeniden deneme öneriliyor, asla otomatik değil. Gerçekte doğrulandı: crm geri geldiğinde 6 sn, 0 ek compose isteği.
+    - Demo modunda hiçbir şey Claude olarak etiketlenmiyor. `DescribeCondition`'ın bir TS portu Go'nun tablosuna karşı test ediliyor.
+    - Birleştirmeden sonra 1.618 → 1.644 web testi.
+  - **Orkestratörün takibi (önce test):** CRM'in `both` değerini takımyıldıza iletmek. Fixture'larda `both` varsayılanı 900 (sınır olan 786 değil); böylece testler gerçek ile türetilmişi ayırt edebiliyor. Ayrıca FE4'ün fixture'ları T15'in zorunlu alanı için düzeltildi.
+  - **main üzerinde doğrulandı:** tam Go paketi, lint, 1.644 web testi, build, smoke PASS.
+  - **FE4'ün demo LLM ile üretemedikleri:** refusal, tükenen onarımlar, 409 ve kesik bir stream. Bunlar betiklenmiş bir stream ile gerçek arayüz üzerinden render ediliyor (ekran görüntüleri `shot-20-*`).
+  - **D-020 (kullanıcı, Gate B):** denemenin durum değişikliğiyle aynı transaction'da yazılan bir `message_attempts` tablosu. Mesaj başına makbuzları ve kampanya başına nedene göre yeniden denemeleri gerçek kılıyor.
+  - **T16 (devam ediyor):**
+    - D-020, artı `retries_by_cause`/`replays`/`reports`/`timing` istatistikleri
+    - kalıcı bir `last_proposed` (Claude'un taslağına sıfırla, bir soru çalıştırmasından sonra da korunur)
+    - kampanya görünümünde `pending_question` (sayfa yenilemesinden sonra da korunur)
+    - bir konuşma oluşana kadar düzenlenebilir brief
+  - **FE5 (devam ediyor):** incele/düzenle ve onayla.
 
-- **2026-11-27 — T14 merged (UI contract additions + compose cancel); T15 and FE4 started; FE5 spec written.**
+- **2026-11-27 — T14 birleştirildi (arayüz sözleşmesi eklemeleri + compose iptali); T15 ve FE4 başladı; FE5 spec'i yazıldı.**
   - **T14:**
-    - the list summary gains `failure_reason`/`channels`/`has_rule`, computed in SQL with no copy text
-    - `step.seq`: a dense per-run ordinal, shared by start and end
-    - snapshot `pacing`: per enabled channel, approving/sending only; a read failure → null + `live_pacing_read_errors_total`
+    - liste özeti `failure_reason`/`channels`/`has_rule` kazanıyor; metin olmadan SQL'de hesaplanıyor
+    - `step.seq`: çalıştırma başına yoğun bir sıra numarası, başlangıç ve bitiş tarafından paylaşılıyor
+    - snapshot `pacing`: etkin kanal başına, yalnızca approving/sending; okuma hatası → null + `live_pacing_read_errors_total`
     - `/v1/app` `customers`
-    - `POST …/compose/cancel`: 202 + `done{end: canceled}`; the draft unchanged; the lease released; 409 when idle or in the persist window
-    - `domain.EnabledChannels` (moved from api)
-  - **Verified on main:** full Go suite (`-race`), lint 0, 1,268 web tests.
-  - **Known limit:** cancel works only in the process that holds the run (one api process in compose). Commented and in the report.
-  - **FE2c's legend bug, found by the orchestrator:** "Both" was `sms + email − total`, a lower bound, because the CRM's total includes people with no consent. T15 has the CRM count the true overlap.
-  - **T15 also adds:** `GET …/proposal` (from `composer_conversations.last_proposal`: Reset to Claude's draft + the diff) and `GET …/runs` (per-run turns, repairs, tokens, failure code; no text).
-  - **FE5 spec:** review/edit with the server's `check` (debounced, latest wins), versioned PATCH, diff/reset, sign-off with a pacing estimate from `/v1/app`, approve and stamp, meters fed by the live stream.
-    - `{{city}}` is left out: only `first_name` is allowed.
-    - B1/B2 are left out.
+    - `POST …/compose/cancel`: 202 + `done{end: canceled}`; taslak değişmiyor; lease serbest bırakılıyor; boştayken veya persist penceresinde 409
+    - `domain.EnabledChannels` (api'den taşındı)
+  - **main üzerinde doğrulandı:** tam Go paketi (`-race`), lint 0, 1.268 web testi.
+  - **Bilinen sınır:** iptal yalnızca çalıştırmayı tutan süreçte çalışıyor (compose'da tek bir api süreci). Yoruma ve rapora yazıldı.
+  - **FE2c'nin lejant hatası, orkestratör tarafından bulundu:** "Both" `sms + email − total` idi, yani bir alt sınır; çünkü CRM'in toplamı hiç izni olmayan kişileri de içeriyor. T15'te CRM gerçek kesişimi sayıyor.
+  - **T15 ayrıca şunları ekliyor:** `GET …/proposal` (`composer_conversations.last_proposal`'dan: Claude'un taslağına sıfırla + diff) ve `GET …/runs` (çalıştırma başına turlar, onarımlar, token'lar, hata kodu; metin yok).
+  - **FE5 spec'i:** sunucunun `check`'iyle incele/düzenle (debounce'lu, en son kazanır), sürümlü PATCH, diff/sıfırla, `/v1/app`'ten bir pacing tahminiyle onay, onayla ve mühürle, canlı stream'den beslenen göstergeler.
+    - `{{city}}` dışarıda bırakıldı: yalnızca `first_name`'e izin var.
+    - B1/B2 dışarıda bırakıldı.
 
-- **2026-11-27 — FE2c and FE3b merged; the user's answers; T14 started.**
-  - **The user:**
-    - The sign-in mock: "Not yet, I'll review it later". FE3a waits.
-    - The live eval: "I will put the llm key later on". `make eval` / `make record-cassette` wait for the key in `.env`.
-  - **FE2c:** follow modes appended beside the untouched replay code (only two import lines changed).
-    - The conveyor never shows more than the server reported, asserted at every frame, including 100 seeded random sequences.
-    - Tape lag ≤ 1.5 s; tear-and-reprint on a repair.
-    - A dev-gallery Streams section; the SMS counter reads plain numbers.
-    - ~80 mutants checked.
-  - **FE3b:** the Campaigns home and the System screen.
-    - Headline tiles only from API data; mock tiles without an API are left out and listed.
-    - Live rows (≤3 streams); System polling every 3 s while visible; a read-only environment indicator with a mode-mismatch warning (F6 safety).
-    - The screenshots match the mocks; one caught a real 429 pause on email.
-    - 38 mutants killed.
-  - **Verified on main:** 1,259 web tests, lint, build (gallery absent).
-  - **FE3b corrected my spec:** `approving` means signed off and being queued, not "needs your signature". "Needs you" = a draft with an audience and no compose lease (one predicate in `rows.ts`).
-  - **T14 (running)** closes the contract gaps the implementers reported:
-    - list summary `failure_reason`/`channels`/`has_rule`
-    - a compose `step.seq` (parallel calls of one tool collided)
-    - live snapshot `pacing` (the conveyor jam needs a real pause signal)
-    - `/v1/app` `customers` (the constellation population before a rule exists)
-  - **Before submission:** reset the demo data (`make smoke-clean`). The screenshot runs added test campaigns (one named "x").
+- **2026-11-27 — FE2c ve FE3b birleştirildi; kullanıcının yanıtları; T14 başladı.**
+  - **Kullanıcı:**
+    - Giriş mock'u: "Not yet, I'll review it later". FE3a bekliyor.
+    - Canlı değerlendirme: "I will put the llm key later on". `make eval` / `make record-cassette` `.env`'deki anahtarı bekliyor.
+  - **FE2c:** takip modları, dokunulmamış replay kodunun yanına eklendi (yalnızca iki import satırı değişti).
+    - Taşıma bandı hiçbir zaman sunucunun bildirdiğinden fazlasını göstermiyor; bu, 100 tohumlanmış rastgele dizi dahil her karede doğrulanıyor.
+    - Bant gecikmesi ≤ 1,5 sn; bir onarımda yırt-ve-yeniden-bas.
+    - Geliştirici galerisinde bir Streams bölümü; SMS sayacı düz sayılar okuyor.
+    - ~80 mutant kontrol edildi.
+  - **FE3b:** Kampanyalar ana ekranı ve Sistem ekranı.
+    - Başlık kutucukları yalnızca API verisinden; API'si olmayan mock kutucukları dışarıda bırakıldı ve listelendi.
+    - Canlı satırlar (≤3 stream); görünürken her 3 sn'de Sistem polling'i; mod uyuşmazlığı uyarısıyla salt okunur bir ortam göstergesi (F6 güvenliği).
+    - Ekran görüntüleri mock'larla eşleşiyor; biri e-postada gerçek bir 429 duraklamasını yakaladı.
+    - 38 mutant öldürüldü.
+  - **main üzerinde doğrulandı:** 1.259 web testi, lint, build (galeri yok).
+  - **FE3b spec'imi düzeltti:** `approving` "imzanızı bekliyor" değil, imzalanmış ve kuyruğa alınıyor demek. "Sizi bekliyor" = kitlesi olan ve compose lease'i olmayan bir taslak (`rows.ts` içinde tek bir koşul).
+  - **T14 (devam ediyor)** uygulayıcıların raporladığı sözleşme boşluklarını kapatıyor:
+    - liste özeti `failure_reason`/`channels`/`has_rule`
+    - bir compose `step.seq` (aynı aracın paralel çağrıları çakışıyordu)
+    - canlı snapshot `pacing` (taşıma bandı sıkışması gerçek bir duraklama sinyali gerektiriyor)
+    - `/v1/app` `customers` (bir kural oluşmadan önceki takımyıldız nüfusu)
+  - **Yayımlamadan önce:** demo verisini sıfırla (`make smoke-clean`). Ekran görüntüsü çalıştırmaları test kampanyaları ekledi (biri "x" adında).
 
-- **2026-11-27 — T9b merged (Anthropic client); a Docker build OOM found and fixed; FE3b started.**
-  - **T9b:** `internal/composer/llm/anthropic` on `anthropic-sdk-go` v1.84.0 (beta namespace). Every advisor amendment is applied:
-    - errors classified by type first
-    - `Raw` built by index, with stdlib escaping, so the SDK's re-encode is a no-op (proven with `<`, `&`, U+2028)
-    - no env autoload, plus `WithoutOpenTelemetry` (the SDK sends trace headers if a global tracer exists; found by the implementer)
-    - the caller's ctx vs the SDK timeout
+- **2026-11-27 — T9b birleştirildi (Anthropic istemcisi); bir Docker build OOM'u bulundu ve düzeltildi; FE3b başladı.**
+  - **T9b:** `anthropic-sdk-go` v1.84.0 üzerinde `internal/composer/llm/anthropic` (beta ad alanı). Danışmanın tüm değişiklik önerileri uygulandı:
+    - hatalar önce türe göre sınıflandırılıyor
+    - `Raw` indekse göre, stdlib kaçışlamasıyla oluşturuluyor; böylece SDK'nın yeniden kodlaması etkisiz (`<`, `&`, U+2028 ile kanıtlandı)
+    - ortam değişkeni otomatik yüklemesi yok, artı `WithoutOpenTelemetry` (global bir tracer varsa SDK trace başlıkları gönderiyor; uygulayıcı tarafından bulundu)
+    - çağıranın ctx'i ile SDK zaman aşımı
     - `LLM_TIMEOUT`, `LLM_THINKING_MISMATCH`
-    - `make eval` / `make record-cassette` refuse to start without a key; not run
-  - **Skill vs SDK differences found:**
-    - `role: system` content is an array of text blocks in the SDK (the docs show a string)
-    - `NewBetaToolResultBlock` always sets `is_error`
-    - `WithoutEnvironmentDefaults` and `WithoutOpenTelemetry` aren't in the skill's Go docs
-  - **Unverified until the first live run:**
-    - that the API accepts system-message content as an array
-    - `strict` + `eager` + `effort` together
-    - the 1h top-level cache with the 1h marker
-    - the zero-argument tool input
-  - **Merge:** conflicted with T13 in `cmd/app/api.go` and `go.mod`; resolved by hand. Full suite (`-race`), lint and `-tags live` vet/lint are green.
-  - **Docker build OOM (found by the orchestrator's smoke re-run):**
-    - The SDK's main package (~150k lines) peaks at **2.1 GB** to compile.
-    - Every image compiled all three binaries, in parallel, so a 3.8 GB Docker VM killed the compiler.
-    - **Fix:**
-      - per-binary build stages (only `app` compiles the SDK)
-      - a locked BuildKit Go cache mount (one compile at a time)
-      - `GOMEMLIMIT=1200MiB` + `-gcflags=<sdk>=-c=1` for the SDK (measured **1.48 GB**, +20 s)
-      - the README states that Docker needs ~3 GB
-    - Smoke PASS after the fix.
-  - **Lesson:** re-run the full Docker path after adding a dependency. Unit gates can't see build-time memory.
-  - **FE3b running:** the Campaigns home and the System screen, with the rule "never show a number the API didn't give".
+    - `make eval` / `make record-cassette` anahtar olmadan başlamayı reddediyor; çalıştırılmadı
+  - **Skill ile SDK arasında bulunan farklar:**
+    - `role: system` içeriği SDK'da metin bloklarından oluşan bir dizi (belgeler bir string gösteriyor)
+    - `NewBetaToolResultBlock` her zaman `is_error` ayarlıyor
+    - `WithoutEnvironmentDefaults` ve `WithoutOpenTelemetry` skill'in Go belgelerinde yok
+  - **İlk canlı çalıştırmaya kadar doğrulanmayanlar:**
+    - API'nin system mesajı içeriğini dizi olarak kabul etmesi
+    - `strict` + `eager` + `effort` birlikte
+    - 1 saatlik işaretçiyle 1 saatlik üst düzey önbellek
+    - sıfır argümanlı araç girdisi
+  - **Birleştirme:** `cmd/app/api.go` ve `go.mod` içinde T13 ile çakıştı; elle çözüldü. Tam paket (`-race`), lint ve `-tags live` vet/lint yeşil.
+  - **Docker build OOM'u (orkestratörün smoke yeniden çalıştırmasıyla bulundu):**
+    - SDK'nın ana paketi (~150 bin satır) derlenirken **2,1 GB**'a çıkıyor.
+    - Her imaj üç binary'nin hepsini paralel derliyordu; bu yüzden 3,8 GB'lık bir Docker VM derleyiciyi öldürdü.
+    - **Düzeltme:**
+      - binary başına build aşamaları (SDK'yı yalnızca `app` derliyor)
+      - kilitli bir BuildKit Go önbellek mount'u (aynı anda tek derleme)
+      - SDK için `GOMEMLIMIT=1200MiB` + `-gcflags=<sdk>=-c=1` (ölçülen **1,48 GB**, +20 sn)
+      - README, Docker'ın ~3 GB'a ihtiyaç duyduğunu belirtiyor
+    - Düzeltmeden sonra smoke PASS.
+  - **Ders:** bir bağımlılık ekledikten sonra tam Docker yolunu yeniden çalıştırın. Birim kapıları derleme zamanı belleğini göremez.
+  - **FE3b devam ediyor:** Kampanyalar ana ekranı ve Sistem ekranı; "API'nin vermediği bir sayıyı asla gösterme" kuralıyla.
 
-- **2026-11-27 — T13 and FE2b merged; FE2c started.**
-  - **T13 (insight endpoints):**
-    - funnel: prefix + leave-one-out, ≤4 CRM counts in flight, `narrowest` = a condition index (0-based; the UI shows `steps[narrowest+1]`)
-    - sample `{rule_version, customers}`, seeded by `campaign:version`
-    - stats in one repeatable-read snapshot: reasons with labels, attempts/retries, latency percentiles, a per-second series and its 1 s peak
-    - the provider's `max_in_any_second` (a sliding window)
-    - `/v1/system` + postgres/worker probes, River queue depth, pacer state
-  - **T13 catches:**
-    - `GREATEST(0, NULL)` = 0 had counted never-accepted messages as instant.
-    - `date_part` instead of numeric `extract(epoch)` (327 → 83 ms).
-  - **T13 at 100k messages:** stats 152 ms, system 20 ms, provider stats 210 ms; no index needed. `latencies` spills a 5.5 MB sort at 1M rows: T12 re-measures.
-  - **Orchestrator fix in review (test-first):** a saved rule the CRM refuses → 409 "edit the rule", not 503. Compose gained `WORKER_URL`.
-  - **Smoke on main after T13:** PASS; all 6 services up. The provider's `max_in_any_second` was 93 SMS / 96 email (cap 100; aligned peak 89/91).
-    - Reasons were labelled (`30005` "Unknown or inactive phone number" ×9, …).
-    - The funnel: 5,000 → İstanbul 1,685 → cart 30 d 1,398 → no purchase 1,147.
+- **2026-11-27 — T13 ve FE2b birleştirildi; FE2c başladı.**
+  - **T13 (içgörü endpoint'leri):**
+    - huni: önek + birini dışarıda bırak, eşzamanlı en fazla 4 CRM sayımı, `narrowest` = bir koşul indeksi (0 tabanlı; arayüz `steps[narrowest+1]`'i gösterir)
+    - örnek `{rule_version, customers}`, `campaign:version` ile tohumlanmış
+    - tek bir repeatable-read snapshot'ta istatistikler: etiketli nedenler, denemeler/yeniden denemeler, gecikme yüzdelikleri, saniye başına bir seri ve 1 sn'lik zirvesi
+    - sağlayıcının `max_in_any_second` değeri (kayan pencere)
+    - `/v1/system` + postgres/worker yoklamaları, River kuyruk derinliği, pacer durumu
+  - **T13'ün yakaladıkları:**
+    - `GREATEST(0, NULL)` = 0, hiç kabul edilmemiş mesajları anında kabul edilmiş gibi sayıyordu.
+    - Sayısal `extract(epoch)` yerine `date_part` (327 → 83 ms).
+  - **T13, 100 bin mesajda:** istatistikler 152 ms, sistem 20 ms, sağlayıcı istatistikleri 210 ms; index gerekmiyor. `latencies` 1M satırda 5,5 MB'lık bir sıralamayı diske taşırıyor: T12 yeniden ölçer.
+  - **İncelemede orkestratör düzeltmesi (önce test):** CRM'in reddettiği kaydedilmiş bir kural → 503 değil, 409 "kuralı düzenleyin". Compose `WORKER_URL` kazandı.
+  - **T13'ten sonra main'de smoke:** PASS; 6 servisin hepsi ayakta. Sağlayıcının `max_in_any_second` değeri 93 SMS / 96 e-postaydı (üst sınır 100; hizalanmış zirve 89/91).
+    - Nedenler etiketlendi (`30005` "Unknown or inactive phone number" ×9, …).
+    - Huni: 5.000 → İstanbul 1.685 → son 30 günde sepet 1.398 → satın alma yok 1.147.
   - **FE2b:**
-    - 22 components with gallery markup; a dev-only gallery route, checked absent from the build
-    - motion fixes: slip without `ms`; the conveyor after `destroy`
-    - 821 web tests; 54 mutants killed; a headless Chrome check of the interactions
-  - **The Go `AnalyzeSMS` now packs parts greedily (handset billing) and empty = 0 parts.** This supersedes the T3a note "Parts=1 for empty text accepted". The Go-written golden file (83 cases) agrees with the browser counter on everything.
-  - **FE3 split:** FE3a sign-in (after Gate A approval of `app-signin.html`) and FE3b campaigns + system.
+    - galeri işaretlemesine sahip 22 bileşen; build'de olmadığı kontrol edilen, yalnızca geliştirmeye özel bir galeri rotası
+    - hareket düzeltmeleri: `ms` olmadan fiş; `destroy`'dan sonra taşıma bandı
+    - 821 web testi; 54 mutant öldürüldü; etkileşimlerin headless Chrome kontrolü
+  - **Go `AnalyzeSMS` artık parçaları açgözlü biçimde paketliyor (cihazın faturalandırması gibi) ve boş = 0 parça.** Bu, T3a'daki "boş metin için Parts=1 kabul edildi" notunun yerini alıyor. Go'nun yazdığı golden dosya (83 vaka) her şeyde tarayıcı sayacıyla uyuşuyor.
+  - **FE3 bölündü:** FE3a giriş (`app-signin.html` için Gate A onayından sonra) ve FE3b kampanyalar + sistem.
 
-- **2026-11-27 — T10b merged: one `docker compose up`, nginx `web`, smoke test (DL2). FE2b parity tripwire fired.**
+- **2026-11-27 — T10b birleştirildi: tek bir `docker compose up`, nginx `web`, smoke testi (DL2). FE2b eşlik (parity) tuzağı tetiklendi.**
   - **T10b:**
-    - `crm seed --if-empty` as a run-once `crm-seed` service (crm waits on `service_completed_successfully`)
-    - `web` (nginx) is the only published port: `127.0.0.1:${WEB_PORT:-3000}`
-    - api not published; `TRUSTED_PROXIES` = the fixed `public` subnet (`PUBLIC_SUBNET`, default 172.28.0.0/24)
-    - stop grace: api 40 s, worker 20 s
-    - `make up/down/smoke/smoke-clean`; `test/smoke` (tag `smoke`, linted via `.golangci.yml` build-tags)
-  - **Orchestrator re-ran `make smoke` on main:** PASS.
-    - 979 SMS / 877 email accepted, 0 duplicates; random 429s and lost-ack replays absorbed.
-    - Completed 17.9 s after approval; test 22.9 s; 56 s including the build.
-    - The throttle test proves per-client counting through nginx, mutation-checked with `TRUSTED_PROXIES=""`.
-  - **Restart observations:**
-    - `restart api worker` mid-send costs nothing.
-    - SIGKILL mid-send costs about one `RESCUE_STUCK_AFTER` window (60 s), then completes with 0 duplicates. In the README; T12 measures more.
-  - **Spec row 6 ("the api log shows the client IP") was wrong:** the api never logs client addresses by design. It is proven by behaviour instead.
-  - **Compose v2.15.1 quirk:** a repeat `up --build` sometimes recreates services. Harmless.
-  - **README updated:** run section, port table, AI1/AI2/F2/DL2 rows, status, not-done.
-  - **FE2b parity tripwire (Go `AnalyzeSMS` vs the browser `counterGSM`):**
-    - chars, encoding and units agreed on all 83 cases; `parts` differed on 5.
-    - Go used `ceil(units/perPart)`. A handset never splits a GSM escape pair or a surrogate pair, so greedy packing is the true count. Go also gave empty text 1 part.
-    - **Decision (orchestrator, implementation detail):** Go packs greedily like the handset and the approved `motion.js`; empty = 0 parts. C1 is unaffected (chars and units agreed).
-    - The FE2b implementer makes the Go change test-first.
-  - **Lesson:** a cross-language golden file is cheap and caught a real billing-count error that both sides' own tests passed.
+    - tek seferlik `crm-seed` servisi olarak `crm seed --if-empty` (crm `service_completed_successfully`'yi bekliyor)
+    - yayımlanan tek port `web` (nginx): `127.0.0.1:${WEB_PORT:-3000}`
+    - api yayımlanmıyor; `TRUSTED_PROXIES` = sabit `public` alt ağı (`PUBLIC_SUBNET`, varsayılan 172.28.0.0/24)
+    - durdurma süresi: api 40 sn, worker 20 sn
+    - `make up/down/smoke/smoke-clean`; `test/smoke` (`smoke` etiketi, `.golangci.yml` build-tags ile lint'leniyor)
+  - **Orkestratör main'de `make smoke`'u yeniden çalıştırdı:** PASS.
+    - 979 SMS / 877 e-posta kabul edildi, 0 mükerrer; rastgele 429'lar ve kayıp ack replay'leri absorbe edildi.
+    - Onaydan 17,9 sn sonra tamamlandı; test 22,9 sn; build dahil 56 sn.
+    - Throttle testi nginx üzerinden istemci başına sayımı kanıtlıyor; `TRUSTED_PROXIES=""` ile mutasyon kontrolü yapıldı.
+  - **Yeniden başlatma gözlemleri:**
+    - gönderim ortasında `restart api worker` hiçbir şeye mal olmuyor.
+    - Gönderim ortasında SIGKILL yaklaşık bir `RESCUE_STUCK_AFTER` penceresine (60 sn) mal oluyor, ardından 0 mükerrerle tamamlanıyor. README'de; T12 daha fazlasını ölçüyor.
+  - **Spec'in 6. satırı ("api logu istemci IP'sini gösterir") yanlıştı:** api tasarım gereği istemci adreslerini hiç loglamıyor. Bunun yerine davranışla kanıtlanıyor.
+  - **Compose v2.15.1 tuhaflığı:** tekrarlanan bir `up --build` bazen servisleri yeniden oluşturuyor. Zararsız.
+  - **README güncellendi:** çalıştırma bölümü, port tablosu, AI1/AI2/F2/DL2 satırları, durum, yapılmayanlar.
+  - **FE2b eşlik tuzağı (Go `AnalyzeSMS` ile tarayıcı `counterGSM`):**
+    - 83 vakanın hepsinde karakterler, kodlama ve birimler uyuştu; `parts` 5 vakada farklıydı.
+    - Go `ceil(units/perPart)` kullanıyordu. Bir cihaz bir GSM kaçış çiftini veya bir surrogate çiftini asla bölmez; bu yüzden gerçek sayım açgözlü paketlemedir. Go ayrıca boş metne 1 parça veriyordu.
+    - **Karar (orkestratör, uygulama ayrıntısı):** Go, cihaz ve onaylanmış `motion.js` gibi açgözlü paketliyor; boş = 0 parça. C1 etkilenmiyor (karakterler ve birimler uyuştu).
+    - Go değişikliğini FE2b uygulayıcısı önce test yazarak yapıyor.
+  - **Ders:** diller arası bir golden dosya ucuzdur ve her iki tarafın kendi testlerinin geçtiği gerçek bir faturalama sayım hatasını yakaladı.
 
-- **2026-11-27 — The advisor's review of the T9b spec caught SDK-level defects; T9b dispatched.**
-  - **Fable read `anthropic-sdk-go` v1.84.0's source; the orchestrator spot-checked the cited lines.** Real defects in my spec:
-    1. **Mid-stream SSE `error` events carry status 200.** Classify by `err.Type()` first, then status.
-    2. **The SDK re-encodes `param.Override` JSON compact with HTML escaping on** (`EscapeHTMLByDefault = true`). `Raw` is built with stdlib defaults so the re-encode is a no-op and the byte-identical replay holds.
-    3. **`Accumulate` silently rewrites cut tool input to `{}`.** `Raw` and inputs are built from the events by block index, never from the accumulator.
-    4. **`input_transformations` arrive on `message_start`** (plus `message_delta` after a fallback).
-    5. **`NewClient` autoloads `ANTHROPIC_*` env** (incl. base URL and auth token). Use `WithoutEnvironmentDefaults` + an explicit key.
-    6. The SDK's per-attempt timeout vs the caller's ctx.
-    7. 402/408/409 rows.
-    8. Real-time SDK backoff: fixtures send `Retry-After-Ms: 0`.
-    9. **The eval runs with `prefix_mismatch_behavior: error`,** asserts empty transformations and cache reads per turn, and includes a refine reloaded from Postgres.
-  - **Also verified:** `role: "system"` is typed in the SDK (`BetaMessageParamRoleSystem`), so no raw override is needed.
-  - **Kept as approved:** 1h/1h caching. The live eval's numbers decide whether to propose a 5-minute tail, which the advisor estimates is cheaper.
-  - **Recorded for the README:** no server-side refusal fallbacks (a fallback model can't read Opus 5.5 thinking blocks; the fingerprint pins the model).
-  - **Lesson (again):** SDK behaviour matters as much as API rules. Have the advisor read the SDK source a spec relies on, not only the docs.
+- **2026-11-27 — Danışmanın T9b spec'i incelemesi SDK düzeyindeki kusurları yakaladı; T9b gönderildi.**
+  - **Fable, `anthropic-sdk-go` v1.84.0'ın kaynağını okudu; orkestratör alıntılanan satırları nokta kontrolüyle doğruladı.** Spec'imdeki gerçek kusurlar:
+    1. **Stream ortasındaki SSE `error` olayları 200 durum kodu taşır.** Önce `err.Type()`'a, ardından duruma göre sınıflandırın.
+    2. **SDK, `param.Override` JSON'unu HTML kaçışlaması açık olarak sıkıştırılmış biçimde yeniden kodluyor** (`EscapeHTMLByDefault = true`). `Raw` stdlib varsayılanlarıyla oluşturuluyor; böylece yeniden kodlama etkisiz ve bayt bayt aynı replay korunuyor.
+    3. **`Accumulate`, kesik araç girdisini sessizce `{}` olarak yeniden yazıyor.** `Raw` ve girdiler, asla accumulator'dan değil, olaylardan blok indeksine göre oluşturuluyor.
+    4. **`input_transformations` `message_start` üzerinde geliyor** (bir fallback'ten sonra ayrıca `message_delta`).
+    5. **`NewClient`, `ANTHROPIC_*` ortam değişkenlerini otomatik yüklüyor** (base URL ve auth token dahil). `WithoutEnvironmentDefaults` + açık bir anahtar kullanın.
+    6. SDK'nın deneme başına zaman aşımı ile çağıranın ctx'i.
+    7. 402/408/409 satırları.
+    8. Gerçek zamanlı SDK backoff'u: fixture'lar `Retry-After-Ms: 0` gönderiyor.
+    9. **Değerlendirme `prefix_mismatch_behavior: error` ile çalışıyor,** boş dönüşümleri ve tur başına önbellek okumalarını doğruluyor ve Postgres'ten yeniden yüklenen bir refine içeriyor.
+  - **Ayrıca doğrulandı:** `role: "system"` SDK'da tipli (`BetaMessageParamRoleSystem`); bu yüzden ham bir override gerekmiyor.
+  - **Onaylandığı gibi korundu:** 1h/1h önbellekleme. Danışmanın daha ucuz olduğunu tahmin ettiği 5 dakikalık bir kuyruğun önerilip önerilmeyeceğine canlı değerlendirmenin sayıları karar verecek.
+  - **README için kaydedildi:** sunucu tarafında refusal fallback'i yok (bir fallback modeli Opus 5.5 thinking bloklarını okuyamaz; parmak izi modeli sabitliyor).
+  - **Ders (yine):** SDK davranışı API kuralları kadar önemlidir. Danışmana yalnızca belgeleri değil, bir spec'in dayandığı SDK kaynağını da okutun.
 
-- **2026-11-27 — FE2a merged (typed motion library); T13, FE2b started; T9b spec under advisor review.**
-  - **FE2a:** `web/src/motion/` ports the approved `motion.js` with the same timings, eases, final states, cancellation and reduced motion; an injectable frame clock.
-    - Differential tests run the original source beside the port on the same fake clock and compare the DOM on every frame.
-    - counterGSM is compared on boundaries, every code point below 1,280 and 600 seeded texts.
-    - 346 tests; ~59 hand mutations all killed.
-  - **Verified on main:** `make web-test` (462), `make web-lint`.
-  - **Accepted deviations:**
-    - a second piece of module state (the frame-clock seam)
-    - `upgrade()` no longer auto-runs
-    - Symbol-keyed element state instead of expandos
-    - a no-context constellation doesn't throw
-    - a 73 KB byte-identical source fixture with a guard test (the web container mounts only `web/`)
-  - **Into FE2b:** `SlipStep.ms` optional; the conveyor ignores `finish()`/`run()` after `destroy()`.
-  - **FE2b:** the Vue component set (markup = the gallery's), a dev-only gallery route, and a **Go ↔ browser SMS counter parity** golden file (Go writes it, TS checks it; a mismatch stops the task).
-  - **FE2c (next):** stream-driven modes, so live screens never simulate progress:
-    - the conveyor follows real snapshot counts
-    - the routing slip follows compose `step` events
-    - the tape prints streamed copy as it arrives
-    - the constellation lights from counts
-  - **T13 running:** funnel (prefix + leave-one-out), sample, stats (reasons with labels, attempts, latency percentiles, a per-second series), the provider-measured `max_in_any_second` (sliding window), and the system extension (postgres and worker probes, River queue depth, pacer state).
-  - **T9b spec written** (Anthropic client behind `llm.LLM`; recorder and live eval built but not run without the user's key). The Fable advisor is reviewing it before dispatch.
-  - **No `.env` exists yet,** so there is no key. The cassette and the live eval need the user's key and OK.
+- **2026-11-27 — FE2a birleştirildi (tipli hareket kütüphanesi); T13, FE2b başladı; T9b spec'i danışman incelemesinde.**
+  - **FE2a:** `web/src/motion/`, onaylanmış `motion.js`'i aynı zamanlamalar, easing'ler, nihai durumlar, iptal ve azaltılmış hareketle port ediyor; enjekte edilebilir bir kare saati.
+    - Diferansiyel testler özgün kaynağı port'un yanında aynı sahte saatle çalıştırıyor ve DOM'u her karede karşılaştırıyor.
+    - counterGSM sınırlarda, 1.280'in altındaki her kod noktasında ve 600 tohumlanmış metinde karşılaştırılıyor.
+    - 346 test; elle yapılmış ~59 mutasyonun hepsi öldürüldü.
+  - **main üzerinde doğrulandı:** `make web-test` (462), `make web-lint`.
+  - **Kabul edilen sapmalar:**
+    - ikinci bir modül durumu parçası (kare saati dikişi)
+    - `upgrade()` artık otomatik çalışmıyor
+    - expando'lar yerine Symbol anahtarlı eleman durumu
+    - bağlamsız bir takımyıldız hata fırlatmıyor
+    - bir koruma testiyle 73 KB'lık bayt bayt aynı bir kaynak fixture'ı (web container'ı yalnızca `web/`'i mount ediyor)
+  - **FE2b'ye:** `SlipStep.ms` isteğe bağlı; taşıma bandı `destroy()`'dan sonra `finish()`/`run()`'ı yok sayıyor.
+  - **FE2b:** Vue bileşen seti (işaretleme = galerininki), yalnızca geliştirmeye özel bir galeri rotası ve bir **Go ↔ tarayıcı SMS sayacı eşliği** golden dosyası (Go yazıyor, TS kontrol ediyor; bir uyuşmazlık görevi durdurur).
+  - **FE2c (sıradaki):** canlı ekranların ilerlemeyi asla simüle etmemesi için stream güdümlü modlar:
+    - taşıma bandı gerçek snapshot sayımlarını izler
+    - yönlendirme fişi compose `step` olaylarını izler
+    - bant, stream edilen metni geldikçe basar
+    - takımyıldız sayımlardan aydınlanır
+  - **T13 devam ediyor:** huni (önek + birini dışarıda bırak), örnek, istatistikler (etiketli nedenler, denemeler, gecikme yüzdelikleri, saniye başına bir seri), sağlayıcının ölçtüğü `max_in_any_second` (kayan pencere) ve sistem uzantısı (postgres ve worker yoklamaları, River kuyruk derinliği, pacer durumu).
+  - **T9b spec'i yazıldı** (`llm.LLM` arkasında Anthropic istemcisi; kaydedici ve canlı değerlendirme yapıldı ama kullanıcının anahtarı olmadan çalıştırılmadı). Fable danışmanı onu gönderimden önce inceliyor.
+  - **Henüz `.env` yok,** dolayısıyla anahtar yok. Cassette ve canlı değerlendirme kullanıcının anahtarını ve onayını bekliyor.
 
-- **2026-11-27 — T10a merged (api wiring + in-process walking skeleton); T10b started.**
-  - **T10a:** the api role of `cmd/app` builds everything the product API needs:
-    - the crm client + catalog cache (startup retries within 60 s; 4xx fails at once; a refresh failure keeps the old snapshot)
-    - auth with `TRUSTED_PROXIES` (CIDRs only; a doubled `X-Real-IP` falls back to the peer)
-    - approval, campaign API, composer engine (demo LLM; `LLM_MODE=anthropic` refused until T9b), runner, live hub, signed callbacks
-    - shutdown in dependency order (runner → hub → catalog), goleak-clean
-  - **New API surface:**
-    - `GET /v1/app` (environment, LLM, user, `pacing` with target rates)
-    - `composing` on campaigns; approve and PATCH return 409 while a compose lease is live
-    - `GET /v1/campaigns/{id}/provider-stats` (a failing channel is `null`)
-  - **The walking skeleton test** (`cmd/app/skeleton_test.go`, ~5 s): login → create → compose over SSE → approve → paced sends via the real service handlers → signed callbacks → completed; `duplicate_recipients: 0`.
-    - The mutation check found that callbacks verified with the wrong secret were masked by the reconciler. The test now asserts `callbacks_total{result="applied"}` per channel and no reconcile activity.
-  - **Verified on main:** full Go suite with `-race`, lint 0, `docker compose config -q`.
-  - **Notes:**
-    - The engine's tool schema is built from the catalog at startup; a new city needs a restart (accepted).
-    - `stop_grace_period` on api/worker goes into T10b.
-    - `provider.Stats` and `contract.Stats` are two types with a parity test; alias them later.
-    - `import _ "time/tzdata"` because the distroless image has no zoneinfo.
-  - **T10b dispatched:** `crm seed --if-empty`, the `web` service as the only published port, `make up/down/smoke`, a smoke test through nginx, plus a restart-mid-send observation.
-  - **Host note:** this Docker host also runs another project's containers (`supabase_*`). Implementers are told never to touch them.
+- **2026-11-27 — T10a birleştirildi (api kablolaması + süreç içi walking skeleton); T10b başladı.**
+  - **T10a:** `cmd/app`'in api rolü, ürün API'sinin ihtiyaç duyduğu her şeyi oluşturuyor:
+    - crm istemcisi + katalog önbelleği (60 sn içinde başlangıç yeniden denemeleri; 4xx hemen başarısız olur; bir yenileme hatası eski snapshot'ı korur)
+    - `TRUSTED_PROXIES` ile kimlik doğrulama (yalnızca CIDR'ler; iki kez gelen `X-Real-IP` eşe geri düşer)
+    - onay, kampanya API'si, composer motoru (demo LLM; `LLM_MODE=anthropic` T9b'ye kadar reddediliyor), runner, canlı hub, imzalı callback'ler
+    - bağımlılık sırasına göre kapanış (runner → hub → catalog), goleak temiz
+  - **Yeni API yüzeyi:**
+    - `GET /v1/app` (ortam, LLM, kullanıcı, hedef hızlarla `pacing`)
+    - kampanyalarda `composing`; bir compose lease'i canlıyken approve ve PATCH 409 döndürür
+    - `GET /v1/campaigns/{id}/provider-stats` (başarısız bir kanal `null`)
+  - **Walking skeleton testi** (`cmd/app/skeleton_test.go`, ~5 sn): giriş → oluştur → SSE üzerinden compose → onayla → gerçek servis handler'ları üzerinden hızı ayarlanmış gönderimler → imzalı callback'ler → tamamlandı; `duplicate_recipients: 0`.
+    - Mutasyon kontrolü, yanlış secret ile doğrulanan callback'lerin reconciler tarafından maskelendiğini buldu. Test artık kanal başına `callbacks_total{result="applied"}` ve hiçbir reconcile etkinliği olmadığını doğruluyor.
+  - **main üzerinde doğrulandı:** `-race` ile tam Go paketi, lint 0, `docker compose config -q`.
+  - **Notlar:**
+    - Motorun araç şeması başlangıçta katalogdan oluşturuluyor; yeni bir şehir yeniden başlatma gerektiriyor (kabul edildi).
+    - api/worker üzerindeki `stop_grace_period` T10b'ye gidiyor.
+    - `provider.Stats` ve `contract.Stats` bir eşlik testiyle iki ayrı tip; ileride alias yapılmalı.
+    - Distroless imajda zoneinfo olmadığı için `import _ "time/tzdata"`.
+  - **T10b gönderildi:** `crm seed --if-empty`, yayımlanan tek port olarak `web` servisi, `make up/down/smoke`, nginx üzerinden bir smoke testi, artı gönderim ortasında yeniden başlatma gözlemi.
+  - **Ana makine notu:** bu Docker ana makinesi başka bir projenin container'larını da çalıştırıyor (`supabase_*`). Uygulayıcılara bunlara asla dokunmamaları söylendi.
 
-- **2026-11-27 — FE1 merged (Vue scaffold); FE2a started.**
-  - **FE1:** in `web/`:
-    - Vite + Vue 3 + TS + Pinia + Router + Vitest, exact-pinned, self-hosted fonts
-    - a typed client for the whole contract; a WHATWG SSE parser (chunk boundaries anywhere)
-    - `composeStream` (fetch-streamed POST) and `liveStream` (EventSource)
-    - the session store + guard; the approved shell with env/LLM badges and the mock-LLM banner
-    - nginx (SSE-safe, overwrites `X-Real-IP`, `/internal` not proxied)
-    - 116 tests, 24 hand mutations killed
-  - **Verified on main:** `make web-test` (116), `make web-lint`, Go lint 0.
-  - **Environment update:** today `docker pull` of `node:22-alpine` and `nginx:1.27-alpine` worked; the web image built and ran healthy.
-  - **Accepted deviations:**
-    - TS 6.0.3 (typescript-eslint peer range)
-    - jsdom 29 (Node 22.14 host)
-    - a nested `web/go.mod` so root `./...` skips `node_modules` (an npm package ships Go code)
-    - `liveStream`'s optional `onState`
-  - **Open items:**
-    - FE3's sign-in must allow only same-app `next` paths (no `//`, no open redirect).
-    - 5 moderate dev-only `npm audit` findings (via @vue/test-utils).
-    - EBADENGINE warnings on host Node 22.14 (container Node is newer).
-  - **T10a was asked to add `pacing` rates to `/v1/app`,** for the Approve ETA.
-  - **FE2a:** port `motion.js` to typed modules, with counterGSM parity against the original source.
+- **2026-11-27 — FE1 birleştirildi (Vue iskeleti); FE2a başladı.**
+  - **FE1:** `web/` içinde:
+    - Vite + Vue 3 + TS + Pinia + Router + Vitest, tam sürümle sabitlenmiş, kendi sunucumuzda barındırılan yazı tipleri
+    - tüm sözleşme için tipli bir istemci; bir WHATWG SSE ayrıştırıcısı (parça sınırları her yerde olabilir)
+    - `composeStream` (fetch ile stream edilen POST) ve `liveStream` (EventSource)
+    - oturum store'u + guard; ortam/LLM rozetleri ve mock LLM bandıyla onaylanmış kabuk
+    - nginx (SSE için güvenli, `X-Real-IP`'yi üzerine yazar, `/internal` proxy'lenmez)
+    - 116 test, elle yapılmış 24 mutasyon öldürüldü
+  - **main üzerinde doğrulandı:** `make web-test` (116), `make web-lint`, Go lint 0.
+  - **Ortam güncellemesi:** bugün `node:22-alpine` ve `nginx:1.27-alpine` için `docker pull` çalıştı; web imajı build edildi ve sağlıklı çalıştı.
+  - **Kabul edilen sapmalar:**
+    - TS 6.0.3 (typescript-eslint peer aralığı)
+    - jsdom 29 (ana makinede Node 22.14)
+    - kök `./...`'nin `node_modules`'u atlaması için iç içe bir `web/go.mod` (bir npm paketi Go kodu içeriyor)
+    - `liveStream`'in isteğe bağlı `onState`'i
+  - **Açık maddeler:**
+    - FE3'ün girişi yalnızca aynı uygulamaya ait `next` yollarına izin vermeli (`//` yok, open redirect yok).
+    - Yalnızca geliştirmeye ait 5 orta düzey `npm audit` bulgusu (@vue/test-utils üzerinden).
+    - Ana makinedeki Node 22.14'te EBADENGINE uyarıları (container'daki Node daha yeni).
+  - **T10a'dan Onay ETA'sı için `/v1/app`'e `pacing` hızlarını eklemesi istendi.**
+  - **FE2a:** `motion.js`'i tipli modüllere port etmek; özgün kaynağa karşı counterGSM eşliğiyle.
 
-- **2026-11-27 — T6b-2 (campaign API) and T9a-3 (compose runner) merged; Gate A approved with extras (D-018); frontend stack decided (D-019); T10a and FE1 started.**
-  - **T6b-2:** the UI contract.
-    - create, list (totals in one query), get, PATCH with validation, a dry-run check, approve (the session user is the approver)
-    - messages and their timeline, `/v1/system` probes
-    - migration 00006, including a `delivery_events(message_id)` index
-  - **T9a-3:** compose runs.
-    - a lease; byte-for-byte conversation storage as `bytea`; a fingerprint reset
-    - the detached run with SSE; one-transaction finish; failed runs write only their record
-    - `CheckInvariants` rule 5 (system placement)
-  - **Two load-sensitive test races fixed by the orchestrator** (test-only):
-    - The pacer's `FabricateNowAfterSleep` seam compared a pause raised to the real DB clock with a fabricated now.
-    - The consent metrics test read the counters before the SMS batch answered.
-    - Stressed 60×/300× at load 18–22; full suite green.
-  - **Gate A (D-018):** the mocks are approved; the user wants "more insightful content and character". The extras stay inside the approved screens (`docs/plan/frontend-plan.md` §3).
-  - **Gate B (D-019):** Vite + TS + Pinia; a separate nginx `web` container (needs `TRUSTED_PROXIES` for the login throttle and SSE-safe proxying); a three.js landing.
-  - **A sign-in screen** (new after D-017) is mocked and published (`app-signin.html`, artifact v2), awaiting approval. The FE3 builder waits for it.
-  - **Running:**
-    - T10a: api wiring + `/v1/app`, the `composing` flag, approve-during-lease 409, provider-stats, trusted proxies
-    - FE1: Vue scaffold, typed client, stream readers, shell, nginx, Makefile
-  - **Next:**
-    - T10b: compose with the `web` service, a `crm seed --if-empty` one-shot, the smoke test
-    - FE2: the design system
-    - T13: insight endpoints
+- **2026-11-27 — T6b-2 (kampanya API'si) ve T9a-3 (compose çalıştırıcısı) birleştirildi; Gate A eklemelerle onaylandı (D-018); frontend yığınına karar verildi (D-019); T10a ve FE1 başladı.**
+  - **T6b-2:** arayüz sözleşmesi.
+    - oluşturma, listeleme (toplamlar tek sorguda), getirme, doğrulamalı PATCH, bir dry-run kontrolü, onay (onaylayan, oturumdaki kullanıcı)
+    - mesajlar ve zaman çizelgeleri, `/v1/system` yoklamaları
+    - bir `delivery_events(message_id)` index'i dahil 00006 migration'ı
+  - **T9a-3:** compose çalıştırmaları.
+    - bir lease; `bytea` olarak bayt bayt konuşma depolama; bir parmak izi sıfırlaması
+    - SSE ile ayrık (detached) çalıştırma; tek transaction'da bitiş; başarısız çalıştırmalar yalnızca kendi kayıtlarını yazar
+    - `CheckInvariants` 5. kural (system yerleşimi)
+  - **Yüke duyarlı iki test yarışı orkestratör tarafından düzeltildi** (yalnızca test):
+    - Pacer'ın `FabricateNowAfterSleep` dikişi, gerçek DB saatine yükseltilmiş bir duraklamayı uydurulmuş bir now ile karşılaştırıyordu.
+    - İzin metrikleri testi, sayaçları SMS batch'i yanıt vermeden önce okuyordu.
+    - Yük 18–22'de 60×/300× zorlandı; tam paket yeşil.
+  - **Gate A (D-018):** mock'lar onaylandı; kullanıcı "daha içgörülü içerik ve karakter" istiyor. Eklemeler onaylanmış ekranların içinde kalıyor (`docs/plan/frontend-plan.md` §3).
+  - **Gate B (D-019):** Vite + TS + Pinia; ayrı bir nginx `web` container'ı (giriş throttle'ı ve SSE için güvenli proxy'leme için `TRUSTED_PROXIES` gerektirir); three.js ile bir landing.
+  - **Bir giriş ekranı** (D-017'den sonra yeni) mock'landı ve yayımlandı (`app-signin.html`, artifact v2), onay bekliyor. FE3 geliştiricisi onu bekliyor.
+  - **Devam eden:**
+    - T10a: api kablolaması + `/v1/app`, `composing` bayrağı, lease sırasında approve 409, provider-stats, güvenilir proxy'ler
+    - FE1: Vue iskeleti, tipli istemci, stream okuyucuları, kabuk, nginx, Makefile
+  - **Sıradaki:**
+    - T10b: `web` servisiyle compose, tek seferlik bir `crm seed --if-empty`, smoke testi
+    - FE2: tasarım sistemi
+    - T13: içgörü endpoint'leri
     - T9b: Anthropic
-  - **Notes for later:**
-    - `crm seed` returns `ErrAlreadySeeded` on a non-empty DB, so the one-shot service needs `--if-empty`.
-    - Approve while composing must 409 (in T10a).
-    - The `(campaign_id, state, id)` index for filtered message lists at scale: measure in T12.
+  - **Sonrası için notlar:**
+    - `crm seed` boş olmayan bir DB'de `ErrAlreadySeeded` döndürüyor; bu yüzden tek seferlik servis `--if-empty` gerektiriyor.
+    - Composing sırasında approve 409 döndürmeli (T10a'da).
+    - Ölçekte filtrelenmiş mesaj listeleri için `(campaign_id, state, id)` index'i: T12'de ölçülecek.
 
-- **2026-11-27 — T7c merged (late-slot guard); the rate-test flake is resolved.**
-  - **The guard:** after sleeping to its slot, the pacer compares the DB clock with the slot. More than 30 ms late → give the slot up and re-acquire (up to 3 times), then a short snooze.
-  - **Measured, `-count=10` with three suites looping beside it:**
-    - before: busiest second 94–106, with 2 breaches
-    - after: 88–100, no breach (100 = at the cap, at load 27)
-  - **The cost** is throughput under CPU starvation (down to ~64/s). The orchestrator lowered the e2e test's floor from 80 to 70/s, with the measurements in a comment: the cap is the requirement, the floor only checks the pacer doesn't over-throttle. Three quiet reruns: busiest second 93, 84–90/s.
-  - **The remaining unguarded delay** is the mark-sending write + HTTP. Closing it would change the `Wait` contract; left for T12 to measure.
-  - The README's S1 row is updated with the guard and the numbers.
+- **2026-11-27 — T7c birleştirildi (geç slot koruması); hız testindeki kararsızlık çözüldü.**
+  - **Koruma:** slotuna kadar uyuduktan sonra pacer, DB saatini slotla karşılaştırıyor. 30 ms'den fazla geç → slottan vazgeç ve yeniden al (en fazla 3 kez), ardından kısa bir snooze.
+  - **Ölçüldü, yanında üç paket döngüde çalışırken `-count=10`:**
+    - önce: en yoğun saniye 94–106, 2 ihlalle
+    - sonra: 88–100, ihlal yok (100 = üst sınırda, yük 27'de)
+  - **Maliyet**, CPU açlığı altında gönderim hızı (~64/sn'ye kadar). Orkestratör uçtan uca testin tabanını 80'den 70/sn'ye düşürdü, ölçümler bir yorumda: gereksinim üst sınırdır, taban yalnızca pacer'ın aşırı kısmadığını kontrol eder. Üç sakin yeniden çalıştırma: en yoğun saniye 93, 84–90/sn.
+  - **Kalan korumasız gecikme** mark-sending yazması + HTTP. Bunu kapatmak `Wait` sözleşmesini değiştirirdi; ölçmesi T12'ye bırakıldı.
+  - README'nin S1 satırı koruma ve sayılarla güncellendi.
 
-- **2026-11-27 — T9a-2 (composer loop) and T9a-4 (demo LLM) merged; T9a-3 started.**
+- **2026-11-27 — T9a-2 (composer döngüsü) ve T9a-4 (demo LLM) birleştirildi; T9a-3 başladı.**
   - **T9a-2:**
-    - the engine, the five tools, verbatim descriptions, ordered propose properties, prompt v1 (golden-tested)
-    - every stop reason and budget handled
-    - a failed run appends nothing (accepted: a partial history could become unreplayable)
-    - 44 mutants killed
-    - every test checks `CheckInvariants`, system-message placement and the event protocol
+    - motor, beş araç, birebir araç açıklamaları, sıralı propose özellikleri, prompt v1 (golden testli)
+    - her stop reason ve bütçe ele alındı
+    - başarısız bir çalıştırma hiçbir şey eklemez (kabul edildi: kısmi bir geçmiş yeniden oynatılamaz hâle gelebilirdi)
+    - 44 mutant öldürüldü
+    - her test `CheckInvariants`'ı, system mesajı yerleşimini ve olay protokolünü kontrol ediyor
   - **T9a-4:**
-    - a stateless, deterministic demo LLM (TR/EN heuristics, cart/general × short/standard/friendly templates)
-    - every proposal passes `proposal.Validate`; the summary says "Demo modu: … Claude değil"
-    - a refine regenerates copy over hand edits (README note)
-  - **Flaky test on `main`:** `sender/TestRate_TheCapHoldsEndToEndThroughRiver` failed once after the T9a-4 merge (email 101 arrivals at load ~28, four suites running) and passed after the T9a-2 merge. T7c (running) is the fix. Until it lands, `main` is "green except a known load-sensitive flake".
-  - **T9a-3 spec additions:**
-    - a failed run → only the run record + lease release
-    - the system-message placement check promoted into `llm.CheckInvariants`
-  - **Running:** T6b-2 (campaign API), T7c (pacer guard), T9a-3 (runner).
+    - durumsuz, deterministik bir demo LLM (TR/EN sezgiselleri, sepet/genel × kısa/standart/samimi şablonlar)
+    - her öneri `proposal.Validate`'ten geçiyor; özet "Demo modu: … Claude değil" diyor
+    - bir refine, metni elle yapılan düzenlemelerin üzerine yeniden üretiyor (README notu)
+  - **`main`'de kararsız test:** `sender/TestRate_TheCapHoldsEndToEndThroughRiver`, T9a-4 birleştirmesinden sonra bir kez başarısız oldu (yük ~28'de, dört paket çalışırken e-postada 101 varış) ve T9a-2 birleştirmesinden sonra geçti. Düzeltme T7c (devam ediyor). O gelene kadar `main` "bilinen, yüke duyarlı bir kararsız test dışında yeşil".
+  - **T9a-3 spec eklemeleri:**
+    - başarısız bir çalıştırma → yalnızca çalıştırma kaydı + lease serbest bırakma
+    - system mesajı yerleşim kontrolü `llm.CheckInvariants`'a taşındı
+  - **Devam eden:** T6b-2 (kampanya API'si), T7c (pacer koruması), T9a-3 (runner).
 
-- **2026-11-27 — T9a-1 merged (composer foundations); T9a-2 started; the advisor reviewed the prompt.**
+- **2026-11-27 — T9a-1 birleştirildi (composer temelleri); T9a-2 başladı; danışman prompt'u inceledi.**
   - **T9a-1:**
-    - `composer/llm`: neutral types; a scripted mock that records every request; `CheckInvariants`.
-    - `composer/jsonscan`: a streaming field scanner, fuzzed for about 2.3M executions.
-    - `composer/proposal`: the AI1 pipeline.
-    - **Follow-up:** `content.ValidateChannels` sizes each channel with its own audience's longest name, and **both the composer and approval call it**. A parity test runs both on 11 cases. `segment.FoldKey` is exported, so there is one Turkish fold.
-  - **The advisor's review of T9a-2 and prompt v1 caught real API-rule defects, verified in the skill:**
-    - A mid-conversation `role: system` message must follow a user message and be last. My spec put it before the tool_results, which would be a 400.
-    - User text must not go inside a `tool_result`. The marketer's answer now goes as user text after a neutral result (D-015 amended).
-    - The prompt now states the bounds Claude can't infer (name ≤80, summary ≤400, empty fields for an unused channel), the UCS-2 fact, and "no sign-off/opt-out/invented links".
-    - The tool descriptions are verbatim, `propose_campaign`'s properties are ordered, and invalid JSON has its own budget.
-    - I corrected the advisor too: ö and ü **are** GSM-7. Only ç ğ ı İ ş force UCS-2.
-  - **Lesson:** API placement rules live in `prompt-caching.md` and `model-migration.md`, not only in the tool-use docs. Have the advisor check every request-shape decision against them.
+    - `composer/llm`: nötr tipler; her isteği kaydeden betiklenmiş bir mock; `CheckInvariants`.
+    - `composer/jsonscan`: yaklaşık 2,3M çalıştırma boyunca fuzz edilmiş, stream eden bir alan tarayıcısı.
+    - `composer/proposal`: AI1 hattı.
+    - **Takip:** `content.ValidateChannels` her kanalı kendi kitlesinin en uzun adıyla boyutlandırıyor ve **hem composer hem onay onu çağırıyor**. Bir eşlik testi ikisini 11 vaka üzerinde çalıştırıyor. `segment.FoldKey` dışa aktarıldı; böylece tek bir Türkçe katlama (fold) var.
+  - **Danışmanın T9a-2 ve prompt v1 incelemesi, skill'de doğrulanmış gerçek API kuralı kusurları yakaladı:**
+    - Konuşma ortasındaki bir `role: system` mesajı bir user mesajını izlemeli ve sonda olmalı. Spec'im onu tool_result'lardan önce koyuyordu; bu 400 olurdu.
+    - Kullanıcı metni bir `tool_result` içine girmemeli. Pazarlamacının yanıtı artık nötr bir sonuçtan sonra kullanıcı metni olarak gidiyor (D-015 değiştirildi).
+    - Prompt artık Claude'un çıkaramayacağı sınırları belirtiyor (ad ≤80, özet ≤400, kullanılmayan bir kanal için boş alanlar), UCS-2 bilgisini ve "imza/izin geri çekme/uydurma bağlantı yok" kuralını.
+    - Araç açıklamaları birebir, `propose_campaign`'in özellikleri sıralı ve geçersiz JSON'un kendi bütçesi var.
+    - Danışmanı da düzelttim: ö ve ü GSM-7'de **var**. Yalnızca ç ğ ı İ ş UCS-2'yi zorunlu kılıyor.
+  - **Ders:** API yerleşim kuralları yalnızca tool-use belgelerinde değil, `prompt-caching.md` ve `model-migration.md` içinde de yer alıyor. Her istek biçimi kararını danışmana bunlara karşı kontrol ettirin.
 
-- **2026-11-27 — T3c and T6b-1 merged (first merges through git worktrees); T7c started.**
-  - **T3c (customer condition, D-016):**
-    - one strict UUID spelling (`segment.ParseCustomerID`), shared by the validator and the compiler
-    - IDs are deduplicated and intersected across conditions
-    - the tool-schema variant is omitted when `MaxCustomerIDs` is 0
+- **2026-11-27 — T3c ve T6b-1 birleştirildi (git worktree'leri üzerinden ilk birleştirmeler); T7c başladı.**
+  - **T3c (müşteri koşulu, D-016):**
+    - doğrulayıcı ve derleyici tarafından paylaşılan tek bir katı UUID yazımı (`segment.ParseCustomerID`)
+    - kimlikler tekilleştiriliyor ve koşullar arasında kesiştiriliyor
+    - `MaxCustomerIDs` 0 olduğunda araç şeması varyantı çıkarılıyor
     - `c.id = ANY($n::uuid[])`
-    - 14 mutants killed; fuzzers extended
-  - **T6b-1 (demo login, D-017):**
-    - `internal/auth`: a strict-base64 HMAC cookie, verified against the current and the rotation secret with no early exit
-    - same-origin checks through `net/http.CrossOriginProtection`
-    - a throttle that counts attempts when they start (exact under parallel guesses), held in a bounded LRU (10k)
-    - 99% coverage; 24 mutants killed
-  - **Note for wiring and the frontend:** the throttle keys on `RemoteAddr`. Behind a reverse proxy, every browser shares one budget. That's acceptable for the one-user demo; README.
-  - **Flake seen twice by implementers:** `sender/TestRate_TheCapHoldsEndToEndThroughRiver` hit 102 and 104 arrivals in one second at load average ~20 (parallel agents). A late send (woken late by CPU or pool contention) lands in a later second next to on-time sends.
-    - T7c: the pacer re-acquires instead of sending when it is more than 30 ms past its slot, plus a `pacer_late_seconds` histogram as evidence.
+    - 14 mutant öldürüldü; fuzzer'lar genişletildi
+  - **T6b-1 (demo girişi, D-017):**
+    - `internal/auth`: katı base64 bir HMAC çerezi; erken çıkış olmadan mevcut ve rotasyon secret'ına karşı doğrulanıyor
+    - `net/http.CrossOriginProtection` üzerinden aynı köken kontrolleri
+    - denemeleri başladıkları anda sayan bir throttle (paralel tahminlerde kesin), sınırlı bir LRU'da (10 bin) tutuluyor
+    - %99 kapsam; 24 mutant öldürüldü
+  - **Kablolama ve frontend için not:** throttle `RemoteAddr`'a göre anahtarlanıyor. Bir reverse proxy arkasında her tarayıcı tek bir bütçeyi paylaşır. Tek kullanıcılı demo için kabul edilebilir; README.
+  - **Uygulayıcıların iki kez gördüğü kararsız test:** `sender/TestRate_TheCapHoldsEndToEndThroughRiver`, yük ortalaması ~20'de (paralel ajanlar) bir saniyede 102 ve 104 varışa ulaştı. Geç bir gönderim (CPU veya havuz çekişmesi nedeniyle geç uyandırılmış), sonraki bir saniyeye, zamanında yapılan gönderimlerin yanına düşüyor.
+    - T7c: pacer, slotunun 30 ms'den fazla gerisindeyse göndermek yerine yeniden alıyor; ayrıca kanıt olarak bir `pacer_late_seconds` histogramı.
 
-- **2026-11-27 — Gate B answered; local commits allowed; baseline committed.**
-  - **The user's answers:**
-    - composer design v2 approved as recommended (D-015)
-    - add the `customer` condition (D-016)
-    - browser auth = simple demo login with a signed HttpOnly cookie (D-017)
-    - local commits yes, never push
-  - **Baseline commit `377ee14`** (T1–T8c, docs). The unapproved final mockups (`docs/design/final/`) stay untracked until Gate A.
-  - **Next, in parallel worktrees:**
-    - T3c: customer condition
-    - T6b-1: demo login (`internal/auth`)
-    - T9a-1: composer foundations (LLM interface + scripted mock, JSON scanner, proposal validation)
-  - **The composer is split into three tasks:**
-    - T9a-1: foundations
-    - T9a-2: the tool loop, tools, prompt and metrics
-    - T9a-3: persistence + lease + SSE endpoint + demo mock
-  - **Then:**
-    - T6b-2: campaign API + mounting
-    - T9b: the Anthropic implementation
-    - T10: the walking skeleton
+- **2026-11-27 — Gate B yanıtlandı; yerel commit'lere izin verildi; başlangıç commit'i yapıldı.**
+  - **Kullanıcının yanıtları:**
+    - composer tasarımı v2 önerildiği gibi onaylandı (D-015)
+    - `customer` koşulunu ekle (D-016)
+    - tarayıcı kimlik doğrulaması = imzalı bir HttpOnly çerezle basit demo girişi (D-017)
+    - yerel commit'ler evet, asla push yok
+  - **Başlangıç commit'i `377ee14`** (T1–T8c, belgeler). Onaylanmamış nihai mockup'lar (`docs/design/final/`) Gate A'ya kadar izlenmeyen dosyalar olarak kalıyor.
+  - **Sıradaki, paralel worktree'lerde:**
+    - T3c: müşteri koşulu
+    - T6b-1: demo girişi (`internal/auth`)
+    - T9a-1: composer temelleri (LLM arayüzü + betiklenmiş mock, JSON tarayıcı, öneri doğrulama)
+  - **Composer üç göreve bölündü:**
+    - T9a-1: temeller
+    - T9a-2: araç döngüsü, araçlar, prompt ve metrikler
+    - T9a-3: kalıcılık + lease + SSE endpoint'i + demo mock'u
+  - **Ardından:**
+    - T6b-2: kampanya API'si + mount etme
+    - T9b: Anthropic uygulaması
+    - T10: walking skeleton
 
-- **2026-11-27 — T8c merged (lost-callback reconciler).** Full suite (`-race`), vet, lint and compose were clean.
-  - **What it does:**
-    - A leader-only periodic job (30 s) asks the provider about messages stuck in `accepted` (more than 2 min, partial index) and applies the answer through `ApplyDeliveryEvent` with event IDs `reconcile:<id>:<status>`.
-    - **Fix loop:**
-      - rotation via `messages.reconcile_checked_at`, so permanently stuck messages can't starve newer ones
-      - give up after 24 h (`RECONCILE_GIVE_UP_AFTER`) → `undelivered` / `status_unknown`, so a campaign can always complete; never on an unavailable provider
-      - 401/403 stop the channel with one ERROR, since they mean a config problem
-  - **The backend's sending side is complete:** CRM, approval/materialise, paced idempotent send worker, mock providers, callbacks, completion, reconciler, live feed.
-  - **Still to do:** the campaign HTTP API (T6b), the composer (T9a/T9b), `cmd/app` mounting of the live hub and callbacks, the Vue frontend, the walking skeleton (T10), UAT (T11), load tests (T12). All except T12 wait on Gate A/B answers.
+- **2026-11-27 — T8c birleştirildi (kayıp callback reconciler'ı).** Tam paket (`-race`), vet, lint ve compose temizdi.
+  - **Ne yapıyor:**
+    - Yalnızca lider üzerinde çalışan periyodik bir job (30 sn), `accepted` durumunda takılı kalan mesajları (2 dk'dan fazla, kısmi index) sağlayıcıya soruyor ve yanıtı `reconcile:<id>:<status>` olay kimlikleriyle `ApplyDeliveryEvent` üzerinden uyguluyor.
+    - **Düzeltme döngüsü:**
+      - `messages.reconcile_checked_at` ile rotasyon; böylece kalıcı olarak takılı mesajlar daha yenilerini aç bırakamıyor
+      - 24 sa sonra vazgeçme (`RECONCILE_GIVE_UP_AFTER`) → `undelivered` / `status_unknown`; böylece bir kampanya her zaman tamamlanabiliyor; erişilemeyen bir sağlayıcıda asla
+      - 401/403 kanalı tek bir ERROR ile durduruyor, çünkü bir yapılandırma sorunu anlamına geliyorlar
+  - **Backend'in gönderim tarafı tamamlandı:** CRM, onay/materialise, hızı ayarlanmış idempotent gönderim worker'ı, mock sağlayıcılar, callback'ler, tamamlama, reconciler, canlı akış.
+  - **Hâlâ yapılacak:** kampanya HTTP API'si (T6b), composer (T9a/T9b), canlı hub ve callback'lerin `cmd/app`'te mount edilmesi, Vue frontend'i, walking skeleton (T10), UAT (T11), yük testleri (T12). T12 dışındakilerin hepsi Gate A/B yanıtlarını bekliyor.
 
-- **2026-11-27 — README drafted; T8c (lost-callback reconciler) started.**
-  - `README.md` covers run, test, architecture, a requirement → mechanism → proof table, how AI output was verified, and "Not done yet". It states only what is true today, and is updated as each part lands (DL4).
-  - **T8c:** a leader-only periodic job polls the provider for messages stuck in `accepted` and applies the answer exactly once, using synthetic event IDs `reconcile:<id>:<status>`. Without it, one lost callback keeps a campaign `sending` forever.
+- **2026-11-27 — README taslağı yazıldı; T8c (kayıp callback reconciler'ı) başladı.**
+  - `README.md` çalıştırma, test, mimari, bir gereksinim → mekanizma → kanıt tablosu, yapay zekâ çıktısının nasıl doğrulandığı ve "Not done yet" bölümlerini kapsıyor. Yalnızca bugün doğru olanı söylüyor ve her parça geldikçe güncelleniyor (DL4).
+  - **T8c:** yalnızca lider üzerinde çalışan periyodik bir job, `accepted` durumunda takılı kalan mesajlar için sağlayıcıyı yokluyor ve yanıtı `reconcile:<id>:<status>` sentetik olay kimlikleriyle tam olarak bir kez uyguluyor. Bu olmadan kaybolan tek bir callback, bir kampanyayı sonsuza dek `sending` durumunda tutar.
 
-- **2026-11-27 — T8b merged (live status hub + SSE).** Full suite (`-race`, `goleak`) and lint were green on the merged tree.
-  - **What it does:**
-    - One LISTEN connection per api process. On loss it is closed and replaced with backoff, and every watched campaign is re-read.
-    - A 250 ms debounce with one shared read per campaign per tick.
-    - A 2 s heartbeat for `approving` and `sending` campaigns, covering the worker's silent transitions.
-    - A latest-wins buffer per subscriber.
-    - An SSE handler that extends its write deadline per write.
-  - **The one real-time wait in the tests** (300 ms, an SSE write deadline past `WriteTimeout`) is accepted: deadlines are wall-clock moments, and the wait can only make the test pass more surely.
-  - **To carry into T6b:**
-    - mount `live.RoutePattern` on the api's main server
-    - run `hub.Run` on the root ctx
-    - `DB_MAX_CONNS` +1 for the held LISTEN connection
-    - `EventSource` can't send `Authorization` (relevant to the auth decision)
-    - the 503s carry `Retry-After`
-  - **Next steps for the README:** no ping on the LISTEN connection, so a half-open TCP connection is detected only by OS keepalive (the heartbeat still covers active campaigns). Identical heartbeat snapshots are not suppressed.
+- **2026-11-27 — T8b birleştirildi (canlı durum hub'ı + SSE).** Birleştirilmiş ağaçta tam paket (`-race`, `goleak`) ve lint yeşildi.
+  - **Ne yapıyor:**
+    - api süreci başına bir LISTEN bağlantısı. Kaybedildiğinde kapatılıp backoff ile değiştiriliyor ve izlenen her kampanya yeniden okunuyor.
+    - Tick başına kampanya başına tek paylaşılan okumayla 250 ms'lik bir debounce.
+    - Worker'ın sessiz geçişlerini kapsayan, `approving` ve `sending` kampanyaları için 2 sn'lik bir heartbeat.
+    - Abone başına en son kazanır tamponu.
+    - Her yazmada yazma son tarihini uzatan bir SSE handler'ı.
+  - **Testlerdeki tek gerçek zamanlı bekleme** (300 ms, `WriteTimeout`'u geçen bir SSE yazma son tarihi) kabul edildi: son tarihler duvar saati anlarıdır ve bekleme testin geçmesini yalnızca daha kesin kılabilir.
+  - **T6b'ye taşınacaklar:**
+    - `live.RoutePattern`'i api'nin ana sunucusuna mount et
+    - `hub.Run`'ı kök ctx üzerinde çalıştır
+    - tutulan LISTEN bağlantısı için `DB_MAX_CONNS` +1
+    - `EventSource` `Authorization` gönderemez (kimlik doğrulama kararıyla ilgili)
+    - 503'ler `Retry-After` taşır
+  - **README için sonraki adımlar:** LISTEN bağlantısında ping yok; bu yüzden yarı açık bir TCP bağlantısı yalnızca işletim sistemi keepalive'ı ile tespit ediliyor (heartbeat yine de aktif kampanyaları kapsıyor). Aynı heartbeat snapshot'ları bastırılmıyor.
 
-- **2026-11-27 — T4b merged (mock realism); T8b (live hub + SSE) started.** Full suite (`-race`) and lint were green on the merged tree.
-  - **What the mock now does:**
-    - its own GCRA rate limit (default 120/s; burst = limit/10; a replay skips the limiter)
-    - seeded faults: latency 20–120 ms, a random 429 at 0.2%, 5xx at 1%, ack-lost at 0.5% (stored, then 503)
-    - `MOCK_FAULTS=off` for clean runs
-    - recipient-level counters: `GET /v1/stats?campaign_id=` returns duplicate recipients and replays after ack-lost, index-backed
-    - a test drives the app's real `providerclient` against it
-  - **Fix loop:** the seed's `+90555%07d` numbers collided with the magic suffixes (about 10 per 100k customers). Magic SMS now requires the reserved `+90500` prefix. A test generates the real 100k seed and proves none of it is magic.
-  - **Orchestrator config change:** compose passes `MOCK_*` to both provider services through an `x-mock-env` anchor, and `.env.example` documents the knobs and the magic recipients.
-  - **To mention in the README:**
-    - The unfiltered `/v1/stats` is a scan by nature; load harnesses pass `campaign_id`.
-    - Some counters (`rejected`, `rate_limited`, `5xx`) are in-memory since process start and not per campaign.
+- **2026-11-27 — T4b birleştirildi (mock gerçekçiliği); T8b (canlı hub + SSE) başladı.** Birleştirilmiş ağaçta tam paket (`-race`) ve lint yeşildi.
+  - **Mock'un artık yaptıkları:**
+    - kendi GCRA hız sınırı (varsayılan 120/sn; burst = limit/10; bir replay sınırlayıcıyı atlar)
+    - tohumlanmış hatalar: gecikme 20–120 ms, %0,2 rastgele 429, %1 5xx, %0,5 kayıp ack (saklanır, sonra 503)
+    - temiz çalıştırmalar için `MOCK_FAULTS=off`
+    - alıcı düzeyinde sayaçlar: `GET /v1/stats?campaign_id=` mükerrer alıcıları ve kayıp ack sonrası replay'leri döndürüyor, index destekli
+    - bir test, uygulamanın gerçek `providerclient`'ını ona karşı çalıştırıyor
+  - **Düzeltme döngüsü:** seed'in `+90555%07d` numaraları sihirli soneklerle çakışıyordu (100 bin müşteride yaklaşık 10). Sihirli SMS artık ayrılmış `+90500` önekini gerektiriyor. Bir test gerçek 100 binlik seed'i üretiyor ve hiçbirinin sihirli olmadığını kanıtlıyor.
+  - **Orkestratörün yapılandırma değişikliği:** compose, `MOCK_*`'u bir `x-mock-env` anchor'u üzerinden iki sağlayıcı servisine de geçiriyor ve `.env.example` ayarları ve sihirli alıcıları belgeliyor.
+  - **README'de belirtilecekler:**
+    - Filtrelenmemiş `/v1/stats` doğası gereği bir tarama; yük harness'leri `campaign_id` geçiriyor.
+    - Bazı sayaçlar (`rejected`, `rate_limited`, `5xx`) süreç başlangıcından beri bellekte tutuluyor ve kampanya başına değil.
 
-- **2026-11-27 — T6d merged (a failed campaign stops its queued sends; the pacer is wired in; sizing).** Full suite (`-race`), vet, lint and compose were clean.
-  - `store.FailQueuedMessages` runs in the same transaction as the campaign's failure. A real defect was shown red first: the sender had called the provider twice for messages of a failed campaign.
-  - The worker role builds the pacer from `SMS_RATE_PER_SEC`, `EMAIL_RATE_PER_SEC` (100), `PACER_HEADROOM` (default 0.10) and `PACER_HORIZON` (500 ms). The wiring test asserts that a send took a pacer slot.
-  - Workers default to 64 per queue. The compose worker has `DB_MAX_CONNS` 160 and `DB_MIN_CONNS` 64 (new; validated ≤ max).
-  - **T4b (mock realism)** is in its fix loop. The seed's `+90555%07d` numbers collide with the magic suffixes (about 1 in 10k), so magic SMS numbers move to a reserved `+90500` prefix.
+- **2026-11-27 — T6d birleştirildi (başarısız bir kampanya kuyruktaki gönderimlerini durdurur; pacer bağlandı; boyutlandırma).** Tam paket (`-race`), vet, lint ve compose temizdi.
+  - `store.FailQueuedMessages`, kampanyanın başarısızlığıyla aynı transaction'da çalışıyor. Gerçek bir kusur önce kırmızı olarak gösterildi: gönderici, başarısız bir kampanyanın mesajları için sağlayıcıyı iki kez çağırmıştı.
+  - Worker rolü pacer'ı `SMS_RATE_PER_SEC`, `EMAIL_RATE_PER_SEC` (100), `PACER_HEADROOM` (varsayılan 0.10) ve `PACER_HORIZON` (500 ms) değerlerinden oluşturuyor. Kablolama testi, bir gönderimin bir pacer slotu aldığını doğruluyor.
+  - Worker'lar varsayılan olarak kuyruk başına 64. Compose worker'ında `DB_MAX_CONNS` 160 ve `DB_MIN_CONNS` 64 (yeni; ≤ max olarak doğrulanıyor).
+  - **T4b (mock gerçekçiliği)** düzeltme döngüsünde. Seed'in `+90555%07d` numaraları sihirli soneklerle çakışıyor (yaklaşık 10 binde 1); bu yüzden sihirli SMS numaraları ayrılmış bir `+90500` önekine taşınıyor.
 
-- **2026-11-27 — T6c (approve + materialise + worker wiring) and T7b (pacer) merged; T6d follow-up running.** Full suite (`-race`), vet, lint, `docker compose config` and `go mod tidy` were all clean on the merged tree.
+- **2026-11-27 — T6c (onay + materialise + worker kablolaması) ve T7b (pacer) birleştirildi; T6d takibi çalışıyor.** Birleştirilmiş ağaçta tam paket (`-race`), vet, lint, `docker compose config` ve `go mod tidy` temizdi.
   - **T6c:**
-    - `approval.Service.Approve`: a fresh count, worst-case C1 over the enabled channels only, and one transaction with the in-tx version re-check.
-    - A materialise chain of one-page jobs: the row lock makes the "all channels done" decision safe; idempotent re-runs; the render guard; zero-send completion; a failed campaign on the last attempt.
-    - `TransitionCampaign` sends NOTIFY.
-    - The worker role is complete: materialise, send and the completion sweep; an insert-only client for enqueueing; shutdown order River → batcher → pool.
-    - Rows 5–9 were red by mutation, not stub-first. That's disclosed and accepted; each mutation failed on its assertions.
-  - **T7b:** the default headroom is 0.10 and the 429 pause has a 250 ms floor. The cap held in every end-to-end run (busiest second 93–95).
-  - **T6d (follow-up, the same implementer):**
-    1. A failed campaign moves its still-`queued` messages to `failed`/`campaign_failed`. This was T6c's open question 1: otherwise a campaign that fails partway would keep sending.
-    2. Wire the pacer into the worker role.
-    3. Sizing: 64 workers per queue; `DB_MAX_CONNS` 160; a new `DB_MIN_CONNS` (64 for the worker).
-- **2026-11-26 — T7b (pacer) reviewed; small fix loop running.**
-  - **Real defect found in the approved plan's §3.3 SQL.** In one statement with a data-modifying CTE, the outer `SELECT` reads the snapshot from *before* the statement. So a request refused after waiting on the row lock reported a stale `next_slot`: a 5 ms snooze instead of about 500 ms, which means snooze churn. Reproduced deterministically and fixed: acquire returns `(slot, clock)`, and a refusal reads the state in a second statement.
-  - **Headroom.** It was measured end to end through River with 50 workers per queue. At 5% (target 95/s) the busiest second reached 101–103 under load; at 10% it was 92–95.
-    - Decision: default headroom **0.10** (target 90/s for the 100/s cap), because S1 is a hard cap.
-    - Also: floor the 429 pause at 250 ms.
-  - **To carry into wiring (T6b/T10):**
-    - 64 workers per queue (≈ rate × horizon + job time).
-    - Warm and size the pool: pgxpool `MinConns`, `DB_MAX_CONNS` ≈ 2 × workers + 10. A worker woken for its slot must not queue for a connection.
-    - Env: `SMS_RATE_PER_SEC`, `EMAIL_RATE_PER_SEC`, `PACER_HEADROOM`, `PACER_HORIZON`.
-  - **Lesson:** "approved in the plan" isn't "correct". Implementer tests that reproduce concurrency deterministically (an open transaction holding a booking) catch what review of SQL text doesn't.
-- **2026-11-26 — T7a done (the send worker, without the pacer); T6c started.** Two review passes, plus one fix loop. The orchestrator merged it and re-ran the full suite (all `ok`, `-race`), lint (0 issues) and `go mod tidy` (clean).
-  - **What it does:**
-    - dedupe on the message state
-    - a micro-batched consent re-check that fails closed
-    - a tries cap
-    - render plus the C1 check
-    - the pacer seam (`NoPacer` until T7b)
-    - mark `sending`, then send with key = message ID
-    - outcomes: 202/replay → `accepted`; 429 → requeue + jittered snooze (≥250 ms); 4xx → `failed` + `JobCancel`; 5xx → requeue + `NextRetry` backoff; last attempt → `failed`
-  - **End to end:** 200 messages through real River with injected 503s and lost acks → every key accepted exactly once. 31 mutants were killed.
-  - **Fix loop.** On shutdown, River gives the attempt back only if the returned error wraps `context.Canceled` (`isSoftStopCancelError`, verified in River's source). A 503 at the moment of shutdown, on the last attempt, would have been discarded and left a ghost `queued` message, so the campaign would never complete. Fixed test-first: the worker wraps `ctx.Err()`.
-  - **Accepted:**
-    - The reordered steps: dedupe, consent, tries, render, pacer, mark sending. Nothing that won't be sent takes a slot. `backend-plan.md` §3.2/§3.3 updated.
-    - `consent_unavailable` / `pacer_unavailable` failures on the last attempt.
-    - Bookkeeping on a context that outlives the job.
-    - The `waiters` counters, read only by tests to synchronise without sleeps.
-  - **TDD note:** the sender package's red was at compile level, with all tests written before the code but not one by one. The mutation run (31/31 killed) stands in as behavioural evidence. Ask implementers for assertion-level red per behaviour in future specs.
-  - **T6c additions:** finish the worker role. That means `queue.Options` `PeriodicJobs` + completed-job retention; the completer; `DB_MAX_CONNS=150`; Postgres `max_connections=300`; the shutdown order River → batcher → pool.
-- **2026-11-26 — T8a done (signed callbacks applied once + the completion sweep).** Both review passes are clean; the orchestrator merged it and re-ran the full suite (all `ok`, `-race`) and lint (0 issues).
-  - **What it proves:**
-    - Exactly once under concurrency: 50 parallel copies of one event give 1 applied, 49 duplicates, 1 notification and 1 write, counted by an audit trigger.
-    - Forward-only: delivered and undelivered raced give one winner and one stale.
-    - The provider's real `Dispatcher` interoperates with the handler.
-    - The sweep runs on River's leader with nobody inserting a job.
-    - Thorough mutation checks.
-  - **Accepted deviations:**
-    - A `campaigntest` helper package.
-    - The migration test counts migration files instead of a hard-coded 2.
-    - The extra metric `callback_signature_failures_total{reason}`.
-    - 415 for a non-JSON content type.
-    - Per-callback logs at Debug; Warn for `ignored`.
-    - The completer cancels (not fails) on error, because the next tick is the retry.
-    - A 1 s floor on the sweep interval (River's minimum unique period).
-  - **To carry into T6b (wiring):**
-    - The api role needs `SMS_CALLBACK_SECRET` / `EMAIL_CALLBACK_SECRET` (+ `_NEXT`) and mounts `callbacks.RoutePattern`.
-    - The worker role needs `PeriodicJobs: [completer.PeriodicJob(COMPLETER_INTERVAL)]`, which means adding `PeriodicJobs` to `queue.Options`, plus `completer.NewWorker` in the workers bundle.
-    - Set River's `CompletedJobRetentionPeriod` to about 1 min, so a 2 s periodic job doesn't leave ~43k rows a day.
-  - **Next steps for the README:**
-    - `delivery_events` has no retention job.
-    - NOTIFY costs about 17% of callback throughput on a non-durable test Postgres; T12 re-measures on a durable one.
-    - The callback route is on the published api port, protected by HMAC; move it to the internal port in T10.
-- **2026-11-26 — Composer design v2 (Gate B, awaiting the user): `docs/plan/composer-design.md`.**
-  - **The advisor's review** (Fable, 5.6 min) found real defects, all adopted after I verified the API claims in the claude-api skill:
-    1. **The draft would have 400'd on refine.** On Opus 5.5, a thinking signature binds `system`, `tools` and every earlier message, and new accounts are enforced.
-       - Fix: freeze the system prompt; put dynamic facts in `messages`; store assistant turns as raw JSON; keep a fingerprint per conversation; send `drop_block` + beta `thinking-binding-controls-2026-08-01`.
-    2. **Unparseable eager tool input** must not be appended; re-issue the request instead.
-    3. **Every `tool_use` in the final turn must be answered,** including `ask_marketer`. The marketer's reply is its `tool_result`.
-    4. **`find_customer` can't reach anyone,** because the DSL has no identity condition. This went to the user as decision 5.
-    5. **A Postgres lease for runs.** crm being down fails the run instead of going back to Claude as `is_error`.
-    6. **Caching:** an explicit 1h marker on the system prompt plus top-level automatic caching.
-    7. **The mock records requests,** so the API's invariants can be tested.
-    8. **A live mini-eval and a recorded cassette** as "how we verify AI output".
-  - **Lesson:** ask the advisor to check API claims against the skill docs. Its biggest catch (preserved thinking) was an API rule I hadn't read, in `model-migration.md`, not in the tool-use docs.
-- **2026-11-26 — T5b done (crm HTTP API + `crmclient`); T8a started.**
-  - **Review:** both passes clean. The orchestrator read all production code, merged it, and re-ran the full suite (all `ok`, `-race`), lint (0 issues) and `docker compose config`.
-  - **Accepted deviations:**
-    - `internal/crm/contract`, a shared wire package that mirrors `messaging/contract`.
-    - `internal/crm/apitest`, a test server helper.
-    - json tags on `segment.Catalog`.
-    - Split serve/seed config: `crm seed` needs no token.
+    - `approval.Service.Approve`: taze bir sayım, yalnızca etkin kanallar üzerinde en kötü durum C1 ve transaction içi sürüm yeniden kontrolüyle tek bir transaction.
+    - Tek sayfalık job'lardan oluşan bir materialise zinciri: satır kilidi "tüm kanallar bitti" kararını güvenli kılıyor; idempotent yeniden çalıştırmalar; render koruması; sıfır gönderimli tamamlama; son denemede başarısız bir kampanya.
+    - `TransitionCampaign` NOTIFY gönderiyor.
+    - Worker rolü tamamlandı: materialise, gönderim ve tamamlama taraması; kuyruğa almak için yalnızca ekleme yapan bir istemci; kapanış sırası River → batcher → havuz.
+    - 5–9 numaralı satırlar stub-önce değil, mutasyonla kırmızı yapıldı. Bu açıklandı ve kabul edildi; her mutasyon kendi doğrulamalarında başarısız oldu.
+  - **T7b:** varsayılan headroom 0.10 ve 429 duraklamasının 250 ms'lik bir tabanı var. Üst sınır her uçtan uca çalıştırmada korundu (en yoğun saniye 93–95).
+  - **T6d (takip, aynı uygulayıcı):**
+    1. Başarısız bir kampanya, hâlâ `queued` olan mesajlarını `failed`/`campaign_failed`'e taşır. Bu, T6c'nin 1. açık sorusuydu: aksi hâlde yarı yolda başarısız olan bir kampanya göndermeye devam ederdi.
+    2. Pacer'ı worker rolüne bağla.
+    3. Boyutlandırma: kuyruk başına 64 worker; `DB_MAX_CONNS` 160; yeni bir `DB_MIN_CONNS` (worker için 64).
+- **2026-11-26 — T7b (pacer) incelendi; küçük bir düzeltme döngüsü çalışıyor.**
+  - **Onaylanmış planın §3.3 SQL'inde gerçek kusur bulundu.** Veri değiştiren bir CTE içeren tek bir ifadede dıştaki `SELECT`, ifadeden *önceki* snapshot'ı okur. Bu yüzden satır kilidini bekledikten sonra reddedilen bir istek bayat bir `next_slot` bildiriyordu: yaklaşık 500 ms yerine 5 ms'lik bir snooze, yani snooze çalkantısı. Deterministik olarak yeniden üretildi ve düzeltildi: acquire `(slot, clock)` döndürüyor ve bir ret, durumu ikinci bir ifadede okuyor.
+  - **Headroom.** Kuyruk başına 50 worker ile River üzerinden uçtan uca ölçüldü. %5'te (hedef 95/sn) en yoğun saniye yük altında 101–103'e ulaştı; %10'da 92–95'ti.
+    - Karar: varsayılan headroom **0.10** (100/sn üst sınırı için hedef 90/sn), çünkü S1 katı bir üst sınır.
+    - Ayrıca: 429 duraklamasına 250 ms taban.
+  - **Kablolamaya (T6b/T10) taşınacaklar:**
+    - Kuyruk başına 64 worker (≈ hız × ufuk + job süresi).
+    - Havuzu ısıt ve boyutlandır: pgxpool `MinConns`, `DB_MAX_CONNS` ≈ 2 × worker + 10. Slotu için uyandırılan bir worker bağlantı için kuyrukta beklememeli.
+    - Ortam değişkenleri: `SMS_RATE_PER_SEC`, `EMAIL_RATE_PER_SEC`, `PACER_HEADROOM`, `PACER_HORIZON`.
+  - **Ders:** "planda onaylandı", "doğru" demek değildir. Eşzamanlılığı deterministik olarak yeniden üreten uygulayıcı testleri (bir rezervasyonu tutan açık bir transaction), SQL metninin incelenmesinin yakalayamadığını yakalar.
+- **2026-11-26 — T7a tamamlandı (pacer olmadan gönderim worker'ı); T6c başladı.** İki inceleme geçişi ve bir düzeltme döngüsü. Orkestratör birleştirdi ve tam paketi (hepsi `ok`, `-race`), lint'i (0 sorun) ve `go mod tidy`'yi (temiz) yeniden çalıştırdı.
+  - **Ne yapıyor:**
+    - mesaj durumuna göre tekilleştirme
+    - kapalı tarafta başarısız olan (fail closed), mikro batch'lenmiş bir izin yeniden kontrolü
+    - bir deneme sınırı
+    - render artı C1 kontrolü
+    - pacer dikişi (T7b'ye kadar `NoPacer`)
+    - `sending` olarak işaretle, ardından anahtar = mesaj kimliği ile gönder
+    - sonuçlar: 202/replay → `accepted`; 429 → yeniden kuyruğa al + jitter'lı snooze (≥250 ms); 4xx → `failed` + `JobCancel`; 5xx → yeniden kuyruğa al + `NextRetry` backoff'u; son deneme → `failed`
+  - **Uçtan uca:** enjekte edilmiş 503'ler ve kayıp ack'lerle gerçek River üzerinden 200 mesaj → her anahtar tam olarak bir kez kabul edildi. 31 mutant öldürüldü.
+  - **Düzeltme döngüsü.** Kapanışta River, denemeyi yalnızca döndürülen hata `context.Canceled`'ı sarmalıyorsa geri veriyor (`isSoftStopCancelError`, River kaynağında doğrulandı). Kapanış anında, son denemede gelen bir 503 atılırdı ve hayalet bir `queued` mesajı bırakırdı; bu yüzden kampanya hiç tamamlanmazdı. Önce test yazılarak düzeltildi: worker `ctx.Err()`'i sarmalıyor.
+  - **Kabul edilenler:**
+    - Yeniden sıralanmış adımlar: tekilleştirme, izin, denemeler, render, pacer, sending olarak işaretleme. Gönderilmeyecek hiçbir şey slot almıyor. `backend-plan.md` §3.2/§3.3 güncellendi.
+    - Son denemede `consent_unavailable` / `pacer_unavailable` başarısızlıkları.
+    - Job'dan daha uzun yaşayan bir bağlamda kayıt tutma.
+    - Yalnızca testlerin uyku olmadan senkronize olmak için okuduğu `waiters` sayaçları.
+  - **TDD notu:** sender paketinin kırmızısı derleme düzeyindeydi; tüm testler koddan önce yazılmıştı ama tek tek değil. Mutasyon çalıştırması (31/31 öldürüldü) davranışsal kanıt yerine geçiyor. Gelecekteki spec'lerde uygulayıcılardan davranış başına doğrulama düzeyinde kırmızı isteyin.
+  - **T6c eklemeleri:** worker rolünü tamamla. Yani `queue.Options` `PeriodicJobs` + tamamlanmış job saklama süresi; completer; `DB_MAX_CONNS=150`; Postgres `max_connections=300`; kapanış sırası River → batcher → havuz.
+- **2026-11-26 — T8a tamamlandı (bir kez uygulanan imzalı callback'ler + tamamlama taraması).** İki inceleme geçişi de temiz; orkestratör birleştirdi ve tam paketi (hepsi `ok`, `-race`) ve lint'i (0 sorun) yeniden çalıştırdı.
+  - **Neyi kanıtlıyor:**
+    - Eşzamanlılık altında tam olarak bir kez: bir olayın 50 paralel kopyası 1 uygulandı, 49 mükerrer, 1 bildirim ve 1 yazma veriyor; bir audit trigger'ı ile sayıldı.
+    - Yalnızca ileri: yarışan delivered ve undelivered bir kazanan ve bir bayat veriyor.
+    - Sağlayıcının gerçek `Dispatcher`'ı handler ile birlikte çalışıyor.
+    - Tarama, kimse job eklemeden River'ın liderinde çalışıyor.
+    - Kapsamlı mutasyon kontrolleri.
+  - **Kabul edilen sapmalar:**
+    - Bir `campaigntest` yardımcı paketi.
+    - Migration testi, sabit kodlanmış 2 yerine migration dosyalarını sayıyor.
+    - Ek metrik `callback_signature_failures_total{reason}`.
+    - JSON olmayan bir content type için 415.
+    - Callback başına loglar Debug'da; `ignored` için Warn.
+    - Completer hata durumunda başarısız olmak yerine iptal ediyor, çünkü sonraki tick yeniden denemedir.
+    - Tarama aralığında 1 sn'lik bir taban (River'ın minimum benzersiz periyodu).
+  - **T6b'ye (kablolama) taşınacaklar:**
+    - api rolü `SMS_CALLBACK_SECRET` / `EMAIL_CALLBACK_SECRET` (+ `_NEXT`) gerektiriyor ve `callbacks.RoutePattern`'i mount ediyor.
+    - Worker rolü `PeriodicJobs: [completer.PeriodicJob(COMPLETER_INTERVAL)]` gerektiriyor; bu, `queue.Options`'a `PeriodicJobs` eklemek ve workers paketinde `completer.NewWorker` demek.
+    - River'ın `CompletedJobRetentionPeriod`'unu yaklaşık 1 dk'ya ayarla; böylece 2 sn'lik periyodik bir job günde ~43 bin satır bırakmaz.
+  - **README için sonraki adımlar:**
+    - `delivery_events` için saklama süresi job'u yok.
+    - NOTIFY, kalıcı olmayan bir test Postgres'inde callback verim hızının yaklaşık %17'sine mal oluyor; T12 kalıcı bir Postgres üzerinde yeniden ölçer.
+    - Callback rotası yayımlanan api portunda, HMAC ile korunuyor; T10'da iç porta taşınmalı.
+- **2026-11-26 — Composer tasarımı v2 (Gate B, kullanıcıyı bekliyor): `docs/plan/composer-design.md`.**
+  - **Danışmanın incelemesi** (Fable, 5,6 dk) gerçek kusurlar buldu; API iddialarını claude-api skill'inde doğruladıktan sonra hepsi benimsendi:
+    1. **Taslak refine'da 400 alırdı.** Opus 5.5'te bir thinking imzası `system`'i, `tools`'u ve önceki her mesajı bağlar ve yeni hesaplarda bu zorunlu.
+       - Düzeltme: system prompt'u dondur; dinamik bilgileri `messages` içine koy; assistant turlarını ham JSON olarak sakla; konuşma başına bir parmak izi tut; `drop_block` + beta `thinking-binding-controls-2026-08-01` gönder.
+    2. **Ayrıştırılamayan eager araç girdisi** eklenmemeli; bunun yerine istek yeniden gönderilmeli.
+    3. **Son turdaki her `tool_use` yanıtlanmalı,** `ask_marketer` dahil. Pazarlamacının yanıtı onun `tool_result`'ıdır.
+    4. **`find_customer` kimseye ulaşamaz,** çünkü DSL'de kimlik koşulu yok. Bu, 5. karar olarak kullanıcıya gitti.
+    5. **Çalıştırmalar için bir Postgres lease'i.** crm'in kapalı olması, Claude'a `is_error` olarak dönmek yerine çalıştırmayı başarısız kılar.
+    6. **Önbellekleme:** system prompt üzerinde açık bir 1 saatlik işaretçi artı üst düzey otomatik önbellekleme.
+    7. **Mock istekleri kaydeder,** böylece API'nin değişmezleri test edilebilir.
+    8. **"Yapay zekâ çıktısını nasıl doğruluyoruz" sorusunun yanıtı olarak canlı bir mini değerlendirme ve kaydedilmiş bir cassette.**
+  - **Ders:** danışmandan API iddialarını skill belgelerine karşı kontrol etmesini isteyin. En büyük yakalaması (korunan thinking), okumadığım bir API kuralıydı; tool-use belgelerinde değil, `model-migration.md` içinde.
+- **2026-11-26 — T5b tamamlandı (crm HTTP API'si + `crmclient`); T8a başladı.**
+  - **İnceleme:** iki geçiş de temiz. Orkestratör tüm üretim kodunu okudu, birleştirdi ve tam paketi (hepsi `ok`, `-race`), lint'i (0 sorun) ve `docker compose config`'i yeniden çalıştırdı.
+  - **Kabul edilen sapmalar:**
+    - `messaging/contract`'ı yansıtan, paylaşılan bir wire paketi olan `internal/crm/contract`.
+    - Bir test sunucusu yardımcısı olan `internal/crm/apitest`.
+    - `segment.Catalog` üzerinde json etiketleri.
+    - Ayrık serve/seed yapılandırması: `crm seed` token gerektirmiyor.
     - `store.CustomerCount`.
-    - The export `next` can lead to one final empty page.
-    - A PATCH of both channels isn't atomic, but withdrawals are applied first, so a partial failure leaves the customer opted out (A2).
-    - The client unwraps `*url.Error`: the lookup URL holds the search term.
-  - **Privacy check:** the access log records only the route pattern, never the query string, and the privacy test drives every route through the full chain.
-  - **Its open questions, answered:**
-    - `today` stays UTC, consistent with the seed.
-    - The contract duplicates the store's limits; that's fine, since a test pins them equal.
-    - An atomic multi-channel consent update isn't needed now.
-    - `CRM_URL` / `CRM_API_TOKEN` are already in compose for api and worker; T6c reads them.
-  - **The rule shape on the wire** is `{"conditions":[{"type":"attribute","field":"city","op":"in","values":[…]}]}`.
-  - **T8 split so it can run alongside T7a with disjoint files:**
-    - T8a: callback intake + completion sweep, new files only.
-    - T8b: live hub + SSE.
-    - T8c: the reconciler for lost callbacks.
-    - `cmd/app` wiring → T6b; `TransitionCampaign` NOTIFY → T6c.
-    - T6c waits for T7a, because both edit `domain.go` and `queue/args.go`.
-- **2026-11-26 — Final mockups published for Gate A; T4c, T5a, T6a merged; T5b and T7a started.**
-  - **Final mockups** (D-014, Daylight Press): https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N, with sources in `docs/design/final/` (unstaged until approved).
-    - The set: landing, campaigns, compose, review, approve, live, message inspector, report, system, edge states, the design-system gallery, and a hub page in flow order.
-    - Before publishing I read every file in full. I also fixed the system page's ports to match compose, and the approve→live hand-off (`app-live.html#play`).
-    - **For the Vue build:** the gallery's "rule checked" JSON is illustrative (nested `all`/`not`). The real UI must render `internal/segment`'s flat AND-list.
-  - **Merged:** T4c (default `CALLBACK_MAX_ATTEMPTS` raised to 8, about 2 min of retries), T5a and T6a.
-    - The orchestrator re-ran the whole suite on the merged tree: every package `ok` with `-race`, lint 0 issues.
-  - **T6a's open points, and where each went:**
-    - The `approving → completed` edge, `GetCampaignForUpdate`, `MergeMaterializeCursor` and inserting through an insert-only client → T6c spec ("Additions after T6a").
-    - River refuses to insert a job kind that has no registered worker (`UnknownJobKindError`), so T6c inserts jobs through the api-role client.
-    - `sending → skipped`, `SendArgs.MaxAttempts` 6 and `DB_MAX_CONNS` → T7a.
-    - `cmd/app` wiring of both workers → T6c.
-  - **T7a design note:**
-    - An attempt whose ack was lost, followed by a consent revocation before the retry, ends `skipped` or `failed` even if the provider accepted it. Nobody gets the message twice; only the reported state can be wrong.
-    - The T8 reconciler should cover it, and the README should mention it.
-  - **Parallelism:** T5b and T7a share no packages. T7a reaches crm through a consumer-side `ConsentSource` interface, so it doesn't need `crmclient` yet.
-- **2026-11-26 — T4a done (provider send API, idempotency, contract, client).** Accepted after review; the orchestrator re-ran `make test` and `make lint`.
-  - **Orchestrator fix, test-first:** the client now treats 408 as retryable `UnavailableError`.
-  - **Decisions on its open questions:**
-    - `PROVIDER_MODE=prod` keeps starting with a WARN until T11. Demo and test never use prod.
-    - The app reads `SMS_SERVICE_TOKEN` / `EMAIL_SERVICE_TOKEN` (plus `*_URL`).
-    - The worker adds its own floor and jitter to `Retry-After: 0` (T7b).
-  - **River v0.51.2 facts, verified in its source:**
-    - `JobSnooze` does not count as an attempt.
-    - `RescueStuckJobsAfter` must be ≥ `JobTimeout`.
-    - `InsertManyFastTx` exists, and workers can override `NextRetry` and `Timeout`.
-  - **Materialisation redesigned as a chain of one-page jobs (T6c),** so no job runs long and a crash costs one idempotent page.
-- **2026-11-26 — T2, T3a, T3b done and merged.** The orchestrator re-ran `make test` (real Postgres, all packages) and `make lint` (0 issues).
-  - **T2** brought the postgres package, pgtest, the three binaries, Docker and compose; all 6 services are healthy and role isolation is verified.
-    - Accepted deviations:
-      - a shared `internal/platform/service` bootstrap
-      - its own advisory lock around goose
-      - `prod` mode accepted but behaving like mock until T11
-  - **T3a** brought signing and content (mutation-checked).
-    - Its open questions are answered: the decomposed-İ pair it chose is the correct one; `PerPart` is accepted. (`Parts=1` for empty text was accepted then and superseded on 2026-11-27: empty = 0 parts.)
-    - The "Merhaba" fallback reads oddly ("Selam Merhaba"). It's moot while `first_name` is NOT NULL in crm; revisit if names can be missing.
-  - **T3b** brought the segment DSL. A review fix changed the attribute contradiction check to the logical rule: an allowed set that ends up empty, rather than a literal overlap.
-  - **Docker gotcha:** the old Docker Desktop (20.10) hangs on `docker pull`. The T2 implementer fetched the base images by hand and ran `docker load`. Recommend the user update Docker Desktop.
-  - **Follow-ups:**
-    - Probe routes log at Debug (added to T4a).
-    - `/metrics` is served on the published api port; move ops endpoints to an internal admin port in T10.
-    - UAT needs an egress network (T11).
-- **2026-11-25 — Design direction chosen (D-014): C's look + A's motion, whole app end to end.**
-  - The user pointed out that the round-1 mocks centred on the landing page. The app must cover the whole case flow (F1–F6 plus T1) and be creative in its animations and flows.
+    - Dışa aktarmanın `next`'i son bir boş sayfaya yol açabilir.
+    - İki kanalın birden PATCH'i atomik değil, ancak geri çekmeler önce uygulanıyor; böylece kısmi bir hata müşteriyi izin vermemiş durumda bırakır (A2).
+    - İstemci `*url.Error`'ı açıyor: arama URL'si arama terimini içeriyor.
+  - **Gizlilik kontrolü:** erişim logu sorgu dizesini asla değil, yalnızca rota desenini kaydediyor ve gizlilik testi her rotayı tam zincir üzerinden çalıştırıyor.
+  - **Açık sorularının yanıtları:**
+    - `today` seed ile tutarlı olarak UTC kalıyor.
+    - Sözleşme store'un sınırlarını yineliyor; sorun değil, çünkü bir test onların eşit olduğunu sabitliyor.
+    - Atomik, çok kanallı bir izin güncellemesine şimdilik gerek yok.
+    - `CRM_URL` / `CRM_API_TOKEN` api ve worker için zaten compose'da; T6c onları okuyor.
+  - **Wire üzerindeki kural biçimi** `{"conditions":[{"type":"attribute","field":"city","op":"in","values":[…]}]}`.
+  - **T8, ayrık dosyalarla T7a'nın yanında çalışabilmesi için bölündü:**
+    - T8a: callback alımı + tamamlama taraması, yalnızca yeni dosyalar.
+    - T8b: canlı hub + SSE.
+    - T8c: kayıp callback'ler için reconciler.
+    - `cmd/app` kablolaması → T6b; `TransitionCampaign` NOTIFY → T6c.
+    - T6c, T7a'yı bekliyor, çünkü ikisi de `domain.go` ve `queue/args.go`'yu düzenliyor.
+- **2026-11-26 — Nihai mockup'lar Gate A için yayımlandı; T4c, T5a, T6a birleştirildi; T5b ve T7a başladı.**
+  - **Nihai mockup'lar** (D-014, Daylight Press): https://claude.ai/artifact/2j814SoH4MKU6rkkYuoF8N, kaynakları `docs/design/final/` içinde (onaylanana kadar stage edilmemiş).
+    - Set: landing, kampanyalar, oluştur, incele, onayla, canlı, mesaj inceleyici, rapor, sistem, uç durumlar, tasarım sistemi galerisi ve akış sırasına göre bir hub sayfası.
+    - Yayımlamadan önce her dosyayı baştan sona okudum. Ayrıca sistem sayfasının portlarını compose ile eşleşecek şekilde ve onay→canlı geçişini (`app-live.html#play`) düzelttim.
+    - **Vue geliştirmesi için:** galerinin "rule checked" JSON'u temsilidir (iç içe `all`/`not`). Gerçek arayüz `internal/segment`'in düz AND listesini render etmeli.
+  - **Birleştirilenler:** T4c (varsayılan `CALLBACK_MAX_ATTEMPTS` 8'e yükseltildi, yaklaşık 2 dk'lık yeniden deneme), T5a ve T6a.
+    - Orkestratör birleştirilmiş ağaçta tüm paketi yeniden çalıştırdı: `-race` ile her paket `ok`, lint 0 sorun.
+  - **T6a'nın açık noktaları ve her birinin gittiği yer:**
+    - `approving → completed` kenarı, `GetCampaignForUpdate`, `MergeMaterializeCursor` ve yalnızca ekleme yapan bir istemci üzerinden ekleme → T6c spec'i ("Additions after T6a").
+    - River, kayıtlı worker'ı olmayan bir job türünü eklemeyi reddediyor (`UnknownJobKindError`); bu yüzden T6c job'ları api rolünün istemcisi üzerinden ekliyor.
+    - `sending → skipped`, `SendArgs.MaxAttempts` 6 ve `DB_MAX_CONNS` → T7a.
+    - İki worker'ın `cmd/app` kablolaması → T6c.
+  - **T7a tasarım notu:**
+    - Ack'i kaybolmuş bir deneme ve ardından yeniden denemeden önce gelen bir izin geri çekmesi, sağlayıcı kabul etmiş olsa bile `skipped` veya `failed` ile biter. Kimse mesajı iki kez almaz; yalnızca raporlanan durum yanlış olabilir.
+    - T8 reconciler'ı bunu kapsamalı ve README bundan bahsetmeli.
+  - **Paralellik:** T5b ve T7a hiçbir paketi paylaşmıyor. T7a crm'e tüketici tarafındaki bir `ConsentSource` arayüzü üzerinden ulaşıyor; bu yüzden henüz `crmclient`'a ihtiyaç duymuyor.
+- **2026-11-26 — T4a tamamlandı (sağlayıcı gönderim API'si, idempotency, sözleşme, istemci).** İncelemeden sonra kabul edildi; orkestratör `make test` ve `make lint`'i yeniden çalıştırdı.
+  - **Orkestratör düzeltmesi, önce test:** istemci artık 408'i yeniden denenebilir `UnavailableError` olarak ele alıyor.
+  - **Açık sorularına kararlar:**
+    - `PROVIDER_MODE=prod`, T11'e kadar bir WARN ile başlamaya devam ediyor. Demo ve test asla prod kullanmıyor.
+    - Uygulama `SMS_SERVICE_TOKEN` / `EMAIL_SERVICE_TOKEN`'ı (artı `*_URL`) okuyor.
+    - Worker, `Retry-After: 0`'a kendi tabanını ve jitter'ını ekliyor (T7b).
+  - **River v0.51.2 bilgileri, kaynağında doğrulandı:**
+    - `JobSnooze` deneme olarak sayılmaz.
+    - `RescueStuckJobsAfter` ≥ `JobTimeout` olmalı.
+    - `InsertManyFastTx` var ve worker'lar `NextRetry` ve `Timeout`'u override edebilir.
+  - **Materialisation, tek sayfalık job'lardan oluşan bir zincir olarak yeniden tasarlandı (T6c);** böylece hiçbir job uzun sürmüyor ve bir çökme yalnızca idempotent tek bir sayfaya mal oluyor.
+- **2026-11-26 — T2, T3a, T3b tamamlandı ve birleştirildi.** Orkestratör `make test`'i (gerçek Postgres, tüm paketler) ve `make lint`'i (0 sorun) yeniden çalıştırdı.
+  - **T2** postgres paketini, pgtest'i, üç binary'yi, Docker'ı ve compose'u getirdi; 6 servisin hepsi sağlıklı ve rol izolasyonu doğrulandı.
+    - Kabul edilen sapmalar:
+      - paylaşılan bir `internal/platform/service` başlatma katmanı
+      - goose etrafında kendi advisory lock'u
+      - `prod` modu kabul ediliyor ama T11'e kadar mock gibi davranıyor
+  - **T3a** imzalama ve içeriği getirdi (mutasyonla kontrol edildi).
+    - Açık soruları yanıtlandı: seçtiği ayrıştırılmış İ çifti doğru olan; `PerPart` kabul edildi. (Boş metin için `Parts=1` o zaman kabul edilmişti ve 2026-11-27'de yerini başkası aldı: boş = 0 parça.)
+    - "Merhaba" yedeği tuhaf okunuyor ("Selam Merhaba"). crm'de `first_name` NOT NULL olduğu sürece önemsiz; adlar eksik olabilirse yeniden ele alınmalı.
+  - **T3b** segment DSL'ini getirdi. Bir inceleme düzeltmesi, öznitelik çelişki kontrolünü mantıksal kurala çevirdi: birebir bir örtüşme yerine sonunda boş kalan izin verilmiş bir küme.
+  - **Docker tuzağı:** eski Docker Desktop (20.10) `docker pull`'da takılıyor. T2 uygulayıcısı temel imajları elle indirdi ve `docker load` çalıştırdı. Kullanıcıya Docker Desktop'ı güncellemesi önerilmeli.
+  - **Takipler:**
+    - Yoklama rotaları Debug'da logluyor (T4a'ya eklendi).
+    - `/metrics` yayımlanan api portunda sunuluyor; ops endpoint'leri T10'da iç bir yönetim portuna taşınmalı.
+    - UAT bir egress ağı gerektiriyor (T11).
+- **2026-11-25 — Tasarım yönü seçildi (D-014): C'nin görünümü + A'nın hareketi, uygulamanın tamamı uçtan uca.**
+  - Kullanıcı, 1. tur mock'larının landing sayfasına odaklandığına dikkat çekti. Uygulama tüm gereksinim akışını (F1–F6 artı T1) kapsamalı ve animasyonlarında ve akışlarında yaratıcı olmalı.
   - Brief: `docs/design/final/brief.md`.
-  - Build order:
-    1. Phase 1: shared `system.css` + `motion.js` + gallery (Opus).
-    2. Phase 2: landing, create flow and run flow pages, in parallel.
-- **2026-11-25 — T1 done; design mocks published.**
-  - **T1 (platform packages).** Accepted after both review passes; the orchestrator re-ran `make test` and `make lint` (both green, 98.4% coverage). The implementer mutation-checked the riskiest behaviours.
-    - Accepted deviations: `httpx.Observe`/`Observation`, route capture inside `Chain`, extra `Secret` redaction methods, method-label folding.
-    - Follow-ups carried into later specs:
-      - SSE handlers must extend `WriteTimeout` and watch for shutdown (T8).
-      - Add a `WriteDecodeError` helper (T4a).
-      - `Recover` logs the panic value unmasked (accepted, noted).
-  - **Mocks.** A Work Order, B Instrument and C Daylight Signal published as one artifact: https://claude.ai/artifact/R8VxXdKGwLADGP6J1pMd47. Waiting on the user's pick (Gate A).
-- **2026-11-25 — Architecture approved; backend started; design mocks in progress.**
-  - The user approved the architecture as updated after the advisor review. It is recorded as D-005…D-012, plus D-013 for the Go libraries (open to veto). Q1 is resolved by D-010.
-  - **The user's emphasis:** the reviewers care most about how the send service works under load. So the plan ends with load, stress and chaos tests (`docs/plan/backend-plan.md` §6).
+  - Yapım sırası:
+    1. Aşama 1: paylaşılan `system.css` + `motion.js` + galeri (Opus).
+    2. Aşama 2: landing, oluşturma akışı ve çalıştırma akışı sayfaları, paralel.
+- **2026-11-25 — T1 tamamlandı; tasarım mock'ları yayımlandı.**
+  - **T1 (platform paketleri).** İki inceleme geçişinden sonra kabul edildi; orkestratör `make test` ve `make lint`'i yeniden çalıştırdı (ikisi de yeşil, %98,4 kapsam). Uygulayıcı en riskli davranışları mutasyonla kontrol etti.
+    - Kabul edilen sapmalar: `httpx.Observe`/`Observation`, `Chain` içinde rota yakalama, ek `Secret` maskeleme metotları, metot etiketi katlama.
+    - Sonraki spec'lere taşınan takipler:
+      - SSE handler'ları `WriteTimeout`'u uzatmalı ve kapanışı izlemeli (T8).
+      - Bir `WriteDecodeError` yardımcısı ekle (T4a).
+      - `Recover` panic değerini maskelemeden logluyor (kabul edildi, not edildi).
+  - **Mock'lar.** A Work Order, B Instrument ve C Daylight Signal tek bir artifact olarak yayımlandı: https://claude.ai/artifact/R8VxXdKGwLADGP6J1pMd47. Kullanıcının seçimi bekleniyor (Gate A).
+- **2026-11-25 — Mimari onaylandı; backend başladı; tasarım mock'ları hazırlanıyor.**
+  - Kullanıcı, danışman incelemesinden sonra güncellenmiş hâliyle mimariyi onayladı. D-005…D-012 olarak kaydedildi, artı Go kütüphaneleri için D-013 (vetoya açık). Q1, D-010 ile çözüldü.
+  - **Kullanıcının vurgusu:** en çok önem taşıyan konu, gönderim servisinin yük altında nasıl çalıştığı. Bu yüzden plan yük, stres ve kaos testleriyle bitiyor (`docs/plan/backend-plan.md` §6).
   - **Frontend:**
-    - Three design-language mocks (Gate A), each with a landing page that changes as you scroll (the user's reference: digitalpanda.com). Shared brief: `docs/design/mock-brief.md`.
-    - The mocks are built by Opus subagents, because design mocks are orchestrator-level work (rules §2).
-  - **Strict tool schemas** can't be recursive or set min/max (claude-api skill, structured outputs). So the segment DSL is a flat AND-list, and all bounds are checked in Go.
-  - **Started:** T1 (platform packages), Sonnet. In parallel, the Fable advisor is reviewing the backend plan.
-  - **User rule: light only (U10).** No dark theme, no theme toggle, no dark design direction.
-    - Added to `rules.md` (U10 and Gate A) and to the mock brief.
-    - Mock B was told to drop its dark theme.
-    - Mock C (dark "Night Signal") was redirected to a light cinematic direction.
-    - The chooser page is now light-only.
+    - Üç tasarım dili mock'u (Gate A); her birinde kaydırdıkça değişen bir landing sayfası (kullanıcının referansı: digitalpanda.com). Paylaşılan brief: `docs/design/mock-brief.md`.
+    - Mock'ları Opus alt ajanları yapıyor, çünkü tasarım mock'ları orkestratör düzeyinde iştir (kurallar §2).
+  - **Strict araç şemaları** özyinelemeli olamaz ve min/max belirleyemez (claude-api skill'i, structured outputs). Bu yüzden segment DSL'i düz bir AND listesi ve tüm sınırlar Go'da kontrol ediliyor.
+  - **Başladı:** T1 (platform paketleri), Sonnet. Paralel olarak Fable danışmanı backend planını inceliyor.
+  - **Kullanıcı kuralı: yalnızca açık tema (U10).** Koyu tema yok, tema anahtarı yok, koyu tasarım yönü yok.
+    - `rules.md`'ye (U10 ve Gate A) ve mock brief'ine eklendi.
+    - Mock B'ye koyu temasını kaldırması söylendi.
+    - Mock C (koyu "Night Signal") açık, sinematik bir yöne yönlendirildi.
+    - Seçim sayfası artık yalnızca açık.
 
-- **2026-11-22 — Provider decisions approved; architecture proposal drafted.**
-  - The user chose:
-    - mock APIs that imitate Twilio and Resend
-    - no real SMS in UAT
-    - Resend with no domain for UAT email
-  - The user clarified that SMS and email are our own services with mock and prod modes. Recorded as D-002…D-004 in the new `DECISIONS.md`.
-  - `rules.md` §1 is now the numbered requirements source of truth (case IDs F/A/C/S/T/AI/RS/TE/DL/B, plus the user's U1–U9).
-  - The Fable advisor reviewed the topology. Wrote `docs/architecture/architecture.html` (no code yet), with an open "Decide next" list awaiting approval.
-- **2026-11-22 — Messaging research done.**
-  - Wrote `docs/research/01-messaging-providers.md` and re-checked 6 decision-critical claims.
-  - **Recommendation:**
-    - Demo: our own Go `mock-provider` with Twilio- and Resend-compatible APIs, plus Mailpit for viewing emails.
-    - UAT: an Android SMS gateway (backup: iletiMerkezi) and Resend (backup: Gmail SMTP).
-    - Scale: SES plus a second email provider; two Turkish aggregators, plus Infobip or Twilio for other countries.
-  - Waiting on Gate B.
-- **2026-11-22 — Kickoff.**
-  - Read the spec page and the project notes.
-  - Wrote `rules.md`, `ledger.md` and `CLAUDE.md` (which imports both).
-  - Started the messaging research with three Sonnet agents in parallel: email providers, SMS providers, and mock/dev tooling.
+- **2026-11-22 — Sağlayıcı kararları onaylandı; mimari öneri taslağı hazırlandı.**
+  - Kullanıcının seçimleri:
+    - Twilio ve Resend'i taklit eden mock API'ler
+    - UAT'de gerçek SMS yok
+    - UAT e-postası için alan adı olmadan Resend
+  - Kullanıcı, SMS ve e-postanın mock ve prod modlarına sahip kendi servislerimiz olduğunu netleştirdi. Yeni `DECISIONS.md` içinde D-002…D-004 olarak kaydedildi.
+  - `rules.md` §1 artık numaralandırılmış gereksinimlerin doğruluk kaynağı (gereksinim kimlikleri F/A/C/S/T/AI/RS/TE/DL/B, artı kullanıcının U1–U9'u).
+  - Fable danışmanı topolojiyi inceledi. `docs/architecture/architecture.html` yazıldı (henüz kod yok); onay bekleyen açık bir "Decide next" listesiyle.
+- **2026-11-22 — Mesajlaşma araştırması tamamlandı.**
+  - `docs/research/01-messaging-providers.md` yazıldı ve karar açısından kritik 6 iddia yeniden kontrol edildi.
+  - **Öneri:**
+    - Demo: Twilio ve Resend uyumlu API'lere sahip kendi Go `mock-provider`'ımız, artı e-postaları görüntülemek için Mailpit.
+    - UAT: bir Android SMS gateway'i (yedek: iletiMerkezi) ve Resend (yedek: Gmail SMTP).
+    - Ölçek: SES artı ikinci bir e-posta sağlayıcısı; iki Türk toplayıcı (aggregator), artı diğer ülkeler için Infobip veya Twilio.
+  - Gate B bekleniyor.
+- **2026-11-22 — Başlangıç.**
+  - Proje gereksinimleri okundu.
+  - `rules.md`, `ledger.md` ve `CLAUDE.md` (ikisini içe aktaran) yazıldı.
+  - Mesajlaşma araştırması paralel üç Sonnet ajanıyla başlatıldı: e-posta sağlayıcıları, SMS sağlayıcıları ve mock/geliştirme araçları.
