@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This project is governed by two files. Both are loaded into every session:
+Bu proje iki dosyayla yönetilir. İkisi de her oturuma yüklenir:
 
 @rules.md
 @ledger.md
