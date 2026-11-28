@@ -25,6 +25,8 @@ import ReasonsCard from './report/ReasonsCard.vue'
 import RetriesCard from './report/RetriesCard.vue'
 import './report/report.css'
 import { claimsOf } from './report/claims'
+import { m } from './report/messages'
+import { m as lm } from './live/messages'
 import { headlineOf } from './report/headline'
 import { estimateOf, peopleOf } from './report/people'
 import { receiptOf } from './report/receipt'
@@ -103,19 +105,19 @@ const lastReport = computed(() => {
 const approval = computed(() => {
   const c = campaign.value
   if (!c) return ''
-  const who = c.approved_by ? `Approved by ${c.approved_by}` : 'Approved'
-  const at = c.approved_at ? ` at ${clockTime(c.approved_at)}` : ''
+  const who = lm().approvedBy(c.approved_by)
+  const at = c.approved_at ? lm().approvedAt(clockTime(c.approved_at)) : ''
   const start = sendingStart.value
   if (!start) return `${who}${at}`
-  if (!finished.value) return `${who}${at} · sending since ${clockTime(start)} · still running`
+  if (!finished.value) return `${who}${at}${m().sendingSince(clockTime(start))}`
   const end = lastReport.value
-  return `${who}${at} · sending ${clockTime(start)}${end ? ` → last delivery report ${clockTime(end)}` : ''}`
+  return `${who}${at}${m().sending(clockTime(start))}${end ? m().lastReport(clockTime(end)) : ''}`
 })
 const asOf = computed(() => (store.stats ? clockTime(store.stats.generated_at) : null))
 // The reason is the server's own sentence (a campaign fails while its messages are being queued, before any is sent).
 const reason = computed(() => {
   const text = (campaign.value?.failure_reason ?? '').replace(/[.\s]+$/, '')
-  return text === '' ? 'The server did not say why.' : `Reason: ${text}.`
+  return text === '' ? lm().noReason : lm().reason(text)
 })
 
 // --- the drawer a reason opens ----------------------------------------------------------------------------
@@ -126,20 +128,20 @@ function openReason(row: ReasonRow): void {
 </script>
 
 <template>
-  <div v-if="store.loadStatus === 'loading' || store.loadStatus === 'idle'" class="rp-quiet" role="status">Printing the report…</div>
+  <div v-if="store.loadStatus === 'loading' || store.loadStatus === 'idle'" class="rp-quiet" role="status">{{ m().printing }}</div>
 
   <template v-else-if="store.loadStatus === 'error'">
     <div class="dp-pagehead">
       <div>
-        <p class="dp-eyebrow">Report</p>
-        <h1 class="dp-pagehead__title">Campaign report</h1>
+        <p class="dp-eyebrow">{{ m().report }}</p>
+        <h1 class="dp-pagehead__title">{{ m().campaignReport }}</h1>
       </div>
     </div>
-    <DpBanner tone="error" title="This campaign could not be opened" role="alert" data-rp="load-error">
+    <DpBanner tone="error" :title="m().couldNotOpen" role="alert" data-rp="load-error">
       {{ problemText(store.loadError) }}
       <template #actions>
-        <DpButton size="sm" :to="{ name: 'campaigns' }" data-rp="to-campaigns">Campaigns</DpButton>
-        <DpButton size="sm" data-rp="load-retry" @click="store.open(id)">Try again</DpButton>
+        <DpButton size="sm" :to="{ name: 'campaigns' }" data-rp="to-campaigns">{{ m().campaigns }}</DpButton>
+        <DpButton size="sm" data-rp="load-retry" @click="store.open(id)">{{ m().tryAgain }}</DpButton>
       </template>
     </DpBanner>
   </template>
@@ -147,52 +149,52 @@ function openReason(row: ReasonRow): void {
   <template v-else-if="campaign">
     <div class="dp-pagehead">
       <div>
-        <p class="dp-eyebrow">Report · <span class="rp-ids"><span class="dp-tag">F5</span><span class="dp-tag">S1</span><span class="dp-tag">S2</span></span></p>
+        <p class="dp-eyebrow">{{ m().reportDot }}<span class="rp-ids"><span class="dp-tag">F5</span><span class="dp-tag">S1</span><span class="dp-tag">S2</span></span></p>
         <h1 class="dp-pagehead__title"><span lang="tr" data-rp="name">{{ campaign.name }}</span></h1>
         <p v-if="campaign.status !== 'draft'" class="dp-pagehead__sub" data-rp="sub">{{ approval }} · <DpStatusPill :status="campaign.status" data-rp="pill" /></p>
       </div>
       <div class="dp-pagehead__actions">
-        <DpButton size="sm" :to="{ name: 'live', params: { id } }" data-rp="live-link">Live send</DpButton>
-        <DpButton variant="primary" size="sm" :to="{ name: 'campaigns' }" data-rp="campaigns-link">Campaigns<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></DpButton>
+        <DpButton size="sm" :to="{ name: 'live', params: { id } }" data-rp="live-link">{{ m().liveSend }}</DpButton>
+        <DpButton variant="primary" size="sm" :to="{ name: 'campaigns' }" data-rp="campaigns-link">{{ m().campaigns }}<i class="dp-ico dp-ico--arrow dp-ico--sm" aria-hidden="true"></i></DpButton>
       </div>
     </div>
 
-    <DpBanner v-if="campaign.status === 'draft'" tone="info" title="This campaign has not been sent" data-rp="draft">
-      It is still a draft, so there is no run to report. The report is printed once the press has run.
-      <template #actions><DpButton size="sm" :to="{ name: 'review', params: { id } }" data-rp="to-draft">Back to the draft</DpButton></template>
+    <DpBanner v-if="campaign.status === 'draft'" tone="info" :title="m().notSent" data-rp="draft">
+      {{ m().draftBody }}
+      <template #actions><DpButton size="sm" :to="{ name: 'review', params: { id } }" data-rp="to-draft">{{ m().backToDraft }}</DpButton></template>
     </DpBanner>
 
     <div v-else class="rp">
-      <DpBanner v-if="campaign.status === 'failed'" tone="error" title="The press stopped" role="alert" data-rp="failed">
-        {{ reason }} Nothing more was sent. Messages that were still queued were failed, so none is left waiting.
+      <DpBanner v-if="campaign.status === 'failed'" tone="error" :title="m().pressStopped" role="alert" data-rp="failed">
+        {{ reason }} {{ lm().stoppedBody }}
       </DpBanner>
 
-      <DpBanner v-if="!finished && campaign.status !== 'failed'" tone="warning" title="This campaign is still sending" data-rp="sending">
-        <template v-if="asOf && store.channels.length > 0">These numbers are as of {{ asOf }}: they are partial, and they keep changing until the last delivery report arrives.</template>
-        <template v-else>The numbers will appear as soon as the first message has been queued.</template>
+      <DpBanner v-if="!finished && campaign.status !== 'failed'" tone="warning" :title="m().stillSending" data-rp="sending">
+        <template v-if="asOf && store.channels.length > 0">{{ m().partial(asOf) }}</template>
+        <template v-else>{{ m().numbersSoon }}</template>
         <template #actions>
-          <DpButton size="sm" :to="{ name: 'live', params: { id } }" data-rp="to-live">Open the live send</DpButton>
-          <DpButton size="sm" :loading="store.refreshing" data-rp="read-again" @click="store.refresh()">Read again</DpButton>
+          <DpButton size="sm" :to="{ name: 'live', params: { id } }" data-rp="to-live">{{ m().openLive }}</DpButton>
+          <DpButton size="sm" :loading="store.refreshing" data-rp="read-again" @click="store.refresh()">{{ m().readAgain }}</DpButton>
         </template>
       </DpBanner>
 
-      <DpBanner v-if="store.statsFailed && !store.stats" tone="error" title="The numbers of this run could not be read" role="alert" data-rp="stats-error">
-        Nothing on this page is claimed until they can be: a number that was not read is not a zero.
-        <template #actions><DpButton size="sm" data-rp="stats-retry" @click="store.refresh()">Try again</DpButton></template>
+      <DpBanner v-if="store.statsFailed && !store.stats" tone="error" :title="m().statsError" role="alert" data-rp="stats-error">
+        {{ m().statsErrorBody }}
+        <template #actions><DpButton size="sm" data-rp="stats-retry" @click="store.refresh()">{{ m().tryAgain }}</DpButton></template>
       </DpBanner>
-      <p v-else-if="!store.stats" class="rp-quiet" role="status" data-rp="reading">Reading the numbers of this run…</p>
+      <p v-else-if="!store.stats" class="rp-quiet" role="status" data-rp="reading">{{ m().readingNumbers }}</p>
 
       <!-- A campaign still being queued has nothing yet, and its banner above says so; only a finished one with nothing queued needs this. -->
-      <DpBanner v-else-if="store.channels.length === 0 && finished" tone="info" title="Nothing was queued" data-rp="nothing">
-        There was nobody to send to, so no message was created and there is no run to report.
-        <template #actions><DpButton size="sm" :to="{ name: 'campaigns' }">Campaigns</DpButton></template>
+      <DpBanner v-else-if="store.channels.length === 0 && finished" tone="info" :title="m().nothingQueued" data-rp="nothing">
+        {{ m().nothingBody }}
+        <template #actions><DpButton size="sm" :to="{ name: 'campaigns' }">{{ m().campaigns }}</DpButton></template>
       </DpBanner>
 
       <template v-else-if="store.channels.length > 0">
-        <p v-if="store.statsFailed" class="rp-quiet" role="status" data-rp="stale">The last read of the numbers failed, so these are from the read before it{{ asOf ? ` (${asOf})` : '' }}.</p>
+        <p v-if="store.statsFailed" class="rp-quiet" role="status" data-rp="stale">{{ m().stale(asOf) }}</p>
 
         <ClaimsStrip :claims="claims" />
-        <p class="rp-caption" data-rp="messages-head">Messages · every SMS and email counted on its own</p>
+        <p class="rp-caption" data-rp="messages-head">{{ m().messagesHead }}</p>
         <HeadlineTiles :tiles="tiles" :finished="finished" />
         <PeopleRow v-if="people" :people="people" :estimate="estimate" />
         <PrintRun :receipts="receipts" />
@@ -205,8 +207,8 @@ function openReason(row: ReasonRow): void {
             :provider="store.provider"
             :gates="gates"
             :targets="targets"
-            title="Rate against the limit"
-            aside="messages per second · the limit and target of the app's own pacing"
+            :title="m().rateTitle"
+            :aside="m().rateAside"
             :tags="['S1']"
           />
         </div>
@@ -222,7 +224,7 @@ function openReason(row: ReasonRow): void {
       <DraftingCard :runs="store.runs" :failed="store.runsFailed" @retry="store.refresh()" />
 
       <div class="rp-actions">
-        <DpButton :to="{ name: 'live', params: { id } }" data-rp="back-to-live">Back to the live send</DpButton>
+        <DpButton :to="{ name: 'live', params: { id } }" data-rp="back-to-live">{{ m().backToLive }}</DpButton>
       </div>
     </div>
 

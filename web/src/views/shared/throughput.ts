@@ -1,12 +1,13 @@
 import type { Channel, ProviderStats, RunChannelStats, RunStats } from '@/api'
 import { format } from '@/motion'
+import { channelWord, m } from './messages'
 
 // The words around the throughput chart (S1): what the busiest second was, whether the limit held, and what
 // the chart shows. Every number is the server's: the peaks of its own statistics, the busiest second the
 // provider itself counted, and the limit of /v1/app.
 
-const NAME: Record<Channel, string> = { sms: 'SMS', email: 'email' }
-const OPENING: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
+const NAME = (c: Channel): string => channelWord(c, false)
+const OPENING = (c: Channel): string => channelWord(c, true)
 const CHANNELS: readonly Channel[] = ['sms', 'email']
 
 export type Caps = Partial<Record<Channel, number>>
@@ -39,22 +40,21 @@ export function verdictOf(busiest: readonly Busiest[], caps: Caps): { ok: boolea
   if (rated.length === 0) return null
   const over = rated.filter((r) => r.peak > r.cap)
   if (over.length > 0) {
-    return { ok: false, text: `Over the limit: ${over.map((r) => `${OPENING[r.channel]} reached ${format(r.peak)}/s against ${format(r.cap)}/s`).join(', ')}.` }
+    return { ok: false, text: m().over(over.map((r) => m().overItem(OPENING(r.channel), format(r.peak), format(r.cap)))) }
   }
   const tightest = rated.reduce((a, b) => (b.peak / b.cap > a.peak / a.cap ? b : a))
-  return { ok: true, text: `Never above the limit: the busiest second was ${format(tightest.peak)}/s against ${format(tightest.cap)}/s.` }
+  return { ok: true, text: m().held(format(tightest.peak), format(tightest.cap)) }
 }
 
 /** The chart in words, for a screen reader: each channel's peak and the limit. */
 export function plotLabel(busiest: readonly Busiest[], caps: Caps): string {
-  if (busiest.length === 0) return 'Messages accepted a second. Nothing has been accepted yet.'
-  const peaks = busiest.map((b, i) => `${i === 0 ? OPENING[b.channel] : NAME[b.channel]} ${i === 0 ? 'peaked at' : 'at'} ${format(b.ours)}${i === 0 ? ' a second' : ''}`)
-  const joined = peaks.length > 1 ? `${peaks.slice(0, -1).join(', ')} and ${peaks.at(-1)}` : (peaks[0] ?? '')
+  if (busiest.length === 0) return m().plotNothing
+  const peaks = busiest.map((b, i) => (i === 0 ? m().peakFirst(OPENING(b.channel), format(b.ours)) : m().peakNext(NAME(b.channel), format(b.ours))))
   const limits = busiest.map((b) => caps[b.channel]).filter((c): c is number => c !== undefined)
   const same = limits.every((l) => l === limits[0])
   let against = ''
-  if (limits.length > 0) against = same ? `, against a limit of ${format(limits[0] ?? 0)} a second` : `, against limits of ${busiest.map((b) => `${NAME[b.channel]} ${format(caps[b.channel] ?? 0)}`).join(' and ')} a second`
-  return `Messages accepted a second. ${joined}${against}.`
+  if (limits.length > 0) against = same ? m().againstOne(format(limits[0] ?? 0)) : m().againstMany(busiest.map((b) => m().againstItem(NAME(b.channel), format(caps[b.channel] ?? 0))))
+  return m().plotLabel(m().list(peaks), against)
 }
 
 /** The note under the chart when its bars are wider than a second; null when every bar is a second. */
@@ -62,8 +62,8 @@ export function bucketNote(runs: ReadonlyArray<{ channel: Channel; run: RunChann
   const widths = runs.map(({ channel, run }) => ({ channel, seconds: run.rate.bucket_seconds }))
   if (widths.every((w) => w.seconds <= 1)) return null
   const first = widths[0]?.seconds ?? 1
-  if (widths.every((w) => w.seconds === first)) return `Each bar covers ${format(first)} s of the run and shows the average messages accepted a second.`
-  return `Each bar shows the average messages accepted a second over ${widths.map((w) => `${format(w.seconds)} s for ${NAME[w.channel]}`).join(' and ')}.`
+  if (widths.every((w) => w.seconds === first)) return m().barsOne(format(first))
+  return m().barsMany(widths.map((w) => m().barsItem(format(w.seconds), NAME(w.channel))))
 }
 
 export { CHANNELS }

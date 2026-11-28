@@ -7,6 +7,7 @@ import { useSystemStore } from '@/stores/system'
 import { createPoller } from '@/utils/polling'
 import { problemText } from '@/utils/errors'
 import { isInFlight } from '@/views/campaigns/rows'
+import { m } from '@/views/live/messages'
 import { totalOf } from '@/views/shared/counts'
 import { cancelSchedule as cancelScheduleOf } from './unschedule'
 import { pauseEntries, pausedOf, retryEntries, skipEntries, skippedOf, statusEntries, type LogEntry, type NewEntry } from '@/views/live/log'
@@ -251,7 +252,7 @@ export const useLiveStore = defineStore('live', () => {
       // A cancel that lost to the start comes back as the campaign it now is; the stream keeps following it.
       const now = result.campaign
       if (now === null) {
-        cancelError.value = 'We could not tell whether the schedule was cancelled. Reload the page.'
+        cancelError.value = m().cancelUnknown
         return
       }
       campaign.value = now

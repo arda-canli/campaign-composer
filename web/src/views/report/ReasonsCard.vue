@@ -5,6 +5,8 @@
 import { computed } from 'vue'
 import type { Channel, RunChannelStats } from '@/api'
 import { format } from '@/motion'
+import { stateLabel } from '@/i18n'
+import { m } from './messages'
 import { explanations, notDelivered, reasonRows, type ReasonRow } from './reasons'
 
 const props = defineProps<{ runs: ReadonlyArray<{ channel: Channel; run: RunChannelStats }>; approvedBy: string | null }>()
@@ -18,10 +20,10 @@ const notes = computed(() => explanations(rows.value, props.approvedBy))
 <template>
   <section class="dp-card" aria-labelledby="rp-fail-h" data-rp="reasons">
     <div class="dp-card__head">
-      <h2 id="rp-fail-h" class="dp-card__title">Not delivered, by reason</h2>
-      <span class="dp-card__aside" data-rp="reasons-count">{{ format(total.count) }} of {{ format(total.of) }}</span>
+      <h2 id="rp-fail-h" class="dp-card__title">{{ m().reasonsTitle }}</h2>
+      <span class="dp-card__aside" data-rp="reasons-count">{{ m().ofTotal(format(total.count), format(total.of)) }}</span>
     </div>
-    <p v-if="rows.length === 0" class="rp-none" data-rp="reasons-none">Every message that was sent was delivered. Nothing failed, nothing was skipped.</p>
+    <p v-if="rows.length === 0" class="rp-none" data-rp="reasons-none">{{ m().allDelivered }}</p>
     <div v-else class="rp-bars">
       <button
         v-for="r in rows"
@@ -30,11 +32,11 @@ const notes = computed(() => explanations(rows.value, props.approvedBy))
         class="rp-bar"
         :class="`rp-bar--${r.state}`"
         :data-key="r.key"
-        :aria-label="`Show the ${r.count} ${r.channel} messages: ${r.state}, ${r.label}`"
+        :aria-label="m().showReason(r.count, m().ch[r.channel], stateLabel('message', r.state), r.label)"
         data-rp="reason-row"
         @click="emit('open', r)"
       >
-        <span class="rp-bar__l"><span class="rp-bar__ch">{{ r.channel }}</span> {{ r.label }}</span>
+        <span class="rp-bar__l"><span class="rp-bar__ch">{{ m().ch[r.channel] }}</span> {{ r.label }}</span>
         <span class="rp-bar__t" aria-hidden="true"><i :style="{ width: `${+r.width.toFixed(2)}%` }"></i></span>
         <span class="rp-bar__v">{{ format(r.count) }}</span>
       </button>

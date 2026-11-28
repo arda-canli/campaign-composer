@@ -1,4 +1,6 @@
 import type { Channel, MessageState, RunChannelStats } from '@/api'
+import { reasonText } from '../shared/messages'
+import { m } from './messages'
 
 // "Not delivered, by reason": every way a message ended without arriving, across the channels. The labels are the
 // server's (reasons.go), the counts are the server's, and the explanations are said only for the kinds of loss the run had.
@@ -28,7 +30,7 @@ export function reasonRows(runs: Runs): ReasonRow[] {
     channel,
     state: r.state,
     code: r.code,
-    label: r.label,
+    label: reasonText(r.code, r.label),
     count: r.count,
     width: biggest > 0 ? (r.count / biggest) * 100 : 0,
   }))
@@ -46,8 +48,8 @@ export function notDelivered(runs: Runs): { count: number; of: number } {
 export function explanations(rows: readonly ReasonRow[], approvedBy: string | null): string[] {
   const has = (state: MessageState): boolean => rows.some((r) => r.state === state)
   return [
-    ...(has('failed') ? ['A message the provider refuses for good (a 422) is never retried: a bad number stays bad.'] : []),
-    ...(has('undelivered') ? ['Undelivered means the provider took the message, then reported that it could not reach the person.'] : []),
-    ...(has('skipped') ? [`Skipped messages never reached a provider; their consent was withdrawn ${approvedBy ? `after ${approvedBy} approved` : 'after the campaign was approved'}.`] : []),
+    ...(has('failed') ? [m().why.failed] : []),
+    ...(has('undelivered') ? [m().why.undelivered] : []),
+    ...(has('skipped') ? [m().why.skipped(approvedBy)] : []),
   ]
 }

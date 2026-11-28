@@ -2,6 +2,7 @@ import type { CampaignStatus, Channel, ChannelPacing, MessageState, StateCounts 
 import { type FollowTicketState } from '@/motion'
 import { clockTimeMs } from '@/utils/time'
 import { totalOf } from '@/views/shared/counts'
+import { m } from './messages'
 
 /** One channel of the press, as its conveyor and its words show it. */
 export interface PressChannel {
@@ -35,15 +36,15 @@ export function pressOf(
   const done = over || (counted > 0 && c.queued + c.sending + c.accepted === 0)
   const paused = !over && (input.pacing?.paused ?? false)
   const until = input.pacing?.paused_until
-  const pauseText = until ? `PAUSED · until ${clockTimeMs(until)}` : 'PAUSED · 429'
+  const pauseText = until ? m().press.pausedUntil(clockTimeMs(until)) : m().press.paused429
 
   let word: PressChannel['word']
-  if (input.status === 'failed') word = { text: 'stopped', kind: 'failed' }
-  else if (done) word = { text: 'done', kind: 'delivered' }
-  else if (paused) word = { text: 'paused', kind: 'failed' }
-  else if (sent === 0 && c.sending === 0) word = { text: 'queued', kind: 'queued' }
-  else if (c.queued > 0 || c.sending > 0) word = { text: 'sending', kind: 'sending' }
-  else word = { text: 'drained', kind: 'accepted' }
+  if (input.status === 'failed') word = { text: m().press.stopped, kind: 'failed' }
+  else if (done) word = { text: m().press.done, kind: 'delivered' }
+  else if (paused) word = { text: m().press.paused, kind: 'failed' }
+  else if (sent === 0 && c.sending === 0) word = { text: m().press.queued, kind: 'queued' }
+  else if (c.queued > 0 || c.sending > 0) word = { text: m().press.sending, kind: 'sending' }
+  else word = { text: m().press.drained, kind: 'accepted' }
 
   return { channel, total, sent, paused, pauseText, done, word, delivered: c.delivered }
 }

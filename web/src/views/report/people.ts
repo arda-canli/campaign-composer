@@ -3,6 +3,7 @@ import { format } from '@/motion'
 import { languageName } from '@/utils/language'
 import { sentOf } from '../shared/counts'
 import { CHANNEL_NAME, statesOf } from './figures'
+import { m } from './messages'
 
 // The report's people count and language split (D-024, D-026). People are customers, each counted once however many
 // messages they were sent; the server counts them, so nothing here is a sum of the channels. The split by language
@@ -17,10 +18,10 @@ export interface PeopleFigures {
 
 export function peopleOf(people: { targeted: number; sent: number; delivered: number }, finished: boolean): PeopleFigures {
   return {
-    head: `People · each customer counted once${finished ? '' : ' · so far'}`,
-    targeted: `${format(people.targeted)} targeted`,
-    sent: `${format(people.sent)} sent`,
-    delivered: `${format(people.delivered)} delivered`,
+    head: m().peopleHead(finished ? '' : ` · ${m().tile.so}`),
+    targeted: m().targeted(format(people.targeted)),
+    sent: m().sentN(format(people.sent)),
+    delivered: m().deliveredN(format(people.delivered)),
   }
 }
 
@@ -38,7 +39,7 @@ export function estimateOf(c: Pick<Campaign, 'scheduled_audience' | 'audience'>)
   const was = c.scheduled_audience
   if (was === null) return null
   const now = c.audience
-  const line = `Estimated at scheduling: ${format(was.total)} · Counted at start: ${now === null ? 'not recorded' : `${format(now.total)} people`}`
+  const line = m().estimated(format(was.total), now === null ? m().notRecorded : m().people(format(now.total)))
   if (now === null) return { line, channels: null }
   const part = (channel: Channel, a: Audience, b: Audience) => `${CHANNEL_NAME[channel]} ${format(a[channel])} → ${format(b[channel])}`
   return { line, channels: [part('sms', was, now), part('email', was, now)].join(' · ') }
@@ -61,10 +62,10 @@ export function languageRowsOf(run: RunChannelStats): LanguageRow[] {
     return {
       key: `${l.language ?? 'none'}:${i}`,
       name: languageName(l.language),
-      messages: `${format(l.total)} messages`,
-      sent: `${format(sentOf(s))} sent`,
-      delivered: `${format(s.delivered)} delivered`,
-      lost: [...(s.failed > 0 ? [`${format(s.failed)} failed`] : []), ...(s.skipped > 0 ? [`${format(s.skipped)} skipped`] : [])],
+      messages: m().messagesN(format(l.total)),
+      sent: m().sentN(format(sentOf(s))),
+      delivered: m().deliveredN(format(s.delivered)),
+      lost: [...(s.failed > 0 ? [m().failedN(format(s.failed))] : []), ...(s.skipped > 0 ? [m().skippedN(format(s.skipped))] : [])],
     }
   })
 }

@@ -1,5 +1,7 @@
 import type { CampaignStatus, Channel, ChannelPacing, Counts } from '@/api'
 import { clockTime, clockTimeMs } from '@/utils/time'
+import { channelWord } from '@/views/shared/messages'
+import { m } from './messages'
 
 /** What the press is doing, in words: a bold lead and the rest of the sentence. */
 export interface Signal {
@@ -20,38 +22,36 @@ export interface SignalInput {
   finishedAt: string | null
 }
 
-const CONSENT = 'Consent is re-checked right before each send.'
-
 // A channel's name opens a sentence ("Email keeps going") or sits inside one ("the whole email channel").
-const name = (c: Channel, opening: boolean) => (c === 'sms' ? 'SMS' : opening ? 'Email' : 'email')
+const name = (c: Channel, opening: boolean) => channelWord(c, opening)
 
 /** The line above the numbers (F4 F5 S1): worked out from the status, the counts and the throttle, nothing else. */
 export function signalOf(input: SignalInput): Signal {
   const { status, counts, pacing, channels } = input
-  if (status === 'failed') return { phase: 'failed', lead: 'The press stopped.', rest: 'Nothing more was sent.' }
+  if (status === 'failed') return { phase: 'failed', lead: m().signal.stoppedLead, rest: m().signal.stoppedRest }
   if (status === 'completed') {
-    return { phase: 'done', lead: `Finished at ${input.finishedAt ? clockTime(input.finishedAt) : 'the end'}.`, rest: 'Every message has one final state.' }
+    return { phase: 'done', lead: m().signal.finished(input.finishedAt ? clockTime(input.finishedAt) : null), rest: m().signal.finishedRest }
   }
   if (status === 'approving') {
-    return { phase: 'ready', lead: 'Approved.', rest: 'The messages are being queued; the press starts as soon as they are.' }
+    return { phase: 'ready', lead: m().signal.approvedLead, rest: m().signal.approvedRest }
   }
 
   const waiting = (c: Channel) => (counts ? counts[c].queued + counts[c].sending : 0)
   const jammed = channels.filter((c) => pacing?.[c]?.paused === true)
   if (jammed.length > 0) {
-    const lead = `${jammed.map((c, i) => name(c, i === 0)).join(' and ')} paused · the provider asked us to slow down (429).`
-    if (jammed.length > 1) return { phase: 'paused', lead, rest: 'Both channels wait.' }
+    const lead = m().signal.pausedLead(jammed.map((c, i) => name(c, i === 0)).join(m().signal.and))
+    if (jammed.length > 1) return { phase: 'paused', lead, rest: m().signal.both }
     const [c] = jammed as [Channel]
     const until = pacing?.[c]?.paused_until
     const others = channels.filter((o) => o !== c && waiting(o) > 0)
-    const goes = others.length > 0 ? ` ${name(others[0]!, true)} keeps going.` : ''
-    return { phase: 'paused', lead, rest: `The whole ${name(c, false)} channel waits${until ? ` until ${clockTimeMs(until)}` : ''}.${goes}` }
+    const goes = others.length > 0 ? m().signal.keepsGoing(name(others[0]!, true)) : ''
+    return { phase: 'paused', lead, rest: `${m().signal.oneWaits(name(c, false), until ? clockTimeMs(until) : null)}${goes}` }
   }
 
   const accepted = counts ? channels.reduce((n, c) => n + counts[c].accepted, 0) : 0
   if (counts && accepted > 0 && channels.every((c) => waiting(c) === 0)) {
-    return { phase: 'sending', lead: 'Everything is with the providers.', rest: 'Waiting for the last delivery reports.' }
+    return { phase: 'sending', lead: m().signal.withProviders, rest: m().signal.lastReports }
   }
-  const gates = input.gates ? `${channels.map((c, i) => `${name(c, i === 0)} up to ${input.gates?.[c]}/s`).join(' · ')}. ` : ''
-  return { phase: 'sending', lead: 'Sending.', rest: `${gates}${CONSENT}` }
+  const gates = input.gates ? `${channels.map((c, i) => m().signal.upTo(name(c, i === 0), input.gates?.[c] ?? 0)).join(' · ')}. ` : ''
+  return { phase: 'sending', lead: m().signal.sending, rest: `${gates}${m().signal.consent}` }
 }

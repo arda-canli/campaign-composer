@@ -1,4 +1,7 @@
 import type { AttemptRecord, MessageDetail } from '@/api'
+import { locale, stateLabel } from '@/i18n'
+import { channelWord, m as shared, oneDecimal, reasonText } from '@/views/shared/messages'
+import { m } from './messages'
 
 // The receipt of one message, in time order, made only of what its record says (D-020, S2): when it was
 // queued, each call to the messaging service with the outcome the server worded, the provider's answer, the
@@ -39,7 +42,35 @@ type Unit = TimelineRow[]
 
 /** 86 ms, 2.0 s: a wait the way a person reads it. */
 function span(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
+  return ms >= 1000 ? `${oneDecimal(ms / 1000)} ${shared().seconds}` : `${Math.round(ms)} ms`
+}
+
+/** How one call ended, in words. English shows the server's own sentence; Turkish words it from the outcome and the code. */
+export function attemptLabel(a: AttemptRecord): string {
+  if (locale() !== 'tr') return a.label
+  const t = m().attemptLabel
+  const withStatus = (base: string): string => (a.http_status === null || a.http_status === 0 ? base : t.withStatus(base, a.http_status))
+  switch (a.outcome) {
+    case 'accepted':
+      return t.accepted
+    case 'replayed':
+      return t.replayed
+    case 'rate_limited':
+      return t.rateLimited
+    case 'unavailable':
+      return withStatus(a.error_code === 'bad_response' ? t.unreadable : t.unavailable)
+    case 'timeout':
+      return t.timeout
+    case 'network':
+      if (a.error_code === 'not_sent') return t.notSent
+      if (a.error_code === 'canceled') return t.canceled
+      if (a.error_code === 'unexpected') return t.unexpected
+      return t.noConnection
+    case 'rejected':
+      return a.error_code ? t.rejected(reasonText(a.error_code, a.error_code)) : withStatus(t.rejectedPlain)
+    default:
+      return a.label
+  }
 }
 
 /** One call as two units: the row that opens it, and the row that says how it ended with the lines under it. */
@@ -51,15 +82,15 @@ interface CallUnits {
 
 function callUnits(log: readonly AttemptRecord[]): CallUnits[] {
   return log.map((a, i) => {
-    const ended: Unit = [event(plus(a.started_at, a.duration_ms), a.label, SUCCESS.has(a.outcome) ? 'ok' : 'err')]
+    const ended: Unit = [event(plus(a.started_at, a.duration_ms), attemptLabel(a), SUCCESS.has(a.outcome) ? 'ok' : 'err')]
     ended.push(sub([a.http_status !== null ? `HTTP ${a.http_status}` : '', a.error_code ?? '', span(a.duration_ms)].filter(Boolean).join(' · ')))
-    if (a.outcome === 'replayed') ended.push(sub('the service answered from what it stored: nothing was sent again'))
+    if (a.outcome === 'replayed') ended.push(sub(m().replayedSub))
     const next = log[i + 1]
     if (next && !SUCCESS.has(a.outcome)) {
       const gap = Date.parse(next.started_at) - (Date.parse(a.started_at) + a.duration_ms)
-      if (gap > 0) ended.push(sub(`the next attempt started ${span(gap)} later`))
+      if (gap > 0) ended.push(sub(m().nextStarted(span(gap))))
     }
-    return { attempt: a, opens: [{ kind: 'attempt', at: a.started_at, text: `sending · attempt ${a.attempt}`, tone: '', attempt: a.attempt, sameKey: a.attempt > 1 }], ended }
+    return { attempt: a, opens: [{ kind: 'attempt', at: a.started_at, text: m().attempt(a.attempt), tone: '', attempt: a.attempt, sameKey: a.attempt > 1 }], ended }
   })
 }
 
@@ -75,17 +106,17 @@ function callOf(calls: readonly CallUnits[], acceptedAt: string): CallUnits | un
  * says so, so it does not read as the retry's doing.
  */
 function acceptedUnit(d: MessageDetail, lost: boolean): Unit {
-  return [event(d.accepted_at, `${lost ? 'accepted by the service; its answer was lost' : 'accepted'}${d.provider_message_id ? ` · provider id ${d.provider_message_id}` : ''}`)]
+  return [event(d.accepted_at, `${lost ? m().acceptedLost : m().accepted}${d.provider_message_id ? m().providerId(d.provider_message_id) : ''}`)]
 }
 
 function reportUnits(d: MessageDetail): Unit[] {
   return d.events.map((e): Unit => {
     const tone: RowTone = e.outcome !== 'applied' ? '' : e.status === 'delivered' ? 'ok' : e.status === 'undelivered' ? 'err' : ''
-    const verdict = e.outcome === 'applied' ? 'applied once' : e.outcome === 'stale' ? 'arrived after the message had finished, so it changed nothing' : e.outcome
+    const verdict = e.outcome === 'applied' ? m().appliedOnce : e.outcome === 'stale' ? m().arrivedLate : e.outcome
     // A callback is stored only once its signature checks out. The reconciler's reports (ids
     // "reconcile:…") came from asking the service when no callback arrived, so they carry no signature.
-    const how = e.event_id.startsWith('reconcile:') ? 'found by the reconciler: no callback came, so the service was asked' : 'signature verified'
-    return [event(e.occurred_at, `${e.status} · event ${e.event_id}`, tone), sub(`${how} · ${verdict}`)]
+    const how = e.event_id.startsWith('reconcile:') ? m().foundByReconciler : m().signatureVerified
+    return [event(e.occurred_at, m().event(stateLabel('message', e.status), e.event_id), tone), sub(`${how} · ${verdict}`)]
   })
 }
 
@@ -105,10 +136,10 @@ function inTimeOrder(units: Unit[]): TimelineRow[] {
 export function receiptOf(d: MessageDetail): Receipt {
   const log = d.attempt_log
   const unrecorded = d.attempts > 0 && log.length === 0
-  const units: Unit[] = [[event(d.queued_at, 'queued')]]
+  const units: Unit[] = [[event(d.queued_at, m().queued)]]
 
   if (d.state === 'skipped' && d.error_code === 'consent_revoked') {
-    units.push([event(d.finished_at, 'skipped before any send: consent withdrawn', 'err'), sub('no provider call · not retried')])
+    units.push([event(d.finished_at, m().skippedBefore, 'err'), sub(m().noProviderCall)])
   } else {
     const calls = callUnits(log)
     const during = d.accepted_at ? callOf(calls, d.accepted_at) : undefined
@@ -124,16 +155,16 @@ export function receiptOf(d: MessageDetail): Receipt {
     // A delivery report already says how a message ended; anything else (a failure, a give-up) closes it here.
     const explained = d.events.some((e) => e.outcome === 'applied' && e.status === d.state)
     if (d.finished_at && !explained) {
-      const closing: Unit = [event(d.finished_at, `${d.state}${d.error_code ? ` · ${d.error_code}` : ''}`, d.state === 'delivered' ? 'ok' : 'err')]
+      const closing: Unit = [event(d.finished_at, `${stateLabel('message', d.state)}${d.error_code ? ` · ${d.error_code}` : ''}`, d.state === 'delivered' ? 'ok' : 'err')]
       if (d.error_detail) closing.push(sub(d.error_detail))
       units.push(closing)
     }
   }
   const rows = inTimeOrder(units)
 
-  const totals: Receipt['totals'] = unrecorded ? [] : [{ label: 'provider sends', value: String(log.filter((a) => a.outcome === 'accepted').length) }]
-  totals.push({ label: 'attempts', value: String(d.attempts) })
-  if (log.length > 0) totals.push({ label: 'replays', value: String(log.filter((a) => a.outcome === 'replayed').length) })
+  const totals: Receipt['totals'] = unrecorded ? [] : [{ label: m().totals.sends, value: String(log.filter((a) => a.outcome === 'accepted').length) }]
+  totals.push({ label: m().totals.attempts, value: String(d.attempts) })
+  if (log.length > 0) totals.push({ label: m().totals.replays, value: String(log.filter((a) => a.outcome === 'replayed').length) })
   return { rows, totals, unrecorded }
 }
 
@@ -148,18 +179,18 @@ export interface Consent {
  * check) by the code it kept. The record holds no time for the check, so none is given.
  */
 export function consentOf(d: MessageDetail): Consent {
-  const channel = d.channel === 'sms' ? 'SMS' : 'email'
+  const channel = channelWord(d.channel, false)
   if (d.state === 'skipped' || d.error_code === 'consent_revoked') {
-    return { outcome: 'withdrawn', text: `Withdrawn. The CRM said this person no longer consents to ${channel}, so nothing was sent and the message was not retried.` }
+    return { outcome: 'withdrawn', text: m().consent.withdrawn(channel) }
   }
   if (d.error_code === 'consent_unavailable') {
-    return { outcome: 'unavailable', text: 'Could not be checked. The CRM did not answer in time, so the worker failed closed: nothing was sent.' }
+    return { outcome: 'unavailable', text: m().consent.unavailable }
   }
   if (d.attempts > 0 || d.attempt_log.length > 0) {
-    return { outcome: 'granted', text: 'Granted. The worker asks the CRM again right before each send, and this message was sent, so the answer was yes.' }
+    return { outcome: 'granted', text: m().consent.granted }
   }
   if (d.state === 'queued' || d.state === 'sending') {
-    return { outcome: 'pending', text: 'Not asked yet. The worker asks the CRM right before the first send.' }
+    return { outcome: 'pending', text: m().consent.pending }
   }
-  return { outcome: 'unreached', text: 'Not reached. The message ended before it got as far as a send.' }
+  return { outcome: 'unreached', text: m().consent.unreached }
 }

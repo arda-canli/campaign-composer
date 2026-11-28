@@ -1,8 +1,11 @@
 import type { Channel, ProviderChannelStats, RunChannelStats } from '@/api'
+import { stateLabel } from '@/i18n'
 import { format } from '@/motion'
 import { clockTime } from '@/utils/time'
 import { CAUSES } from '../shared/causes'
 import { deliveredPercent } from '../shared/counts'
+import { reasonText, m as shared } from '../shared/messages'
+import { m } from './messages'
 import { averagePerSecond, CHANNEL_NAME, drainMs, durationText, figuresOf, latencyText, rateText, statesOf } from './figures'
 
 // The print run of one channel: the approved mock's receipt, as rows the screen prints. Every row is a number the
@@ -39,43 +42,48 @@ const note = (text: string): ReceiptRow => ({ kind: 'note', text })
 
 /** The codes the failed messages ended with, "invalid_recipient / too_many_tries"; "none" when nothing failed. */
 const codesOf = (run: RunChannelStats): string => {
-  const codes = run.reasons.filter((r) => r.state === 'failed').map((r) => r.code || 'no code recorded')
-  return codes.length > 0 ? codes.join(' / ') : 'none'
+  const codes = run.reasons.filter((r) => r.state === 'failed').map((r) => r.code || m().receipt.noCode)
+  return codes.length > 0 ? codes.join(' / ') : m().receipt.none
 }
 
 function funnelRows(i: ReceiptInput): ReceiptRow[] {
   const f = figuresOf(i.run)
   const rate = deliveredPercent(statesOf(i.run))
   const everyFinal = f.consistent && f.final === f.total
-  const so = i.finished ? '' : ' so far'
+  const so = i.finished ? '' : m().soFar
+  const t = m().receipt
   return [
-    sec('Funnel', 'F5'),
-    kv('queued at approval', format(f.total)),
-    kv('skipped · consent', loss(f.skipped), { style: 'drop' }),
-    ...(f.waiting > 0 ? [kv('still waiting', loss(f.waiting), { style: 'drop' })] : []),
-    kv(`failed at send · ${codesOf(i.run)}`, loss(f.failed), { style: 'drop' }),
-    kv('sent · accepted by a provider', format(f.sent)),
-    kv('undelivered', loss(f.undelivered), { style: 'drop' }),
-    ...(f.awaiting > 0 ? [kv('awaiting a report', loss(f.awaiting), { style: 'drop' })] : []),
-    kv('delivered', format(f.delivered), { style: 'total', ok: true }),
-    kv('delivery rate', rate === null ? '—' : rate.replace('%', ' %'), { style: 'big' }),
-    note(`${format(f.delivered)} of ${format(f.sent)} sent${so} · ${everyFinal ? `every one of ${format(f.total)} has a final state` : `${format(f.final)} of ${format(f.total)} have a final state`}`),
+    sec(t.funnel, 'F5'),
+    kv(t.queued, format(f.total)),
+    kv(t.skipped, loss(f.skipped), { style: 'drop' }),
+    ...(f.waiting > 0 ? [kv(t.waiting, loss(f.waiting), { style: 'drop' })] : []),
+    kv(t.failedAt(codesOf(i.run)), loss(f.failed), { style: 'drop' }),
+    kv(t.sent, format(f.sent)),
+    kv(t.undelivered, loss(f.undelivered), { style: 'drop' }),
+    ...(f.awaiting > 0 ? [kv(t.awaiting, loss(f.awaiting), { style: 'drop' })] : []),
+    kv(t.delivered, format(f.delivered), { style: 'total', ok: true }),
+    kv(t.rate, rate === null ? '—' : shared().percentSpaced(rate), { style: 'big' }),
+    note(t.summary(format(f.delivered), format(f.sent), so, everyFinal ? t.allFinal(format(f.total)) : t.someFinal(format(f.final), format(f.total)))),
   ]
 }
 
 function failureRows(run: RunChannelStats): ReceiptRow[] {
   const count = run.reasons.reduce((n, r) => n + r.count, 0)
-  return [sec('Failures by reason', count), ...(run.reasons.length > 0 ? run.reasons.map((r) => kv(`${r.state} · ${r.label}`, format(r.count))) : [note('none')])]
+  return [
+    sec(m().receipt.failures, count),
+    ...(run.reasons.length > 0 ? run.reasons.map((r) => kv(`${stateLabel('message', r.state)} · ${reasonText(r.code, r.label)}`, format(r.count))) : [note(m().receipt.none)]),
+  ]
 }
 
 function retryRows(i: ReceiptInput): ReceiptRow[] {
   const by = i.run.retries_by_cause
   const duplicates = i.provider?.duplicate_recipients
+  const t = m().receipt
   return [
-    sec('Retries by cause', i.run.retries),
-    ...CAUSES.map(({ key, label }) => kv(key === 'rate_limited' ? '429 · channel paused' : label, format(by[key]))),
-    kv('replayed · answer lost', format(by.replays)),
-    kv('duplicates', duplicates === undefined ? 'not reported' : format(duplicates), { style: 'total', zero: duplicates === 0 }),
+    sec(t.retries, i.run.retries),
+    ...CAUSES.map(({ key, label }) => kv(key === 'rate_limited' ? t.paused429 : label, format(by[key]))),
+    kv(t.replayed, format(by.replays)),
+    kv(t.duplicates, duplicates === undefined ? t.notReported : format(duplicates), { style: 'total', zero: duplicates === 0 }),
   ]
 }
 
@@ -83,34 +91,36 @@ function pacingRows(i: ReceiptInput): ReceiptRow[] {
   const f = figuresOf(i.run)
   const ms = drainMs(i.run)
   const average = averagePerSecond(f.sent, ms)
-  const pauses = i.run.retries_by_cause.rate_limited > 0 ? ' · includes the pause after each 429' : ''
+  const t = m().receipt
+  const pauses = i.run.retries_by_cause.rate_limited > 0 ? t.pauses : ''
   const peak = i.provider?.max_in_any_second
   return [
-    sec('Pacing', 'S1'),
-    kv('time to drain', ms === null ? '—' : durationText(ms)),
-    kv('average rate', average === null ? '—' : rateText(average)),
-    note(ms === null ? 'no time to drain yet' : `${format(f.sent)} sent ÷ ${durationText(ms)}${pauses}`),
-    kv(`peak at the provider${i.cap === undefined ? '' : ` · limit ${format(i.cap)}/s`}`, peak === undefined ? 'not reported' : rateText(peak)),
-    kv('peak in our records', rateText(i.run.rate.peak_per_second)),
+    sec(t.pacing, 'S1'),
+    kv(t.drain, ms === null ? '—' : durationText(ms)),
+    kv(t.averageRate, average === null ? '—' : rateText(average)),
+    note(ms === null ? t.noDrain : t.drainNote(format(f.sent), durationText(ms), pauses)),
+    kv(t.peakProvider(i.cap === undefined ? null : format(i.cap)), peak === undefined ? t.notReported : rateText(peak)),
+    kv(t.peakOurs, rateText(i.run.rate.peak_per_second)),
   ]
 }
 
 function latencyRows(run: RunChannelStats): ReceiptRow[] {
-  const slash = (text: string): string => (text === 'none yet' ? text : text.replace(/p50 |p95 |max /g, '').replace(/ · /g, ' / '))
+  const slash = (text: string): string => (text === m().figures.none ? text : text.replace(/p50 |p95 |max /g, '').replace(/ · /g, ' / '))
+  const t = m().receipt
   return [
-    sec('Latency', 'T1'),
+    sec(t.latency, 'T1'),
     note('p50 / p95 / max'),
-    kv('queued → accepted', slash(latencyText(run.latency_ms.queue_to_accept))),
-    kv('accepted → delivered', slash(latencyText(run.latency_ms.accept_to_delivered))),
+    kv(t.queueAccept, slash(latencyText(run.latency_ms.queue_to_accept))),
+    kv(t.acceptDelivered, slash(latencyText(run.latency_ms.accept_to_delivered))),
   ]
 }
 
 export function receiptOf(i: ReceiptInput): ReceiptRow[] {
   const approved = [i.approvedBy ?? '—', ...(i.approvedAt ? [clockTime(i.approvedAt)] : [])].join(' · ')
   return [
-    { kind: 'head', text: `${CHANNEL_NAME[i.channel]} · print run ${String(i.index).padStart(2, '0')}${i.finished ? '' : ' · partial'}` },
-    kv('approved', approved),
-    kv('provider', i.service),
+    { kind: 'head', text: m().receipt.head(CHANNEL_NAME[i.channel], String(i.index).padStart(2, '0'), !i.finished) },
+    kv(m().receipt.approved, approved),
+    kv(m().receipt.provider, i.service),
     ...funnelRows(i),
     ...failureRows(i.run),
     ...retryRows(i),

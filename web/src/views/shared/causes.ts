@@ -1,4 +1,5 @@
 import type { RetriesByCause } from '@/api'
+import { m } from './messages'
 
 /** The four ways an attempt can fail and be followed by another; a replay is a success and is counted apart. */
 export type RetryCause = keyof Omit<RetriesByCause, 'replays'>
@@ -9,8 +10,9 @@ export type RetryCause = keyof Omit<RetriesByCause, 'replays'>
  * both: "5xx" alone would claim less than was counted.
  */
 export const CAUSES: ReadonlyArray<{ key: RetryCause; label: string }> = [
-  { key: 'rate_limited', label: '429' },
-  { key: 'unavailable', label: '5xx or unreadable answer' },
-  { key: 'timeout', label: 'timeout' },
-  { key: 'network', label: 'no connection' },
+  // A getter reads the language when the label is used, so the list follows a switch without being rebuilt.
+  { key: 'rate_limited', get label() { return m().causes.rate_limited } },
+  { key: 'unavailable', get label() { return m().causes.unavailable } },
+  { key: 'timeout', get label() { return m().causes.timeout } },
+  { key: 'network', get label() { return m().causes.network } },
 ]

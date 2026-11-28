@@ -1,11 +1,22 @@
 import type { Channel, LatencyStat, RunChannelStats, StateCounts } from '@/api'
+import { common } from '@/i18n'
 import { format } from '@/motion'
+import { decimalText, oneDecimal } from '../shared/messages'
+import { m } from './messages'
 import { sentOf, totalOf } from '../shared/counts'
 
 // The arithmetic of the report. Every figure is a number the server sent, or a sum or ratio of two of them that
 // the screen names ("sent over the time to drain"): nothing here is measured by the browser.
 
-export const CHANNEL_NAME: Record<Channel, string> = { sms: 'SMS', email: 'Email' }
+// Getters, so the names follow a language switch; a constant object would keep the language it was built in.
+export const CHANNEL_NAME: Record<Channel, string> = {
+  get sms() {
+    return common().channel.sms
+  },
+  get email() {
+    return common().channel.email
+  },
+}
 
 /**
  * One channel's funnel: what was queued, what was skipped or failed on the way, what a provider accepted (sent), and
@@ -78,9 +89,9 @@ export function totalDrainMs(runs: readonly RunChannelStats[]): number | null {
 /** 12.0 s, 1.5 min, 1.5 h: a duration to a tenth of the unit a person would count it in. */
 export function durationText(ms: number): string {
   const s = ms / 1000
-  if (s < 60) return `${s.toFixed(1)} s`
-  if (s < 3600) return `${(s / 60).toFixed(1)} min`
-  return `${(s / 3600).toFixed(1)} h`
+  if (s < 60) return `${oneDecimal(s)} ${m().figures.sec}`
+  if (s < 3600) return `${oneDecimal(s / 60)} ${m().figures.min}`
+  return `${oneDecimal(s / 3600)} ${m().figures.hour}`
 }
 
 /** Messages a second over the time they took; unknown without a time to divide by. */
@@ -92,13 +103,13 @@ export function averagePerSecond(sent: number, ms: number | null): number | null
 export function rateText(n: number): string {
   const tenth = Math.round(n * 10) / 10
   const [whole = '0', fraction] = tenth.toFixed(1).split('.')
-  return `${format(Number(whole))}${fraction && fraction !== '0' ? `.${fraction}` : ''}/s`
+  return `${format(Number(whole))}${fraction && fraction !== '0' ? `${decimalText(0.5).charAt(1)}${fraction}` : ''}/s`
 }
 
-const latency = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${format(ms)} ms`)
+const latency = (ms: number): string => (ms >= 1000 ? `${oneDecimal(ms / 1000)} ${m().figures.sec}` : `${format(ms)} ms`)
 
 /** The three figures of one interval; "none yet" while no message has it (a zero would read as "instant"). */
 export function latencyText(stat: LatencyStat): string {
-  if (stat.p50 === null || stat.p95 === null || stat.max === null) return 'none yet'
+  if (stat.p50 === null || stat.p95 === null || stat.max === null) return m().figures.none
   return `p50 ${latency(stat.p50)} · p95 ${latency(stat.p95)} · max ${latency(stat.max)}`
 }
