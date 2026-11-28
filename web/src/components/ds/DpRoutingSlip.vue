@@ -8,6 +8,7 @@
 // The rows are drawn by the motion module inside the empty <ol>, so Vue never patches them.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { slip, slipFollow, type SlipFollower, type SlipOptions, type SlipPhase, type SlipRow, type SlipStep } from '@/motion'
+import { m } from './messages'
 import { cancelMotion, useAlive } from './motion'
 
 const props = withDefaults(
@@ -25,7 +26,7 @@ const props = withDefaults(
     /** Replay only: play once when mounted. */
     autoplay?: boolean
   }>(),
-  { mode: 'follow', title: 'Routing slip', label: "Claude's tool calls" },
+  { mode: 'follow' },
 )
 const emit = defineEmits<{
   /** Replay only, as motion.slip reports it. */
@@ -84,7 +85,7 @@ defineExpose({ play })
 
 <template>
   <div class="dp-slip">
-    <p class="dp-slip__head"><span>{{ title }}</span><span v-if="aside">{{ aside }}</span></p>
-    <ol ref="list" class="dp-slip__rows" :aria-label="label"></ol>
+    <p class="dp-slip__head"><span>{{ title ?? m().slip.title }}</span><span v-if="aside">{{ aside }}</span></p>
+    <ol ref="list" class="dp-slip__rows" :aria-label="label ?? m().slip.label"></ol>
   </div>
 </template>

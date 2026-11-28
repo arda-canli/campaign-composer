@@ -4,6 +4,7 @@
 // play() hides it and draws it again, and `played` says it finished (which is when the stamp lands).
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { signature, type SignatureOptions } from '@/motion'
+import { m } from './messages'
 import { cancelMotion, useAlive } from './motion'
 
 const props = defineProps<{
@@ -40,7 +41,7 @@ defineExpose({ play })
     class="dp-sig"
     viewBox="0 0 240 92"
     :role="name ? 'img' : undefined"
-    :aria-label="name ? `Signature of ${name}` : undefined"
+    :aria-label="name ? m().signature(name) : undefined"
     :aria-hidden="name ? undefined : 'true'"
   >
     <path

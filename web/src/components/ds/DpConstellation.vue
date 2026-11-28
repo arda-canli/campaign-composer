@@ -12,6 +12,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { audienceDots, constellation, format, type ConstellationController, type ConstellationPoint } from '@/motion'
 import DpFlap from './DpFlap.vue'
+import { m } from './messages'
 
 const props = withDefaults(
   defineProps<{
@@ -35,7 +36,7 @@ const props = withDefaults(
     /** What the count says it is. */
     label?: string
   }>(),
-  { drift: true, samples: 5, label: 'people match' },
+  { drift: true, samples: 5 },
 )
 const emit = defineEmits<{
   hover: [point: ConstellationPoint | null]
@@ -111,22 +112,22 @@ defineExpose({
     <div class="dp-constellation__hud app-constellation__hud">
       <!-- The tiles are zero-padded, so their own screen-reader copy is too: the plain number is spoken instead. -->
       <DpFlap aria-hidden="true" :value="total" size="lg" :pad="hudPad" :duration="1.1" /><span class="dp-sr">{{ format(total) }}</span>
-      <p><b>{{ label }}</b><template v-if="population != null"> · of {{ format(population) }} customers</template></p>
+      <p><b>{{ label ?? m().constellation.label }}</b><template v-if="population != null"> · {{ m().constellation.ofCustomers(format(population)) }}</template></p>
     </div>
     <div class="dp-constellation__legend">
       <div class="dp-legend app-constellation__legend">
         <!-- With the overlap the four groups are exact. Without it only what is known is shown: the channels' own counts. -->
         <template v-if="dots.legend.both != null">
-          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--both"></i>Both <b><DpFlap :value="dots.legend.both" plain size="xs" :duration="0.6" /></b></span>
-          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>SMS only <b><DpFlap :value="dots.legend.smsOnly ?? 0" plain size="xs" :duration="0.6" /></b></span>
-          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>Email only <b><DpFlap :value="dots.legend.emailOnly ?? 0" plain size="xs" :duration="0.6" /></b></span>
-          <span v-if="(dots.legend.noConsent ?? 0) > 0" class="dp-legend__item"><i class="dp-legend__key"></i>No consent <b><DpFlap :value="dots.legend.noConsent ?? 0" plain size="xs" :duration="0.6" /></b></span>
+          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--both"></i>{{ m().constellation.both }} <b><DpFlap :value="dots.legend.both" plain size="xs" :duration="0.6" /></b></span>
+          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>{{ m().constellation.smsOnly }} <b><DpFlap :value="dots.legend.smsOnly ?? 0" plain size="xs" :duration="0.6" /></b></span>
+          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>{{ m().constellation.emailOnly }} <b><DpFlap :value="dots.legend.emailOnly ?? 0" plain size="xs" :duration="0.6" /></b></span>
+          <span v-if="(dots.legend.noConsent ?? 0) > 0" class="dp-legend__item"><i class="dp-legend__key"></i>{{ m().constellation.noConsent }} <b><DpFlap :value="dots.legend.noConsent ?? 0" plain size="xs" :duration="0.6" /></b></span>
         </template>
         <template v-else>
-          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>SMS <b><DpFlap :value="dots.legend.sms" plain size="xs" :duration="0.6" /></b></span>
-          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>Email <b><DpFlap :value="dots.legend.email" plain size="xs" :duration="0.6" /></b></span>
+          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--sms"></i>{{ m().constellation.sms }} <b><DpFlap :value="dots.legend.sms" plain size="xs" :duration="0.6" /></b></span>
+          <span class="dp-legend__item"><i class="dp-legend__key dp-legend__key--email"></i>{{ m().constellation.email }} <b><DpFlap :value="dots.legend.email" plain size="xs" :duration="0.6" /></b></span>
         </template>
-        <span v-if="dots.legend.out != null" class="dp-legend__item"><i class="dp-legend__key dp-legend__key--ground"></i>Not in audience <b><DpFlap :value="dots.legend.out" plain size="xs" :duration="0.6" /></b></span>
+        <span v-if="dots.legend.out != null" class="dp-legend__item"><i class="dp-legend__key dp-legend__key--ground"></i>{{ m().constellation.outside }} <b><DpFlap :value="dots.legend.out" plain size="xs" :duration="0.6" /></b></span>
       </div>
     </div>
     <div class="dp-constellation__tip" :hidden="!point" :style="point ? { left: point.x + 'px', top: point.y + 'px' } : undefined">

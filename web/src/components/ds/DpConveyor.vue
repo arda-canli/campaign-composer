@@ -9,7 +9,9 @@
 // The belt is drawn by the motion module inside the empty track, so Vue never patches it.
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { conveyor, conveyorFollow, format, type ConveyorController, type ConveyorFollower, type FollowTicketInfo, type RetryTicket } from '@/motion'
+import { common } from '@/i18n'
 import DpFlap from './DpFlap.vue'
+import { m } from './messages'
 
 const props = withDefaults(
   defineProps<{
@@ -53,7 +55,7 @@ const emit = defineEmits<{
 const track = useTemplateRef<HTMLElement>('track')
 const shown = ref(props.mode === 'replay' ? props.total : Math.min(props.sent, props.total))
 const pad = computed(() => String(Math.max(0, Math.floor(props.total))).length)
-const name = computed(() => props.title ?? (props.channel === 'sms' ? 'SMS' : 'Email'))
+const name = computed(() => props.title ?? common().channel[props.channel])
 // A ticket that can be clicked is a tab stop, so tickets are made clickable only for a screen that handles the click.
 const clickable = !!getCurrentInstance()?.vnode.props?.onTicket
 
@@ -112,7 +114,7 @@ defineExpose({
     <div ref="track" class="dp-conveyor__track"></div>
     <div class="dp-conveyor__meter">
       <!-- The tiles are zero-padded to keep their width, and their own screen-reader copy is padded too, so the plain number is spoken instead. -->
-      <p class="dp-conveyor__count"><DpFlap aria-hidden="true" :value="shown" size="sm" :pad="pad" :duration="0" /><span class="dp-sr">{{ format(shown) }}</span><span>/ {{ format(total) }} handled</span></p>
+      <p class="dp-conveyor__count"><DpFlap aria-hidden="true" :value="shown" size="sm" :pad="pad" :duration="0" /><span class="dp-sr">{{ format(shown) }}</span><span>/ {{ format(total) }} {{ m().conveyorHandled }}</span></p>
       <slot :shown="shown" :sent="sent" :total="total" :paused="!!paused" />
     </div>
   </div>

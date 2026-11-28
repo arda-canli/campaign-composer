@@ -5,6 +5,7 @@
 import { computed } from 'vue'
 import DpBanner from '@/components/ds/DpBanner.vue'
 import DpButton from '@/components/ds/DpButton.vue'
+import { scheduled as m } from '@/components/messages'
 import { useNow } from '@/utils/now'
 import { scheduledAtText, untilText } from '@/utils/schedule'
 
@@ -18,15 +19,16 @@ const props = defineProps<{
 defineEmits<{ cancel: [] }>()
 
 const now = useNow()
-const title = computed(() => (props.sendAt ? `Scheduled for ${scheduledAtText(props.sendAt, now.value)} (${untilText(props.sendAt, now.value)}).` : 'Scheduled.'))
+const title = computed(() => (props.sendAt ? m().title(scheduledAtText(props.sendAt, now.value), untilText(props.sendAt, now.value)) : m().titleBare))
 </script>
 
 <template>
   <DpBanner tone="info" :title="title" role="status" data-sched="banner">
-    Cancel the schedule to edit.
+    <!-- The explicit space keeps the title and the sentence apart where the two are read as one line. -->
+    {{ ' ' }}{{ m().text }}
     <span v-if="error" class="sched-error" role="alert" data-sched="error">{{ error }}</span>
     <template #actions>
-      <DpButton size="sm" variant="danger" :loading="busy" data-sched="cancel" @click="$emit('cancel')">Cancel schedule</DpButton>
+      <DpButton size="sm" variant="danger" :loading="busy" data-sched="cancel" @click="$emit('cancel')">{{ m().cancel }}</DpButton>
     </template>
   </DpBanner>
 </template>

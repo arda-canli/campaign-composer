@@ -3,6 +3,7 @@
 // parts line counts the text as shown, as the server will.
 import { computed } from 'vue'
 import { counterGSM } from '@/motion'
+import { m } from './messages'
 import RenderedText from './RenderedText.vue'
 import { renderTemplate } from './template'
 
@@ -22,7 +23,7 @@ const props = withDefaults(
 )
 
 const info = computed(() => counterGSM(renderTemplate(props.text, props.vars)))
-const meta = computed(() => `${info.value.encoding} · ${info.value.parts} ${info.value.parts === 1 ? 'part' : 'parts'}`)
+const meta = computed(() => m().phone.parts(info.value.encoding, info.value.parts))
 </script>
 
 <template>
@@ -30,14 +31,14 @@ const meta = computed(() => `${info.value.encoding} · ${info.value.parts} ${inf
     <div class="dp-phone__screen">
       <div class="dp-phone__status"><span>{{ time }}</span><span class="dp-phone__notch" aria-hidden="true"></span><span>5G</span></div>
       <div class="dp-phone__head">
-        <span class="dp-avatar" aria-hidden="true">{{ sender.slice(0, 1) }}</span><b>{{ sender }}</b><small>Text message · today</small>
+        <span class="dp-avatar" aria-hidden="true">{{ sender.slice(0, 1) }}</span><b>{{ sender }}</b><small>{{ m().phone.head }}</small>
       </div>
       <div class="dp-phone__thread">
-        <p class="dp-phone__day">Today {{ time }}</p>
+        <p class="dp-phone__day">{{ m().phone.day(time) }}</p>
         <p class="dp-bubble" :lang="lang"><RenderedText :template="text" :vars="vars" /></p>
         <p class="dp-phone__meta">{{ meta }}</p>
       </div>
-      <div class="dp-phone__bar" aria-hidden="true">Text message</div>
+      <div class="dp-phone__bar" aria-hidden="true">{{ m().phone.bar }}</div>
     </div>
   </div>
 </template>

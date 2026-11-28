@@ -2,11 +2,48 @@
 // why a schedule that could not start says so. The window mirrors the server's (approval.go: from
 // MinLead to MaxLead, both ends allowed), so the screen refuses what the server would refuse, in words;
 // the server still has the last word (422 `send_at_out_of_range`).
+import { defineMessages } from '@/i18n'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
+
+const m = defineMessages(
+  {
+    months: (i: number) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i] ?? '',
+    chooseDateTime: 'Choose a date and time.',
+    tooSoon: 'Pick a time at least 1 minute from now.',
+    tooFar: 'Pick a time within 30 days from now.',
+    startingNow: 'starting now',
+    underMinute: 'in under a minute',
+    inMinutes: (n: number) => `in ${n} min`,
+    inHours: (n: number) => `in ${n} h`,
+    inDays: (n: number) => `in ${n} ${n === 1 ? 'day' : 'days'}`,
+    localTime: 'local time',
+    failure: {
+      schedule_audience_empty: "Didn't start: nobody could be reached when it was time",
+      schedule_crm_unavailable: "Didn't start: the customer database didn't answer",
+      schedule_rule_rejected: "Didn't start: the audience rule is no longer valid",
+    },
+  },
+  {
+    months: (i: number) => ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][i] ?? '',
+    chooseDateTime: 'Tarih ve saat seçin.',
+    tooSoon: 'Şu andan en az 1 dakika sonrası için bir zaman seçin.',
+    tooFar: 'Şu andan en fazla 30 gün sonrası için bir zaman seçin.',
+    startingNow: 'şimdi başlıyor',
+    underMinute: '1 dakikadan kısa süre sonra',
+    inMinutes: (n: number) => `${n} dk sonra`,
+    inHours: (n: number) => `${n} sa sonra`,
+    inDays: (n: number) => `${n} gün sonra`,
+    localTime: 'yerel saat',
+    failure: {
+      schedule_audience_empty: 'Başlamadı: zamanı geldiğinde kimseye ulaşılamadı',
+      schedule_crm_unavailable: 'Başlamadı: müşteri veritabanı yanıt vermedi',
+      schedule_rule_rejected: 'Başlamadı: kitle kuralı artık geçerli değil',
+    },
+  },
+)
 
 /** The shortest lead the server accepts by default, and the longest it ever accepts. */
 export const MIN_LEAD_MS = MINUTE
@@ -43,10 +80,10 @@ function parseLocal(value: string): Date | null {
 /** Whether a chosen local time is one the server will take, and the instant to send if it is. */
 export function checkSendAt(value: string, now: Date): SendAtCheck {
   const at = parseLocal(value)
-  if (!at) return { ok: false, message: 'Choose a date and time.' }
+  if (!at) return { ok: false, message: m().chooseDateTime }
   const lead = at.getTime() - now.getTime()
-  if (lead < MIN_LEAD_MS) return { ok: false, message: 'Pick a time at least 1 minute from now.' }
-  if (lead > MAX_LEAD_MS) return { ok: false, message: 'Pick a time within 30 days from now.' }
+  if (lead < MIN_LEAD_MS) return { ok: false, message: m().tooSoon }
+  if (lead > MAX_LEAD_MS) return { ok: false, message: m().tooFar }
   return { ok: true, at, iso: at.toISOString() }
 }
 
@@ -54,33 +91,27 @@ export function checkSendAt(value: string, now: Date): SendAtCheck {
 export function scheduledAtText(at: string | Date, now: Date): string {
   const d = at instanceof Date ? at : new Date(at)
   const year = d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year} ${two(d.getHours())}:${two(d.getMinutes())}`
+  return `${d.getDate()} ${m().months(d.getMonth())}${year} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
 /** "in 2 h", "in 5 min": how far off a start is. A start that is due or late is "starting now". */
 export function untilText(at: string | Date, now: Date): string {
   const ms = (at instanceof Date ? at : new Date(at)).getTime() - now.getTime()
-  if (ms <= 0) return 'starting now'
-  if (ms < MINUTE) return 'in under a minute'
-  if (ms < HOUR) return `in ${Math.ceil(ms / MINUTE)} min`
-  if (ms < DAY) return `in ${Math.round(ms / HOUR)} h`
-  const days = Math.round(ms / DAY)
-  return `in ${days} ${days === 1 ? 'day' : 'days'}`
+  if (ms <= 0) return m().startingNow
+  if (ms < MINUTE) return m().underMinute
+  if (ms < HOUR) return m().inMinutes(Math.ceil(ms / MINUTE))
+  if (ms < DAY) return m().inHours(Math.round(ms / HOUR))
+  return m().inDays(Math.round(ms / DAY))
 }
 
 /** The zone the browser reports, for the line that says which clock the time is on. */
 export function timeZoneName(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || m().localTime
 }
 
 // What the backend writes on a draft whose schedule could not start (D-023): the campaign is back to a
 // draft with the work kept, and the reason is one of these codes.
-const FAILURE: Readonly<Record<string, string>> = {
-  schedule_audience_empty: "Didn't start: nobody could be reached when it was time",
-  schedule_crm_unavailable: "Didn't start: the customer database didn't answer",
-  schedule_rule_rejected: "Didn't start: the audience rule is no longer valid",
-}
-
 export function scheduleFailureLabel(reason: string | null | undefined): string | null {
-  return reason && Object.hasOwn(FAILURE, reason) ? FAILURE[reason]! : null
+  const labels: Record<string, string> = m().failure
+  return reason && Object.hasOwn(labels, reason) ? labels[reason]! : null
 }

@@ -4,6 +4,7 @@
 // even where they share a word (sending, failed). A word the map does not know is shown
 // neutral, with what it says, rather than guessed at.
 import { computed } from 'vue'
+import { stateLabel } from '@/i18n'
 
 const props = withDefaults(defineProps<{ status: string; kind?: 'campaign' | 'message' }>(), { kind: 'campaign' })
 
@@ -20,5 +21,5 @@ const classes = computed(() => {
 </script>
 
 <template>
-  <span :class="classes">{{ status }}</span>
+  <span :class="classes">{{ stateLabel(kind, status) }}</span>
 </template>
