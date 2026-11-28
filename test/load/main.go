@@ -180,7 +180,7 @@ func (c *cli) attach(ctx context.Context) (*harness, error) {
 		return nil, err
 	}
 	h.api = a
-	if err := a.login(ctx, "elif", "demo-password"); err != nil {
+	if err := a.login(ctx, "zeynep", "demo-password"); err != nil {
 		return nil, err
 	}
 	if err := h.measureOffset(ctx); err != nil {
@@ -242,7 +242,7 @@ func (c *cli) fresh(ctx context.Context, name string, env []string) (*harness, e
 func waitLogin(ctx context.Context, a *api) error {
 	deadline := time.Now().Add(3 * time.Minute)
 	for {
-		err := a.login(ctx, "elif", "demo-password")
+		err := a.login(ctx, "zeynep", "demo-password")
 		if err == nil {
 			return nil
 		}

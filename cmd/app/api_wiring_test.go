@@ -552,3 +552,18 @@ func TestShutdown_ARunInFlightFinishesThenTheRunnerTheHubAndThePoolAreReleasedIn
 		t.Errorf("goroutines left behind by the shutdown: %v", err)
 	}
 }
+
+// DEMO_SIGNIN_PREFILL reaches the sign-in: with it, the demo credentials are
+// served without a session; without it the route does not exist.
+func TestSignInPrefill_IsServedOnlyWhenTheFlagIsOn(t *testing.T) {
+	on := newStack(t, stackOptions{env: map[string]string{"DEMO_SIGNIN_PREFILL": "true"}})
+	status, hdr, body := on.callHeader(http.MethodGet, "/v1/session/demo", nil)
+	if status != http.StatusOK || hdr.Get("Cache-Control") != "no-store" || !strings.Contains(string(body), `"username":"`+demoUser+`"`) {
+		t.Errorf("flag on: %d %q %s, want 200, no-store and the username", status, hdr.Get("Cache-Control"), body)
+	}
+
+	off := newStack(t, stackOptions{})
+	if status, _ := off.call(http.MethodGet, "/v1/session/demo", nil); status != http.StatusNotFound {
+		t.Errorf("flag off: status = %d, want 404", status)
+	}
+}

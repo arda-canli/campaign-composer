@@ -63,7 +63,7 @@ func load(t *testing.T) settings {
 	t.Helper()
 	s := settings{
 		base:     strings.TrimRight(env("BASE_URL", "http://localhost:3000"), "/"),
-		username: env("DEMO_USERNAME", "elif"),
+		username: env("DEMO_USERNAME", "zeynep"),
 		password: env("DEMO_PASSWORD", "demo-password"),
 		ready:    2 * time.Minute,
 	}
@@ -463,6 +463,22 @@ func TestSmoke_BriefToDelivered(t *testing.T) {
 			if status, _, _ := c.call(http.MethodGet, path, nil); status != http.StatusNotFound {
 				t.Fatalf("GET %s through nginx = %d, want 404", path, status)
 			}
+		}
+	})
+
+	tl.step("GET /v1/session/demo hands the sign-in page the demo account", func() {
+		status, hdr, body := c.call(http.MethodGet, "/v1/session/demo", nil)
+		if status != http.StatusOK {
+			t.Fatalf("GET /v1/session/demo through nginx = %d: %s (the demo stack runs with DEMO_SIGNIN_PREFILL=true)", status, body)
+		}
+		if got := hdr.Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("GET /v1/session/demo Cache-Control = %q, want no-store", got)
+		}
+		var demo struct {
+			Username string `json:"username"`
+		}
+		if err := json.Unmarshal(body, &demo); err != nil || demo.Username != s.username {
+			t.Fatalf("GET /v1/session/demo = %s (%v), want username %q", body, err, s.username)
 		}
 	})
 
