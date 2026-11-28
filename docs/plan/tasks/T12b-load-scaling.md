@@ -65,3 +65,10 @@ This is the engineering answer to "what happens at 10× or 50×".
    - Replay keys come from an earlier phase, not from in-flight requests.
 4. **What to expect, so it is checked rather than assumed:** the pacer's hot row (one autocommit UPDATE per slot, one WAL flush, serialised by the row lock), and ~3 commits per message. Confirm or refute these with evidence.
 5. **Honesty:** the 4 shared vCPUs make replica scaling and absolute numbers above 100/s indicative only. Say so in the doc next to each such number.
+
+### Notes after T12a-2/T12a-3 (2026-11-28)
+
+- `pacer.MaxStartsPerWindow(rate, headroom, tolerance)` no longer takes an rtt (F1 fix). At each R4 step, assert the sender's busiest window ≤ that bound **at the configured cap** as well as the provider's ≤ the cap. A breach is a stop-and-report defect, not a tuning knob.
+- The guard gives up late slots (`pacer_late_slots_total`, `sender_post_commit_late_total`). At high rates, report them per step: a rising share of given-up slots is a scaling limit in its own right.
+- The mock's limiter refuses one request after a backward clock step ≥ 100 ms (F6). When R1/R4 raise it, a lone 429 at a step boundary is that, not saturation. Say so if seen.
+- Reuse T12a's output layout: new data under `docs/load-testing/scaling/`, new Part C in `docs/load-testing.md`. Parts A and B stay unchanged.
