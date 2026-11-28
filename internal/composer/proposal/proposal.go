@@ -115,7 +115,7 @@ type Proposal struct {
 	// Count is the fresh audience count from the CRM, never Claude's.
 	Count crmclient.Count
 	// WorstCase holds the worst-case rendered length, in characters, of
-	// sms_body and email_subject, the two texts the case limits: they are
+	// sms_body and email_subject, the two texts the spec limits: they are
 	// sized with the longest first name among the audience. The email body's
 	// cap is a sanity bound and is not shown.
 	WorstCase map[string]int

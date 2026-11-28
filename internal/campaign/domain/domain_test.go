@@ -205,7 +205,7 @@ var (
 func TestNamespace_IsTheDocumentedConstant(t *testing.T) {
 	// Changing the namespace re-keys every message and defeats idempotency
 	// across a deploy, so the value is pinned here.
-	if got, want := domain.Namespace.String(), "77a14681-7f75-541f-9f7b-0c6366d523f3"; got != want {
+	if got, want := domain.Namespace.String(), "c0c8b181-9183-56d6-a80e-37cf587f386d"; got != want {
 		t.Fatalf("Namespace = %s, want %s", got, want)
 	}
 }
@@ -216,9 +216,9 @@ func TestMessageID_MatchesGoldenValues(t *testing.T) {
 		channel  domain.Channel
 		want     string
 	}{
-		{goldenCustomer, domain.ChannelSMS, "a5a76d14-da74-51f5-a5a8-674b08b14d50"},
-		{goldenCustomer, domain.ChannelEmail, "77cfd2d1-b627-54d8-acc7-42964902952a"},
-		{uuid.MustParse("01900000-0000-7000-8000-0000000000ab"), domain.ChannelSMS, "262477bd-6a47-54aa-832b-e0ad0ab1db87"},
+		{goldenCustomer, domain.ChannelSMS, "2978616c-49f1-57bd-b8b2-58e17636b3b9"},
+		{goldenCustomer, domain.ChannelEmail, "480509a0-abe8-5f29-b761-b5d93e50dd8d"},
+		{uuid.MustParse("01900000-0000-7000-8000-0000000000ab"), domain.ChannelSMS, "cd5a778f-ef59-5ed1-97f4-3e788ea5b8e0"},
 	}
 	for _, tc := range tests {
 		t.Run(fmt.Sprintf("%s/%s", tc.customer, tc.channel), func(t *testing.T) {

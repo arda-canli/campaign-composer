@@ -79,7 +79,7 @@ export function createAppRouter(opts: { history: RouterHistory; pinia?: Pinia })
           { path: 'c/:id/m/:mid', name: 'message', component: () => import('@/views/MessageInspector.vue'), meta: { title: 'Message', section: 'campaigns' } },
           { path: 'c/:id/report', name: 'report', component: () => import('@/views/Report.vue'), meta: { title: 'Report', section: 'campaigns' } },
           { path: 'system', name: 'system', component: () => import('@/views/System.vue'), meta: { title: 'Health', section: 'system' } },
-          // The component gallery is a reviewer's tool. Vite replaces import.meta.env.DEV with false in a
+          // The component gallery is a developer's tool. Vite replaces import.meta.env.DEV with false in a
           // production build, which drops this branch and the dynamic import, so there is no route and
           // no chunk for it (scripts/check-no-gallery.mjs checks the build output).
           ...(import.meta.env.DEV

@@ -77,7 +77,7 @@ func TestRun_ToolErrorsGoBackToClaudeAndTheLoopContinues(t *testing.T) {
 			e := newEnv(t, script)
 			e.crm.CountFn = tt.crm
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if res.End != composer.EndProposed {
 				t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -108,7 +108,7 @@ func TestRun_CRMUnavailableFailsTheRunAtOnce(t *testing.T) {
 		e := newEnv(t, script)
 		e.crm.CountFn = func(context.Context, int, segment.Rule) (crmclient.Count, error) { return crmclient.Count{}, down }
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeCRMUnavailable {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -129,7 +129,7 @@ func TestRun_CRMUnavailableFailsTheRunAtOnce(t *testing.T) {
 		e := newEnv(t, script)
 		e.crm.CountFn = func(context.Context, int, segment.Rule) (crmclient.Count, error) { return crmclient.Count{}, down }
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeCRMUnavailable || res.Repairs != 0 {
 			t.Fatalf("End = %q, Failure = %+v, Repairs = %d", res.End, res.Failure, res.Repairs)
@@ -142,7 +142,7 @@ func TestRun_SampleLimitIsCheckedInGo(t *testing.T) {
 		script := llm.NewScript(llm.Reply(tools(sampleCall("toolu_1", limit))), llm.Reply(tools(proposeCall("toolu_2"))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed {
 			t.Fatalf("limit %d: End = %q (%+v)", limit, res.End, res.Failure)
@@ -168,7 +168,7 @@ func TestRun_SamplesAreSeededByTheRunsFirstToolUseAndMasked(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndProposed {
 		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -208,7 +208,7 @@ func TestRun_FindCustomerReturnsIDsAndMaskedContact(t *testing.T) {
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndProposed {
 		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -248,18 +248,18 @@ func TestRun_ToolInputsAreCheckedInGo(t *testing.T) {
 		{"find: unknown field", call("toolu_1", "find_customer", `{"query":"Ayşe","limit":50}`), "input"},
 		{"ask: empty", askCall("toolu_1", "  "), "question"},
 		{"ask: too long", askCall("toolu_1", strings.Repeat("ç", 301)), "question"},
-		{"count: unknown field", call("toolu_1", "count_audience", `{"rule":`+caseRuleJSON+`,"extra":1}`), "input"},
+		{"count: unknown field", call("toolu_1", "count_audience", `{"rule":`+briefRuleJSON+`,"extra":1}`), "input"},
 		{"count: no rule", call("toolu_1", "count_audience", `{}`), "rule"},
 		{"count: not JSON", call("toolu_1", "count_audience", `{"rule":`), "input"},
 		{"count: unknown rule field", call("toolu_1", "count_audience", `{"rule":{"conditions":[],"or":[]}}`), "rule"},
-		{"sample: limit is not a number", call("toolu_1", "sample_audience", `{"rule":`+caseRuleJSON+`,"limit":"three"}`), "input"},
+		{"sample: limit is not a number", call("toolu_1", "sample_audience", `{"rule":`+briefRuleJSON+`,"limit":"three"}`), "input"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			script := llm.NewScript(llm.Reply(tools(tt.call)), llm.Reply(tools(proposeCall("toolu_2"))))
 			e := newEnv(t, script)
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if res.End != composer.EndProposed {
 				t.Fatalf("End = %q (%+v); a bad input is Claude's to fix, the loop goes on", res.End, res.Failure)
@@ -287,7 +287,7 @@ func TestRun_UnknownToolAndTooManyCalls(t *testing.T) {
 		)
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed {
 			t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -309,7 +309,7 @@ func TestRun_UnknownToolAndTooManyCalls(t *testing.T) {
 		script := llm.NewScript(llm.Reply(tools(calls...)), llm.Reply(tools(proposeCall("toolu_7"))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed {
 			t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -342,7 +342,7 @@ func TestRun_TwoProposalsInOneTurn(t *testing.T) {
 		)
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed || res.Repairs != 1 {
 			t.Fatalf("End = %q, Repairs = %d (%+v)", res.End, res.Repairs, res.Failure)
@@ -360,7 +360,7 @@ func TestRun_TwoProposalsInOneTurn(t *testing.T) {
 		script := llm.NewScript(llm.Reply(tools(proposeCall("toolu_1"), proposeCall("toolu_2", other))))
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndProposed || proposalOf(t, res).Name != validProposal().Name {
 			t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -402,7 +402,7 @@ func TestRun_AProposalWinsOverAQuestionInTheSameTurn(t *testing.T) {
 			script := llm.NewScript(llm.Reply(turn))
 			e := newEnv(t, script)
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if res.End != composer.EndProposed || res.Question != "" {
 				t.Fatalf("End = %q, Question = %q; the proposal wins", res.End, res.Question)
@@ -421,7 +421,7 @@ func TestRun_AnInvalidProposalDoesNotBlockAQuestionInTheSameTurn(t *testing.T) {
 	script := llm.NewScript(llm.Reply(tools(proposeCall("toolu_1", tooLongSMS), askCall("toolu_2", "Hangi yaka?"))))
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndQuestion || res.Question != "Hangi yaka?" {
 		t.Fatalf("End = %q, Question = %q (%+v)", res.End, res.Question, res.Failure)
@@ -438,7 +438,7 @@ func TestRun_OnlyOneQuestionPerTurn(t *testing.T) {
 	script := llm.NewScript(llm.Reply(tools(askCall("toolu_1", "Bir?"), askCall("toolu_2", "İki?"))))
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndQuestion || res.Question != "Bir?" {
 		t.Fatalf("End = %q, Question = %q", res.End, res.Question)
@@ -471,7 +471,7 @@ func TestRun_AToolThatTimesOutIsAnErrorForClaude(t *testing.T) {
 			e := newEnv(t, script, withBudgets(func(b *composer.Budgets) { b.ToolTimeout = 50 * time.Millisecond }))
 			e.crm.CountFn = fn
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if res.End != composer.EndProposed {
 				t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -495,7 +495,7 @@ func TestRun_AProposalThatTimesOutWhileCountingIsAnErrorToo(t *testing.T) {
 		return crmclient.Count{}, &crmclient.UnavailableError{Err: ctx.Err()}
 	}
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndProposed || res.Repairs != 0 {
 		t.Fatalf("End = %q, Repairs = %d (%+v)", res.End, res.Repairs, res.Failure)
@@ -518,7 +518,7 @@ func TestRun_StepSummariesAreOursAndTimed(t *testing.T) {
 		return standardCount(r), nil
 	}
 
-	e.run(briefInput(caseBrief))
+	e.run(briefInput(exampleBrief))
 
 	const describe = "city is İstanbul and added to cart in the last 30 days and no purchase in the last 30 days"
 	want := []composer.StepEvent{
@@ -539,7 +539,7 @@ func TestRun_StepSummariesAreOursAndTimed(t *testing.T) {
 	// The propose step.
 	script = llm.NewScript(llm.Reply(tools(proposeCall("toolu_1"))))
 	e = newEnv(t, script)
-	e.run(briefInput(caseBrief))
+	e.run(briefInput(exampleBrief))
 	if s := eventAt[composer.StepEvent](t, e.events, composer.EventStep, 0); s.Tool != "propose_campaign" || s.Summary != "Propose campaign" || s.Turn != 1 {
 		t.Errorf("propose step = %+v", s)
 	}
@@ -555,7 +555,7 @@ func TestRun_StepSeqNumbersTheCallsOfARunSoParallelCallsOfOneToolDiffer(t *testi
 	)
 	e := newEnv(t, script)
 
-	res := e.run(briefInput(caseBrief))
+	res := e.run(briefInput(exampleBrief))
 
 	if res.End != composer.EndProposed {
 		t.Fatalf("End = %q (%+v)", res.End, res.Failure)
@@ -600,7 +600,7 @@ func TestRun_StepSeqStartsAgainAtOneInTheNextRun(t *testing.T) {
 		llm.Reply(tools(proposeCall("toolu_4"))),
 	)
 	e := newEnv(t, script)
-	first := e.run(briefInput(caseBrief))
+	first := e.run(briefInput(exampleBrief))
 	if first.End != composer.EndQuestion {
 		t.Fatalf("End = %q (%+v), want question", first.End, first.Failure)
 	}

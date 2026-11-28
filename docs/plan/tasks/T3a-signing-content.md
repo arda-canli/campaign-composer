@@ -56,7 +56,7 @@ type Issue struct{ Field, Code, Message string; Offset int; Limit, Actual int } 
 // Codes: "empty", "too_long", "unknown_variable", "malformed_template", "too_long_worst_case"
 
 type Limits struct{ SMSBody, EmailSubject, EmailBody int }        // characters (runes, after NFC)
-func DefaultLimits() Limits                                       // 160, 80, 5000 — the first two come from the case
+func DefaultLimits() Limits                                       // 160, 80, 5000 — the first two come from the spec
 type Draft struct{ SMSBody, EmailSubject, EmailBody string }       // json: sms_body, email_subject, email_body
 type MaxLens map[string]int                                       // longest known value per variable for this audience, e.g. {"first_name": 14}
 // Validate parses all three fields, then checks lengths.

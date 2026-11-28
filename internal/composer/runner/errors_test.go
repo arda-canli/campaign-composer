@@ -38,7 +38,7 @@ func TestCompose_ErrorsBeforeTheStreamAreProblemDocuments(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	fresh := e.draft(1)
 	withConversation := e.draft(2)
-	e.open(withConversation.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(withConversation.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	runsBefore := e.lease(withConversation.ID).Runs
 	pathOf := func(id string) string { return "/v1/campaigns/" + id + "/compose" }
 
@@ -128,10 +128,10 @@ func TestCompose_WhenEveryRunSlotIsTakenTheNextRequestIsRefusedWith503(t *testin
 	})
 	first, second := e.draft(1), e.draft(2)
 	e.Gate.hold(1)
-	running := e.open(first.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	running := e.open(first.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 
-	r := e.post(second.ID.String(), `{"brief":`+jsonString(caseBrief)+`}`)
+	r := e.post(second.ID.String(), `{"brief":`+jsonString(exampleBrief)+`}`)
 
 	if r.status != http.StatusServiceUnavailable || r.problem(t) != "busy" {
 		t.Fatalf("%d %s, want 503 busy", r.status, r.body)

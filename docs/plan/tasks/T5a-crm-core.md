@@ -129,7 +129,7 @@ func Load(ctx, pool, o Options) (Stats, error)   // pgx CopyFrom in batches; one
 - **Events over the 90 days before `Now`:**
   - `product_view` common, `cart_add` frequent, `purchase` with TRY amounts 50–5,000, log-normal-ish.
 - **Calibrate** so the example rule (İstanbul AND cart_add within 30 days AND NOT purchase within 30 days) matches **900–1,600** of 5,000, and SMS/email consent splits roughly like 85% / 75% of that.
-- `crm seed --customers N --seed S [--reset]` prints the stats: customers, events and consents loaded, plus the case-rule count.
+- `crm seed --customers N --seed S [--reset]` prints the stats: customers, events and consents loaded, plus the example-rule count.
 
 ### Acceptance
 
@@ -160,7 +160,7 @@ func Load(ctx, pool, o Options) (Stats, error)   // pgx CopyFrom in batches; one
 1. The files.
 2. Red and green per package.
 3. The final `make test` and `make lint`.
-4. Seed stats and the case-rule count.
+4. Seed stats and the example-rule count.
 5. `EXPLAIN` notes.
 6. Deviations.
 7. Open questions.

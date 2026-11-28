@@ -109,7 +109,7 @@ func seedEnv(url string) func(string) string {
 }
 
 var seedLine = regexp.MustCompile(`seeded (\d+) customers, (\d+) events, (\d+) consents`)
-var caseLine = regexp.MustCompile(`case rule .*: (\d+) customers, (\d+) SMS, (\d+) email`)
+var exampleLine = regexp.MustCompile(`example rule .*: (\d+) customers, (\d+) SMS, (\d+) email`)
 
 func countRows(t *testing.T, pool *pgxpool.Pool, table string) int {
 	t.Helper()
@@ -139,7 +139,7 @@ func TestSeed_LoadsTheDatabaseAndPrintsTheStats(t *testing.T) {
 	if got := strconv.Itoa(countRows(t, pool, "customer_events")); got != m[2] {
 		t.Errorf("events in the database = %s, stats say %s", got, m[2])
 	}
-	c := caseLine.FindStringSubmatch(out.String())
+	c := exampleLine.FindStringSubmatch(out.String())
 	if c == nil {
 		t.Fatalf("no case-rule line in:\n%s", &out)
 	}

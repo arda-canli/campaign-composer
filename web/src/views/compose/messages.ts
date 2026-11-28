@@ -424,7 +424,7 @@ export const m = defineMessages(
       tooLong: (n: string, max: string) => `Brief ${n} karakter; sınır ${max}.`,
     },
     starters: {
-      cart: "Sepet hatırlatma · vaka brief'i",
+      cart: "Sepet hatırlatma · Ã¶rnek brief",
       loyal: 'Sadık müşterilere teşekkür',
       birthday: 'Doğum günü hediye çeki',
     },

@@ -89,7 +89,7 @@ func TestCreate_NameIsTheFirst60RunesOfTheBriefTrimmedWithAnEllipsisWhenCut(t *t
 		{"runes are counted, not bytes", strings.Repeat("İ", 100), strings.Repeat("İ", 60) + "…"},
 		{"a cut that ends in a space drops the space", strings.Repeat("a", 59) + " bbbbb", strings.Repeat("a", 59) + "…"},
 		{"line breaks inside become single spaces", "İstanbul\n\nsepet\thatırlatması", "İstanbul sepet hatırlatması"},
-		{"the example brief of the case", turkishBrief, "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanb…"},
+		{"the example brief", turkishBrief, "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanb…"},
 	}
 	f := newFixture(t)
 	for _, tt := range tests {

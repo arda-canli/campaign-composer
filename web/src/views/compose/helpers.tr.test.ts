@@ -248,7 +248,7 @@ describe('the run in Turkish', () => {
   })
 
   it('the starters keep their Turkish briefs and name themselves in Turkish', () => {
-    expect(starters().map((s) => s.kicker)).toEqual(['Sepet hatırlatma · vaka brief\'i', 'Sadık müşterilere teşekkür', 'Doğum günü hediye çeki'])
+    expect(starters().map((s) => s.kicker)).toEqual(['Sepet hatırlatma · Ã¶rnek brief', 'Sadık müşterilere teşekkür', 'Doğum günü hediye çeki'])
     setLocale('en')
     expect(starters().map((s) => s.kicker)).toEqual(STARTERS_KICKERS)
   })

@@ -1,5 +1,5 @@
 // Package demo is a scripted stand-in for Claude. It is what the app uses
-// when no ANTHROPIC_API_KEY is configured (D-010), so that a reviewer who runs
+// when no ANTHROPIC_API_KEY is configured (D-010), so that someone who runs
 // `docker compose up` still sees a whole compose run: tool calls, copy that
 // streams in, a proposal that passes validation, and refinements.
 //

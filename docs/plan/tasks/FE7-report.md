@@ -1,6 +1,6 @@
 ## Task FE7: The campaign report: the run's proof
 
-**Goal:** the approved `app-report.html`, on the real stats. It is the page a reviewer reads to check S1, S2, A2 and F5 for one campaign. Every claim on it is a server number with its source named:
+**Goal:** the approved `app-report.html`, on the real stats. It is the page a reader reads to check S1, S2, A2 and F5 for one campaign. Every claim on it is a server number with its source named:
 - never above the cap
 - every message has one final state
 - no duplicates

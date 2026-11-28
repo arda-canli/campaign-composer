@@ -175,7 +175,7 @@ func TestEveryProposalPassesValidation(t *testing.T) {
 	}
 	for audience, aud := range audiences {
 		for _, name := range []string{"standard", "short", "friendly"} {
-			for _, brief := range []string{caseBrief, englishBrief, "Antalya customers get 15% off", "Ankara'da alışveriş yapmayan müşteriler"} {
+			for _, brief := range []string{exampleBrief, englishBrief, "Antalya customers get 15% off", "Ankara'da alışveriş yapmayan müşteriler"} {
 				var c *convo
 				var turn llm.Turn
 				if aud.split == "" {
@@ -208,9 +208,9 @@ func TestEveryProposalPassesValidation(t *testing.T) {
 
 // Row 8: the proposal of the example brief, exactly as acceptance asks.
 func TestCaseBriefProposalValidatesWithoutIssuesOrSurprises(t *testing.T) {
-	_, turn := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	_, turn := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	counter := fakeCounter{total: 1284, sms: 1100, email: 1200, names: 9}
-	got, issues, err := proposal.Validate(t.Context(), call(t, turn).Input, segment.DefaultCatalog(cities), counter, caseBrief)
+	got, issues, err := proposal.Validate(t.Context(), call(t, turn).Input, segment.DefaultCatalog(cities), counter, exampleBrief)
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("Validate: err %v, issues %+v", err, issues)
 	}

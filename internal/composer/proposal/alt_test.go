@@ -29,7 +29,7 @@ func withAlt(in obj) obj {
 }
 
 func TestValidateAltCopyIsCarriedThrough(t *testing.T) {
-	p, issues, err := validate(t, mixedCounter(), withAlt(validInput()), caseBrief)
+	p, issues, err := validate(t, mixedCounter(), withAlt(validInput()), exampleBrief)
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("err = %v, issues = %+v; want neither", err, issues)
 	}
@@ -49,7 +49,7 @@ func TestValidateAltCopyIsCarriedThrough(t *testing.T) {
 func TestValidateNoAltCopyWhenTheAudienceSpeaksOneLanguage(t *testing.T) {
 	c := newCounter()
 	c.count.Languages = []crmclient.LanguageCount{{Language: "tr", Total: 1284, SMS: 1100, Email: 1200}}
-	p, issues, err := validate(t, c, validInput(), caseBrief)
+	p, issues, err := validate(t, c, validInput(), exampleBrief)
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("err = %v, issues = %+v; want neither", err, issues)
 	}
@@ -60,14 +60,14 @@ func TestValidateNoAltCopyWhenTheAudienceSpeaksOneLanguage(t *testing.T) {
 
 func TestValidateUnknownLanguagesAreNotAnIssue(t *testing.T) {
 	// newCounter's Languages is nil: the CRM did not say.
-	_, issues, err := validate(t, newCounter(), validInput(), caseBrief)
+	_, issues, err := validate(t, newCounter(), validInput(), exampleBrief)
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("err = %v, issues = %+v; want neither", err, issues)
 	}
 }
 
 func TestValidateMissingLanguageCopy(t *testing.T) {
-	_, issues, err := validate(t, mixedCounter(), validInput(), caseBrief)
+	_, issues, err := validate(t, mixedCounter(), validInput(), exampleBrief)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestValidateMissingLanguageCopyCountsOnlySelectedChannels(t *testing.T) {
 	in := validInput()
 	in["channels"] = []any{"sms"}
 	in["email_subject"], in["email_body"] = "", ""
-	_, issues, err := validate(t, mixedCounter(), in, caseBrief)
+	_, issues, err := validate(t, mixedCounter(), in, exampleBrief)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestValidateLanguageWithNoConsentedReachIsNotMissing(t *testing.T) {
 		{Language: "en", Total: 40, SMS: 0, Email: 0},
 		{Language: "tr", Total: 1284, SMS: 1100, Email: 1200},
 	}
-	if _, issues, err := validate(t, c, validInput(), caseBrief); err != nil || len(issues) != 0 {
+	if _, issues, err := validate(t, c, validInput(), exampleBrief); err != nil || len(issues) != 0 {
 		t.Fatalf("err = %v, issues = %+v; want neither", err, issues)
 	}
 }
@@ -127,7 +127,7 @@ func TestValidateAltCopyChecks(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			in := withAlt(validInput())
 			tc.mut(in)
-			_, issues, err := validate(t, mixedCounter(), in, caseBrief)
+			_, issues, err := validate(t, mixedCounter(), in, exampleBrief)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +141,7 @@ func TestValidateAltCopyChecks(t *testing.T) {
 func TestValidateAltForALanguageNobodySpeaksWarns(t *testing.T) {
 	c := newCounter()
 	c.count.Languages = []crmclient.LanguageCount{{Language: "tr", Total: 1284, SMS: 1100, Email: 1200}}
-	p, issues, err := validate(t, c, withAlt(validInput()), caseBrief)
+	p, issues, err := validate(t, c, withAlt(validInput()), exampleBrief)
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("err = %v, issues = %+v; want neither", err, issues)
 	}
@@ -151,7 +151,7 @@ func TestValidateAltForALanguageNobodySpeaksWarns(t *testing.T) {
 }
 
 func TestValidateAltForAKnownLanguageDoesNotWarn(t *testing.T) {
-	p, _, _ := validate(t, mixedCounter(), withAlt(validInput()), caseBrief)
+	p, _, _ := validate(t, mixedCounter(), withAlt(validInput()), exampleBrief)
 	if got := codes(p.Warnings); contains(got, "alt_language_unused") {
 		t.Errorf("warnings = %v, want no alt_language_unused", got)
 	}
@@ -160,7 +160,7 @@ func TestValidateAltForAKnownLanguageDoesNotWarn(t *testing.T) {
 func TestValidateAltFieldsMustBeStrings(t *testing.T) {
 	in := withAlt(validInput())
 	in["alt_sms_body"] = 5
-	_, issues, err := validate(t, mixedCounter(), in, caseBrief)
+	_, issues, err := validate(t, mixedCounter(), in, exampleBrief)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestValidatePrimaryLanguageFollowsTheAudience(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, issues, err := validate(t, tc.count, tc.in, caseBrief)
+			_, issues, err := validate(t, tc.count, tc.in, exampleBrief)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -247,7 +247,7 @@ func TestValidatePrimaryLanguageFollowsTheAudience(t *testing.T) {
 }
 
 func TestValidatePrimaryLanguageMessageNamesTheSplit(t *testing.T) {
-	_, issues, err := validate(t, counterWith(enSpeakers, trSpeakers), asEnglish(validInput(), true), caseBrief)
+	_, issues, err := validate(t, counterWith(enSpeakers, trSpeakers), asEnglish(validInput(), true), exampleBrief)
 	if err != nil || len(issues) != 1 {
 		t.Fatalf("err = %v, issues = %+v", err, issues)
 	}

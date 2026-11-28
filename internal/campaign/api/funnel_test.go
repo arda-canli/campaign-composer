@@ -45,7 +45,7 @@ type funnelJSON struct {
 
 type counts struct{ total, sms, email, both int }
 
-// funnelRule is the spec's rule: İstanbul, cart add, no purchase.
+// funnelRule is the example rule: İstanbul, cart add, no purchase.
 func funnelRule() segment.Rule {
 	days := 30
 	return segment.Rule{Conditions: []segment.Condition{

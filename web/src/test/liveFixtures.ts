@@ -1,6 +1,6 @@
 // Builders for the live screen and the message inspector: a campaign that is being sent, its run
 // statistics, a message with its attempt record, and a backend that answers them. Like the other
-// fixtures, each takes what a test cares about and fills the rest with the spec's own example
+// fixtures, each takes what a test cares about and fills the rest with the example
 // (the cart reminder), so a test says what matters and nothing else.
 import type { AppInfo, AttemptRecord, Campaign, ChannelPacing, Counts, MessageDetail, MessageRow, ProviderStats, RunChannelStats, RunStats, Snapshot } from '@/api'
 import { campaignOf, CART_RULE, CID, SMS, SUBJECT, BODY } from './composeFixtures'

@@ -1,6 +1,6 @@
 // Builders for the compose screen's tests: the events of a run as the backend sends them, the
 // SSE bytes they travel as, and the saved campaign, funnel and sample the screen reads around it.
-// Each takes the fields a test cares about and fills the rest with the spec's own example
+// Each takes the fields a test cares about and fills the rest with the example
 // (the cart reminder for Istanbul), so a test says what matters and nothing else.
 import type {
   AudienceEvent,

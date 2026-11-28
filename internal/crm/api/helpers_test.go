@@ -21,9 +21,9 @@ import (
 
 func ptr[T any](v T) *T { return &v }
 
-// caseRule is the brief from the case: İstanbul, cart_add and no purchase in
+// exampleRule is the brief from the spec: İstanbul, cart_add and no purchase in
 // 30 days. Over crmtest.Standard it selects ayse, bora, ece and ilker.
-func caseRule() segment.Rule {
+func exampleRule() segment.Rule {
 	return segment.Rule{Conditions: []segment.Condition{
 		{Type: segment.TypeAttribute, Field: "city", Op: segment.OpIn, Values: []string{"İstanbul"}},
 		{Type: segment.TypeEvent, Event: "cart_add", Op: segment.OpOccurredWithinDays, Days: ptr(30)},

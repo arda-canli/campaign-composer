@@ -18,7 +18,7 @@ import (
 func TestComposeRecords_TheProposalAndTheRunsOfARealRun(t *testing.T) {
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe")}, bystanders()...)})
 	s.login()
-	c := s.createCampaign(caseBrief)
+	c := s.createCampaign(exampleBrief)
 
 	type proposal struct {
 		Name            string          `json:"name"`
@@ -35,7 +35,7 @@ func TestComposeRecords_TheProposalAndTheRunsOfARealRun(t *testing.T) {
 		t.Fatalf("a campaign that never composed has the proposal %+v, want null", before.Proposal)
 	}
 
-	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	frames := run.until(t, "the end of the compose run", func(f frame) bool { return f.event == "done" })
 	var streamed struct {
 		proposal
@@ -90,7 +90,7 @@ func TestComposeRecords_TheProposalAndTheRunsOfARealRun(t *testing.T) {
 		t.Errorf("runs = %+v, want the one brief run that proposed, by %q", runs.Runs, demoName)
 	}
 	_, raw := s.call(http.MethodGet, "/v1/campaigns/"+c.ID+"/runs", nil)
-	for _, private := range []string{caseBrief, want.SMSBody, want.EmailBody} {
+	for _, private := range []string{exampleBrief, want.SMSBody, want.EmailBody} {
 		if strings.Contains(string(raw), private) {
 			t.Errorf("the runs carry %q: %s", private, raw)
 		}

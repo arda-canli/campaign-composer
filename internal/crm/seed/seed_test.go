@@ -337,10 +337,10 @@ func TestOptionsValidate(t *testing.T) {
 }
 
 func TestCaseRule(t *testing.T) {
-	r := CaseRule()
+	r := ExampleRule()
 
 	if len(r.Conditions) != 3 || r.Conditions[0].Values[0] != "İstanbul" ||
 		r.Conditions[1].Event != "cart_add" || r.Conditions[2].Event != "purchase" {
-		t.Errorf("CaseRule = %+v", r)
+		t.Errorf("ExampleRule = %+v", r)
 	}
 }

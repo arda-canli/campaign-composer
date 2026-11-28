@@ -2,7 +2,7 @@
 
 Status: 2026-11-25, revised after the Fable advisor's review (pacer edges, mock lifecycle moved off River, crash semantics, async approval, task re-cut, load-test evidence). It builds on the approved architecture (D-005…D-013) and `docs/architecture/architecture.html`. Requirement IDs refer to `rules.md` §1.
 
-The readers care most about **how the send service works under load**. So the send path (queue → worker → provider services → callbacks) gets the deepest design, the most tests, and a load and stress campaign at the end (T12).
+What matters most is **how the send service works under load**. So the send path (queue → worker → provider services → callbacks) gets the deepest design, the most tests, and a load and stress campaign at the end (T12).
 
 ---
 
@@ -290,7 +290,7 @@ Each task gets a full spec when it is dispatched (rules §4).
 
 ## 6. Load and stress plan (T12)
 
-The evidence has to convince a skeptical reviewer, so every run publishes:
+The evidence has to convince a skeptical reader, so every run publishes:
 - the hardware
 - the Postgres settings
 - the seeds

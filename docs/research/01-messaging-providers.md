@@ -21,7 +21,7 @@ The rest of this document is the research as it was written.
 | **Email** | Our own `mock-provider` with a **Resend-compatible** API, plus **Mailpit** to view the rendered emails | **Resend** free tier. Backup: **Gmail SMTP** | **Amazon SES**, plus a second email provider for failover |
 
 Why:
-1. **The case needs a custom mock.** It requires a mock we write ourselves that "sometimes returns errors, latency and 429". No existing tool combines 429 + `Retry-After`, random faults and stateful delivery callbacks (§3).
+1. **The spec needs a custom mock.** It requires a mock we write ourselves that "sometimes returns errors, latency and 429". No existing tool combines 429 + `Retry-After`, random faults and stateful delivery callbacks (§3).
 2. **Copy real APIs.** Making the mock copy Twilio's and Resend's APIs gives it real, documented behaviour: 429 handling and signed delivery webhooks. The adapters we write for the demo are then real adapters. For email, the same adapter reaches real Resend in UAT by changing the base URL and key.
 3. **Turkey closes the cheap global SMS route.** International routes to +90 need an alphanumeric sender ID pre-registered with company documents. Twilio's Turkey guideline blocks unregistered sender IDs from **2026-11-18**. For an individual, the only free way to get *our own text* onto a +90 phone is your own SIM.
 4. **Resend fits UAT email best.** It has the best free tier for UAT and is the only free provider with a proper `Idempotency-Key`. It also works without a domain, though only to your own inbox.
@@ -88,7 +88,7 @@ One small Go service with two API surfaces, each copying the best-known API in i
 
 **Inspection:** list and reset the messages it accepted, through an API (for test assertions) and a tiny UI (for the demo).
 
-**Optional Mailpit:** the mock forwards accepted emails to Mailpit, so reviewers can open the real rendered, personalized emails at `localhost:8025`.
+**Optional Mailpit:** the mock forwards accepted emails to Mailpit, so anyone can open the real rendered, personalized emails at `localhost:8025`.
 - Raise `MP_MAX_MESSAGES` (default 500).
 - Set `MP_WEBHOOK_LIMIT=0` if we use its webhook.
 - **Never** configure its SMTP relay.
@@ -159,7 +159,7 @@ Notes on the Android gateway:
   - A Gmail spam-complaint rate under 0.10%, never 0.30% or higher.
   - Suppression lists, plus processing of bounces and complaints.
   - Dedicated IPs with warm-up at high volume.
-- **Not researched here:** running our own sending infrastructure (MTAs) at large-platform volume.
+- **Not researched here:** running our own sending infrastructure (MTAs) at very high volume.
 
 ### 5.2 SMS
 - **Turkey:** two BTK-licensed local aggregators, for failover.
@@ -203,7 +203,7 @@ Notes on the Android gateway:
   - Turkish operators also reserve 5 characters, so the effective single-SMS limit is **155 in GSM-7 and 65 in UCS-2** (Twilio's Turkey guideline).
 - **Consequences:**
   - The example rule is "≤ 160 characters". We enforce it *after* personalization.
-  - As a extra, the UI can show the encoding and segment count; a 160-character Turkish SMS is 3 UCS-2 segments.
+  - As an extra, the UI can show the encoding and segment count; a 160-character Turkish SMS is 3 UCS-2 segments.
   - There's no maintained Go library for this (`warthog618/sms` is archived), so we'd write a small counter with table tests.
 
 ### 6.2 İYS: commercial messages in Turkey

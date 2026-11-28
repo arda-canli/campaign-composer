@@ -46,7 +46,7 @@ func TestTheDemoWritesTheOtherLanguageWhenTheAudienceSpeaksIt(t *testing.T) {
 		counts               []crmclient.LanguageCount
 		langs                string
 	}{
-		{caseBrief, "tr", "en", trAndENCounts, trAndEN},
+		{exampleBrief, "tr", "en", trAndENCounts, trAndEN},
 		{englishBothChannels, "tr", "en", trAndENCounts, trAndEN},
 	}
 	for _, tc := range cases {
@@ -78,7 +78,7 @@ func TestTheDemoLeavesTheAlternateEmptyWithOneLanguageOrAnUnknownSplit(t *testin
 		"one language": countJSONWithLanguages(1284, 1100, 1200, onlyTR),
 		"unknown":      countJSON(1284, 1100, 1200),
 	} {
-		c := newConvo(t, newDemo(&sleeper{}), caseBrief)
+		c := newConvo(t, newDemo(&sleeper{}), exampleBrief)
 		first := wantCall(t, c.next(), "count_audience")
 		c.reply(result(first.ToolUseID, count, false))
 		sample := wantCall(t, c.next(), "sample_audience")
@@ -108,7 +108,7 @@ func TestTheDemoIgnoresALanguageWithNoReachOnTheChosenChannels(t *testing.T) {
 // widens the rule without a new count). When validation says a language is
 // uncovered, the next proposal covers it.
 func TestTheDemoAddsTheAlternateWhenValidationAsksForIt(t *testing.T) {
-	c, turn := proposeWithSplit(t, caseBrief, onlyTR)
+	c, turn := proposeWithSplit(t, exampleBrief, onlyTR)
 	issues := `{"issues":[{"field":"alt_language","code":"missing_language_copy","message":"m"}]}`
 	c.reply(result(call(t, turn).ToolUseID, issues, true))
 	turn = c.next()
@@ -133,9 +133,9 @@ func TestTheDemoCopyLanguagesFollowTheAudience(t *testing.T) {
 		name, brief, langs, main, alt string
 	}{
 		{"english brief, mixed audience", englishBothChannels, trAndEN, "tr", "en"},
-		{"turkish brief, mixed audience", caseBrief, trAndEN, "tr", "en"},
+		{"turkish brief, mixed audience", exampleBrief, trAndEN, "tr", "en"},
 		{"english brief, english speakers only", englishBothChannels, onlyEN, "en", ""},
-		{"turkish brief, english speakers only", caseBrief, onlyEN, "en", ""},
+		{"turkish brief, english speakers only", exampleBrief, onlyEN, "en", ""},
 		{"english brief, turkish speakers only", englishBothChannels, onlyTR, "tr", ""},
 	}
 	for _, tc := range cases {

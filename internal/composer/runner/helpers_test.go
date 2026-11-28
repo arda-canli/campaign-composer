@@ -37,11 +37,11 @@ import (
 )
 
 const (
-	caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+	exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
-	// caseRuleJSON is the example brief's rule, the way a strict tool schema
+	// briefRuleJSON is the example brief's rule, the way a strict tool schema
 	// makes Claude write it.
-	caseRuleJSON = `{"conditions":[` +
+	briefRuleJSON = `{"conditions":[` +
 		`{"type":"attribute","field":"city","op":"in","values":["İstanbul"]},` +
 		`{"type":"event","event":"cart_add","op":"occurred_within_days","days":30,"min_count":1},` +
 		`{"type":"event","event":"purchase","op":"not_occurred_within_days","days":30,"min_count":1}]}`
@@ -202,7 +202,7 @@ func (g *gate) waitEntered(t testing.TB, n int) {
 // --- scripted turns ---------------------------------------------------------
 
 func validProposal() proposal.Input {
-	rule, err := segment.DecodeRule([]byte(caseRuleJSON))
+	rule, err := segment.DecodeRule([]byte(briefRuleJSON))
 	if err != nil {
 		panic(err)
 	}
@@ -232,7 +232,7 @@ func proposeCall(id string, mods ...func(*proposal.Input)) llm.Call {
 }
 
 func countCall(id string) llm.Call {
-	return llm.Call{ID: id, Name: "count_audience", Input: `{"rule":` + caseRuleJSON + `}`}
+	return llm.Call{ID: id, Name: "count_audience", Input: `{"rule":` + briefRuleJSON + `}`}
 }
 
 func askCall(id, question string) llm.Call {
@@ -476,7 +476,7 @@ func (e *env) login() {
 // draft creates campaign n as a draft with the example brief.
 func (e *env) draft(n uint) domain.Campaign {
 	e.t.Helper()
-	c := domain.Campaign{ID: campaigntest.SeqID(n), Name: "Yeni kampanya", Brief: caseBrief}
+	c := domain.Campaign{ID: campaigntest.SeqID(n), Name: "Yeni kampanya", Brief: exampleBrief}
 	if err := e.Store.CreateCampaign(e.t.Context(), c); err != nil {
 		e.t.Fatalf("CreateCampaign: %v", err)
 	}

@@ -41,7 +41,7 @@ func TestCopyMismatchParityWithContentValidateAlt(t *testing.T) {
 					}
 				}
 			}
-			_, issues, err := validate(t, newCounter(), in, caseBrief)
+			_, issues, err := validate(t, newCounter(), in, exampleBrief)
 			if err != nil {
 				t.Fatal(err)
 			}

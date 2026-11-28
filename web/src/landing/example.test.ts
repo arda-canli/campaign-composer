@@ -102,7 +102,7 @@ describe('the copy is within its limits, counted after personalisation (C1)', ()
     }
   })
 
-  it('the brief is the case\'s sentence and the count under it is its length', () => {
+  it('the brief is the example sentence and the count under it is its length', () => {
     expect(Array.from(EXAMPLE.brief.text).length).toBe(EXAMPLE.brief.chars)
     expect(EXAMPLE.brief.chars).toBe(137)
   })

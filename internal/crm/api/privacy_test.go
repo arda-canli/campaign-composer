@@ -26,7 +26,7 @@ func personalData() []string {
 func TestMasking_SamplesAndLookupsNeverCarryRawContactData(t *testing.T) {
 	srv := standard(t)
 	var bodies []string
-	bodies = append(bodies, string(expect(t, post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: caseRule(), Limit: 10}), http.StatusOK).Body))
+	bodies = append(bodies, string(expect(t, post(t, srv, "/v1/audience/sample", contract.SampleRequest{Rule: exampleRule(), Limit: 10}), http.StatusOK).Body))
 	for _, c := range crmtest.Standard() {
 		// Looked up by the very address that must not come back.
 		for _, q := range []string{strings.ToLower(c.Key) + "@example.com", crmtest.Phone(c.Key)} {
@@ -50,7 +50,7 @@ func TestMasking_SamplesAndLookupsNeverCarryRawContactData(t *testing.T) {
 func TestMasking_ExportIsTheOnlyRouteThatReturnsAddresses(t *testing.T) {
 	srv := standard(t)
 
-	r := expect(t, post(t, srv, "/v1/audience/export", contract.ExportRequest{Rule: caseRule(), Channel: contract.ChannelSMS, Limit: 10}), http.StatusOK)
+	r := expect(t, post(t, srv, "/v1/audience/export", contract.ExportRequest{Rule: exampleRule(), Channel: contract.ChannelSMS, Limit: 10}), http.StatusOK)
 
 	if !strings.Contains(string(r.Body), crmtest.Phone("ayse")) {
 		t.Errorf("export lacks the unmasked phone number:\n%s", r.Body)
@@ -69,7 +69,7 @@ func TestLogs_NeverCarryContactDataOrSearchTerms(t *testing.T) {
 		send(t, srv, http.MethodGet, "/v1/customers?query="+q, "")
 		send(t, srv, http.MethodGet, "/v1/customers?query="+strings.ReplaceAll(crmtest.Phone(c.Key), "+", "%2B"), "")
 	}
-	post(t, srv, "/v1/audience/export", contract.ExportRequest{Rule: caseRule(), Channel: contract.ChannelEmail, Limit: 10})
+	post(t, srv, "/v1/audience/export", contract.ExportRequest{Rule: exampleRule(), Channel: contract.ChannelEmail, Limit: 10})
 	send(t, srv, http.MethodPost, "/v1/audience/count", `{"rule":{"conditions":[{"type":"attribute","field":"city","op":"in","values":["ayse@example.com"]}]}}`)
 	send(t, srv, http.MethodPost, "/v1/audience/count", `{"rule":`, withoutToken)
 
@@ -89,7 +89,7 @@ func TestLogs_NeverCarryContactDataOrSearchTerms(t *testing.T) {
 // apart: each limit the contract names is the store's own limit.
 func TestContractLimits_AreTheStoresLimits(t *testing.T) {
 	s := standardStore(t)
-	rule := caseRule()
+	rule := exampleRule()
 	now := crmtest.Now()
 
 	cases := []struct {

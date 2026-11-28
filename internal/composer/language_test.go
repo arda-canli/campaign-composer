@@ -42,7 +42,7 @@ func withEnglishAlt(in *proposal.Input) {
 func runMixed(t *testing.T, languages []crmclient.LanguageCount, steps ...llm.Step) (*env, composer.Result) {
 	t.Helper()
 	e := newEnv(t, llm.NewScript(steps...), mixedAudience(languages))
-	return e, e.run(briefInput(caseBrief))
+	return e, e.run(briefInput(exampleBrief))
 }
 
 func TestLanguages_TheCountResultShowsTheSplit(t *testing.T) {

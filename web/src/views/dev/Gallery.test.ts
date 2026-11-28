@@ -16,7 +16,7 @@ const env = useFrameClock()
 useDialogStub()
 const mountDs = useMounts()
 
-// The gallery is a route of the app, so it is tested the way a reviewer meets it: through the
+// The gallery is a route of the app, so it is tested the way a user meets it: through the
 // router, inside the shell, signed in.
 async function openGallery() {
   stubFetch((url) => (String(url) === '/v1/app' ? jsonResponse({ environment: 'demo', llm: { mode: 'demo', model: 'claude-opus-5-5' }, version: 'dev' }) : new Response(null, { status: 204 })))

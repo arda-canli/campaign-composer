@@ -30,8 +30,8 @@ import (
 )
 
 const (
-	// caseBrief is the brief of the case itself.
-	caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+	// exampleBrief is the brief of the example itself.
+	exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
 	// The limits of C1.
 	smsLimit     = 160
@@ -430,7 +430,7 @@ func probe(t *testing.T, u string) (int, error) {
 // --- the test ----------------------------------------------------------------------
 
 // TestSmoke_BriefToDelivered is the whole product through the front door: a
-// marketer signs in, writes the spec's brief, Claude (the demo LLM) proposes
+// marketer signs in, writes the example brief, Claude (the demo LLM) proposes
 // the audience and the copy over a stream, the marketer approves, the messages
 // are sent through the queue to the mock services, their delivery reports
 // complete the campaign, and the services themselves attest that nobody was
@@ -507,7 +507,7 @@ func TestSmoke_BriefToDelivered(t *testing.T) {
 
 	var id string
 	tl.step("POST /v1/campaigns creates a draft", func() {
-		status, _, body := c.call(http.MethodPost, "/v1/campaigns", map[string]string{"brief": caseBrief})
+		status, _, body := c.call(http.MethodPost, "/v1/campaigns", map[string]string{"brief": exampleBrief})
 		if status != http.StatusCreated {
 			t.Fatalf("create campaign = %d: %s", status, body)
 		}
@@ -520,7 +520,7 @@ func TestSmoke_BriefToDelivered(t *testing.T) {
 
 	var prop proposal
 	tl.step("compose: the brief becomes an audience and streamed copy", func() {
-		run := c.open(http.MethodPost, "/v1/campaigns/"+id+"/compose", map[string]string{"brief": caseBrief})
+		run := c.open(http.MethodPost, "/v1/campaigns/"+id+"/compose", map[string]string{"brief": exampleBrief})
 		var first time.Duration
 		frames := run.until(composeBudget, "the end of the compose run", func(f frame) bool {
 			if first == 0 {

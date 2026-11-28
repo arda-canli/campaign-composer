@@ -175,7 +175,7 @@ describe('Compose: the brief (FE4 row 2)', () => {
     expect(w.findAll('.cp-starter').map((s) => s.attributes('aria-pressed'))).toEqual(['false', 'false', 'false'])
   })
 
-  it('the case\'s own brief, tone included, is the first starter', async () => {
+  it('the example brief, tone included, is the first starter', async () => {
     const { w } = await open('/app/new')
     await w.findAll('.cp-starter')[0]!.trigger('click')
     expect((w.get('#brief').element as HTMLTextAreaElement).value).toBe(BRIEF)

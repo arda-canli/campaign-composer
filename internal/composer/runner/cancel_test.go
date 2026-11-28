@@ -47,7 +47,7 @@ func TestCancel_StopsALiveRunWhoseStreamEndsCanceledAndAFreshComposeStartsAtOnce
 	c := e.draft(1)
 	listener := campaigntest.Listen(t, e.Pool)
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 
 	r := e.cancel(c.ID.String())
@@ -90,7 +90,7 @@ func TestCancel_StopsALiveRunWhoseStreamEndsCanceledAndAFreshComposeStartsAtOnce
 	}
 
 	// The lease is free, so the marketer can ask again right away.
-	again := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	again := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	if got := eventData(t, again, "done")["end"]; got != "proposed" {
 		t.Errorf("the next compose: done = %v (%v), want proposed", got, keys(again))
 	}
@@ -121,7 +121,7 @@ func TestCancel_WithNoLiveRunIsAConflict(t *testing.T) {
 func TestCancel_AfterTheRunEndedIsAConflict(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	r := e.cancel(c.ID.String())
 
@@ -176,8 +176,8 @@ func TestCancel_StopsOnlyTheNamedCampaignsRun(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	one, two := e.draft(1), e.draft(2)
 	e.Gate.hold(2)
-	first := e.open(one.ID, `{"brief":`+jsonString(caseBrief)+`}`)
-	second := e.open(two.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	first := e.open(one.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
+	second := e.open(two.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 2)
 
 	if r := e.cancel(one.ID.String()); r.status != http.StatusAccepted {
@@ -204,10 +204,10 @@ func TestCancel_ARunThatLostItsLeaseDoesNotHideItsSuccessor(t *testing.T) {
 	e := newEnv(t, nil)
 	c := e.draft(1)
 	e.Gate.hold(2)
-	old := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	old := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 	e.Clock.Advance(leaseFor + time.Second) // nobody renewed run 1's lease
-	taker := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	taker := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 
 	// Both runs renew; run 2's succeeds and run 1's finds the lease gone, so

@@ -8,13 +8,13 @@ Each mock has two parts:
 
 ## The product
 
-**Composer** (the spec calls it "Composer"). Marketers at a large e-commerce brand send millions of SMS and emails a day. In Composer:
+**Composer**. Marketers at a large e-commerce brand send millions of SMS and emails a day. In Composer:
 1. The marketer writes one sentence describing what they want.
 2. Claude proposes the audience, the SMS and the email.
 3. The marketer reviews, edits and approves.
 4. Messages go out through a paced, reliable queue, and the marketer watches delivery live.
 
-Don't use the Composer name, logo or branding anywhere. The product is just "Composer".
+Don't use any real company's name, logo or branding anywhere. The product is just "Composer".
 
 ## Real content (use these exact strings)
 
@@ -54,7 +54,7 @@ Don't use the Composer name, logo or branding anywhere. The product is just "Com
   - `14:02:05 campaign approved by Elif K. · 2,070 messages queued`
 - Service health pills: `crm ● up` · `sms-service ● mock` · `email-service ● mock` · `queue ● 0 lag`
 
-**Proof points** for the landing page (reliability is what the reviewers care about):
+**Proof points** for the landing page (reliability is what matters most):
 - At most 100 messages a second per channel.
 - One message per person per channel, even across retries (idempotency key).
 - A 429 pauses the whole channel until Retry-After.

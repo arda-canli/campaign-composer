@@ -16,9 +16,9 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
-// caseRule is the brief from the case; over crmtest.Standard it selects ayse,
+// exampleRule is the brief from the spec; over crmtest.Standard it selects ayse,
 // bora, ece and ilker.
-func caseRule() segment.Rule {
+func exampleRule() segment.Rule {
 	return segment.Rule{Conditions: []segment.Condition{
 		{Type: segment.TypeAttribute, Field: "city", Op: segment.OpIn, Values: []string{"istanbul"}},
 		{Type: segment.TypeEvent, Event: "cart_add", Op: segment.OpOccurredWithinDays, Days: ptr(30)},
@@ -44,13 +44,13 @@ func TestAgainstTheRealCRM_Audience(t *testing.T) {
 			t.Errorf("schema = today %q, %d customers", got.Today, got.Customers)
 		}
 		// The app validates locally with the catalog it was given.
-		if _, errs := segment.Validate(caseRule(), got.Catalog); len(errs) != 0 {
+		if _, errs := segment.Validate(exampleRule(), got.Catalog); len(errs) != 0 {
 			t.Errorf("the served catalog rejects the example rule: %v", errs)
 		}
 	})
 
 	t.Run("count normalises, describes and sizes the audience", func(t *testing.T) {
-		got, err := c.Count(t.Context(), caseRule())
+		got, err := c.Count(t.Context(), exampleRule())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +77,7 @@ func TestAgainstTheRealCRM_Audience(t *testing.T) {
 	})
 
 	t.Run("sample and find are masked", func(t *testing.T) {
-		sample, err := c.Sample(t.Context(), caseRule(), 10, "seed")
+		sample, err := c.Sample(t.Context(), exampleRule(), 10, "seed")
 		if err != nil || len(sample) != 4 {
 			t.Fatalf("Sample = %d customers, %v; want 4", len(sample), err)
 		}
@@ -231,7 +231,7 @@ func TestAgainstTheRealCRM_ConnectionsAreReused(t *testing.T) {
 				}
 			},
 		})
-		if _, err := c.Count(ctx, caseRule()); err != nil {
+		if _, err := c.Count(ctx, exampleRule()); err != nil {
 			t.Fatal(err)
 		}
 	}

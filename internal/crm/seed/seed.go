@@ -121,10 +121,10 @@ func Generate(o Options) iter.Seq[Customer] {
 	}
 }
 
-// CaseRule is the brief from the case: customers in İstanbul who added
+// ExampleRule is the brief from the spec: customers in İstanbul who added
 // something to their cart in the last 30 days and did not buy in that time.
 // The seed is calibrated so that it matches about a quarter of the customers.
-func CaseRule() segment.Rule {
+func ExampleRule() segment.Rule {
 	thirty := 30
 	return segment.Rule{Conditions: []segment.Condition{
 		{Type: segment.TypeAttribute, Field: "city", Op: segment.OpIn, Values: []string{"İstanbul"}},

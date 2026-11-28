@@ -11,7 +11,7 @@ import (
 // includes names whose spelling involves the Turkish dotted and dotless i.
 var testCities = []string{"İstanbul", "Ankara", "İzmir", "Şanlıurfa", "Bartın"}
 
-// exampleRuleJSON is the spec's brief: users in Istanbul who added to the cart
+// exampleRuleJSON is the example brief: users in Istanbul who added to the cart
 // in the last 30 days but did not purchase in that time.
 const exampleRuleJSON = `{"conditions": [
   {"type": "attribute", "field": "city", "op": "in", "values": ["İstanbul"]},

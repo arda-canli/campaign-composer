@@ -141,9 +141,9 @@ func TestComposing_TheFlagAndTheRefusalFollowARunThroughTheWiredAPI(t *testing.T
 	gate := newGatedLLM(t, demo.New(demo.Options{}))
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe"), cartAbandoner("bora", "Bora")}, bystanders()...), llm: gate})
 	s.login()
-	c := s.createCampaign(caseBrief)
+	c := s.createCampaign(exampleBrief)
 
-	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	if first := run.next(t, "the run's first event"); first.event != "run" {
 		t.Fatalf("first event = %q, want run", first.event)
 	}
@@ -483,13 +483,13 @@ func TestShutdown_ARunInFlightFinishesThenTheRunnerTheHubAndThePoolAreReleasedIn
 	gate := newGatedLLM(t, demo.New(demo.Options{}))
 	s := newStack(t, stackOptions{customers: append([]crmtest.Customer{cartAbandoner("ayse", "Ayşe")}, bystanders()...), llm: gate})
 	s.login()
-	c := s.createCampaign(caseBrief)
+	c := s.createCampaign(exampleBrief)
 
 	watching := s.open(http.MethodGet, "/v1/campaigns/"+c.ID+"/live", nil)
 	if first := watching.next(t, "the first status"); first.event != "status" {
 		t.Fatalf("first live event = %q, want status", first.event)
 	}
-	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": caseBrief})
+	run := s.open(http.MethodPost, "/v1/campaigns/"+c.ID+"/compose", map[string]string{"brief": exampleBrief})
 	run.next(t, "the run's first event")
 	gate.waitEntered(t)
 

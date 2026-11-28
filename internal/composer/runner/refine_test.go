@@ -23,7 +23,7 @@ func TestCompose_RefineFillsTheOwedResultFromTheCurrentDraftAndSendsTheEdits(t *
 		llm.Reply(oddly(tools(proposeCall("toolu_2")))),
 	})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	// The marketer edits the SMS by hand between the runs: a PATCH.
 	first := e.campaign(c.ID)
@@ -82,7 +82,7 @@ func TestCompose_RefineFillsTheOwedResultFromTheCurrentDraftAndSendsTheEdits(t *
 func TestCompose_RefineWithoutEditsSendsNone(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1"))), llm.Reply(tools(proposeCall("toolu_2")))})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	e.open(c.ID, `{"message":"Daha kısa yap"}`).all(t)
 
@@ -101,7 +101,7 @@ func TestCompose_RefineWithoutEditsSendsNone(t *testing.T) {
 func TestCompose_ARefineOnALaterDayAddsTheDate(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1"))), llm.Reply(tools(proposeCall("toolu_2")))})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	e.Clock.Advance(24 * time.Hour)
 
 	e.open(c.ID, `{"message":"Yarın için güncelle"}`).all(t)
@@ -133,7 +133,7 @@ func TestCompose_QuestionThenAnswer(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(count), llm.Reply(tools(proposeCall("toolu_3")))})
 	c := e.draft(1)
 
-	frames := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	frames := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	wantKeys := []string{"run", "step", "step", "audience", "step", "step", "question", "done"}
 	if diff := cmp.Diff(wantKeys, withoutDrafts(keys(frames))); diff != "" {
@@ -196,7 +196,7 @@ func TestCompose_QuestionThenAnswer(t *testing.T) {
 func TestCompose_EditsToEveryFieldAreSent(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1"))), llm.Reply(tools(proposeCall("toolu_2")))})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	first := e.campaign(c.ID)
 	edited := domain.Draft{
 		Name: "Kasım sepeti", Rule: first.Rule, RuleDescription: first.RuleDescription, SMSBody: "Yeni SMS",
@@ -230,7 +230,7 @@ func TestCompose_AQuestionRunDoesNotRepeatEditsTheNextRunAlreadyHeard(t *testing
 		llm.Reply(tools(proposeCall("toolu_3"))),
 	})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	first := e.campaign(c.ID)
 	edited := domain.Draft{
 		Name: first.Name, Rule: first.Rule, RuleDescription: first.RuleDescription, SMSBody: "Elle yazılmış SMS",

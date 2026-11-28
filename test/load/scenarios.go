@@ -243,7 +243,7 @@ func (h *harness) composeBurst(ctx context.Context, n int) (*composeResult, erro
 	ids := make([]string, n)
 	for i := range n {
 		var c campaignView
-		if status, body, err := h.api.call(ctx, http.MethodPost, "/v1/campaigns", map[string]string{"brief": caseBrief}, &c); err != nil || status != http.StatusCreated {
+		if status, body, err := h.api.call(ctx, http.MethodPost, "/v1/campaigns", map[string]string{"brief": exampleBrief}, &c); err != nil || status != http.StatusCreated {
 			return nil, problem(err, "create a draft for a compose run: %d %s", status, body)
 		}
 		ids[i] = c.ID
@@ -296,11 +296,11 @@ func (h *harness) composeBurst(ctx context.Context, n int) (*composeResult, erro
 	return res, nil
 }
 
-const caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+const exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
 // composeOnce runs one compose request to its `done` or `error` event.
 func (h *harness) composeOnce(ctx context.Context, id string) (status, retryAfter int, err error) {
-	body, merr := json.Marshal(map[string]string{"brief": caseBrief})
+	body, merr := json.Marshal(map[string]string{"brief": exampleBrief})
 	if merr != nil {
 		return 0, 0, merr
 	}

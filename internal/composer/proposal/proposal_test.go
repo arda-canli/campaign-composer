@@ -18,7 +18,7 @@ import (
 	"github.com/arda-canli/campaign-composer/internal/segment"
 )
 
-const caseBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
+const exampleBrief = "Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun."
 
 var cities = []string{"İstanbul", "Ankara", "İzmir", "Şanlıurfa", "Bartın"}
 
@@ -135,7 +135,7 @@ func worstLen(tpl string, n int) int {
 func TestValidateCaseBriefProposal(t *testing.T) {
 	c := newCounter()
 	in := validInput()
-	p, issues, err := validate(t, c, in, caseBrief)
+	p, issues, err := validate(t, c, in, exampleBrief)
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("err = %v, issues = %+v; want neither", err, issues)
 	}
@@ -187,7 +187,7 @@ func TestValidateCaseBriefProposal(t *testing.T) {
 func TestValidateReturnsAZeroProposalWhenThereAreIssues(t *testing.T) {
 	in := validInput()
 	in["name"] = ""
-	p, issues, err := validate(t, newCounter(), in, caseBrief)
+	p, issues, err := validate(t, newCounter(), in, exampleBrief)
 	if err != nil || len(issues) == 0 {
 		t.Fatalf("err = %v, issues = %+v; want issues", err, issues)
 	}
@@ -658,7 +658,7 @@ func TestValidateInvalidJSONIsNotAnIssue(t *testing.T) {
 	} {
 		t.Run(in, func(t *testing.T) {
 			c := newCounter()
-			p, issues, err := validate(t, c, []byte(in), caseBrief)
+			p, issues, err := validate(t, c, []byte(in), exampleBrief)
 			var invalid *proposal.ErrInvalidJSON
 			if !errors.As(err, &invalid) {
 				t.Fatalf("err = %v (%T), want *ErrInvalidJSON", err, err)
@@ -752,7 +752,7 @@ func TestValidateWarnings(t *testing.T) {
 			{"inside another word", "Bankara", cartOnly, nil},
 			{"no city in the brief", "sepetini unutanlara hatırlat", cartOnly, nil},
 			{"empty brief", "", cartOnly, nil},
-			{"the rule has the city", caseBrief, validInput()["rule"], nil},
+			{"the rule has the city", exampleBrief, validInput()["rule"], nil},
 			{"the rule excludes the city", "İstanbul dışındakiler", ruleJSON(
 				obj{"type": "attribute", "field": "city", "op": "not_in", "values": []any{"İstanbul"}},
 			), nil},

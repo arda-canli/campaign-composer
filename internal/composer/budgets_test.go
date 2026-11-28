@@ -24,7 +24,7 @@ func TestRun_TurnBudget(t *testing.T) {
 		script := llm.NewScript(steps...)
 		e := newEnv(t, script)
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeTurnBudget || res.Turns != 8 {
 			t.Fatalf("End = %q, Failure = %+v, Turns = %d", res.End, res.Failure, res.Turns)
@@ -42,7 +42,7 @@ func TestRun_TurnBudget(t *testing.T) {
 		script := llm.NewScript(llm.Reply(cutOff), llm.Reply(tools(countCall("toolu_1"))), llm.Reply(tools(proposeCall("toolu_2"))))
 		e := newEnv(t, script, withBudgets(func(b *composer.Budgets) { b.MaxTurns = 2 }))
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeTurnBudget {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -79,7 +79,7 @@ func TestRun_TokenBudget(t *testing.T) {
 			script := llm.NewScript(steps...)
 			e := newEnv(t, script, withBudgets(func(b *composer.Budgets) { b.InputTokens, b.OutputTokens = 300, 40 }))
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if tt.failed != (res.End == composer.EndFailed) {
 				t.Fatalf("End = %q, Failure = %+v; failed should be %t", res.End, res.Failure, tt.failed)
@@ -112,7 +112,7 @@ func TestRun_WallClockAndCancel(t *testing.T) {
 	t.Run("the wall clock ends a hanging model call", func(t *testing.T) {
 		e := newEnv(t, llm.NewScript(llm.Hang()), withBudgets(func(b *composer.Budgets) { b.WallClock = 20 * time.Millisecond }))
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeTimeout {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -127,7 +127,7 @@ func TestRun_WallClockAndCancel(t *testing.T) {
 			return crmclient.Count{}, ctx.Err()
 		}
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeTimeout {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)
@@ -139,7 +139,7 @@ func TestRun_WallClockAndCancel(t *testing.T) {
 		defer cancel()
 		e := newEnv(t, llm.NewScript(llm.Hang()), func(o *composer.Options) { o.LLM = cancelOnCall{inner: o.LLM, cancel: cancel} })
 
-		res := e.runCtx(ctx, briefInput(caseBrief))
+		res := e.runCtx(ctx, briefInput(exampleBrief))
 
 		if res.End != composer.EndCanceled || res.Failure != nil {
 			t.Fatalf("End = %q, Failure = %+v; want canceled", res.End, res.Failure)
@@ -161,7 +161,7 @@ func TestRun_WallClockAndCancel(t *testing.T) {
 			return crmclient.Count{}, &crmclient.UnavailableError{Err: ctx.Err()}
 		}
 
-		res := e.runCtx(ctx, briefInput(caseBrief))
+		res := e.runCtx(ctx, briefInput(exampleBrief))
 
 		if res.End != composer.EndCanceled {
 			t.Fatalf("End = %q, Failure = %+v; want canceled, not a CRM failure", res.End, res.Failure)
@@ -174,7 +174,7 @@ func TestRun_WallClockAndCancel(t *testing.T) {
 		script := llm.NewScript(llm.Reply(tools(proposeCall("toolu_1"))))
 		e := newEnv(t, script)
 
-		res := e.runCtx(ctx, briefInput(caseBrief))
+		res := e.runCtx(ctx, briefInput(exampleBrief))
 
 		if res.End != composer.EndCanceled {
 			t.Fatalf("End = %q", res.End)
@@ -206,7 +206,7 @@ func TestRun_APIErrorKinds(t *testing.T) {
 			script := llm.NewScript(llm.Fail(err))
 			e := newEnv(t, script)
 
-			res := e.run(briefInput(caseBrief))
+			res := e.run(briefInput(exampleBrief))
 
 			if res.End != composer.EndFailed || failure(res).Code != tt.code {
 				t.Fatalf("End = %q, Failure = %+v; want code %q", res.End, res.Failure, tt.code)
@@ -237,7 +237,7 @@ func TestRun_APIErrorKinds(t *testing.T) {
 	t.Run("an error that is not classified is internal", func(t *testing.T) {
 		e := newEnv(t, llm.NewScript(llm.Fail(errors.New("decode stream: boom"))))
 
-		res := e.run(briefInput(caseBrief))
+		res := e.run(briefInput(exampleBrief))
 
 		if res.End != composer.EndFailed || failure(res).Code != composer.CodeInternal {
 			t.Fatalf("End = %q, Failure = %+v", res.End, res.Failure)

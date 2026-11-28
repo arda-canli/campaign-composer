@@ -19,7 +19,7 @@ func TestCompose_AFailedRunIsRecordedAndChangesNothingElse(t *testing.T) {
 	c := e.draft(1)
 	listener := campaigntest.Listen(t, e.Pool)
 
-	frames := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	frames := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	if diff := cmp.Diff([]string{"run", "error", "done"}, keys(frames)); diff != "" {
 		t.Errorf("events (-want +got):\n%s", diff)
@@ -61,7 +61,7 @@ func TestCompose_APanicInARunBecomesAFailedRun(t *testing.T) {
 	e := newEnv(t, nil, func(o *envOptions) { o.llm = func(llm.LLM) llm.LLM { return panicking{} } })
 	c := e.draft(1)
 
-	frames := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	frames := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	if diff := cmp.Diff([]string{"run", "error", "done"}, keys(frames)); diff != "" {
 		t.Errorf("events (-want +got):\n%s", diff)
@@ -99,7 +99,7 @@ func TestCompose_AnOutcomeThatCannotBePersistedIsReportedAsAFailure(t *testing.T
 	})
 	c := e.draft(1)
 
-	frames := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	frames := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	if diff := cmp.Diff([]string{"run", "step", "step", "error", "done"}, withoutDrafts(keys(frames))); diff != "" {
 		t.Errorf("events (-want +got):\n%s", diff)

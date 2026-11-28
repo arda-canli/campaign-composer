@@ -48,7 +48,7 @@ func TestLoad_FillsTheTablesAndMatchesTheCalibration(t *testing.T) {
 
 	// The example brief must have an audience worth composing for, and the
 	// consent split must leave both channels with a realistic share of it.
-	got, err := store.New(pool).Count(t.Context(), seed.CaseRule(), now)
+	got, err := store.New(pool).Count(t.Context(), seed.ExampleRule(), now)
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestLoad_FillsTheTablesAndMatchesTheCalibration(t *testing.T) {
 	if got.MaxFirstNameLen.SMS != 9 || got.MaxFirstNameLen.Email != 9 {
 		t.Errorf("longest first names = %+v, want 9 on both channels", got.MaxFirstNameLen)
 	}
-	t.Logf("case rule: %d customers, %d SMS, %d email", got.Total, got.SMS, got.Email)
+	t.Logf("example rule: %d customers, %d SMS, %d email", got.Total, got.SMS, got.Email)
 }
 
 func TestLoad_RefusesToOverwriteWithoutReset(t *testing.T) {

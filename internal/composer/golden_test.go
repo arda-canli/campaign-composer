@@ -195,7 +195,7 @@ func TestTools_ProposeSerialisesItsPropertiesInStreamingOrder(t *testing.T) {
 	// what a provider implementation sees: the order must survive that.
 	script := llm.NewScript(llm.Reply(tools(proposeCall("toolu_1"))))
 	e := newEnv(t, script)
-	e.run(briefInput(caseBrief))
+	e.run(briefInput(exampleBrief))
 
 	for name, tool := range map[string]llm.Tool{
 		"Engine.Tools()":   proposeTool(t, engine(t).Tools()),

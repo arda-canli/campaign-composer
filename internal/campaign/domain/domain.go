@@ -178,13 +178,13 @@ func (s MessageState) Rank() int {
 }
 
 // Namespace is the UUIDv5 namespace of every message ID. It is
-// uuid5(NAMESPACE_DNS, "campaign-composer.campaign-composer"), written out as a
+// uuid5(NAMESPACE_DNS, "campaign-composer"), written out as a
 // literal so nothing can change it by accident.
 //
 // Never change it: it keys every message, so a new value would give every
 // recipient a new ID, and a campaign retried across a deploy would send twice
 // (S2). It is read-only after init; a var only because uuid.UUID is an array.
-var Namespace = uuid.MustParse("77a14681-7f75-541f-9f7b-0c6366d523f3")
+var Namespace = uuid.MustParse("c0c8b181-9183-56d6-a80e-37cf587f386d")
 
 // MessageID is the identity of the message that sends campaign to customer on
 // ch: uuid5(Namespace, campaign|customer|channel). It is also the

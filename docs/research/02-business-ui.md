@@ -2,9 +2,9 @@
 
 Status: research + audit for task UX2, 2026-11-28. The mocks live in `docs/design/v2/` (hub: `index.html`).
 
-Why this exists: the product owner said the built app reads like an engineering console (endpoints, p95, retries by cause, pacer state). Its daily users are marketers and campaign managers. The developer evidence must stay, because reviewers grade reliability and how AI output is verified, but it should not be the first thing a marketer reads.
+Why this exists: the product owner said the built app reads like an engineering console (endpoints, p95, retries by cause, pacer state). Its daily users are marketers and campaign managers. The developer evidence must stay, because reliability and how AI output is verified are what matter most, but it should not be the first thing a marketer reads.
 
-Method: vendor help pages and NN/g articles, fetched on 2026-11-28. Each claim carries its URL. Claims I only saw in a search-result summary, without opening the page, are marked **UNVERIFIED**. No vendor branding, names or look is used in the mocks. the platform's own product pages were not used, on purpose, so nothing in the mocks borrows from any vendor.
+Method: vendor help pages and NN/g articles, fetched on 2026-11-28. Each claim carries its URL. Claims I only saw in a search-result summary, without opening the page, are marked **UNVERIFIED**. No vendor branding, names or look is used in the mocks.
 
 ---
 
@@ -53,7 +53,7 @@ Method: vendor help pages and NN/g articles, fetched on 2026-11-28. Each claim c
   Source: https://braze.com/docs/user_guide/administer/global/workspace_settings/logs_and_alerts/message_activity_log/
 - **Per-message drill-down.** Customer.io's Deliveries log lists recent deliveries, each with a detail page (and a Retry button). **UNVERIFIED** (search summary).
   Source: https://docs.customer.io/messaging/channels/message-activity/
-- *For us:* diagnostics belong to three places: per-message detail (exists), the System page (exists), and per-card evidence (new). Our case is graded on reliability, so the evidence must be one click from the claim it supports, not buried in settings.
+- *For us:* diagnostics belong to three places: per-message detail (exists), the System page (exists), and per-card evidence (new). Reliability is the key quality, so the evidence must be one click from the claim it supports, not buried in settings.
 
 ### 1.7 Progressive disclosure and error messages (NN/g)
 
@@ -66,14 +66,14 @@ Method: vendor help pages and NN/g articles, fetched on 2026-11-28. Each claim c
 
 | Option | For | Against |
 |---|---|---|
-| A. Separate developer app or route | Clean marketer UI | Evidence is far from the claim; two UIs to build and keep in step; reviewers must find it |
+| A. Separate developer app or route | Clean marketer UI | Evidence is far from the claim; two UIs to build and keep in step; readers must find it |
 | B. Role switch (marketer / developer) that changes every page | One app | Hidden state: two people see different numbers on the same URL; more than two levels |
 | **C. Business-first page + one evidence layer per card** | Two levels exactly (NN/g); evidence next to its claim; one global switch opens all of it | Every card needs both texts (more copy to write) |
 
 **Chosen: C.**
 - Every card answers in plain words.
 - Its evidence (endpoint, raw codes, rates, keys) sits under the card's own **"How we know"** disclosure.
-- One **Technical details** switch in the top bar opens every "How we know" on every page, and remembers the choice. It suits reviewers and developers, who want it on all the time.
+- One **Technical details** switch in the top bar opens every "How we know" on every page, and remembers the choice. It suits developers and anyone checking the system, who want it on all the time.
 - The System page stays as the operations home, but leads with a one-line verdict.
 - The visual language stays Daylight Press. The research gave no reason to change the look, only the *order* of information and the words. The press metaphor (receipt, stamp, circled zero) is kept where it carries meaning and moved into evidence where it doesn't.
 

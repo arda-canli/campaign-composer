@@ -141,7 +141,7 @@ func TestCompose_TheCustomerCountIsCachedForFiveMinutes(t *testing.T) {
 		}
 	})
 	context := func(i int) string { return e.Script.Requests()[i].Messages[1].Blocks[0].Text }
-	brief := `{"brief":` + jsonString(caseBrief) + `}`
+	brief := `{"brief":` + jsonString(exampleBrief) + `}`
 
 	e.open(e.draft(1).ID, brief).all(t)
 	size.Store(7000)
@@ -181,7 +181,7 @@ func TestCompose_TheCustomerCountIsCachedForFiveMinutes(t *testing.T) {
 func TestCompose_LogsOneLinePerRunWithoutPrivateText(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	e.settled()
 
 	var lines []string
@@ -230,7 +230,7 @@ func TestCompose_TheRunsContextOutlastsTheWallClockByAMargin(t *testing.T) {
 	})
 	c := e.draft(1)
 
-	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 
 	d := time.Until(<-probe.deadline)
 	if d <= time.Hour+5*time.Second || d > time.Hour+10*time.Second {

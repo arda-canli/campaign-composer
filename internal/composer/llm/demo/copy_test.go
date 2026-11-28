@@ -17,7 +17,7 @@ var (
 )
 
 // Row 7: every variant of every language and theme, with and without an
-// offer, passes the content rules for the longest first name the case allows.
+// offer, passes the content rules for the longest first name the spec allows.
 func TestEveryTemplateFitsTheLimitsForA20CharacterName(t *testing.T) {
 	name := strings.Repeat("ş", 20) // the widest: a Turkish letter in every position
 	vars := content.DefaultVars()

@@ -7,7 +7,7 @@ import (
 
 // The copy templates. They are the only thing the demo "writes", so they are
 // fixed text, reviewed like code, and every one is tested against the content
-// rules for the longest first name the case allows (20 characters) and the
+// rules for the longest first name the spec allows (20 characters) and the
 // widest discount ("%100").
 //
 // Rules for writing them:

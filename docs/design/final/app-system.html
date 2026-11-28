@@ -307,7 +307,7 @@
                 <tbody>
                   <tr data-env="demo" aria-current="true"><th scope="row">DEMO<br><span class="dp-muted" style="font-weight:400">docker compose up</span></th><td><span class="dp-health dp-health--mock">mock <b>Twilio</b></span></td><td><span class="dp-health dp-health--mock">mock <b>Resend</b></span></td><td>Nobody. Only Claude is called, or nothing at all with the mock LLM.</td></tr>
                   <tr data-env="uat"><th scope="row">UAT</th><td><span class="dp-health dp-health--mock">mock <b>Twilio</b></span></td><td><span class="dp-health dp-health--prod">prod <b>Resend</b></span></td><td>Only allowlisted inboxes. Without a domain, Resend delivers to the account owner alone.</td></tr>
-                  <tr data-env="prod"><th scope="row">prod<br><span class="dp-muted" style="font-weight:400">later</span></th><td><span class="dp-health dp-health--prod">prod <b>Twilio</b></span></td><td><span class="dp-health dp-health--prod">prod <b>Resend</b></span></td><td>Consenting customers. Needs a sending domain and a registered SMS sender ID; not built for the project.</td></tr>
+                  <tr data-env="prod"><th scope="row">prod<br><span class="dp-muted" style="font-weight:400">later</span></th><td><span class="dp-health dp-health--prod">prod <b>Twilio</b></span></td><td><span class="dp-health dp-health--prod">prod <b>Resend</b></span></td><td>Consenting customers. Needs a sending domain and a registered SMS sender ID; not built yet.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -538,7 +538,7 @@ composer_callbacks_total{result=<span class="s">"rejected"</span>} <span class="
   var ENVTXT = {
     demo: ['Everything mocked. Nothing reaches a person.', 'Both services run in mock mode. They log each send, answer the way Twilio and Resend would (latency, 5xx, 429 with Retry-After) and report delivery back with signed callbacks. Seed contacts use <code>example.com</code> and fake numbers. Only the calls to Claude leave the machine.'],
     uat: ['Real email, to one allowlisted inbox.', 'email-service switches to prod and sends through Resend. With no domain, Resend only delivers to the account owner, and the service itself refuses any recipient that isn\'t on its allowlist. SMS stays mock. The app does not change: same contract, same retries, same keys.'],
-    prod: ['Both providers real. Later, not built for the project.', 'sms-service calls Twilio and email-service calls Resend with a verified domain. Turkish numbers need a registered sender ID first. Every guard stays the same: consent at send, 100/s per channel, one key per message.']
+    prod: ['Both providers real. Later, not built yet.', 'sms-service calls Twilio and email-service calls Resend with a verified domain. Turkish numbers need a registered sender ID first. Every guard stays the same: consent at send, 100/s per channel, one key per message.']
   };
   function modePill(id, mode, label) {
     var p = $(id);

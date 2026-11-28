@@ -264,7 +264,7 @@ There are three implementations:
     - the `system` and `tools` are byte-identical across turns and refines
     - `messages` are append-only
     - stored assistant turns are replayed byte-for-byte
-- **`demo` mock** (no key): kept minimal. It matches the catalog's cities, "son N gün" / "last N days", and cart and purchase keywords; otherwise it uses the example example. It plays count → sample → propose with Turkish or English template copy, chunked so the UI streams. The UI shows the "Mock LLM" banner.
+- **`demo` mock** (no key): kept minimal. It matches the catalog's cities, "son N gün" / "last N days", and cart and purchase keywords; otherwise it uses the example. It plays count → sample → propose with Turkish or English template copy, chunked so the UI streams. The UI shows the "Mock LLM" banner.
 
 **Clock and timers are injected.** SSE tests run on `httptest.Server`, so flushing and deadlines are real.
 

@@ -31,7 +31,7 @@ func TestSummaryStatesTheAssumptions(t *testing.T) {
 		{"a behaviour the brief did not give", "Send our customers a 20% offer", []string{"named no behaviour", "20%"}},
 		{"a window past the bound", "400 gün içinde sepete ürün ekleyen Ankara müşterileri", []string{"365"}},
 		{"no discount", "Ankara cart reminder", []string{"no discount"}},
-		{"a discount without a code", caseBrief, []string{"%30", "kod", "Demo modu"}},
+		{"a discount without a code", exampleBrief, []string{"%30", "kod", "Demo modu"}},
 		{"the channel restriction", englishBrief, []string{"SMS only", "consent"}},
 		{"email only", "Sepetini unutan Ankara müşterilerine sadece e-posta gönder", []string{"yalnızca e-posta"}},
 	} {
@@ -82,7 +82,7 @@ func TestSummaryStaysWithinItsLimitAndKeepsTheDemoMarker(t *testing.T) {
 // A request the demo cannot apply is quoted briefly, with its whitespace
 // squeezed, never in full.
 func TestLongRequestsAreQuotedBriefly(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	request := "kelime\n" + strings.Repeat("yazı  ", 60)
 	c.say(request, result(call(t, first).ToolUseID, "saved", false))
 	got := proposalOf(t, wantCall(t, c.next(), "propose_campaign").Input).AudienceSummary
@@ -138,7 +138,7 @@ func TestUnreadableOrFailedCountsStillLeadToAProposal(t *testing.T) {
 		{"a tool error", `{"issues":[{"field":"rule.conditions[0]","code":"unknown_value","message":"x"}]}`, true, "propose_campaign"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := newConvo(t, newDemo(&sleeper{}), caseBrief)
+			c := newConvo(t, newDemo(&sleeper{}), exampleBrief)
 			count := wantCall(t, c.next(), "count_audience")
 			c.reply(result(count.ToolUseID, tc.content, tc.isError))
 			wantCall(t, c.next(), tc.want)
@@ -161,7 +161,7 @@ func TestUnparsableErrorsAreComparedAsText(t *testing.T) {
 
 // A new message after a failed run starts afresh: the demo is no longer stuck.
 func TestARefineAfterGivingUpProposesAgain(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	c.reply(result(call(t, first).ToolUseID, issueJSON, true))
 	second := wantCall(t, c.next(), "propose_campaign")
 	c.reply(result(second.ToolUseID, issueJSON, true))
@@ -181,7 +181,7 @@ func TestARefineAfterGivingUpProposesAgain(t *testing.T) {
 // The wire bytes keep the marketer's own characters: nothing in the input is
 // HTML, so nothing is escaped to \u0026.
 func TestInputIsNotHTMLEscaped(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	c.say("Ben & sen <3", result(call(t, first).ToolUseID, "saved", false))
 	input := wantCall(t, c.next(), "propose_campaign").Input
 	if !strings.Contains(string(input), "Ben & sen <3") {
@@ -191,7 +191,7 @@ func TestInputIsNotHTMLEscaped(t *testing.T) {
 
 // An answer to a question is a marketer message like any other.
 func TestAnAnswerIsHandledLikeAMessage(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	firstIn := proposalOf(t, call(t, first).Input)
 	c.reply(result(call(t, first).ToolUseID, "saved", false), text("The marketer answers your question:\nsamimi olsun"))
 	in := proposalOf(t, wantCall(t, c.next(), "propose_campaign").Input)
@@ -204,7 +204,7 @@ func TestAnAnswerIsHandledLikeAMessage(t *testing.T) {
 // decoded blocks works too.
 func TestAssistantTurnsGivenAsBlocksAreUnderstood(t *testing.T) {
 	d := newDemo(&sleeper{})
-	c := newConvo(t, d, caseBrief)
+	c := newConvo(t, d, exampleBrief)
 	msgs := slices.Concat(c.msgs, []llm.Message{
 		{Role: llm.RoleAssistant, Blocks: []llm.Block{{Type: llm.BlockToolUse, ToolUseID: "toolu_x", ToolName: "count_audience", Input: []byte(`{}`)}}},
 		{Role: llm.RoleUser, Blocks: []llm.Block{result("toolu_x", countJSON(1284, 1100, 1200), false)}},
@@ -219,7 +219,7 @@ func TestAssistantTurnsGivenAsBlocksAreUnderstood(t *testing.T) {
 // One demo instance serves many runs at once: it keeps no state.
 func TestConcurrentTurnsOnOneInstance(t *testing.T) {
 	shared := demo.New(demo.Options{Sleep: func(context.Context, time.Duration) error { return nil }})
-	briefs := []string{caseBrief, englishBrief}
+	briefs := []string{exampleBrief, englishBrief}
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Add(1)
@@ -241,7 +241,7 @@ func TestConcurrentTurnsOnOneInstance(t *testing.T) {
 // cancelled stream.
 func TestDefaultSleeperReturnsWhenTheContextEnds(t *testing.T) {
 	d := demo.New(demo.Options{ChunkDelay: time.Hour})
-	c := newConvo(t, d, caseBrief)
+	c := newConvo(t, d, exampleBrief)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	n := 0

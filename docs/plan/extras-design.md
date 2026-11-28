@@ -1,4 +1,4 @@
-# Extra design draft: B1 scheduled sending, B3 copy per recipient language
+# Extras design draft: B1 scheduled sending, B3 copy per recipient language
 
 Status: draft for advisor review, then the user (Gate B). The user already chose the direction (2026-11-28):
 - B1: "Schedule at approve": sign-off offers Send now / Schedule with send_at 1 min to 30 days ahead; a `scheduled` state, cancellable; the audience and consent are evaluated at send time.

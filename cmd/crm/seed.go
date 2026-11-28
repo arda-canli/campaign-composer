@@ -22,7 +22,7 @@ import (
 const maxSeedCustomers = 10_000_000
 
 // seedCmd implements "crm seed": it migrates the database, fills it with
-// generated customers and prints what it loaded plus the size of the case
+// generated customers and prints what it loaded plus the size of the example
 // brief's audience, which is the quick check that the seed is calibrated.
 // With --if-empty a database that already has customers is left alone and the
 // command succeeds, which is what lets compose run it on every start.
@@ -102,13 +102,13 @@ func seedCmd(ctx context.Context, args []string, getenv func(string) string, std
 
 	// The same truncated day the events were generated against.
 	day := now.UTC().Truncate(24 * time.Hour)
-	audience, err := store.New(rt.Pool).Count(ctx, seed.CaseRule(), day)
+	audience, err := store.New(rt.Pool).Count(ctx, seed.ExampleRule(), day)
 	if err != nil {
 		return fmt.Errorf("seed: count the example rule: %w", err)
 	}
 	_, _ = fmt.Fprintf(stdout, "seeded %d customers, %d events, %d consents (seed %d, as of %s)\n",
 		stats.Customers, stats.Events, stats.Consents, opts.Seed, day.Format(time.DateOnly))
-	_, _ = fmt.Fprintf(stdout, "case rule (İstanbul, cart_add in 30 days, no purchase in 30 days): %d customers, %d SMS, %d email\n",
+	_, _ = fmt.Fprintf(stdout, "example rule (İstanbul, cart_add in 30 days, no purchase in 30 days): %d customers, %d SMS, %d email\n",
 		audience.Total, audience.SMS, audience.Email)
 	return nil
 }

@@ -26,7 +26,7 @@ func TestCompose_BriefRunStreamsPersistsAndFreesTheLease(t *testing.T) {
 	e.Clock.Set(start)
 
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 	e.Clock.Advance(8 * time.Second) // the run takes a while
 	e.Gate.open()
@@ -113,7 +113,7 @@ func TestCompose_BriefRunStreamsPersistsAndFreesTheLease(t *testing.T) {
 	if !bytes.Equal(conv.Messages[2].Raw, count.Raw) || !bytes.Equal(conv.Messages[4].Raw, propose.Raw) {
 		t.Errorf("the stored assistant turns are not byte-identical to the model's:\n%s\n%s", conv.Messages[2].Raw, conv.Messages[4].Raw)
 	}
-	if conv.Messages[0].Blocks[0].Text != "The marketer's brief:\n"+caseBrief {
+	if conv.Messages[0].Blocks[0].Text != "The marketer's brief:\n"+exampleBrief {
 		t.Errorf("the brief message = %q", conv.Messages[0].Blocks[0].Text)
 	}
 	if conv.LastDay.Format(time.DateOnly) != "2026-11-27" {

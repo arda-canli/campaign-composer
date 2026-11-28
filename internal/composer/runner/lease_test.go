@@ -21,10 +21,10 @@ func TestCompose_ASecondRunAndAManualEditAreRefusedWhileARunHoldsTheLease(t *tes
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
 	e.Gate.hold(1)
-	running := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	running := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 
-	r := e.post(c.ID.String(), `{"brief":`+jsonString(caseBrief)+`}`)
+	r := e.post(c.ID.String(), `{"brief":`+jsonString(exampleBrief)+`}`)
 
 	if r.status != http.StatusConflict || r.problem(t) != "composing" {
 		t.Errorf("a second compose while one runs: %d %s, want 409 composing", r.status, r.body)
@@ -49,12 +49,12 @@ func TestCompose_ARunWhoseLeaseWasTakenOverWritesNothingAndStops(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
 	e.Gate.hold(1)
-	old := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`) // run 1 hangs at the model
+	old := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`) // run 1 hangs at the model
 	e.Gate.waitEntered(t, 1)
 
 	// Its lease lapses (nobody renewed it) and another run takes the campaign.
 	e.Clock.Advance(leaseFor + time.Second)
-	taker := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	taker := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`).all(t)
 	if got := eventData(t, taker, "done")["end"]; got != "proposed" {
 		t.Fatalf("the second run: done = %v (%v)", got, keys(taker))
 	}
@@ -93,7 +93,7 @@ func TestCompose_ARunWhoseLeaseWasTakenOverWritesNothingAndStops(t *testing.T) {
 
 func TestCompose_RefusesAThirtyFirstRunAndACampaignThatIsNotADraft(t *testing.T) {
 	e := newEnv(t, nil)
-	body := `{"brief":` + jsonString(caseBrief) + `}`
+	body := `{"brief":` + jsonString(exampleBrief) + `}`
 
 	t.Run("run limit", func(t *testing.T) {
 		c := e.draft(1)
@@ -142,7 +142,7 @@ func TestCompose_ARunningRunRenewsItsLease(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
 	e.Gate.hold(1)
-	running := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	running := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 	if got := e.lease(c.ID); got.Until == nil || !got.Until.Equal(e.Clock.Now().Add(leaseFor)) {
 		t.Fatalf("lease = %+v, want it to last %v from now", got, leaseFor)
@@ -177,7 +177,7 @@ func TestCompose_AnIdleStreamGetsKeepAliveComments(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	if first := s.next(t); first.event != "run" {
 		t.Fatalf("first frame = %+v, want the run event", first)
 	}
@@ -201,7 +201,7 @@ func TestCompose_StreamsPastTheServersWriteTimeout(t *testing.T) {
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))}, func(o *envOptions) { o.serverTimeout = writeTimeout })
 	c := e.draft(1)
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	if first := s.next(t); first.event != "run" {
 		t.Fatalf("first frame = %+v", first)
 	}
@@ -237,7 +237,7 @@ func TestCompose_AProposalIsNotSavedOverACampaignThatLeftDraftMidRun(t *testing.
 	e := newEnv(t, []llm.Step{llm.Reply(tools(proposeCall("toolu_1")))})
 	c := e.draft(1)
 	e.Gate.hold(1)
-	s := e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.open(c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	e.Gate.waitEntered(t, 1)
 	err := e.Store.InTx(t.Context(), func(tx pgx.Tx) error {
 		return e.Store.TransitionCampaign(t.Context(), tx, c.ID, domain.StatusDraft, domain.StatusApproving, domain.CampaignPatch{})

@@ -20,7 +20,7 @@ import (
 // The rule the example brief must produce. The event conditions carry
 // min_count 1 because the strict tool schema requires every property, which
 // is what Claude's own calls look like.
-func caseRule() segment.Rule {
+func exampleRule() segment.Rule {
 	return segment.Rule{Conditions: []segment.Condition{
 		{Type: segment.TypeAttribute, Field: "city", Op: segment.OpIn, Values: []string{"İstanbul"}},
 		{Type: segment.TypeEvent, Event: "cart_add", Op: segment.OpOccurredWithinDays, Days: ptr(30), MinCount: ptr(1)},
@@ -30,16 +30,16 @@ func caseRule() segment.Rule {
 
 // Row 1: the example brief, with simulated tool results fed back.
 func TestCaseBriefPlaysCountSampleProposeInTurkish(t *testing.T) {
-	c := newConvo(t, newDemo(&sleeper{}), caseBrief)
+	c := newConvo(t, newDemo(&sleeper{}), exampleBrief)
 
 	count := wantCall(t, c.next(), "count_audience")
-	if diff := cmp.Diff(caseRule(), ruleOf(t, count.Input)); diff != "" {
+	if diff := cmp.Diff(exampleRule(), ruleOf(t, count.Input)); diff != "" {
 		t.Errorf("count_audience rule mismatch (-want +got):\n%s", diff)
 	}
 	c.reply(result(count.ToolUseID, countJSON(1284, 1100, 1200), false))
 
 	sample := wantCall(t, c.next(), "sample_audience")
-	if diff := cmp.Diff(caseRule(), ruleOf(t, sample.Input)); diff != "" {
+	if diff := cmp.Diff(exampleRule(), ruleOf(t, sample.Input)); diff != "" {
 		t.Errorf("sample_audience rule mismatch (-want +got):\n%s", diff)
 	}
 	var sampleIn struct {
@@ -57,7 +57,7 @@ func TestCaseBriefPlaysCountSampleProposeInTurkish(t *testing.T) {
 	propose := wantCall(t, turn, "propose_campaign")
 	in := proposalOf(t, propose.Input)
 
-	if diff := cmp.Diff(caseRule(), in.Rule); diff != "" {
+	if diff := cmp.Diff(exampleRule(), in.Rule); diff != "" {
 		t.Errorf("proposed rule mismatch (-want +got):\n%s", diff)
 	}
 	if in.Language != "tr" {
@@ -135,7 +135,7 @@ func TestEnglishBriefGivesTheEnglishSMSOnlyRule(t *testing.T) {
 
 // Row 3: the repair path.
 func TestRepairProposesTheShorterVariantThenGivesUp(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	firstIn := proposalOf(t, call(t, first).Input)
 
 	c.reply(result(call(t, first).ToolUseID, issueJSON, true))
@@ -172,7 +172,7 @@ func TestRepairProposesTheShorterVariantThenGivesUp(t *testing.T) {
 }
 
 func TestRepairWithDifferentIssuesKeepsRepairing(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	c.reply(result(call(t, first).ToolUseID, issueJSON, true))
 	second := wantCall(t, c.next(), "propose_campaign")
 
@@ -184,13 +184,13 @@ func TestRepairWithDifferentIssuesKeepsRepairing(t *testing.T) {
 // An empty audience: the demo proposes anyway, then widens the rule by the
 // narrowest condition once the engine's validation says so.
 func TestEmptyAudienceDropsTheNarrowestConditionAndProposesAgain(t *testing.T) {
-	c := newConvo(t, newDemo(&sleeper{}), caseBrief)
+	c := newConvo(t, newDemo(&sleeper{}), exampleBrief)
 	count := wantCall(t, c.next(), "count_audience")
 	c.reply(result(count.ToolUseID, countJSON(0, 0, 0), false))
 
 	// No sample of nobody: straight to the proposal, with the full rule.
 	first := wantCall(t, c.next(), "propose_campaign")
-	if diff := cmp.Diff(caseRule(), proposalOf(t, first.Input).Rule); diff != "" {
+	if diff := cmp.Diff(exampleRule(), proposalOf(t, first.Input).Rule); diff != "" {
 		t.Errorf("first proposal rule mismatch (-want +got):\n%s", diff)
 	}
 
@@ -198,7 +198,7 @@ func TestEmptyAudienceDropsTheNarrowestConditionAndProposesAgain(t *testing.T) {
 	c.reply(result(first.ToolUseID, empty, true))
 	second := wantCall(t, c.next(), "propose_campaign")
 	in := proposalOf(t, second.Input)
-	if diff := cmp.Diff(caseRule().Conditions[1:], in.Rule.Conditions); diff != "" {
+	if diff := cmp.Diff(exampleRule().Conditions[1:], in.Rule.Conditions); diff != "" {
 		t.Errorf("the city condition should be dropped (-want +got):\n%s", diff)
 	}
 	if !strings.Contains(in.AudienceSummary, "İstanbul") {
@@ -230,12 +230,12 @@ func TestNoReachOnTheSelectedChannelCountsAsEmpty(t *testing.T) {
 // Row 4: refine messages.
 func TestRefineSwitchesTheCopyVariant(t *testing.T) {
 	d := newDemo(&sleeper{})
-	c, first := proposeAfterBrief(t, d, caseBrief)
+	c, first := proposeAfterBrief(t, d, exampleBrief)
 	firstIn := proposalOf(t, call(t, first).Input)
 	owed := func(id string) llm.Block { return result(id, "saved as draft v1, 1,284 people", false) }
 
 	// The shorter variant a repair picks and the one "kısa" picks are the same.
-	rc, rfirst := proposeAfterBrief(t, d, caseBrief)
+	rc, rfirst := proposeAfterBrief(t, d, exampleBrief)
 	rc.reply(result(call(t, rfirst).ToolUseID, issueJSON, true))
 	repaired := proposalOf(t, wantCall(t, rc.next(), "propose_campaign").Input)
 
@@ -273,7 +273,7 @@ func TestRefineSwitchesTheCopyVariant(t *testing.T) {
 }
 
 func TestRefineWithSomethingElseKeepsTheCopyAndSaysSo(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	firstIn := proposalOf(t, call(t, first).Input)
 
 	c.say("Bir de hafta sonuna kadar geçerli olduğunu yaz", result(call(t, first).ToolUseID, "saved as draft v1, 1,284 people", false))
@@ -304,7 +304,7 @@ func TestRefineAfterAnEnglishBriefAnswersInEnglish(t *testing.T) {
 
 // The demo never asks: it must always reach a proposal.
 func TestNeverCallsAskMarketer(t *testing.T) {
-	for _, brief := range []string{"", "?", "hello", "Bir şey", "💥", caseBrief, englishBrief} {
+	for _, brief := range []string{"", "?", "hello", "Bir şey", "💥", exampleBrief, englishBrief} {
 		c := newConvo(t, newDemo(&sleeper{}), brief)
 		proposed := false
 		for range 6 {
@@ -336,7 +336,7 @@ func TestAConversationWithoutMarketerTextIsAnInvalidRequest(t *testing.T) {
 func TestTheSameRequestGivesTheSameTurnAndDeltas(t *testing.T) {
 	requests := func() []*convo {
 		var out []*convo
-		for _, brief := range []string{caseBrief, englishBrief} {
+		for _, brief := range []string{exampleBrief, englishBrief} {
 			c := newConvo(t, newDemo(&sleeper{}), brief)
 			out = append(out, c)
 		}
@@ -382,7 +382,7 @@ func TestTheSameRequestGivesTheSameTurnAndDeltas(t *testing.T) {
 func TestSeedChangesToolUseIDsOnly(t *testing.T) {
 	a := demo.New(demo.Options{Sleep: (&sleeper{}).Sleep, Seed: 1})
 	b := demo.New(demo.Options{Sleep: (&sleeper{}).Sleep, Seed: 2})
-	ta, tb := newConvo(t, a, caseBrief).next(), newConvo(t, b, caseBrief).next()
+	ta, tb := newConvo(t, a, exampleBrief).next(), newConvo(t, b, exampleBrief).next()
 	ia, ib := call(t, ta), call(t, tb)
 	if ia.ToolUseID == ib.ToolUseID {
 		t.Errorf("different seeds gave the same tool_use ID %q", ia.ToolUseID)
@@ -395,7 +395,7 @@ func TestSeedChangesToolUseIDsOnly(t *testing.T) {
 // Row 6: streaming.
 func TestToolInputStreamsInChunksThatConcatenateToTheInput(t *testing.T) {
 	s := &sleeper{}
-	c, turn := proposeAfterBrief(t, newDemo(s), caseBrief)
+	c, turn := proposeAfterBrief(t, newDemo(s), exampleBrief)
 	deltas := c.deltas[2]
 	b := call(t, turn)
 
@@ -443,7 +443,7 @@ func TestSleepsBetweenChunksWithTheChunkDelay(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &sleeper{}
 			d := demo.New(demo.Options{Sleep: s.Sleep, ChunkDelay: tc.delay})
-			c := newConvo(t, d, caseBrief)
+			c := newConvo(t, d, exampleBrief)
 			c.next()
 			chunks := len(c.deltas[0]) - 1 // the first delta announces the tool
 			if len(s.calls) != chunks-1 {
@@ -460,7 +460,7 @@ func TestSleepsBetweenChunksWithTheChunkDelay(t *testing.T) {
 
 func TestNoDeltaHandlerMeansNoSleeping(t *testing.T) {
 	s := &sleeper{}
-	req := newConvo(t, newDemo(s), caseBrief)
+	req := newConvo(t, newDemo(s), exampleBrief)
 	turn, err := req.d.Turn(context.Background(), llm.TurnRequest{Messages: req.msgs}, nil)
 	if err != nil || turn.StopReason != llm.StopToolUse {
 		t.Fatalf("Turn = %+v, %v; want a tool call", turn, err)
@@ -472,7 +472,7 @@ func TestNoDeltaHandlerMeansNoSleeping(t *testing.T) {
 
 func TestDefaultSleepIsReal(t *testing.T) {
 	d := demo.New(demo.Options{ChunkDelay: 1})
-	c := newConvo(t, d, caseBrief)
+	c := newConvo(t, d, exampleBrief)
 	if turn := c.next(); turn.StopReason != llm.StopToolUse {
 		t.Errorf("stop = %q", turn.StopReason)
 	}
@@ -484,7 +484,7 @@ func TestDefaultSleepIsReal(t *testing.T) {
 func TestACancelledContextStopsTheTurn(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	c := newConvo(t, newDemo(&sleeper{}), caseBrief)
+	c := newConvo(t, newDemo(&sleeper{}), exampleBrief)
 	var deltas []llm.Delta
 	_, err := c.d.Turn(cancelled, llm.TurnRequest{Messages: c.msgs}, func(d llm.Delta) { deltas = append(deltas, d) })
 	if !errors.Is(err, context.Canceled) {
@@ -498,7 +498,7 @@ func TestACancelledContextStopsTheTurn(t *testing.T) {
 func TestACancelledContextStopsTheTurnEvenWithNobodyWatching(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	c := newConvo(t, newDemo(&sleeper{}), caseBrief)
+	c := newConvo(t, newDemo(&sleeper{}), exampleBrief)
 	if _, err := c.d.Turn(cancelled, llm.TurnRequest{Messages: c.msgs}, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v, want context.Canceled", err)
 	}
@@ -510,7 +510,7 @@ func TestCancellingMidStreamStopsPromptly(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := demo.New(demo.Options{Sleep: func(context.Context, time.Duration) error { return nil }})
-	c := newConvo(t, d, caseBrief)
+	c := newConvo(t, d, exampleBrief)
 	var deltas []llm.Delta
 	_, err := d.Turn(ctx, llm.TurnRequest{Messages: c.msgs}, func(x llm.Delta) {
 		deltas = append(deltas, x)
@@ -529,7 +529,7 @@ func TestCancellingMidStreamStopsPromptly(t *testing.T) {
 func TestASleepErrorEndsTheTurn(t *testing.T) {
 	boom := errors.New("boom")
 	d := demo.New(demo.Options{Sleep: func(context.Context, time.Duration) error { return boom }})
-	c := newConvo(t, d, caseBrief)
+	c := newConvo(t, d, exampleBrief)
 	_, err := d.Turn(context.Background(), llm.TurnRequest{Messages: c.msgs}, func(llm.Delta) {})
 	if !errors.Is(err, boom) {
 		t.Errorf("error = %v, want the sleeper's error", err)
@@ -537,7 +537,7 @@ func TestASleepErrorEndsTheTurn(t *testing.T) {
 }
 
 func TestTextTurnsStreamAsTextDeltas(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	c.reply(result(call(t, first).ToolUseID, issueJSON, true))
 	second := wantCall(t, c.next(), "propose_campaign")
 	c.reply(result(second.ToolUseID, issueJSON, true))
@@ -556,7 +556,7 @@ func TestTextTurnsStreamAsTextDeltas(t *testing.T) {
 }
 
 func TestRawIsAContentBlockArrayWithoutThinking(t *testing.T) {
-	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, first := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	c.reply(result(call(t, first).ToolUseID, issueJSON, true))
 	second := wantCall(t, c.next(), "propose_campaign")
 	c.reply(result(second.ToolUseID, issueJSON, true))
@@ -588,7 +588,7 @@ func TestRawIsAContentBlockArrayWithoutThinking(t *testing.T) {
 }
 
 func TestUsageIsPlausibleAndGrowsWithTheConversation(t *testing.T) {
-	c, _ := proposeAfterBrief(t, newDemo(&sleeper{}), caseBrief)
+	c, _ := proposeAfterBrief(t, newDemo(&sleeper{}), exampleBrief)
 	prev := 0
 	for i, turn := range c.turns {
 		u := turn.Usage

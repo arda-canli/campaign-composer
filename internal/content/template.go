@@ -1,5 +1,5 @@
 // Package content parses, renders and checks campaign copy: personalisation
-// templates, the character limits from the case (C1, C2), and SMS encoding
+// templates, the character limits from the spec (C1, C2), and SMS encoding
 // analysis.
 //
 // Everything here is pure (no I/O, no clock), so the same code can validate a

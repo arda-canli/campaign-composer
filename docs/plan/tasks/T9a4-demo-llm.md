@@ -1,6 +1,6 @@
 ## Task T9a-4: The demo LLM (no API key, D-010)
 
-**Goal:** an `llm.LLM` implementation that needs no key and no network. A reviewer who runs `docker compose up` without `ANTHROPIC_API_KEY` still sees a believable compose run:
+**Goal:** an `llm.LLM` implementation that needs no key and no network. Someone who runs `docker compose up` without `ANTHROPIC_API_KEY` still sees a believable compose run:
 - Claude-style tool calls (count, then sample, then propose)
 - copy that streams in pieces
 - a proposal that passes validation

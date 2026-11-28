@@ -32,9 +32,9 @@ func TestOverlap_TheCrmsCountReachesEveryLayer(t *testing.T) {
 		abandoner("dilek", "Dilek", nil),
 	}, bystanders()...)})
 	s.login()
-	created := s.createCampaign(caseBrief)
+	created := s.createCampaign(exampleBrief)
 
-	run := s.open(http.MethodPost, "/v1/campaigns/"+created.ID+"/compose", map[string]string{"brief": caseBrief})
+	run := s.open(http.MethodPost, "/v1/campaigns/"+created.ID+"/compose", map[string]string{"brief": exampleBrief})
 	frames := run.until(t, "the end of the compose run", func(f frame) bool { return f.event == "done" })
 
 	type counted struct {

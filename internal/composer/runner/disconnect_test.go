@@ -28,7 +28,7 @@ func TestCompose_ADisconnectedClientDoesNotStopTheRun(t *testing.T) {
 	e.Gate.hold(1)
 
 	ctx, leave := context.WithCancel(t.Context())
-	s := e.openCtx(ctx, c.ID, `{"brief":`+jsonString(caseBrief)+`}`)
+	s := e.openCtx(ctx, c.ID, `{"brief":`+jsonString(exampleBrief)+`}`)
 	if first := s.next(t); first.event != "run" {
 		t.Fatalf("first frame = %+v, want the run event", first)
 	}
