@@ -32,10 +32,14 @@ func (e *env) lastProposal(c domain.Campaign) *store.ProposalSnapshot {
 }
 
 func snapshotOfDraft(c domain.Campaign) *store.ProposalSnapshot {
-	return &store.ProposalSnapshot{
+	snap := store.ProposalSnapshot{
 		Name: c.Name, SMSBody: c.SMSBody, EmailSubject: c.EmailSubject, EmailBody: c.EmailBody,
 		Rule: c.Rule, RuleDescription: c.RuleDescription,
 	}
+	if a := c.AltCopy; a != nil {
+		snap.AltLanguage, snap.AltSMSBody, snap.AltEmailSubject, snap.AltEmailBody = a.Language, a.SMSBody, a.EmailSubject, a.EmailBody
+	}
+	return &snap
 }
 
 // A brief that Claude answers with a question: nothing has been proposed, and

@@ -53,10 +53,16 @@ func (e *LeaseError) Unwrap() error { return ErrConflict }
 // make the snapshot a whole proposal. A snapshot stored before they were
 // kept has neither.
 type ProposalSnapshot struct {
-	Name            string        `json:"name"`
-	SMSBody         string        `json:"sms_body"`
-	EmailSubject    string        `json:"email_subject"`
-	EmailBody       string        `json:"email_body"`
+	Name         string `json:"name"`
+	SMSBody      string `json:"sms_body"`
+	EmailSubject string `json:"email_subject"`
+	EmailBody    string `json:"email_body"`
+	// The alternate-language copy (D-024), empty when there is none. Kept so
+	// that a hand edit to it reaches Claude like an edit to the primary copy.
+	AltLanguage     string        `json:"alt_language,omitempty"`
+	AltSMSBody      string        `json:"alt_sms_body,omitempty"`
+	AltEmailSubject string        `json:"alt_email_subject,omitempty"`
+	AltEmailBody    string        `json:"alt_email_body,omitempty"`
 	Rule            *segment.Rule `json:"rule,omitempty"`
 	RuleDescription string        `json:"rule_description,omitempty"`
 }

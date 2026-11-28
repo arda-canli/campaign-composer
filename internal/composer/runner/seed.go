@@ -21,7 +21,11 @@ const (
 )
 
 // seedDraft is the draft as the marketer sees it.
-type seedDraft struct{ Name, Description, SMS, Subject, Body string }
+type seedDraft struct {
+	Name, Description, SMS, Subject, Body string
+	// The alternate-language copy, empty when there is none.
+	AltLanguage, AltSMS, AltSubject, AltBody string
+}
 
 // buildSeed writes the brief of a fresh conversation that replaces one whose
 // turns can no longer be replayed: the original brief, the draft as it
@@ -32,7 +36,7 @@ type seedDraft struct{ Name, Description, SMS, Subject, Body string }
 // does not fit, the longest field is cut first, so the short ones (the name,
 // the SMS) outlive the long ones (the email body).
 func buildSeed(brief string, d seedDraft, text string) string {
-	fields := []*string{&brief, &d.Name, &d.Description, &d.SMS, &d.Subject, &d.Body}
+	fields := []*string{&brief, &d.Name, &d.Description, &d.SMS, &d.Subject, &d.Body, &d.AltSMS, &d.AltSubject, &d.AltBody}
 	for {
 		out := assembleSeed(brief, d, text)
 		over := utf8.RuneCountInString(out) - maxSeedRunes
@@ -61,6 +65,7 @@ func assembleSeed(brief string, d seedDraft, text string) string {
 	var lines []string
 	for _, f := range []struct{ label, value string }{
 		{"name", d.Name}, {"audience", d.Description}, {"sms", d.SMS}, {"email subject", d.Subject}, {"email body", d.Body},
+		{"alt language", d.AltLanguage}, {"alt sms", d.AltSMS}, {"alt email subject", d.AltSubject}, {"alt email body", d.AltBody},
 	} {
 		if f.value != "" {
 			lines = append(lines, "- "+f.label+": "+f.value)

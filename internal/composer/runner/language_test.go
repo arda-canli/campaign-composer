@@ -1,6 +1,8 @@
 package runner_test
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -77,5 +79,111 @@ func TestCompose_ARefineWithoutAnAlternateClearsIt(t *testing.T) {
 	e.open(c.ID, `{"message":"Sadece Türkçe"}`).all(t)
 	if got := e.campaign(c.ID).AltCopy; got != nil {
 		t.Errorf("AltCopy = %+v, want nil", got)
+	}
+}
+
+// editedDraft is the saved draft with its alternate replaced: what a PATCH by
+// the marketer leaves.
+func editedDraft(c domain.Campaign, alt *domain.AltCopy) domain.Draft {
+	return domain.Draft{
+		Name: c.Name, Rule: c.Rule, RuleDescription: c.RuleDescription, SMSBody: c.SMSBody,
+		EmailSubject: c.EmailSubject, EmailBody: c.EmailBody, Audience: c.Audience,
+		Language: c.Language, AltCopy: alt,
+	}
+}
+
+func composedWithAlt(t *testing.T) (*env, domain.Campaign) {
+	t.Helper()
+	langs := []crmclient.LanguageCount{
+		{Language: "en", Total: 300, SMS: 250, Email: 280},
+		{Language: "tr", Total: 984, SMS: 850, Email: 920},
+	}
+	e := newEnv(t, []llm.Step{
+		llm.Reply(oddly(tools(proposeCall("toolu_1", englishAlt)))),
+		llm.Reply(oddly(tools(proposeCall("toolu_2", englishAlt)))),
+	}, func(o *envOptions) { o.languages = langs })
+	c := e.draft(1)
+	e.open(c.ID, `{"brief":`+jsonString(caseBrief)+`}`).all(t)
+	return e, e.campaign(c.ID)
+}
+
+// lastUserBlocks are the blocks of the user message of the second request.
+func lastUserBlocks(t *testing.T, e *env) []llm.Block {
+	t.Helper()
+	reqs := e.Script.Requests()
+	if len(reqs) != 2 {
+		t.Fatalf("%d requests, want 2", len(reqs))
+	}
+	msgs := reqs[1].Messages
+	return msgs[len(msgs)-1].Blocks
+}
+
+func TestCompose_AHandEditToTheAlternateReachesTheRefine(t *testing.T) {
+	e, first := composedWithAlt(t)
+	edited := *first.AltCopy
+	edited.SMSBody = "Hey {{first_name}}, 30% off waits in your cart."
+	if _, err := e.Store.UpdateDraft(t.Context(), first.ID, first.Version, editedDraft(first, &edited)); err != nil {
+		t.Fatal(err)
+	}
+
+	e.open(first.ID, `{"message":"Make it shorter"}`).all(t)
+
+	blocks := lastUserBlocks(t, e)
+	want := "The marketer edited the draft since your last proposal:\n" +
+		"- alt_sms_body: " + strconv.Quote(first.AltCopy.SMSBody) + " → " + strconv.Quote(edited.SMSBody)
+	if len(blocks) != 3 || blocks[1].Text != want {
+		t.Errorf("blocks = %+v\nwant the edits block to be exactly:\n%s", blocks, want)
+	}
+}
+
+func TestCompose_ClearingTheAlternateIsReportedAsAnEdit(t *testing.T) {
+	e, first := composedWithAlt(t)
+	if _, err := e.Store.UpdateDraft(t.Context(), first.ID, first.Version, editedDraft(first, nil)); err != nil {
+		t.Fatal(err)
+	}
+
+	e.open(first.ID, `{"message":"Make it shorter"}`).all(t)
+
+	blocks := lastUserBlocks(t, e)
+	if len(blocks) != 3 {
+		t.Fatalf("blocks = %+v, want the result, the edits and the message", blocks)
+	}
+	for _, want := range []string{
+		`- alt_language: "en" → ""`,
+		"- alt_sms_body: " + strconv.Quote(first.AltCopy.SMSBody) + ` → ""`,
+		"- alt_email_subject: " + strconv.Quote(first.AltCopy.EmailSubject) + ` → ""`,
+		"- alt_email_body: " + strconv.Quote(first.AltCopy.EmailBody) + ` → ""`,
+	} {
+		if !strings.Contains(blocks[1].Text, want) {
+			t.Errorf("the edits lack %q:\n%s", want, blocks[1].Text)
+		}
+	}
+}
+
+func TestCompose_TheSnapshotKeepsTheAlternate(t *testing.T) {
+	e, first := composedWithAlt(t)
+	snap := e.lastProposal(first)
+	if snap.AltLanguage != "en" || snap.AltSMSBody != first.AltCopy.SMSBody ||
+		snap.AltEmailSubject != first.AltCopy.EmailSubject || snap.AltEmailBody != first.AltCopy.EmailBody {
+		t.Errorf("snapshot = %+v, want Claude's alternate", snap)
+	}
+}
+
+func TestCompose_TheSeedAfterAFingerprintResetIncludesTheAlternate(t *testing.T) {
+	e, first := composedWithAlt(t)
+	makeStale(e, first)
+
+	e.open(first.ID, `{"message":"Daha kısa yap"}`).all(t)
+
+	text := e.Script.Requests()[1].Messages[0].Blocks[0].Text
+	for _, want := range []string{
+		"- alt language: en",
+		"- alt sms: " + first.AltCopy.SMSBody,
+		"- alt email subject: " + first.AltCopy.EmailSubject,
+		"- alt email body: " + first.AltCopy.EmailBody,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the seeded brief lacks %q:\n%s", want, text)
+		}
 	}
 }
